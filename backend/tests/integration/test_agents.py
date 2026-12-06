@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from recruitai.ai.gateway import FakeLLMGateway, TextPart
+from recruitai.ai.gateway import FakeLLMGateway, GroundedAnswer, TextPart
 from recruitai.ai.prompts import helper
 from recruitai.modules.agents.helpers import runner
 from recruitai.modules.agents.helpers.schemas import OutputSpec
@@ -128,6 +128,60 @@ async def test_trial_runs_a_draft_in_a_fixed_frame_and_keeps_data_as_data(
         bad = await client.post(url, headers=ada, json={"spec": SPEC, "inputs": inputs})
         assert bad.status_code == 422
     assert len(fake_llm.calls) == n  # refused before any model call
+
+
+async def test_a_helper_calls_its_read_tools_before_answering_never_a_write(
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+):
+    await _add_profile(client, fake_llm, ada)
+    tools = ["profile_read", "web_search", "add_to_tracker"]
+    spec = {**SPEC, "tools": tools, "run_tools": True}
+    a = await _create(client, ada, spec=spec)
+    feature = helper.feature(a["id"], "draft")
+    pick = runner.Pick
+    fake_llm.queue(
+        feature,
+        runner.Plan(
+            calls=[
+                pick(tool="add_to_tracker"),  # a write: never offered, so never run
+                pick(tool="profile_read"),
+                pick(
+                    tool="web_search", inputs=[runner.Arg(name="query", value="Acme")]
+                ),
+            ]
+        ),
+    )
+    fake_llm.queue_ground(
+        GroundedAnswer(text="Acme makes rockets.", sources=[], queries=[])
+    )
+    fake_llm.queue(feature, runner.output_model(OutputSpec(kind="text"))(text="Hi"))
+
+    r = await client.post(
+        f"{BASE}/{a['id']}/trial",
+        headers=ada,
+        json={"spec": spec, "inputs": {"notes": "n"}},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["used"] == [  # at most MAX_PICKS, in the order picked
+        {"tool": "profile_read", "ok": True, "code": ""},
+        {"tool": "web_search", "ok": True, "code": ""},
+    ]
+    plan, answer = fake_llm.calls[-2:]
+    assert "- web_search:" in plan.system and "add_to_tracker" not in plan.system
+    data = "\n".join(p.text for p in answer.parts if isinstance(p, TextPart))
+    assert '<data name="tool web_search">' in data and "Acme makes rockets." in data
+    assert '<data name="tool profile_read">' in data
+    assert fake_llm.ground_calls == ["Acme"]
+
+    # no tools on the helper: one model call, as before
+    n = len(fake_llm.calls)
+    fake_llm.queue(feature, runner.output_model(OutputSpec(kind="text"))(text="Hi"))
+    r = await client.post(
+        f"{BASE}/{a['id']}/trial",
+        headers=ada,
+        json={"spec": SPEC, "inputs": {"notes": "n"}},
+    )
+    assert r.json()["used"] == [] and len(fake_llm.calls) == n + 1
 
 
 async def test_context_sources_exclude_identity_and_stay_in_the_org(

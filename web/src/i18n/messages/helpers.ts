@@ -4,7 +4,20 @@ export const helpers = defineMessages({
   en: {
     'helpers.chat': 'Chat',
     'helpers.edit': 'Edit',
-    'helpers.tools_max': 'Up to {max}. Used when you chat with it.',
+    'helpers.tools_max': 'Up to {max}. Always used when you chat with it.',
+    'helpers.tools_title': 'Tools it can use',
+    'helpers.run_tools': 'Also use them when it runs (Try it and flows)',
+    'helpers.run_tools_hint':
+      'Before answering, it may call up to 2 tools that only read (never ones that change your data). Costs 1 more AI use, plus what those tools use.',
+    'helpers.used_tools': 'Tools it used:',
+    'helpers.used_failed': 'failed',
+    'helpers.guide.title': 'How Studio works',
+    'helpers.guide.tools':
+      'Ready-made actions: search the web, find job offers, save a note… Try each one to see what it needs and what it gives back.',
+    'helpers.guide.agents':
+      'An AI helper you describe in plain words. Pick the tools it may use, then test it on your own text with Try it.',
+    'helpers.guide.flows':
+      'Steps that run one after another: Start, your agents and tools, Result. Add a step and it links itself in. Run it yourself or on a schedule.',
     'helpers.issue.generic': 'This step has a problem. Check its links.',
     'helpers.tab.accounts': 'Accounts',
     'helpers.connections.connected': 'Connected',
@@ -235,6 +248,8 @@ export const helpers = defineMessages({
     'helpers.run_flow': 'Run flow',
     'helpers.run_save_first': 'Save a version first: a run uses the saved version.',
     'helpers.run_fix_first': 'Fix the problems listed under Checks to run it.',
+    'helpers.flow.first_step':
+      'Start here: click + Add and pick an agent or a tool. It goes between Start and Result and links itself in.',
     'helpers.run.price': 'Uses up to {need} of your {left} AI uses left today.',
     'helpers.run.cancel': 'Stop',
     'helpers.run.resume': 'Resume from the failed step',
@@ -472,7 +487,20 @@ export const helpers = defineMessages({
   fr: {
     'helpers.chat': 'Discuter',
     'helpers.edit': 'Modifier',
-    'helpers.tools_max': 'Jusqu’à {max}. Utilisés quand vous discutez avec lui.',
+    'helpers.tools_max': 'Jusqu’à {max}. Toujours utilisés quand vous discutez avec lui.',
+    'helpers.tools_title': 'Outils qu’il peut utiliser',
+    'helpers.run_tools': 'Les utiliser aussi quand il s’exécute (Essayer et flux)',
+    'helpers.run_tools_hint':
+      'Avant de répondre, il peut appeler jusqu’à 2 outils qui lisent seulement (jamais ceux qui modifient vos données). Coûte 1 usage IA de plus, plus ce que ces outils utilisent.',
+    'helpers.used_tools': 'Outils utilisés :',
+    'helpers.used_failed': 'échec',
+    'helpers.guide.title': 'Comment fonctionne le Studio',
+    'helpers.guide.tools':
+      'Des actions prêtes à l’emploi : chercher sur le web, trouver des offres, enregistrer une note… Essayez-les pour voir ce qu’il leur faut et ce qu’elles renvoient.',
+    'helpers.guide.agents':
+      'Un assistant IA que vous décrivez avec vos mots. Choisissez les outils qu’il peut utiliser, puis testez-le sur votre propre texte avec Essayer.',
+    'helpers.guide.flows':
+      'Des étapes qui s’enchaînent : Départ, vos agents et outils, Résultat. Ajoutez une étape, elle se relie toute seule. Lancez-le vous-même ou selon un planning.',
     'helpers.issue.generic': 'Cette étape a un problème. Vérifiez ses liens.',
     'helpers.tab.accounts': 'Comptes',
     'helpers.connections.connected': 'Connecté',
@@ -711,6 +739,8 @@ export const helpers = defineMessages({
     'helpers.run_save_first':
       'Enregistrez d’abord une version : un lancement utilise la version enregistrée.',
     'helpers.run_fix_first': 'Corrigez les points listés sous Vérifications pour le lancer.',
+    'helpers.flow.first_step':
+      'Commencez ici : cliquez sur + Ajouter et choisissez un agent ou un outil. Il se place entre Départ et Résultat et se relie tout seul.',
     'helpers.run.price':
       'Utilise jusqu’à {need} de vos {left} utilisations d’IA restantes aujourd’hui.',
     'helpers.run.cancel': 'Arrêter',
@@ -953,7 +983,20 @@ export const helpers = defineMessages({
   vi: {
     'helpers.chat': 'Trò chuyện',
     'helpers.edit': 'Sửa',
-    'helpers.tools_max': 'Tối đa {max}. Dùng khi bạn trò chuyện với nó.',
+    'helpers.tools_max': 'Tối đa {max}. Luôn dùng khi bạn trò chuyện với nó.',
+    'helpers.tools_title': 'Công cụ nó được dùng',
+    'helpers.run_tools': 'Dùng cả khi nó chạy (Chạy thử và quy trình)',
+    'helpers.run_tools_hint':
+      'Trước khi trả lời, nó có thể gọi tối đa 2 công cụ chỉ đọc (không bao giờ dùng công cụ thay đổi dữ liệu của bạn). Tốn thêm 1 lượt AI, cộng với lượt AI của các công cụ đó.',
+    'helpers.used_tools': 'Công cụ đã dùng:',
+    'helpers.used_failed': 'lỗi',
+    'helpers.guide.title': 'Studio hoạt động thế nào',
+    'helpers.guide.tools':
+      'Các thao tác có sẵn: tìm trên web, tìm tin tuyển dụng, lưu ghi chú… Chạy thử từng cái để xem nó cần gì và trả lại gì.',
+    'helpers.guide.agents':
+      'Một trợ lý AI bạn mô tả bằng lời thường. Chọn công cụ nó được dùng, rồi chạy thử với văn bản của bạn.',
+    'helpers.guide.flows':
+      'Các bước chạy nối tiếp nhau: Bắt đầu, các agent và công cụ, Kết quả. Thêm một bước là nó tự nối vào. Tự chạy hoặc đặt lịch.',
     'helpers.issue.generic': 'Bước này có vấn đề. Hãy kiểm tra các liên kết.',
     'helpers.tab.accounts': 'Tài khoản',
     'helpers.connections.connected': 'Đã kết nối',
@@ -1187,6 +1230,8 @@ export const helpers = defineMessages({
     'helpers.run_flow': 'Chạy luồng',
     'helpers.run_save_first': 'Hãy lưu một phiên bản trước: mỗi lần chạy dùng phiên bản đã lưu.',
     'helpers.run_fix_first': 'Sửa các mục trong phần Kiểm tra để chạy.',
+    'helpers.flow.first_step':
+      'Bắt đầu từ đây: bấm + Thêm rồi chọn một agent hoặc công cụ. Nó nằm giữa Bắt đầu và Kết quả và tự nối vào.',
     'helpers.run.price': 'Dùng tối đa {need} trong {left} lượt AI còn lại hôm nay.',
     'helpers.run.cancel': 'Dừng',
     'helpers.run.resume': 'Tiếp tục từ bước bị lỗi',

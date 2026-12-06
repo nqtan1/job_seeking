@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.gateway import LLMGateway
 from recruitai.ai.prompts import helper
 from recruitai.ai.text import compact_json
+from recruitai.config import get_settings
+from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
@@ -66,6 +68,7 @@ def spec_of(version: AgentVersion) -> VersionSpec:
             "output": version.output_spec,
             # a tool no longer offered in chat is dropped, so an old version still reads
             "tools": [t for t in version.tools if chat_tool(t)],
+            "run_tools": version.run_tools,
         }
     )
 
@@ -81,6 +84,7 @@ def _values(spec: VersionSpec, note: str, version: int) -> dict[str, Any]:
         "context_sources": dumped["context_sources"],
         "output_spec": dumped["output"],
         "tools": dumped["tools"],
+        "run_tools": dumped["run_tools"],
         "note": note,
     }
 
@@ -244,11 +248,34 @@ async def context_for(
     return out
 
 
+def tool_use(
+    db: AsyncSession,
+    llm: LLMGateway,
+    *,
+    org_id: UUID,
+    user_id: UUID | None,
+    job_id: UUID | None,
+) -> runner.Use:
+    """Binds a run's tool calls to its tenant and job; each call ends its transaction (reads only,
+    see ``runner.usable``), so nothing is held open across the next model call. A commit, not a
+    rollback: a rollback would expire the flow engine's loaded run and step."""
+
+    async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:
+        call = registry.Call(db, llm, org_id, user_id, job_id, values)
+        try:
+            return await tool_calls.invoke(tool, call)
+        finally:
+            await db.commit()
+
+    return use
+
+
 async def try_it(
     db: AsyncSession,
     llm: LLMGateway,
     *,
     org_id: UUID,
+    user_id: UUID,
     agent_id: UUID,
     spec: VersionSpec,
     inputs: dict[str, str],
@@ -270,6 +297,8 @@ async def try_it(
         feature=helper.feature(
             agent_id, "draft"
         ),  # not `agent`: expired by the rollback
+        tools=runner.usable(spec, get_settings(), job=job_id is not None),
+        use=tool_use(db, llm, org_id=org_id, user_id=user_id, job_id=job_id),
     )
 
 

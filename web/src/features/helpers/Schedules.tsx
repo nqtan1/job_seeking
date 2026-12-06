@@ -18,7 +18,7 @@ import {
   useSchedules,
   useSetScheduleEnabled,
 } from './api'
-import { type Graph, MAX_INPUT_CHARS, type Specs, aiCalls, MAX_SCHEDULES } from './graph'
+import { type Graph, MAX_INPUT_CHARS, type Specs, aiCalls, isBlank, MAX_SCHEDULES } from './graph'
 import { ChoiceCard, JobSelect } from './ui'
 
 const CADENCES = ['hourly', 'daily', 'weekly'] as const
@@ -186,7 +186,9 @@ export function SchedulePanel({
           ))}
         </ul>
       )}
-      {blocked && <p className="px-1 text-xs text-muted-foreground">{t(blocked)}</p>}
+      {blocked && !isBlank(graph) && (
+        <p className="px-1 text-xs text-muted-foreground">{t(blocked)}</p>
+      )}
       <AddDialog
         key={String(adding)}
         open={adding}
@@ -394,7 +396,7 @@ function AddDialog({
         <p className="flex items-start gap-2 rounded-xl border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
           <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
-            {t('helpers.pages.sched.cost', { count: aiCalls(graph), max: MAX_SCHEDULES })}
+            {t('helpers.pages.sched.cost', { count: aiCalls(graph, specs), max: MAX_SCHEDULES })}
           </span>
         </p>
         <ErrorMessage error={create.error} />

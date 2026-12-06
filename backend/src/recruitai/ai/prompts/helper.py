@@ -23,6 +23,17 @@ def system_prompt(instructions: str, role: str = "custom") -> str:
     return f"{PREAMBLE}\n\nROLE:\n{ROLES[role]['base']}{prefs}\n\n{REMINDER}"
 
 
+def plan_prompt(instructions: str, menu: str, picks: int) -> str:
+    """Before a helper answers: which of its tools to call first. Only a plan, never the answer."""
+    return (
+        f"{PREAMBLE}\n\nOWNER INSTRUCTIONS (the task you will do next):\n{instructions.strip()}"
+        "\n\nBEFORE the task: decide whether the data is enough. If something is missing that "
+        f"these tools can fetch, return up to {picks} calls (tool id and its inputs as name/value "
+        "pairs); otherwise return no calls. Never put personal data (names, emails, phone "
+        f"numbers, addresses) in a tool input.\n\nTOOLS:\n{menu}"
+    )
+
+
 def feature(agent_id: object, version: int | str, tier: str = "fast") -> str:
     """The ``ai_calls`` feature label. The part before ``@`` is the route in config.yaml:
     ``helper`` (Fast) or ``helper_smart`` (Careful), so the user's choice really picks the model.

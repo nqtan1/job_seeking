@@ -95,7 +95,10 @@ def graph_of(version: FlowVersion) -> g.Graph:
 
 
 def ai_calls(graph: g.Graph) -> int:
-    """Model calls a run can make: one per helper, plus what each block says it uses."""
+    """Model calls a run can make: one per helper, plus what each block says it uses.
+    ponytail: a helper with ``run_tools`` may add up to 1 + 2 tool calls (web aiCalls counts them,
+    it has the specs); here only fan-out affordability uses it and the gateway still enforces the
+    quota on every call. Load the specs here if fan-out runs start failing on quota."""
     return sum(
         1
         if isinstance(n, g.AgentNode)

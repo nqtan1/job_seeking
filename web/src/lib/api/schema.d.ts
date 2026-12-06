@@ -5644,6 +5644,18 @@ export interface components {
             remote: boolean;
         };
         /**
+         * ToolUsed
+         * @description A tool the run called by itself, before answering; ``code`` says why it failed.
+         */
+        ToolUsed: {
+            /** Tool */
+            tool: string;
+            /** Ok */
+            ok: boolean;
+            /** Code */
+            code: string;
+        };
+        /**
          * ToolsStatusOut
          * @description ``served`` None: tools run in-process (no service configured).
          */
@@ -5707,6 +5719,8 @@ export interface components {
             model: string;
             /** Latency Ms */
             latency_ms: number;
+            /** Used */
+            used: components["schemas"]["ToolUsed"][];
         };
         /** UnifiedJobSearchResponse */
         UnifiedJobSearchResponse: {
@@ -5936,6 +5950,11 @@ export interface components {
             output: components["schemas"]["OutputSpec"];
             /** Tools */
             tools?: string[];
+            /**
+             * Run Tools
+             * @default false
+             */
+            run_tools: boolean;
         };
     };
     responses: never;

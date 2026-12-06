@@ -8,6 +8,7 @@ const custom: VersionSpec = {
   role: 'custom',
   instructions: 'Write a follow-up.',
   model_tier: 'fast',
+  run_tools: false,
   inputs: [{ name: 'notes', label: 'Notes', required: true }],
   context_sources: [],
   output: { kind: 'text', fields: [] },

@@ -219,13 +219,30 @@ export const setMap = (g: Graph, id: string, map: MapEntry[]): Graph => ({
   edges: g.edges.map((e) => (e.id === id ? { ...e, map } : e)),
 })
 
-/** Model calls a run can make: one per helper plus what each tool says it uses (backend flows.ai_calls). */
-export const aiCalls = (g: Graph) =>
+/** Model calls a run can make: one per helper plus what each tool says it uses (backend flows.ai_calls).
+ *  A helper that may call its tools in runs adds its planning call and, at most, MAX_PICKS of its
+ *  costliest tool (backend helpers.runner.usable: served reads with no daily cap). */
+export const aiCalls = (g: Graph, specs: Specs = new Map()) =>
   g.nodes.reduce(
     (sum, n) =>
-      sum + (n.type === 'agent' ? 1 : n.type === 'tool' ? (toolOf(n.tool)?.ai_uses ?? 0) : 0),
+      sum +
+      (n.type === 'agent'
+        ? 1 + toolCalls(specs.get(n.agent_version_id))
+        : n.type === 'tool'
+          ? (toolOf(n.tool)?.ai_uses ?? 0)
+          : 0),
     0,
   )
+
+const MAX_PICKS = 2 // backend helpers.runner.MAX_PICKS
+function toolCalls(spec: VersionSpec | undefined): number {
+  if (!spec?.run_tools) return 0
+  const usable = (spec.tools ?? [])
+    .map(toolOf)
+    .filter((t) => t?.mcp && t.effect === 'read' && t.daily_cap === null)
+  if (!usable.length) return 0
+  return 1 + MAX_PICKS * Math.max(...usable.map((t) => t?.ai_uses ?? 0))
+}
 
 /** Copy steps with fresh ids and the connections between them remapped (paste / duplicate). */
 export function cloneNodes(g: Graph, ids: string[], dx = 40, dy = 40): Graph {
@@ -269,6 +286,25 @@ export function emptyGraph(inputName: string, outputName: string, labels: [strin
     ],
     edges: [],
   }
+}
+
+/** Only Start and Result, nothing linked: the editor shows the first step to take, not errors. */
+export const isBlank = (g: Graph) => g.nodes.length <= 2 && g.edges.length === 0
+
+/** Slots a just-added step at the end of a simple Start → … → Result line: what fed the Result now
+ *  feeds the step, and the step feeds the Result, laid out again. A flow that branches, a condition
+ *  step, or any refused link leaves the graph as it was (the step is added unlinked, as before). */
+export function chain(g: Graph, id: string, specs: Specs): Graph {
+  const start = g.nodes.find((n) => n.type === 'input')
+  const out = g.nodes.find((n) => n.type === 'output')
+  const step = g.nodes.find((n) => n.id === id)
+  if (!start || !out || !step || step.type === 'condition') return g
+  const into = g.edges.filter((e) => e.to === out.id)
+  if (into.length > 1 || (!into.length && g.edges.some((e) => e.from.node === start.id))) return g
+  const from = into[0]?.from ?? { node: start.id, port: 'out' as const }
+  const a = connect(into[0] ? removeEdge(g, into[0].id) : g, from.node, from.port, id, specs)
+  const b = a.edge && connect(a.graph, id, 'out', out.id, specs)
+  return b?.edge ? autoLayout(b.graph) : g
 }
 
 /** Execution order for display (the same rule as the server: a step comes after its sources). */

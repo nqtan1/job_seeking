@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -84,6 +85,10 @@ class AgentVersion(Base):
     output_spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     # registry ids of the tools it may call in chat (ADR 0039)
     tools: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    # it may also call its read tools in its runs (helpers.runner.usable)
+    run_tools: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     note: Mapped[str] = mapped_column(String, nullable=False, server_default="")
     schema_version: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="1"

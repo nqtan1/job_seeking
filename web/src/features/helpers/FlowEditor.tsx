@@ -21,7 +21,7 @@ import {
 import { useLabels } from './lib'
 import { Details, LeaveGuard } from './ui'
 import { DataFlowTable, ValidationPanel } from './FlowPanels'
-import type { Graph, Issue, Refusal, Specs } from './graph'
+import { type Graph, type Issue, type Refusal, type Specs, isBlank } from './graph'
 import { RecentRuns } from './RunParts'
 import { SchedulePanel } from './Schedules'
 import { usePlayback } from './playback'
@@ -236,7 +236,7 @@ function Workspace({
     <>
       {!locked && (
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <ValidationPanel titles={labels.titles} issues={issues} onJump={setSelection} />
+          <Checks graph={graph} titles={labels.titles} issues={issues} onJump={setSelection} />
           <SchedulePanel flow={flow} graph={saved} specs={specs} dirty={dirty} />
         </div>
       )}
@@ -291,6 +291,17 @@ function Workspace({
   )
 }
 
+/** A blank flow gets one next step to take; otherwise the checks (ready, or what is wrong). */
+function Checks({ graph, ...panel }: { graph: Graph } & Parameters<typeof ValidationPanel>[0]) {
+  const t = useT()
+  if (!isBlank(graph)) return <ValidationPanel {...panel} />
+  return (
+    <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm">
+      {t('helpers.flow.first_step')}
+    </p>
+  )
+}
+
 /** Run waits for a saved, valid flow and no run already going. */
 function runGate(
   t: ReturnType<typeof useT>,
@@ -300,13 +311,14 @@ function runGate(
   const { dirty, add } = draft
   const errors = (draft.issues ?? []).filter((i) => i.severity === 'error').length
   const canRun = !dirty && errors === 0 && !add.isPending && !(live && isLive(live.status))
-  const hint = canRun
-    ? ''
-    : dirty
-      ? t('helpers.run_save_first')
-      : errors
-        ? t('helpers.run_fix_first')
-        : ''
+  const hint =
+    canRun || isBlank(draft.graph) // a blank flow: the line under the toolbar says what to do
+      ? ''
+      : dirty
+        ? t('helpers.run_save_first')
+        : errors
+          ? t('helpers.run_fix_first')
+          : ''
   return { canRun, hint }
 }
 

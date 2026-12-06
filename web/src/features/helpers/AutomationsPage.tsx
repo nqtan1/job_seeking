@@ -27,7 +27,7 @@ import {
 import { Avatar } from './Avatar'
 import { ConnectionsTab } from './Connections'
 import { ContactsTab } from './Recipients'
-import { RunStatusBadge } from './ui'
+import { RunStatusBadge, StudioGuide } from './ui'
 import { relTime } from '@/lib/time'
 import { LIFT } from './lib'
 import { avatarFromSeed } from './avatar'
@@ -66,6 +66,7 @@ export function AutomationsPage() {
         )
       }
     >
+      {tab === 'flows' && <StudioGuide here="flows" />}
       <nav
         aria-label={t('helpers.auto.sections')}
         className="inline-flex gap-1 rounded-xl bg-muted p-1 text-sm"

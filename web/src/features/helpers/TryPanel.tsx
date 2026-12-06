@@ -6,6 +6,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Spinner } from '@/components/Spinner'
+import { StatusBadge } from '@/components/StatusBadge'
+import { toolText } from '@/features/tools/api'
 import { useAiUse } from '@/features/radar/api'
 import { MAX_INPUT_CHARS, type VersionSpec } from './graph'
 import { JobSelect, Result } from './ui'
@@ -93,6 +95,7 @@ export function TryPanel({
             <div className="p-4">
               <Result value={trial.data.result} large />
             </div>
+            <UsedTools used={trial.data.used} />
             <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground tabular-nums">
               {trial.data.model} · {(trial.data.latency_ms / 1000).toFixed(1)} s
             </p>
@@ -124,5 +127,22 @@ export function Receives({ spec }: { spec: VersionSpec }) {
       </ol>
       <p className="mt-2 text-xs text-muted-foreground">{t('helpers.receives.never')}</p>
     </details>
+  )
+}
+
+/** The tools a run called by itself before answering (none: nothing shown). */
+function UsedTools({ used }: { used: { tool: string; ok: boolean }[] }) {
+  const t = useT()
+  if (!used.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 border-t px-4 py-2 text-xs">
+      <span className="text-muted-foreground">{t('helpers.used_tools')}</span>
+      {used.map((u, i) => (
+        <StatusBadge key={i} tone={u.ok ? 'success' : 'danger'}>
+          {toolText(t, u.tool, 'name')}
+          {!u.ok && ` · ${t('helpers.used_failed')}`}
+        </StatusBadge>
+      ))}
+    </div>
   )
 }
