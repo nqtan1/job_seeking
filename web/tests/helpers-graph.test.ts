@@ -17,7 +17,9 @@ import {
   moveNode,
   outputsOf,
   removeNode,
+  setTools,
 } from '@/features/helpers/graph'
+import type { components } from '@/lib/api/schema'
 import {
   CATCH_UP_MS,
   beatsBetween,
@@ -31,6 +33,7 @@ const spec: VersionSpec = {
   role: 'custom',
   instructions: 'x',
   model_tier: 'fast',
+  run_tools: false,
   inputs: [
     { name: 'notes', label: 'Notes', required: true },
     { name: 'extra', label: 'Extra', required: false },
@@ -46,6 +49,7 @@ const agent = (id: string): GraphNode => ({
   position: { x: 0, y: 0 },
 })
 const specs: Specs = new Map([['v1', spec]])
+type Tool = components['schemas']['ToolOut']
 const base = (): Graph => emptyGraph('notes', 'result', ['Notes', 'Result'])
 
 test('an added step links itself in at the end of a simple line, never into a branching flow', () => {
@@ -122,6 +126,11 @@ test('duplicating steps gives new ids and keeps only the connections between the
   expect(copy.edges).toHaveLength(g.edges.length + 1) // only the a→b link is copied
   for (const e of copy.edges) expect(ids.has(e.to) && ids.has(e.from.node)).toBe(true)
   expect(aiCalls(copy)).toBe(4)
+  // a helper that calls its tools in runs: + its planning call + 2 picks of its costliest read tool
+  setTools([{ id: 'web_search', effect: 'read', mcp: true, daily_cap: null, ai_uses: 1 } as Tool])
+  const withTools = new Map([['v1', { ...spec, tools: ['web_search'], run_tools: true }]])
+  expect(aiCalls(copy, withTools)).toBe(4 * (1 + 1 + 2))
+  expect(aiCalls(copy, specs)).toBe(4) // switched off: chat only, no extra cost
   expect(moveNode(g, 'a', 5, 6).nodes.find((n) => n.id === 'a')!.position).toEqual({ x: 5, y: 6 })
 })
 

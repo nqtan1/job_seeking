@@ -444,19 +444,21 @@ export function SpecForm({
 
 const MAX_TOOLS = 12 // backend helpers/schemas.MAX_TOOLS
 
-/** The tools the helper may use when you chat with it: the chat tools of the packs that are on.
+/** The tools the helper may use: in chat always; in its runs (Try it, flows) only once switched on.
  *  On the main form, not under Advanced: what an agent can do is not a technical detail. */
 export function ToolPicker({
-  value,
+  spec,
   onChange,
 }: {
-  value: string[]
-  onChange: (ids: string[]) => void
+  spec: VersionSpec
+  onChange: (next: VersionSpec) => void
 }) {
   const t = useT()
   const tools = (useTools().data ?? []).filter((x) => x.chat)
   if (!tools.length) return null
+  const value = spec.tools ?? []
   const full = value.length >= MAX_TOOLS
+  const set = (ids: string[]) => onChange({ ...spec, tools: ids })
   return (
     <Block title={t('helpers.tools_title')} hint={t('helpers.tools_max', { max: MAX_TOOLS })}>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -467,11 +469,19 @@ export function ToolPicker({
             title={toolText(t, id, 'name')}
             checked={value.includes(id)}
             onChange={(on) =>
-              on ? !full && onChange([...value, id]) : onChange(value.filter((x) => x !== id))
+              on ? !full && set([...value, id]) : set(value.filter((x) => x !== id))
             }
           />
         ))}
       </div>
+      <ChoiceCard
+        type="checkbox"
+        icon={Zap}
+        title={t('helpers.run_tools')}
+        hint={t('helpers.run_tools_hint')}
+        checked={!!spec.run_tools}
+        onChange={(on) => onChange({ ...spec, run_tools: on })}
+      />
     </Block>
   )
 }

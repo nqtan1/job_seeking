@@ -31,6 +31,7 @@ from recruitai.modules.agents.helpers.schemas import (
     AgentPatch,
     AgentVersionOut,
     Avatar,
+    ToolUsed,
     TrialIn,
     TrialOut,
     VersionCreate,
@@ -194,11 +195,15 @@ async def trial(
         db,
         llm,
         org_id=ctx.org_id,
+        user_id=ctx.user_id,
         agent_id=agent_id,
         spec=body.spec,
         inputs=body.inputs,
         job_id=body.job_id,
     )
     return TrialOut(
-        result=outcome.result, model=outcome.model, latency_ms=outcome.latency_ms
+        result=outcome.result,
+        model=outcome.model,
+        latency_ms=outcome.latency_ms,
+        used=[ToolUsed(**u) for u in outcome.used],
     )

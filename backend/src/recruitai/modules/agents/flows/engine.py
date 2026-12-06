@@ -593,6 +593,10 @@ async def _run_agent(
             values=values,
             context=context,
             feature=helper.feature(node.agent_id, info.version, info.spec.model_tier),
+            tools=runner.usable(info.spec, get_settings(), job=run.job_id is not None),
+            use=service.tool_use(
+                db, llm, org_id=run.org_id, user_id=run.user_id, job_id=run.job_id
+            ),
         )
     except AppError as exc:
         await _fail(db, run, step, exc.code)

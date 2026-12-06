@@ -219,13 +219,30 @@ export const setMap = (g: Graph, id: string, map: MapEntry[]): Graph => ({
   edges: g.edges.map((e) => (e.id === id ? { ...e, map } : e)),
 })
 
-/** Model calls a run can make: one per helper plus what each tool says it uses (backend flows.ai_calls). */
-export const aiCalls = (g: Graph) =>
+/** Model calls a run can make: one per helper plus what each tool says it uses (backend flows.ai_calls).
+ *  A helper that may call its tools in runs adds its planning call and, at most, MAX_PICKS of its
+ *  costliest tool (backend helpers.runner.usable: served reads with no daily cap). */
+export const aiCalls = (g: Graph, specs: Specs = new Map()) =>
   g.nodes.reduce(
     (sum, n) =>
-      sum + (n.type === 'agent' ? 1 : n.type === 'tool' ? (toolOf(n.tool)?.ai_uses ?? 0) : 0),
+      sum +
+      (n.type === 'agent'
+        ? 1 + toolCalls(specs.get(n.agent_version_id))
+        : n.type === 'tool'
+          ? (toolOf(n.tool)?.ai_uses ?? 0)
+          : 0),
     0,
   )
+
+const MAX_PICKS = 2 // backend helpers.runner.MAX_PICKS
+function toolCalls(spec: VersionSpec | undefined): number {
+  if (!spec?.run_tools) return 0
+  const usable = (spec.tools ?? [])
+    .map(toolOf)
+    .filter((t) => t?.mcp && t.effect === 'read' && t.daily_cap === null)
+  if (!usable.length) return 0
+  return 1 + MAX_PICKS * Math.max(...usable.map((t) => t?.ai_uses ?? 0))
+}
 
 /** Copy steps with fresh ids and the connections between them remapped (paste / duplicate). */
 export function cloneNodes(g: Graph, ids: string[], dx = 40, dy = 40): Graph {

@@ -50,6 +50,7 @@ const SPEC = {
   role: 'custom',
   instructions: 'Write a polite follow-up.',
   model_tier: 'fast',
+  run_tools: false,
   inputs: [{ name: 'notes', label: 'Notes', required: true }],
   context_sources: [],
   output: { kind: 'text', fields: [] },
@@ -113,7 +114,7 @@ test('editing a helper: a version is saved on the version it started from, and a
   expect(box).toHaveValue('Shorter.')
 })
 
-test('trying a helper needs its required input and shows the answer with its cost', async () => {
+test('trying a helper needs its required input and shows the answer, its cost and the tools it used', async () => {
   const user = userEvent.setup()
   open(<HelperEditor />, '/helpers/:agentId', '/helpers/a1')
   const run = await screen.findByRole('button', { name: 'Run' })
@@ -121,12 +122,23 @@ test('trying a helper needs its required input and shows the answer with its cos
   expect(await screen.findByText('40 AI uses left today')).toBeInTheDocument()
 
   mocks.POST.mockResolvedValueOnce({
-    data: { result: { text: 'Dear team…' }, model: 'm1', latency_ms: 1200 },
+    data: {
+      result: { text: 'Dear team…' },
+      model: 'm1',
+      latency_ms: 1200,
+      used: [
+        { tool: 'web_search', ok: true, code: '' },
+        { tool: 'profile_read', ok: false, code: 'not_found' },
+      ],
+    },
   })
   await user.type(screen.getByLabelText('Notes', { selector: '#try-notes' }), 'Applied last week')
   await user.click(run)
   expect(await screen.findByText('Dear team…')).toBeInTheDocument()
   expect(screen.getByText('m1 · 1.2 s')).toBeInTheDocument()
+  const used = screen.getByText('Tools it used:').parentElement!
+  expect(within(used).getByText('Search the web')).toBeInTheDocument()
+  expect(within(used).getByText(/Read my profile · failed/)).toBeInTheDocument()
   expect(mocks.POST.mock.calls[0][1].body.inputs).toEqual({ notes: 'Applied last week' })
 })
 
@@ -253,7 +265,7 @@ test('typing choice options with commas keeps what you type, and the draft sends
   expect(options).toHaveValue('red,blue, green') // commas survive every keystroke
 
   mocks.POST.mockResolvedValueOnce({
-    data: { result: { risk: 'low' }, model: 'm', latency_ms: 10 },
+    data: { result: { risk: 'low' }, model: 'm', latency_ms: 10, used: [] },
   })
   await user.type(screen.getByLabelText('Notes', { selector: '#try-notes' }), 'x')
   await user.click(screen.getByRole('button', { name: 'Run' }))
@@ -356,6 +368,7 @@ describe('the flow editor', () => {
     role: 'custom',
     instructions: 'x',
     model_tier: 'fast',
+    run_tools: false,
     inputs: [{ name: 'notes', label: 'Notes', required: true }],
     context_sources: [],
     output: { kind: 'text', fields: [] },
@@ -712,6 +725,7 @@ describe('the live run in the editor', () => {
       role: 'custom' as const,
       instructions: 'x',
       model_tier: 'fast' as const,
+      run_tools: false,
       inputs: [{ name: 'notes', label: 'Notes', required: true }],
       context_sources: [],
       output: { kind: 'text' as const, fields: [] },

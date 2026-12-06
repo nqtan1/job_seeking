@@ -126,6 +126,10 @@ class VersionSpec(BaseModel):
     tools: list[str] = Field(
         default_factory=lambda: list(DEFAULT_TOOLS), max_length=MAX_TOOLS
     )
+    # Off: the tools serve chat only. On: a run (Try it, a flow step) may also call its read tools
+    # first, at the cost of one planning call (helpers.runner.usable). Opt-in, so older helpers
+    # do not start spending more.
+    run_tools: bool = False
 
     @field_validator("tools")
     @classmethod
@@ -242,7 +246,16 @@ class TrialIn(RunInputs):
     spec: VersionSpec
 
 
+class ToolUsed(BaseModel):
+    """A tool the run called by itself, before answering; ``code`` says why it failed."""
+
+    tool: str
+    ok: bool
+    code: str
+
+
 class TrialOut(BaseModel):
     result: dict[str, Any]
     model: str
     latency_ms: int
+    used: list[ToolUsed]

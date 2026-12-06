@@ -4,8 +4,13 @@ export const helpers = defineMessages({
   en: {
     'helpers.chat': 'Chat',
     'helpers.edit': 'Edit',
-    'helpers.tools_max': 'Up to {max}. Used when you chat with it.',
+    'helpers.tools_max': 'Up to {max}. Always used when you chat with it.',
     'helpers.tools_title': 'Tools it can use',
+    'helpers.run_tools': 'Also use them when it runs (Try it and flows)',
+    'helpers.run_tools_hint':
+      'Before answering, it may call up to 2 tools that only read (never ones that change your data). Costs 1 more AI use, plus what those tools use.',
+    'helpers.used_tools': 'Tools it used:',
+    'helpers.used_failed': 'failed',
     'helpers.guide.title': 'How Studio works',
     'helpers.guide.tools':
       'Ready-made actions: search the web, find job offers, save a note… Try each one to see what it needs and what it gives back.',
@@ -482,8 +487,13 @@ export const helpers = defineMessages({
   fr: {
     'helpers.chat': 'Discuter',
     'helpers.edit': 'Modifier',
-    'helpers.tools_max': 'Jusqu’à {max}. Utilisés quand vous discutez avec lui.',
+    'helpers.tools_max': 'Jusqu’à {max}. Toujours utilisés quand vous discutez avec lui.',
     'helpers.tools_title': 'Outils qu’il peut utiliser',
+    'helpers.run_tools': 'Les utiliser aussi quand il s’exécute (Essayer et flux)',
+    'helpers.run_tools_hint':
+      'Avant de répondre, il peut appeler jusqu’à 2 outils qui lisent seulement (jamais ceux qui modifient vos données). Coûte 1 usage IA de plus, plus ce que ces outils utilisent.',
+    'helpers.used_tools': 'Outils utilisés :',
+    'helpers.used_failed': 'échec',
     'helpers.guide.title': 'Comment fonctionne le Studio',
     'helpers.guide.tools':
       'Des actions prêtes à l’emploi : chercher sur le web, trouver des offres, enregistrer une note… Essayez-les pour voir ce qu’il leur faut et ce qu’elles renvoient.',
@@ -973,8 +983,13 @@ export const helpers = defineMessages({
   vi: {
     'helpers.chat': 'Trò chuyện',
     'helpers.edit': 'Sửa',
-    'helpers.tools_max': 'Tối đa {max}. Dùng khi bạn trò chuyện với nó.',
+    'helpers.tools_max': 'Tối đa {max}. Luôn dùng khi bạn trò chuyện với nó.',
     'helpers.tools_title': 'Công cụ nó được dùng',
+    'helpers.run_tools': 'Dùng cả khi nó chạy (Chạy thử và quy trình)',
+    'helpers.run_tools_hint':
+      'Trước khi trả lời, nó có thể gọi tối đa 2 công cụ chỉ đọc (không bao giờ dùng công cụ thay đổi dữ liệu của bạn). Tốn thêm 1 lượt AI, cộng với lượt AI của các công cụ đó.',
+    'helpers.used_tools': 'Công cụ đã dùng:',
+    'helpers.used_failed': 'lỗi',
     'helpers.guide.title': 'Studio hoạt động thế nào',
     'helpers.guide.tools':
       'Các thao tác có sẵn: tìm trên web, tìm tin tuyển dụng, lưu ghi chú… Chạy thử từng cái để xem nó cần gì và trả lại gì.',

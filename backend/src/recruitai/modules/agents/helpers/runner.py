@@ -2,7 +2,8 @@
 Pure of HTTP and of SQL; the service gathers the context and the flow engine (H-03) reuses this."""
 
 import time
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Annotated, Any, Literal
 
@@ -11,6 +12,8 @@ from pydantic import BaseModel, Field, create_model
 from recruitai.ai.gateway import LLMGateway, Part, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts import helper
 from recruitai.ai.text import fence
+from recruitai.config import Settings
+from recruitai.core import tools as registry
 from recruitai.core.errors import ValidationFailed
 from recruitai.modules.agents.helpers.schemas import (
     EXTRA_INPUT,
@@ -19,6 +22,12 @@ from recruitai.modules.agents.helpers.schemas import (
 )
 
 MAX_TEXT = 20_000
+MAX_PICKS = 2  # tool calls one run may make before answering
+MAX_ARG = 500  # characters per tool input the model writes
+MAX_TOOL_TEXT = 6_000  # characters of one tool's answer handed to the model
+
+# Runs one tool for this run's tenant (in-process or on the tools service): the caller binds it.
+Use = Callable[[registry.Tool, dict[str, str]], Awaitable[dict[str, str]]]
 
 
 class TextResult(BaseModel):
@@ -85,6 +94,91 @@ class Outcome:
     result: dict[str, Any]
     model: str
     latency_ms: int
+    # the tools this run called, in order: {"tool": id, "ok": bool, "code": error code or ""}
+    used: list[dict[str, Any]] = field(default_factory=list)
+
+
+def usable(spec: VersionSpec, settings: Settings, *, job: bool) -> list[registry.Tool]:
+    """The helper's own tools a run may call by itself: tools-service reads with no daily cap.
+    Writes, capped and outside tools stay steps of their own, with their ledger (ADR 0043)."""
+    if not spec.run_tools:
+        return []
+    found = (registry.all().get(i) for i in spec.tools)
+    return [
+        t
+        for t in found
+        if t is not None
+        and t.mcp
+        and t.effect == "read"
+        and t.cap is None
+        and (t.flag is None or getattr(settings, t.flag))
+        and (job or not t.needs_job)
+    ]
+
+
+class Arg(BaseModel):
+    name: str
+    value: str
+
+
+class Pick(BaseModel):
+    tool: str
+    inputs: list[Arg] = Field(default_factory=list)
+
+
+class Plan(BaseModel):
+    calls: list[Pick] = Field(default_factory=list)
+
+
+def _menu(tools: list[registry.Tool]) -> str:
+    lines = []
+    for t in tools:
+        ins = ", ".join(
+            f"{n} ({'required' if req else 'optional'})"
+            for n, req in t.inputs
+            if n != "start"
+        )
+        lines.append(
+            f"- {t.id}: inputs {ins or 'none'}; gives back {', '.join(t.outputs)}"
+        )
+    return "\n".join(lines)
+
+
+async def _gather(
+    llm: LLMGateway,
+    spec: VersionSpec,
+    parts: list[Part],
+    tools: list[registry.Tool],
+    use: Use,
+    feature: str,
+) -> tuple[list[Part], list[dict[str, Any]]]:
+    """One planning call picks up to MAX_PICKS of the helper's tools, then they run; their answers
+    join the data as fenced blocks. ponytail: one round, no tool reading another's answer; a real
+    loop (converse) if helpers need chained lookups."""
+    plan = await generate_retrying_invalid(
+        llm,
+        schema=Plan,
+        system=helper.plan_prompt(spec.instructions, _menu(tools), MAX_PICKS),
+        parts=parts,
+        feature=feature,
+        model=spec.model_tier,
+    )
+    by_id = {t.id: t for t in tools}
+    found: list[Part] = []
+    used: list[dict[str, Any]] = []
+    offered = [(by_id[p.tool], p) for p in plan.calls if p.tool in by_id]
+    for tool, pick in offered[:MAX_PICKS]:  # a tool it was not offered is ignored
+        names = {n for n, _ in tool.inputs}
+        values = {a.name: a.value[:MAX_ARG] for a in pick.inputs if a.name in names}
+        try:
+            out = await use(tool, values)
+        except registry.ToolFailed as exc:
+            used.append({"tool": tool.id, "ok": False, "code": exc.code})
+            continue
+        used.append({"tool": tool.id, "ok": True, "code": ""})
+        text = "\n".join(f"{k}: {v}" for k, v in out.items())[:MAX_TOOL_TEXT]
+        found.append(data_block(f"tool {tool.id}", text))
+    return found, used
 
 
 async def run(
@@ -94,9 +188,12 @@ async def run(
     values: dict[str, str],
     context: dict[str, str],
     feature: str,
+    tools: list[registry.Tool] | None = None,
+    use: Use | None = None,
 ) -> Outcome:
-    """``values`` are the declared inputs, ``context`` the attached sources (name → text). A step
-    sees only these two: there is nowhere else for data to come from (ADR 0031, no shared memory)."""
+    """``values`` are the declared inputs, ``context`` the attached sources (name → text), and the
+    answers of the ``tools`` it chose to call through ``use`` (see ``usable``). Nothing else reaches
+    a step (ADR 0031, no shared memory)."""
     check_inputs(spec, values)
     names = [i.name for i in spec.inputs]
     if EXTRA_INPUT not in names:
@@ -107,10 +204,14 @@ async def run(
         data_block(n, values[n]) for n in names if values.get(n, "").strip()
     ]
     parts += [data_block(name, text) for name, text in context.items()]
+    started = time.monotonic()
+    used: list[dict[str, Any]] = []
+    if tools and use:
+        found, used = await _gather(llm, spec, parts, tools, use, feature)
+        parts += found
     parts.append(
         TextPart("Do the task in the owner instructions using the data above.")
     )
-    started = time.monotonic()
     out = await generate_retrying_invalid(
         llm,
         schema=output_model(spec.output),
@@ -123,4 +224,5 @@ async def run(
         result=clean(out.model_dump(mode="json")),
         model=llm.model_name(spec.model_tier, feature),
         latency_ms=int((time.monotonic() - started) * 1000),
+        used=used,
     )

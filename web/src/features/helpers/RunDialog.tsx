@@ -51,7 +51,7 @@ export function RunDialog({
           (s) => s === 'job' || s === 'fit',
         )),
   )
-  const need = aiCalls(graph)
+  const need = aiCalls(graph, specs)
   const left = use.data ? Math.max(use.data.quota - use.data.used, 0) : null
   const missing =
     fields.some((f) => (f.required ?? true) && !(values[f.name] ?? '').trim()) ||

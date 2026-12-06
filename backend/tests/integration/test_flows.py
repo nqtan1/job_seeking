@@ -1876,3 +1876,38 @@ async def test_run_routine_starts_one_run_by_name_within_the_tenant(
     with pytest.raises(AppError) as refused:
         await run(ada, "", flow_id=mailer["id"])
     assert refused.value.code == "routine_has_outside_steps"
+
+
+async def test_an_agent_step_calls_its_read_tools_first_when_switched_on(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada
+):
+    from recruitai.ai.gateway import GroundedAnswer
+
+    org = await org_of(client, ada)
+    spec = {
+        "instructions": "Brief me on the company.",
+        "inputs": [{"name": "notes", "label": "Notes", "required": True}],
+        "tools": ["web_search"],
+        "run_tools": True,
+    }
+    a = await agent(client, ada, "Scout", spec=spec)
+    i, s, o = input_node("n"), agent_node(a), output_node("brief")
+    flow = await make_flow(
+        client, ada, [i, s, o], [edge(i, s, {"notes": "{{n}}"}), edge(s, o, {"brief": "{{text}}"})]
+    )  # fmt: skip
+    pick = runner.Pick(
+        tool="web_search", inputs=[runner.Arg(name="query", value="Acme")]
+    )
+    fake_llm.queue(feature_of(a), runner.Plan(calls=[pick]))
+    fake_llm.queue_ground(
+        GroundedAnswer(text="Acme builds rockets.", sources=[], queries=[])
+    )
+    fake_llm.queue(feature_of(a), TEXT(text="Rockets, mostly."))
+
+    run = await run_now(client, db_session, fake_llm, ada, flow, {"n": "Acme"}, org)
+
+    assert run["status"] == "done" and run["result"] == {"brief": "Rockets, mostly."}
+    assert fake_llm.ground_calls == ["Acme"]
+    assert "Acme builds rockets." in sent_text(
+        fake_llm.calls[-1]
+    )  # the answer saw the tool's

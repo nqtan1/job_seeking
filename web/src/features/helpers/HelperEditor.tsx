@@ -335,10 +335,7 @@ function Editor({ detail }: { detail: AgentDetail }) {
 
         <InstructionsField spec={draft.spec} onChange={setSpec} />
 
-        <ToolPicker
-          value={draft.spec.tools ?? []}
-          onChange={(tools) => setSpec({ ...draft.spec, tools })}
-        />
+        <ToolPicker spec={draft.spec} onChange={setSpec} />
 
         <Advanced
           agentId={detail.id}

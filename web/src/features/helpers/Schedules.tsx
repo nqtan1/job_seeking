@@ -396,7 +396,7 @@ function AddDialog({
         <p className="flex items-start gap-2 rounded-xl border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
           <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
-            {t('helpers.pages.sched.cost', { count: aiCalls(graph), max: MAX_SCHEDULES })}
+            {t('helpers.pages.sched.cost', { count: aiCalls(graph, specs), max: MAX_SCHEDULES })}
           </span>
         </p>
         <ErrorMessage error={create.error} />

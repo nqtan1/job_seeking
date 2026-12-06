@@ -12,6 +12,7 @@ const spec = (name: string): VersionSpec => ({
   role: 'custom',
   instructions: name,
   model_tier: 'fast',
+  run_tools: false,
   inputs: [],
   context_sources: [],
   output: { kind: 'text', fields: [] },
