@@ -37,19 +37,16 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
 
   // A flow: Start → Mira → Result, built in the Steps view.
   await page.goto('/automations')
+  await expect(page.getByText('How Studio works')).toBeVisible() // the three-step guide
   await page.getByRole('button', { name: 'New flow' }).first().click()
   await page.getByLabel('Name').fill('Follow-up flow')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByText(/^Start here:/)).toBeVisible() // a blank flow: the next step, no errors
   await page.getByRole('button', { name: 'Steps', exact: true }).click()
   await addMenu(page).click()
   await page.getByRole('button', { name: 'Mira' }).click()
   await expect(page.getByRole('button', { name: 'Mira Agent' })).toBeVisible()
-  // A just-added helper refuses links until its details have loaded ("still loading"): retry.
-  await expect(async () => {
-    await page.getByLabel('Send to…').first().selectOption({ label: 'Mira' }) // Start → Mira
-    await expect(page.getByText('still loading')).toHaveCount(0, { timeout: 500 })
-  }).toPass()
-  await page.getByLabel('Send to…').nth(1).selectOption({ label: 'Result' }) // Mira → Result
+  // added steps link themselves in: Start → Mira → Result, nothing to wire by hand
   await expect(page.getByText('Ready', { exact: true })).toBeVisible()
   await page.locator('summary', { hasText: 'Details' }).first().click() // the data between steps is a detail
   await expect(page.getByRole('region', { name: 'Data between steps' })).toContainText('notes')
@@ -130,11 +127,11 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   if (narrow(page)) await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   await expect(page.getByText('Ready', { exact: true })).toBeVisible()
 
-  // Action blocks: add "Search jobs"; it appears as a step that still needs its input wired.
+  // Action blocks: add "Search jobs"; it links itself in before Result, so the flow stays runnable.
   await addMenu(page).click()
   await page.getByRole('button', { name: /Search jobs/ }).click()
   await expect(page.locator('.react-flow__node', { hasText: 'Search jobs' })).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: /to fix/ })).toBeVisible()
+  await expect(page.getByText('Ready', { exact: true })).toBeVisible()
   // Selecting it shows what it gives back, with an example, so links can be wired by looking.
   await page.locator('.react-flow__node', { hasText: 'Search jobs' }).click()
   await expect(page.getByText('What this step gives back')).toBeVisible()

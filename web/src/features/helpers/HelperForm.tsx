@@ -437,8 +437,6 @@ export function SpecForm({
         </>
       )}
 
-      <ToolPicker value={spec.tools ?? []} onChange={(tools) => set({ tools })} />
-
       <QualityBlock spec={spec} set={set} />
     </div>
   )
@@ -446,14 +444,21 @@ export function SpecForm({
 
 const MAX_TOOLS = 12 // backend helpers/schemas.MAX_TOOLS
 
-/** The tools the helper may use when you chat with it: the chat tools of the packs that are on. */
-function ToolPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+/** The tools the helper may use when you chat with it: the chat tools of the packs that are on.
+ *  On the main form, not under Advanced: what an agent can do is not a technical detail. */
+export function ToolPicker({
+  value,
+  onChange,
+}: {
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
   const t = useT()
   const tools = (useTools().data ?? []).filter((x) => x.chat)
   if (!tools.length) return null
   const full = value.length >= MAX_TOOLS
   return (
-    <Block title={t('nav.tools')} hint={t('helpers.tools_max', { max: MAX_TOOLS })}>
+    <Block title={t('helpers.tools_title')} hint={t('helpers.tools_max', { max: MAX_TOOLS })}>
       <div className="grid gap-2 sm:grid-cols-2">
         {tools.map(({ id }) => (
           <ChoiceCard

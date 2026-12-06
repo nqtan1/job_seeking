@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, type LucideIcon } from 'lucide-react'
+import { Bot, Check, ChevronRight, Copy, type LucideIcon, Workflow, Wrench } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { Link, useBlocker } from 'react-router'
@@ -445,6 +445,55 @@ export function Details({
         {t('helpers.ui.details')}
       </summary>
       {children}
+    </details>
+  )
+}
+
+const GUIDE = [
+  { key: 'tools', to: '/agent-tools', icon: Wrench },
+  { key: 'agents', to: '/helpers', icon: Bot },
+  { key: 'flows', to: '/automations', icon: Workflow },
+] as const
+const GUIDE_SEEN = 'studio-guide-closed'
+
+/** Studio in three steps, on each of its pages: what a tool, an agent and a flow is and how they
+ *  build on each other. Open until the user closes it once (remembered on this device). */
+export function StudioGuide({ here }: { here: (typeof GUIDE)[number]['key'] }) {
+  const t = useT()
+  const [open] = useState(() => localStorage.getItem(GUIDE_SEEN) !== '1')
+  return (
+    <details
+      open={open}
+      onToggle={(e) => localStorage.setItem(GUIDE_SEEN, e.currentTarget.open ? '0' : '1')}
+      className="mb-6 rounded-2xl border bg-card px-4 py-3"
+    >
+      <summary className="cursor-pointer text-sm font-medium">{t('helpers.guide.title')}</summary>
+      <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+        {GUIDE.map(({ key, to, icon: Icon }, i) => (
+          <li
+            key={key}
+            className={cn(
+              'flex gap-3 rounded-xl p-3 text-sm',
+              key === here ? 'bg-primary/10' : 'bg-muted/50',
+            )}
+          >
+            <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div className="space-y-1">
+              <p className="font-medium">
+                {i + 1}.{' '}
+                {key === here ? (
+                  t(`nav.${key}`)
+                ) : (
+                  <Link to={to} className="underline underline-offset-2">
+                    {t(`nav.${key}`)}
+                  </Link>
+                )}
+              </p>
+              <p className="text-muted-foreground">{t(`helpers.guide.${key}`)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </details>
   )
 }

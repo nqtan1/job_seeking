@@ -13,7 +13,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { toolText, useTools } from '@/features/tools/api'
 import { useAgents, useArchiveAgent, useCreateAgent } from './api'
 import { Avatar } from './Avatar'
-import { ItemCard } from './ui'
+import { ItemCard, StudioGuide } from './ui'
 import { LIFT } from './lib'
 import { PALETTES, avatarFromSeed } from './avatar'
 import type { VersionSpec } from './graph'
@@ -32,6 +32,7 @@ export function HelpersPage() {
         </Button>
       }
     >
+      <StudioGuide here="agents" />
       <HelpersTab picking={picking} onClose={() => setPicking(false)} />
     </Page>
   )

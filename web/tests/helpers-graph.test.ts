@@ -5,6 +5,8 @@ import {
   type VersionSpec,
   addNode,
   aiCalls,
+  chain,
+  isBlank,
   autoMap,
   cloneNodes,
   connect,
@@ -45,6 +47,26 @@ const agent = (id: string): GraphNode => ({
 })
 const specs: Specs = new Map([['v1', spec]])
 const base = (): Graph => emptyGraph('notes', 'result', ['Notes', 'Result'])
+
+test('an added step links itself in at the end of a simple line, never into a branching flow', () => {
+  let g = base()
+  const [i, o] = g.nodes
+  expect(isBlank(g)).toBe(true)
+  g = chain(addNode(g, agent('a')), 'a', specs) // Start → a → Result
+  g = chain(addNode(g, agent('b')), 'b', specs) // Start → a → b → Result
+  const links = g.edges.map((e) => [e.from.node, e.to])
+  expect(links).toEqual([
+    [i.id, 'a'],
+    ['a', 'b'],
+    ['b', o.id],
+  ])
+  expect(g.edges[0].map).toEqual([{ input: 'notes', value: '{{notes}}' }]) // mapped, not empty
+  expect(isBlank(g)).toBe(false)
+  // two links into Result = a branch the user built: the new step is added, not wired
+  const branched = connect(g, 'a', 'out', o.id, specs).graph
+  const added = addNode(branched, agent('c'))
+  expect(chain(added, 'c', specs)).toBe(added)
+})
 
 test('steps are limited, unique in kind, and removing one removes its connections', () => {
   let g = base()

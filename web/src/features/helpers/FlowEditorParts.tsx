@@ -6,7 +6,14 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { type Agent, type FlowDetail, type Run, useFetchAgent, type usePatchFlow } from './api'
+import {
+  type Agent,
+  type FlowDetail,
+  type Run,
+  useFetchAgent,
+  type usePatchFlow,
+  useSpecs,
+} from './api'
 import { ConflictBanner } from './ui'
 import { EdgeInspector, NodeInspector } from './FlowPanels'
 import {
@@ -16,6 +23,7 @@ import {
   type Refusal,
   type Specs,
   addNode,
+  chain,
   autoLayout,
   newId,
 } from './graph'
@@ -158,15 +166,17 @@ export function StepAdder({
   setAdding: (e: unknown) => void
 }) {
   const fetchAgent = useFetchAgent()
+  const { specs } = useSpecs(graph) // cached: the editor loads the same specs
   /** Adds a step on top of whatever the graph is *now* (an async lookup may have finished after
    *  other edits), never on the snapshot from when the gesture started. */
-  const insert = (id: string, make: (count: number) => GraphNode) => {
+  const insert = (id: string, make: (count: number) => GraphNode, known: Specs = specs) => {
     if (graph.nodes.length >= MAX_NODES) {
       setRefused('too_many')
       return
     }
     setRefused(null)
-    setGraph((g) => addNode(g, make(g.nodes.length)))
+    // linked in for the user: a new step lands between the last one and Result
+    setGraph((g) => chain(addNode(g, make(g.nodes.length)), id, known))
     setSelection({ kind: 'node', id })
   }
   return (
@@ -178,13 +188,17 @@ export function StepAdder({
         setAdding(null)
         fetchAgent(id).then((d) => {
           const nid = newId()
-          insert(nid, (n) => ({
-            type: 'agent',
-            id: nid,
-            agent_id: d.id,
-            agent_version_id: d.version_id,
-            position: place(n),
-          }))
+          insert(
+            nid,
+            (n) => ({
+              type: 'agent',
+              id: nid,
+              agent_id: d.id,
+              agent_version_id: d.version_id,
+              position: place(n),
+            }),
+            new Map(specs).set(d.version_id, d.spec),
+          )
         }, setAdding)
       }}
       onTool={(tool) => {

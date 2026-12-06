@@ -271,6 +271,25 @@ export function emptyGraph(inputName: string, outputName: string, labels: [strin
   }
 }
 
+/** Only Start and Result, nothing linked: the editor shows the first step to take, not errors. */
+export const isBlank = (g: Graph) => g.nodes.length <= 2 && g.edges.length === 0
+
+/** Slots a just-added step at the end of a simple Start → … → Result line: what fed the Result now
+ *  feeds the step, and the step feeds the Result, laid out again. A flow that branches, a condition
+ *  step, or any refused link leaves the graph as it was (the step is added unlinked, as before). */
+export function chain(g: Graph, id: string, specs: Specs): Graph {
+  const start = g.nodes.find((n) => n.type === 'input')
+  const out = g.nodes.find((n) => n.type === 'output')
+  const step = g.nodes.find((n) => n.id === id)
+  if (!start || !out || !step || step.type === 'condition') return g
+  const into = g.edges.filter((e) => e.to === out.id)
+  if (into.length > 1 || (!into.length && g.edges.some((e) => e.from.node === start.id))) return g
+  const from = into[0]?.from ?? { node: start.id, port: 'out' as const }
+  const a = connect(into[0] ? removeEdge(g, into[0].id) : g, from.node, from.port, id, specs)
+  const b = a.edge && connect(a.graph, id, 'out', out.id, specs)
+  return b?.edge ? autoLayout(b.graph) : g
+}
+
 /** Execution order for display (the same rule as the server: a step comes after its sources). */
 export function orderOf(g: Graph): string[] {
   const indeg = new Map(g.nodes.map((n) => [n.id, 0]))

@@ -21,7 +21,7 @@ import {
   usePatchAgent,
 } from './api'
 import { Avatar } from './Avatar'
-import { InstructionsField, Receives, SpecForm, TryPanel } from './HelperForm'
+import { InstructionsField, Receives, SpecForm, ToolPicker, TryPanel } from './HelperForm'
 import { relTime } from '@/lib/time'
 import { clearDraft, loadDraft, saveDraft } from './lib'
 import { ConflictBanner, LeaveGuard } from './ui'
@@ -334,6 +334,11 @@ function Editor({ detail }: { detail: AgentDetail }) {
         <NameRow draft={draft} setDraft={setDraft} />
 
         <InstructionsField spec={draft.spec} onChange={setSpec} />
+
+        <ToolPicker
+          value={draft.spec.tools ?? []}
+          onChange={(tools) => setSpec({ ...draft.spec, tools })}
+        />
 
         <Advanced
           agentId={detail.id}

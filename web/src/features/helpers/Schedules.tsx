@@ -18,7 +18,7 @@ import {
   useSchedules,
   useSetScheduleEnabled,
 } from './api'
-import { type Graph, MAX_INPUT_CHARS, type Specs, aiCalls, MAX_SCHEDULES } from './graph'
+import { type Graph, MAX_INPUT_CHARS, type Specs, aiCalls, isBlank, MAX_SCHEDULES } from './graph'
 import { ChoiceCard, JobSelect } from './ui'
 
 const CADENCES = ['hourly', 'daily', 'weekly'] as const
@@ -186,7 +186,9 @@ export function SchedulePanel({
           ))}
         </ul>
       )}
-      {blocked && <p className="px-1 text-xs text-muted-foreground">{t(blocked)}</p>}
+      {blocked && !isBlank(graph) && (
+        <p className="px-1 text-xs text-muted-foreground">{t(blocked)}</p>
+      )}
       <AddDialog
         key={String(adding)}
         open={adding}

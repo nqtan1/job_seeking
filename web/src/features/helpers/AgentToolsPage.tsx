@@ -17,7 +17,7 @@ import { useToolsStatus, useTryTool } from './api'
 import { OutputList } from './EdgeInspector'
 import { MAX_INPUT_CHARS } from './graph'
 import { toolFields } from './samples'
-import { JobSelect, Result } from './ui'
+import { JobSelect, Result, StudioGuide } from './ui'
 
 type T = ReturnType<typeof useT>
 type Status = ReturnType<typeof useToolsStatus>
@@ -40,6 +40,7 @@ export function AgentToolsPage() {
       description={t('helpers.tools.intro')}
       actions={<ServiceStatus status={status} />}
     >
+      <StudioGuide here="tools" />
       {tools.isPending ? (
         <ListSkeleton />
       ) : tools.error ? (
