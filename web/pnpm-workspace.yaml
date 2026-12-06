@@ -9,6 +9,10 @@ overrides:
   fast-uri: '>=3.1.9'
   # re2js 2.2.0-2.8.6 quadratic-time DoS (GHSA-gg6h-894w-4m9c), pulled by firebase > firestore
   re2js: '>=2.8.7'
+  # websocket-driver < 0.8.3 (DoS, memory exhaustion advisories), pulled by firebase > database
+  websocket-driver: '>=0.8.3'
+  # dompurify < 3.5.0 SAFE_FOR_TEMPLATES bypass, pulled by posthog-js
+  dompurify: '>=3.5.0'
 auditConfig:
   ignoreGhsas:
     # braces DoS via deeply nested patterns, no patched version; only reached through the shadcn CLI
