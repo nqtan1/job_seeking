@@ -4,6 +4,7 @@ import type { Agent } from './api'
 import type { AvatarSpec } from './avatar'
 import type { Graph } from './graph'
 import { helpers } from '@/i18n/messages/helpers'
+import { steps } from '@/i18n/messages/steps'
 
 /** Display names and characters for the steps. Wiring never reads these: a name can repeat or
  *  change without touching a connection. Two copies of one helper get "·2" so they stay apart. */
@@ -67,7 +68,7 @@ export const LIFT =
   'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0'
 
 // Imported by every Helpers page: the translations ship with the (lazy) pages, not the entry bundle.
-registerMessages(helpers)
+registerMessages(helpers, steps)
 
 const WIDE = '(min-width: 1024px)'
 const wideNow = () => window.matchMedia?.(WIDE).matches === true

@@ -1,6 +1,6 @@
 // Fails the build when the JS a first visit downloads (the entry script + every modulepreload in
 // index.html) is over budget: counting the entry alone is gamed by moving code into preloads.
-// ponytail: 800 kB raw (~240 kB gzip, 2026-11-17); next lever is loading one language, not three.
+// ponytail: 800 kB raw (~240 kB gzip, 2026-11-17); only English ships eagerly since 2026-12-10.
 // Usage: node scripts/bundle-budget.mjs [distDir]
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'

@@ -1,0 +1,301 @@
+import { defineMessages } from '../define'
+
+/** What a run's steps show (tool names, step events, step errors): kept apart from `helpers`
+ *  so the public page's free try does not download the whole Studio catalog. */
+export const steps = defineMessages({
+  en: {
+    'helpers.events.title': 'What it did',
+    'helpers.events.suggestions': 'Google Search suggestions',
+    'helpers.events.plan': 'Chose the tools to call',
+    'helpers.events.answer': 'Wrote the answer',
+    'helpers.events.running': 'in progress',
+    'helpers.events.now': 'now',
+    'helpers.events.more': 'more',
+    'helpers.events.less': 'less',
+    'helpers.used_failed': 'failed',
+    'helpers.tool.telegram_send.name': 'Message me on Telegram',
+    'helpers.tool.telegram_send.short': 'Telegram',
+    'helpers.tool.telegram_send.about':
+      'Sends a text message to your own Telegram chat (connect it in Connections first). It can only message you.',
+    'helpers.rerr.not_connected': 'Connect Telegram first (Flows, Accounts).',
+    'helpers.rerr.connection_lost':
+      'Telegram no longer accepts messages from this chat. Connect it again.',
+    'helpers.rerr.message_empty': 'There is no text to send.',
+    'helpers.rerr.delivery_unknown':
+      'The message may or may not have been delivered. Resume will not send it again.',
+    'helpers.tool.web_search.name': 'Search the web',
+    'helpers.tool.web_search.short': 'Google search',
+    'helpers.tool.web_search.about':
+      'Looks the question up on the web and gives back a short answer with its sources. Uses 1 AI use.',
+    'helpers.tool.send_email.name': 'Send an email',
+    'helpers.tool.send_email.short': 'Email',
+    'helpers.tool.send_email.about':
+      'Sends an email. It goes only to contacts who confirmed (add your own address too to get mail yourself), and always has an unsubscribe link.',
+    'helpers.tool.wait.name': 'Wait',
+    'helpers.tool.wait.short': 'Pause',
+    'helpers.tool.wait.about': 'Pauses the flow without using anything, then continues later.',
+    'helpers.rerr.recipient_not_allowed':
+      'That address is not one you may email. Add it in Contacts and ask its owner to confirm.',
+    'helpers.rerr.email_empty': 'The email needs a subject and some text.',
+    'helpers.rerr.too_many_waiting': 'Too many flows are waiting. Let one finish first.',
+    'helpers.tool.job_search.name': 'Search jobs',
+    'helpers.tool.job_search.short': 'Job offers',
+    'helpers.tool.job_search.about':
+      'Looks for job offers on the job board and gives back the first five.',
+    'helpers.tool.read_page.name': 'Read a web page',
+    'helpers.tool.read_page.short': 'Reads a page',
+    'helpers.tool.read_page.about': 'Opens a public web page (https only) and gives back its text.',
+    'helpers.tool.job_lookup.name': 'My job',
+    'helpers.tool.job_lookup.short': 'Your saved job',
+    'helpers.tool.job_lookup.about':
+      'Gives back the job you pick when you run the flow: title, company, place, description and link.',
+    'helpers.tool.add_to_tracker.name': 'Add to tracker',
+    'helpers.tool.remember.name': 'Remember this',
+    'helpers.tool.letter_draft.name': 'Draft a cover letter',
+    'helpers.tool.add_to_tracker.short': 'Tracker card',
+    'helpers.tool.add_to_tracker.about':
+      'Adds a card to your tracker. A step that already added its card is never repeated.',
+    'helpers.rerr.url_not_allowed': 'This web address cannot be opened. Use a public https page.',
+    'helpers.rerr.page_unavailable':
+      'That page could not be read. Check the address or try another page.',
+    'helpers.rerr.no_job': 'This flow needs a job: pick one when you run it.',
+    'helpers.rerr.search_unavailable': 'Web search is not available right now.',
+    'helpers.rerr.daily_limit': 'You reached today’s limit for this action. Try again tomorrow.',
+    'helpers.rerr.cancelled': 'You stopped this run.',
+    'helpers.rerr.generic': 'This step failed. Resume to try again: finished steps are kept.',
+    'helpers.rerr.quota_exceeded':
+      'You reached today’s AI limit. Resume tomorrow: finished steps are kept.',
+    'helpers.rerr.invalid_flow': 'This flow no longer matches the saved run. Start a new one.',
+    'helpers.rerr.validation_failed':
+      'An agent needs something that is missing, such as your profile or a job.',
+    'helpers.tool.for_each.name': 'Start a flow for each',
+    'helpers.tool.for_each.short': 'One run per item',
+    'helpers.tool.find_offers.name': 'Find new job offers',
+    'helpers.tool.find_offers.short': 'New offers, saved as Jobs',
+    'helpers.tool.find_offers.about':
+      'Searches the job board, skips offers already saved in your Jobs, and saves up to five new ones with their full text. Gives back the list, for “Start a flow for each”. Empty when nothing is new.',
+    'helpers.tool.fit_check.name': 'Check my fit',
+    'helpers.tool.fit_check.short': 'Fit score',
+    'helpers.tool.fit_check.about':
+      'Runs the app’s own fit analysis of the run’s job against your profile, the same tested check as the Fit page. Gives back the score, verdict, strengths, gaps and missing requirements. Needs a job; uses 1 AI use (none if the job already has one).',
+    'helpers.tool.for_each.about':
+      'Takes a list (such as new job offers) and starts one run of another flow for each item, up to five, two at a time. Each item’s job becomes the job of its run. Each run appears in Runs. This step is done once they are started.',
+    'helpers.tool.profile_read.name': 'Read my profile',
+    'helpers.tool.profile_read.about':
+      'Gives back your profile summary and skills. Your name, email and phone are never included.',
+    'helpers.tool.cv_review_latest.name': 'My latest CV review',
+    'helpers.tool.cv_review_latest.about':
+      'Gives back the score of your newest CV review and its top fixes.',
+    'helpers.tool.letter_draft.about':
+      'Writes a cover letter for the job and saves it in Letters. Needs a job; uses 2 AI uses.',
+    'helpers.tool.fit_read.name': 'Read my fit',
+    'helpers.tool.fit_read.about':
+      'Gives back the fit analysis already done for the job, without a new AI use. Needs a job.',
+    'helpers.tool.save_note.name': 'Save a note',
+    'helpers.tool.save_note.about':
+      'Saves a note in your Notes: a title, the text and an optional link.',
+    'helpers.tool.summarise.name': 'Summarise a text',
+    'helpers.tool.summarise.about':
+      'Sums up a long text in a few lines, with its key quotes. Uses 1 AI use.',
+  },
+  fr: {
+    'helpers.events.title': 'Ce qu’il a fait',
+    'helpers.events.suggestions': 'Suggestions de Google Search',
+    'helpers.events.plan': 'A choisi les outils à appeler',
+    'helpers.events.answer': 'A rédigé la réponse',
+    'helpers.events.running': 'en cours',
+    'helpers.events.now': 'maintenant',
+    'helpers.events.more': 'plus',
+    'helpers.events.less': 'moins',
+    'helpers.used_failed': 'échec',
+    'helpers.tool.telegram_send.name': 'M’écrire sur Telegram',
+    'helpers.tool.telegram_send.short': 'Telegram',
+    'helpers.tool.telegram_send.about':
+      'Envoie un message texte dans votre propre conversation Telegram (connectez-la d’abord dans Connexions). Il ne peut écrire qu’à vous.',
+    'helpers.rerr.not_connected': 'Connectez d’abord Telegram (Flux, Comptes).',
+    'helpers.rerr.connection_lost':
+      'Telegram n’accepte plus les messages de cette conversation. Reconnectez-la.',
+    'helpers.rerr.message_empty': 'Il n’y a aucun texte à envoyer.',
+    'helpers.rerr.delivery_unknown':
+      'Le message a peut-être été remis, peut-être pas. Reprendre ne le renverra pas.',
+    'helpers.tool.web_search.name': 'Rechercher sur le web',
+    'helpers.tool.web_search.short': 'Recherche Google',
+    'helpers.tool.web_search.about':
+      'Cherche la question sur le web et renvoie une courte réponse avec ses sources. Utilise 1 usage d’IA.',
+    'helpers.tool.send_email.name': 'Envoyer un e-mail',
+    'helpers.tool.send_email.short': 'E-mail',
+    'helpers.tool.send_email.about':
+      'Envoie un e-mail. Il part uniquement vers des contacts qui ont confirmé (ajoutez aussi votre adresse pour en recevoir), et contient toujours un lien de désinscription.',
+    'helpers.tool.wait.name': 'Attendre',
+    'helpers.tool.wait.short': 'Pause',
+    'helpers.tool.wait.about':
+      'Met le flux en pause sans rien consommer, puis le reprend plus tard.',
+    'helpers.rerr.recipient_not_allowed':
+      'Vous ne pouvez pas écrire à cette adresse. Ajoutez-la dans Contacts et demandez à son propriétaire de confirmer.',
+    'helpers.rerr.email_empty': 'L’e-mail a besoin d’un objet et d’un texte.',
+    'helpers.rerr.too_many_waiting': 'Trop de flux sont en attente. Laissez-en finir un d’abord.',
+    'helpers.tool.job_search.name': 'Chercher des offres',
+    'helpers.tool.job_search.short': 'Offres d’emploi',
+    'helpers.tool.job_search.about':
+      'Cherche des offres sur le site d’emploi et renvoie les cinq premières.',
+    'helpers.tool.read_page.name': 'Lire une page web',
+    'helpers.tool.read_page.short': 'Lit une page',
+    'helpers.tool.read_page.about':
+      'Ouvre une page web publique (https uniquement) et renvoie son texte.',
+    'helpers.tool.job_lookup.name': 'Mon offre',
+    'helpers.tool.job_lookup.short': 'Votre offre enregistrée',
+    'helpers.tool.job_lookup.about':
+      'Renvoie l’offre choisie au lancement du flux : titre, entreprise, lieu, description et lien.',
+    'helpers.tool.add_to_tracker.name': 'Ajouter au suivi',
+    'helpers.tool.remember.name': 'Retenir ceci',
+    'helpers.tool.letter_draft.name': 'Rédiger une lettre',
+    'helpers.tool.add_to_tracker.short': 'Carte de suivi',
+    'helpers.tool.add_to_tracker.about':
+      'Ajoute une carte à votre suivi. Une étape qui a déjà ajouté sa carte ne la répète jamais.',
+    'helpers.rerr.url_not_allowed':
+      'Cette adresse ne peut pas être ouverte. Utilisez une page publique en https.',
+    'helpers.rerr.page_unavailable':
+      'Impossible de lire cette page. Vérifiez l’adresse ou essayez une autre page.',
+    'helpers.rerr.no_job': 'Ce flux a besoin d’une offre : choisissez-en une au lancement.',
+    'helpers.rerr.search_unavailable': 'La recherche web n’est pas disponible pour le moment.',
+    'helpers.rerr.daily_limit':
+      'Vous avez atteint la limite du jour pour cette action. Réessayez demain.',
+    'helpers.rerr.cancelled': 'Vous avez arrêté ce lancement.',
+    'helpers.rerr.generic':
+      'Cette étape a échoué. Reprenez pour réessayer : les étapes finies sont gardées.',
+    'helpers.rerr.quota_exceeded':
+      'Vous avez atteint la limite d’IA du jour. Reprenez demain : les étapes terminées sont conservées.',
+    'helpers.rerr.invalid_flow':
+      'Ce flux ne correspond plus au lancement enregistré. Démarrez-en un nouveau.',
+    'helpers.rerr.validation_failed':
+      'Un agent a besoin d’un élément manquant, comme votre profil ou une offre.',
+    'helpers.tool.for_each.name': 'Lancer un flux pour chaque',
+    'helpers.tool.for_each.short': 'Une exécution par élément',
+    'helpers.tool.find_offers.name': 'Trouver de nouvelles offres',
+    'helpers.tool.find_offers.short': 'Nouvelles offres, enregistrées',
+    'helpers.tool.find_offers.about':
+      'Cherche sur le site d’emploi, ignore les offres déjà enregistrées dans vos offres, et en enregistre jusqu’à cinq nouvelles avec leur texte complet. Renvoie la liste, pour « Lancer un flux pour chaque ». Vide s’il n’y a rien de nouveau.',
+    'helpers.tool.fit_check.name': 'Vérifier mon adéquation',
+    'helpers.tool.fit_check.short': 'Score d’adéquation',
+    'helpers.tool.fit_check.about':
+      'Lance l’analyse d’adéquation de l’application sur l’offre de l’exécution, avec votre profil, la même vérification testée que la page Adéquation. Renvoie le score, le verdict, les points forts, les manques et les exigences non remplies. Demande une offre ; utilise 1 usage IA (aucun si l’offre en a déjà une).',
+    'helpers.tool.for_each.about':
+      'Prend une liste (comme les nouvelles offres) et lance une exécution d’un autre flux pour chaque élément, cinq au plus, deux à la fois. L’offre de chaque élément devient celle de son exécution. Chaque exécution apparaît dans Exécutions. Cette étape est terminée une fois qu’elles sont lancées.',
+    'helpers.tool.profile_read.name': 'Lire mon profil',
+    'helpers.tool.profile_read.about':
+      'Renvoie le résumé et les compétences de votre profil. Votre nom, e-mail et téléphone ne sont jamais inclus.',
+    'helpers.tool.cv_review_latest.name': 'Ma dernière revue de CV',
+    'helpers.tool.cv_review_latest.about':
+      'Renvoie la note de votre revue de CV la plus récente et ses corrections prioritaires.',
+    'helpers.tool.letter_draft.about':
+      'Rédige une lettre de motivation pour l’offre et l’enregistre dans Lettres. Demande une offre ; utilise 2 usages IA.',
+    'helpers.tool.fit_read.name': 'Lire mon adéquation',
+    'helpers.tool.fit_read.about':
+      'Renvoie l’analyse d’adéquation déjà faite pour l’offre, sans nouvel usage IA. Demande une offre.',
+    'helpers.tool.save_note.name': 'Enregistrer une note',
+    'helpers.tool.save_note.about':
+      'Enregistre une note dans vos Notes : un titre, le texte et un lien facultatif.',
+    'helpers.tool.summarise.name': 'Résumer un texte',
+    'helpers.tool.summarise.about':
+      'Résume un long texte en quelques lignes, avec ses citations clés. Utilise 1 usage IA.',
+  },
+  vi: {
+    'helpers.events.title': 'Những gì nó đã làm',
+    'helpers.events.suggestions': 'Gợi ý của Google Search',
+    'helpers.events.plan': 'Đã chọn công cụ để gọi',
+    'helpers.events.answer': 'Đã viết câu trả lời',
+    'helpers.events.running': 'đang chạy',
+    'helpers.events.now': 'bây giờ',
+    'helpers.events.more': 'xem thêm',
+    'helpers.events.less': 'thu gọn',
+    'helpers.used_failed': 'lỗi',
+    'helpers.tool.telegram_send.name': 'Nhắn tin cho tôi trên Telegram',
+    'helpers.tool.telegram_send.short': 'Telegram',
+    'helpers.tool.telegram_send.about':
+      'Gửi một tin nhắn văn bản vào cuộc trò chuyện Telegram của chính bạn (hãy kết nối trước trong Kết nối). Chỉ nhắn được cho bạn.',
+    'helpers.rerr.not_connected': 'Hãy kết nối Telegram trước (Quy trình, Tài khoản).',
+    'helpers.rerr.connection_lost':
+      'Telegram không còn nhận tin nhắn từ cuộc trò chuyện này. Hãy kết nối lại.',
+    'helpers.rerr.message_empty': 'Không có nội dung để gửi.',
+    'helpers.rerr.delivery_unknown':
+      'Tin nhắn có thể đã hoặc chưa được gửi. Tiếp tục sẽ không gửi lại.',
+    'helpers.tool.web_search.name': 'Tìm trên web',
+    'helpers.tool.web_search.short': 'Tìm trên Google',
+    'helpers.tool.web_search.about':
+      'Tra cứu câu hỏi trên web và trả về câu trả lời ngắn kèm nguồn. Dùng 1 lượt AI.',
+    'helpers.tool.send_email.name': 'Gửi email',
+    'helpers.tool.send_email.short': 'Email',
+    'helpers.tool.send_email.about':
+      'Gửi một email. Email chỉ đến những liên hệ đã xác nhận (hãy thêm cả địa chỉ của bạn để tự nhận), và luôn có liên kết hủy đăng ký.',
+    'helpers.tool.wait.name': 'Chờ',
+    'helpers.tool.wait.short': 'Tạm dừng',
+    'helpers.tool.wait.about': 'Tạm dừng quy trình mà không tốn gì, rồi tiếp tục sau.',
+    'helpers.rerr.recipient_not_allowed':
+      'Bạn không thể gửi email đến địa chỉ này. Hãy thêm vào Liên hệ và nhờ chủ địa chỉ xác nhận.',
+    'helpers.rerr.email_empty': 'Email cần có tiêu đề và nội dung.',
+    'helpers.rerr.too_many_waiting': 'Quá nhiều quy trình đang chờ. Hãy để một cái xong trước.',
+    'helpers.tool.job_search.name': 'Tìm việc làm',
+    'helpers.tool.job_search.short': 'Tin tuyển dụng',
+    'helpers.tool.job_search.about':
+      'Tìm tin tuyển dụng trên trang việc làm và trả về năm tin đầu.',
+    'helpers.tool.read_page.name': 'Đọc một trang web',
+    'helpers.tool.read_page.short': 'Đọc trang',
+    'helpers.tool.read_page.about':
+      'Mở một trang web công khai (chỉ https) và trả về nội dung chữ.',
+    'helpers.tool.job_lookup.name': 'Việc của tôi',
+    'helpers.tool.job_lookup.short': 'Việc đã lưu',
+    'helpers.tool.job_lookup.about':
+      'Trả về việc bạn chọn khi chạy quy trình: chức danh, công ty, nơi làm, mô tả và liên kết.',
+    'helpers.tool.add_to_tracker.name': 'Thêm vào bảng theo dõi',
+    'helpers.tool.remember.name': 'Ghi nhớ điều này',
+    'helpers.tool.letter_draft.name': 'Soạn thư xin việc',
+    'helpers.tool.add_to_tracker.short': 'Thẻ theo dõi',
+    'helpers.tool.add_to_tracker.about':
+      'Thêm một thẻ vào bảng theo dõi của bạn. Bước đã thêm thẻ sẽ không bao giờ thêm lại.',
+    'helpers.rerr.url_not_allowed': 'Không thể mở địa chỉ này. Hãy dùng trang công khai https.',
+    'helpers.rerr.page_unavailable':
+      'Không thể đọc trang này. Hãy kiểm tra địa chỉ hoặc thử trang khác.',
+    'helpers.rerr.no_job': 'Quy trình này cần một việc làm: hãy chọn khi chạy.',
+    'helpers.rerr.search_unavailable': 'Tìm kiếm trên web hiện không khả dụng.',
+    'helpers.rerr.daily_limit':
+      'Bạn đã đạt giới hạn hôm nay cho hành động này. Hãy thử lại vào ngày mai.',
+    'helpers.rerr.cancelled': 'Bạn đã dừng lần chạy này.',
+    'helpers.rerr.generic':
+      'Bước này thất bại. Hãy tiếp tục để thử lại: các bước đã xong được giữ lại.',
+    'helpers.rerr.quota_exceeded':
+      'Bạn đã dùng hết lượt AI hôm nay. Ngày mai hãy tiếp tục: các bước đã xong được giữ lại.',
+    'helpers.rerr.invalid_flow':
+      'Luồng này không còn khớp với lần chạy đã lưu. Hãy bắt đầu lần mới.',
+    'helpers.rerr.validation_failed':
+      'Một agent cần thứ còn thiếu, như hồ sơ của bạn hoặc một tin tuyển dụng.',
+    'helpers.tool.for_each.name': 'Chạy một quy trình cho mỗi mục',
+    'helpers.tool.for_each.short': 'Mỗi mục một lần chạy',
+    'helpers.tool.find_offers.name': 'Tìm tin tuyển dụng mới',
+    'helpers.tool.find_offers.short': 'Tin mới, lưu vào Việc làm',
+    'helpers.tool.find_offers.about':
+      'Tìm trên trang việc làm, bỏ qua các tin đã lưu trong Việc làm của bạn, và lưu tối đa năm tin mới cùng nội dung đầy đủ. Trả về danh sách, để chuyển cho “Chạy một quy trình cho mỗi mục”. Để trống nếu không có gì mới.',
+    'helpers.tool.fit_check.name': 'Kiểm tra độ phù hợp của tôi',
+    'helpers.tool.fit_check.short': 'Điểm phù hợp',
+    'helpers.tool.fit_check.about':
+      'Chạy phân tích độ phù hợp của ứng dụng cho tin tuyển dụng của lần chạy, so với hồ sơ của bạn, cùng bước kiểm tra đã thử nghiệm như trang Độ phù hợp. Trả về điểm, kết luận, điểm mạnh, điểm thiếu và yêu cầu chưa đáp ứng. Cần một tin tuyển dụng; dùng 1 lượt AI (không nếu tin đã có phân tích).',
+    'helpers.tool.for_each.about':
+      'Nhận một danh sách (như các tin mới) và chạy một quy trình khác cho mỗi mục, tối đa năm, mỗi lần hai. Tin tuyển dụng của mỗi mục trở thành tin của lần chạy đó. Mỗi lần chạy hiện trong mục Lần chạy. Bước này xong khi các lần chạy đã được bắt đầu.',
+    'helpers.tool.profile_read.name': 'Đọc hồ sơ của tôi',
+    'helpers.tool.profile_read.about':
+      'Trả lại phần tóm tắt và kỹ năng trong hồ sơ. Tên, email và số điện thoại của bạn không bao giờ được đưa vào.',
+    'helpers.tool.cv_review_latest.name': 'Lần nhận xét CV mới nhất',
+    'helpers.tool.cv_review_latest.about':
+      'Trả lại điểm của lần nhận xét CV mới nhất và các điểm cần sửa trước.',
+    'helpers.tool.letter_draft.about':
+      'Viết thư xin việc cho tin tuyển dụng và lưu vào mục Thư. Cần một tin tuyển dụng; dùng 2 lượt AI.',
+    'helpers.tool.fit_read.name': 'Đọc mức độ phù hợp',
+    'helpers.tool.fit_read.about':
+      'Trả lại phân tích mức độ phù hợp đã có cho tin tuyển dụng, không tốn lượt AI mới. Cần một tin tuyển dụng.',
+    'helpers.tool.save_note.name': 'Lưu ghi chú',
+    'helpers.tool.save_note.about':
+      'Lưu một ghi chú vào mục Ghi chú: tiêu đề, nội dung và một đường dẫn (không bắt buộc).',
+    'helpers.tool.summarise.name': 'Tóm tắt văn bản',
+    'helpers.tool.summarise.about':
+      'Tóm tắt một văn bản dài trong vài dòng, kèm các trích dẫn chính. Dùng 1 lượt AI.',
+  },
+})

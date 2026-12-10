@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMe } from '@/features/settings/api'
 import { type Key, catalogs, registerMessages, type useT } from '@/i18n'
-import { helpers } from '@/i18n/messages/helpers'
+import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 
-registerMessages(helpers) // the tool names live with the helpers' messages
+registerMessages(steps) // tool names, step events and step errors (not the Studio catalog)
 
 export type Tool = components['schemas']['ToolOut']
 
