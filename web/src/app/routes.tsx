@@ -55,6 +55,11 @@ const pages: RouteObject[] = [
               import('@/features/job-search/JobsPage').then((m) => ({ Component: m.JobsPage })),
           },
           {
+            path: '/studio',
+            lazy: () =>
+              import('@/features/helpers/StudioPage').then((m) => ({ Component: m.StudioPage })),
+          },
+          {
             path: '/helpers',
             lazy: () =>
               import('@/features/helpers/HelpersPage').then((m) => ({ Component: m.HelpersPage })),
