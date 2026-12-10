@@ -121,3 +121,25 @@ export function useErrText() {
     return t((key in catalogs.en ? key : 'helpers.rerr.generic') as Key)
   }
 }
+
+/** What to do about a run error code: a fixed, translated hint (no AI); unknown codes get the
+ *  generic one. */
+export function useErrHint() {
+  const t = useT()
+  return (code: string | null | undefined) => {
+    const key = `helpers.fix.${code}`
+    return t((key in catalogs.en ? key : 'helpers.fix.generic') as Key)
+  }
+}
+
+/** Milliseconds since `since`, refreshed every second while `live`; stops at `until` when given. */
+export function useElapsed(since: string, until: string | null | undefined, live: boolean): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!live) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [live])
+  const end = live || !until ? now : new Date(until).getTime()
+  return Math.max(Math.floor((end - new Date(since).getTime()) / 1000) * 1000, 0)
+}

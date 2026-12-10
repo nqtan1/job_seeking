@@ -1,66 +1,17 @@
-import { Ban, Clock, ExternalLink, Play, RotateCcw, Timer, X } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { Ban, ExternalLink, Play, RotateCcw, X } from 'lucide-react'
 import { useI18n, useT } from '@/i18n'
 import { Spinner } from '@/components/Spinner'
 import { type Run, isLive, useCancelRun, useFlowRuns, useRerun, useResumeRun } from './api'
 import { relTime, when } from '@/lib/time'
 import { seconds } from './lib'
-import { RunStatusBadge } from './ui'
+import { ErrorWithHint, RunStatusBadge } from './ui'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
-import { useErrText } from './playback'
+import { useElapsed, useErrText } from './playback'
 import type { AvatarSpec, Mood } from './avatar'
 import { type Graph, orderOf } from './graph'
-import { durationMs } from './monitor'
 import { Trace } from './RunTrace'
-
-function Stat({
-  icon: Icon,
-  children,
-  title,
-}: {
-  icon: typeof Clock
-  children: ReactNode
-  title?: string
-}) {
-  return (
-    <span title={title} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-      <Icon className="size-4 shrink-0" aria-hidden />
-      {children}
-    </span>
-  )
-}
-
-/** What happened, at a glance: status, when, how long, how far, and what it cost. */
-export function RunSummary({
-  run,
-  live,
-  actions,
-}: {
-  run: Run
-  live: boolean
-  actions: ReactNode
-}) {
-  const { t, locale } = useI18n()
-  const took = durationMs(run)
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="flex items-center gap-2">
-        <RunStatusBadge status={run.status} />
-        {live && <Spinner />}
-      </div>
-      <Stat icon={Clock} title={new Date(run.created_at).toLocaleString(locale)}>
-        {relTime(run.created_at, locale)}
-      </Stat>
-      {took !== null && (
-        <Stat icon={Timer}>{t('helpers.ui.took', { time: seconds(Math.max(took, 0)) })}</Stat>
-      )}
-      <span className="flex-1" />
-      <div className="flex flex-wrap items-center gap-2">{actions}</div>
-    </div>
-  )
-}
 
 /** The last runs of a flow, so a result can be found again after leaving its run page. */
 export function RecentRuns({ flowId }: { flowId: string }) {
@@ -85,18 +36,6 @@ export function RecentRuns({ flowId }: { flowId: string }) {
       </ul>
     </section>
   )
-}
-
-/** Milliseconds since `since`, refreshed every second while `live`; stops at `until` when given. */
-function useElapsed(since: string, until: string | null | undefined, live: boolean): number {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (!live) return
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [live])
-  const end = live || !until ? now : new Date(until).getTime()
-  return Math.max(Math.floor((end - new Date(since).getTime()) / 1000) * 1000, 0)
 }
 
 function LiveHeader({ run, live, elapsed }: { run: Run; live: boolean; elapsed: number }) {
@@ -237,11 +176,12 @@ export function LiveRunPanel({
         onClose={onClose}
       />
       <ErrorMessage error={cancel.error ?? rerun.error ?? resume.error} />
-      {run.status === 'failed' && (
-        <p className="text-sm text-muted-foreground">
-          {run.error_code && !stepFailed ? errText(run.error_code) : t('helpers.rerr.generic')}
-        </p>
-      )}
+      {run.status === 'failed' &&
+        (run.error_code && !stepFailed ? (
+          <ErrorWithHint code={run.error_code} message={errText(run.error_code)} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('helpers.rerr.generic')}</p>
+        ))}
       {run.status === 'cancelled' && (
         <p className="text-sm text-muted-foreground">{t('helpers.rerr.cancelled')}</p>
       )}

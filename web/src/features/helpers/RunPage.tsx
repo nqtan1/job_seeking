@@ -1,16 +1,18 @@
 import '@/features/helpers/lib'
 import { Ban, Pause, Play, RotateCcw } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import { useI18n, useT } from '@/i18n'
+import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
+import { ProgressBar } from '@/components/ProgressBar'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { KeepButton } from '@/features/results/KeepButton'
 import { track } from '@/lib/analytics'
-import { replayFrames, useErrText, usePlayback } from './playback'
+import { replayFrames, useElapsed, useErrText, usePlayback } from './playback'
 import {
   type Run,
   isLive,
@@ -18,6 +20,7 @@ import {
   useCancelRun,
   useFlow,
   useFlowVersions,
+  useRerun,
   useResumeRun,
   useRun,
   useSpecs,
@@ -26,11 +29,11 @@ import {
 import { DataFlowTable } from './FlowPanels'
 import { type Graph, orderOf } from './graph'
 import { when } from '@/lib/time'
-import { useLabels } from './lib'
-import { RunSummary } from './RunParts'
+import { seconds, useLabels } from './lib'
+import { durationMs, firstPick } from './monitor'
 import { MapSection } from './RunMap'
 import { Trace } from './RunTrace'
-import { Details } from './ui'
+import { Details, ErrorWithHint, RunStatusBadge } from './ui'
 import type { Selection } from './Canvas'
 
 export function RunPage() {
@@ -38,6 +41,7 @@ export function RunPage() {
   const { runId } = useParams()
   const run = useRun(runId)
   const tools = useToolTable()
+  const flow = useFlow(run.data?.flow_id) // its name titles the page and a kept result
   // while it runs, the page is a monitor ("Live view", ADR 0044); afterwards the run's record
   const live = !!run.data && isLive(run.data.status)
   useEffect(() => {
@@ -45,12 +49,12 @@ export function RunPage() {
   }, [live])
   return (
     <Page
-      title={t(live ? 'helpers.monitor.title' : 'helpers.run')}
-      back={{ to: '/activity', label: t('nav.activity') }}
+      title={flow.data?.name ?? t('helpers.run')}
+      back={{ to: '/studio', label: t('nav.studio') }}
       wide
     >
       {run.data && tools.data ? (
-        <View run={run.data} />
+        <View run={run.data} name={flow.data?.name} />
       ) : run.error || tools.error ? (
         <ErrorMessage error={run.error ?? tools.error} />
       ) : (
@@ -93,41 +97,64 @@ function useReplay(run: Run, graph: Graph | undefined, moods: Moods) {
   return { replay, setReplay, frame, frames, playing, shown, replayPackets }
 }
 
-function RunHeader({
-  run,
-  live,
-  stepFailed,
-  resume,
-  cancel,
-  errText,
-}: {
-  run: Run
-  live: boolean
-  stepFailed: boolean
-  resume: ReturnType<typeof useResumeRun>
-  cancel: ReturnType<typeof useCancelRun>
-  errText: ReturnType<typeof useErrText>
-}) {
+const ENDED = new Set(['done', 'skipped', 'failed'])
+
+/** Where the run is: how many steps ended (the bar) and which one runs ("step N of M"). */
+function progressOf(run: Run) {
+  const total = run.steps.length
+  const ended = run.steps.filter((s) => ENDED.has(s.status)).length
+  const at = [...run.steps]
+    .sort((a, b) => a.position - b.position)
+    .findIndex((s) => s.status === 'running')
+  const pct = run.status === 'done' ? 100 : total ? Math.round((ended / total) * 100) : 0
+  return { total, pct, n: at >= 0 ? at + 1 : Math.min(ended + 1, total) }
+}
+
+/** Started time · running for (or took) · step N of M, each its own phrase. */
+function RunMeta({ run, live }: { run: Run; live: boolean }) {
   const { t, locale } = useI18n()
-  const flow = useFlow(run.flow_id) // its name titles a kept result
-  const actions = (
-    <>
+  const elapsed = useElapsed(run.started_at ?? run.created_at, run.finished_at, live)
+  const took = durationMs(run)
+  const { total, n } = progressOf(run)
+  const parts = [
+    t('helpers.monitor.started', {
+      time: new Date(run.started_at ?? run.created_at).toLocaleTimeString(locale),
+    }),
+    live
+      ? t('helpers.monitor.running_for', { time: seconds(elapsed) })
+      : took !== null && t('helpers.ui.took', { time: seconds(Math.max(took, 0)) }),
+    live && total > 0 && t('helpers.monitor.step_of', { n, total }),
+  ].filter((p): p is string => !!p)
+  return (
+    <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground tabular-nums">
+      {parts.map((p, i) => (
+        <Fragment key={p}>
+          {i > 0 && <span aria-hidden>·</span>}
+          <span>{p}</span>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+function RunActions({ run, live, stepFailed, name, resume, cancel }: HeaderProps) {
+  const t = useT()
+  const rerun = useRerun()
+  const navigate = useNavigate()
+  return (
+    <div className="flex flex-wrap items-center gap-2">
       {live && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={cancel.isPending}
-          onClick={() => cancel.mutate(run.id)}
-        >
-          <Ban data-icon="inline-start" />
-          {t('helpers.run.cancel')}
-        </Button>
-      )}
-      {run.status === 'done' && run.result && (
-        <KeepButton
-          result={run.result as Record<string, unknown>}
-          at={run.created_at}
-          name={flow.data?.name}
+        <ConfirmButton
+          label={
+            <>
+              <Ban data-icon="inline-start" />
+              {t('helpers.run.cancel')}
+            </>
+          }
+          confirmLabel={t('helpers.run.cancel_confirm')}
+          cancelLabel={t('helpers.run.keep_going')}
+          pending={cancel.isPending}
+          onConfirm={(reset) => cancel.mutate(run.id, { onSettled: reset })}
         />
       )}
       {run.status === 'failed' && !stepFailed && (
@@ -136,16 +163,71 @@ function RunHeader({
           {t('helpers.run.resume')}
         </Button>
       )}
-    </>
+      {!live && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={rerun.isPending}
+          onClick={() =>
+            rerun.mutate(run.id, { onSuccess: (r) => navigate(`/automations/runs/${r.id}`) })
+          }
+        >
+          {rerun.isPending ? <Spinner /> : <Play data-icon="inline-start" />}
+          {t('helpers.live.again')}
+        </Button>
+      )}
+      {run.status === 'done' && run.result && (
+        <KeepButton
+          result={run.result as Record<string, unknown>}
+          at={run.created_at}
+          name={name}
+        />
+      )}
+      <ErrorMessage error={rerun.error} />
+    </div>
   )
+}
+
+type HeaderProps = {
+  run: Run
+  live: boolean
+  stepFailed: boolean
+  name: string | undefined
+  resume: ReturnType<typeof useResumeRun>
+  cancel: ReturnType<typeof useCancelRun>
+}
+
+/** Status (the "Live view" pill while it runs), when and how far, the actions, then the bar. */
+function RunHeader(p: HeaderProps) {
+  const { t, locale } = useI18n()
+  const errText = useErrText()
+  const { run, live, stepFailed } = p
+  const { pct } = progressOf(run)
   return (
-    <>
-      <RunSummary run={run} live={live} actions={actions} />
-      <ErrorMessage error={resume.error ?? cancel.error} />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          {live ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
+              <span
+                aria-hidden
+                className="size-2 rounded-full bg-primary motion-safe:animate-pulse"
+              />
+              {t('helpers.monitor.title')}
+            </span>
+          ) : (
+            <RunStatusBadge status={run.status} />
+          )}
+          <RunMeta run={run} live={live} />
+        </div>
+        <RunActions {...p} />
+      </div>
+      <ProgressBar label={t('helpers.monitor.progress')} value={pct} className="h-2" />
+      <ErrorMessage error={p.resume.error ?? p.cancel.error} />
       {run.status === 'failed' && run.error_code && !stepFailed && (
-        <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {errText(run.error_code)}
-        </p>
+        <div role="alert" className="rounded-xl bg-destructive/10 px-4 py-3">
+          <ErrorWithHint code={run.error_code} message={errText(run.error_code)} />
+        </div>
       )}
       <div role="status" className="sr-only" aria-live="polite">
         {t(`helpers.run.status.${run.status}`)}
@@ -155,13 +237,7 @@ function RunHeader({
           {t('helpers.run.waiting_until', { time: when(run.wake_at, locale) })}
         </p>
       )}
-      {live && !run.result && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner />
-          {t('helpers.running')}
-        </p>
-      )}
-    </>
+    </div>
   )
 }
 
@@ -183,25 +259,24 @@ function ReplayControls({
   playing: boolean
 }) {
   const t = useT()
+  if (live || run.steps.length === 0) return null
   return (
-    <>
-      {!live && run.steps.length > 0 && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            setReplay(
-              playing && replay
-                ? { ...replay, playing: false }
-                : { i: 0, playing: true, status: run.status },
-            )
-          }
-          aria-pressed={playing}
-        >
-          {playing ? <Pause data-icon="inline-start" /> : <Play data-icon="inline-start" />}
-          {t('helpers.replay')}
-        </Button>
-      )}
+    <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          setReplay(
+            playing && replay
+              ? { ...replay, playing: false }
+              : { i: 0, playing: true, status: run.status },
+          )
+        }
+        aria-pressed={playing}
+      >
+        {playing ? <Pause data-icon="inline-start" /> : <Play data-icon="inline-start" />}
+        {t('helpers.replay')}
+      </Button>
       {frame !== null && (
         <input
           type="range"
@@ -212,18 +287,16 @@ function ReplayControls({
           onChange={(e) =>
             setReplay({ i: Number(e.target.value), playing: false, status: run.status })
           }
-          className="w-full"
+          className="min-w-40 flex-1 accent-primary"
         />
       )}
-    </>
+    </div>
   )
 }
 
-function View({ run }: { run: Run }) {
-  const t = useT()
+function View({ run, name }: { run: Run; name: string | undefined }) {
   const versions = useFlowVersions(run.flow_id)
-  const found = versions.data?.find((v) => v.id === run.flow_version_id)?.graph
-  const graph: Graph | undefined = found
+  const graph: Graph | undefined = versions.data?.find((v) => v.id === run.flow_version_id)?.graph
   const agents = useAgents()
   const { specs } = useSpecs(graph)
   const { titles, avatars } = useLabels(graph, agents.data)
@@ -231,55 +304,50 @@ function View({ run }: { run: Run }) {
   const cancel = useCancelRun()
   const live = isLive(run.status)
   const { moods, packets } = usePlayback(run.steps, run.handoffs)
-  const [selection, setSelection] = useState<Selection>(null)
+  // the step shown in the details, also lit on the map; a picked link shows its data instead
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [edge, setEdge] = useState<Selection>(null)
   const r = useReplay(run, graph, moods)
   const errText = useErrText()
   const stepOf = useMemo(() => new Map(run.steps.map((s) => [s.node_id, s])), [run.steps])
   const stepFailed = run.steps.some((s) => s.status === 'failed')
+  const order = graph ? orderOf(graph).filter((id) => stepOf.has(id)) : []
+  const selected =
+    chosen && stepOf.has(chosen) ? chosen : graph && firstPick(order, stepOf, graph, run, false)
+  const select = (s: Selection) => {
+    setEdge(s?.kind === 'edge' ? s : null)
+    if (s?.kind === 'node' && stepOf.has(s.id)) setChosen(s.id)
+  }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-[100rem] space-y-5">
       <RunHeader
         run={run}
         live={live}
         stepFailed={stepFailed}
+        name={name}
         resume={resume}
         cancel={cancel}
-        errText={errText}
       />
-
       {!graph ? (
         <ListSkeleton rows={3} />
       ) : (
-        <>
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold tracking-tight">{t('helpers.view.trace')}</h2>
-            <Trace
-              run={run}
-              order={orderOf(graph)}
-              steps={stepOf}
-              graph={graph}
-              titles={titles}
-              avatars={avatars}
-              moods={r.shown}
-              handoffs={run.handoffs}
-              errText={errText}
-              canResume={run.status === 'failed'}
-              resuming={resume.isPending}
-              onResume={() => resume.mutate(run.id)}
-            />
-          </section>
-
-          <Details defaultOpen={live}>
-            <ReplayControls
-              run={run}
-              live={live}
-              replay={r.replay}
-              setReplay={r.setReplay}
-              frame={r.frame}
-              frameCount={r.frames.length}
-              playing={r.playing}
-            />
+        <Trace
+          run={run}
+          order={order}
+          steps={stepOf}
+          graph={graph}
+          titles={titles}
+          avatars={avatars}
+          moods={r.shown}
+          handoffs={run.handoffs}
+          errText={errText}
+          canResume={run.status === 'failed'}
+          resuming={resume.isPending}
+          onResume={() => resume.mutate(run.id)}
+          selected={selected}
+          onSelect={setChosen}
+          map={
             <MapSection
               run={run}
               graph={graph}
@@ -288,18 +356,30 @@ function View({ run }: { run: Run }) {
               avatars={avatars}
               moods={r.shown}
               packets={r.replayPackets ?? packets}
-              selection={selection}
-              onSelect={setSelection}
-            />
-            <DataFlowTable
-              graph={graph}
-              titles={titles}
-              avatars={avatars}
-              handoffs={run.handoffs}
-              onSelect={setSelection}
-            />
-          </Details>
-        </>
+              selection={edge ?? (selected ? { kind: 'node', id: selected } : null)}
+              onSelect={select}
+            >
+              <ReplayControls
+                run={run}
+                live={live}
+                replay={r.replay}
+                setReplay={r.setReplay}
+                frame={r.frame}
+                frameCount={r.frames.length}
+                playing={r.playing}
+              />
+              <Details>
+                <DataFlowTable
+                  graph={graph}
+                  titles={titles}
+                  avatars={avatars}
+                  handoffs={run.handoffs}
+                  onSelect={select}
+                />
+              </Details>
+            </MapSection>
+          }
+        />
       )}
     </div>
   )

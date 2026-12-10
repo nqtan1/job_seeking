@@ -49,3 +49,23 @@ export function stepInput(
       : {}
   return Object.assign(typed, ...received.map((h) => h.payload)) as Record<string, unknown>
 }
+
+/** What to open first: the failed step, the running one, else the result of a finished run
+ *  (when `result`), else the last real step. */
+export function firstPick(
+  rows: string[],
+  steps: ReadonlyMap<string, Step>,
+  graph: Graph,
+  run: Run,
+  result = true,
+) {
+  const typeOf = (id: string) => graph.nodes.find((n) => n.id === id)?.type
+  const work = (id: string) => typeOf(id) !== 'input' && typeOf(id) !== 'output'
+  return (
+    rows.find((id) => steps.get(id)?.status === 'failed') ??
+    rows.find((id) => steps.get(id)?.status === 'running') ??
+    (result && run.status === 'done' ? rows.find((id) => typeOf(id) === 'output') : undefined) ??
+    [...rows].reverse().find((id) => work(id) && steps.get(id)?.status === 'done') ??
+    rows.at(-1)
+  )
+}

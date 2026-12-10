@@ -9,18 +9,20 @@ import type { Step } from './api'
 import type { Graph } from './graph'
 import { seconds } from './lib'
 import { StepEvents } from './StepEvents'
-import { Result } from './ui'
+import { ErrorWithHint, Result } from './ui'
 
 type Node = Graph['nodes'][number] | undefined
 
 function StepFailure({
   node,
+  code,
   message,
   canResume,
   resuming,
   onResume,
 }: {
   node: Node
+  code: string | null | undefined
   message: string
   canResume: boolean
   resuming: boolean
@@ -32,7 +34,7 @@ function StepFailure({
       role="alert"
       className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm"
     >
-      <p className="text-destructive">{message}</p>
+      <ErrorWithHint code={code} message={message} />
       <div className="flex flex-wrap gap-2">
         {node?.type === 'agent' && (
           <Link
@@ -110,6 +112,7 @@ export function StepPanel({
       {s.status === 'failed' && (
         <StepFailure
           node={node}
+          code={s.error_code}
           message={errText(s.error_code)}
           canResume={canResume}
           resuming={resuming}
@@ -128,7 +131,9 @@ export function StepPanel({
       )}
       {(node?.type === 'agent' || events.length > 0) && (
         <div className="space-y-2">
-          <PaneTitle>{t('helpers.events.title')}</PaneTitle>
+          <PaneTitle>
+            {t(s.status === 'running' ? 'helpers.events.doing' : 'helpers.events.title')}
+          </PaneTitle>
           {events.length > 0 ? (
             <StepEvents events={events} live={s.status === 'running'} />
           ) : (

@@ -5,6 +5,13 @@ import { defineMessages } from '../define'
 export const steps = defineMessages({
   en: {
     'helpers.events.title': 'What it did',
+    'helpers.events.doing': 'What it is doing',
+    'helpers.monitor.started': 'Started {time}',
+    'helpers.monitor.running_for': 'Running for {time}',
+    'helpers.monitor.step_of': 'Step {n} of {total}',
+    'helpers.monitor.progress': 'Run progress',
+    'helpers.run.cancel_confirm': 'Yes, stop it',
+    'helpers.run.keep_going': 'Keep running',
     'helpers.events.suggestions': 'Google Search suggestions',
     'helpers.events.plan': 'Chose the tools to call',
     'helpers.events.answer': 'Wrote the answer',
@@ -68,6 +75,38 @@ export const steps = defineMessages({
     'helpers.rerr.invalid_flow': 'This flow no longer matches the saved run. Start a new one.',
     'helpers.rerr.validation_failed':
       'An agent needs something that is missing, such as your profile or a job.',
+    'helpers.fix.title': 'What to do',
+    'helpers.fix.generic':
+      'Resume the run to try again: finished steps are kept. If it fails again, check this step’s settings.',
+    'helpers.fix.quota_exceeded':
+      'You used today’s AI allowance; it resets at midnight UTC. Resume the run after that.',
+    'helpers.fix.daily_limit': 'This action has a daily limit; it resets at midnight UTC.',
+    'helpers.fix.page_unavailable':
+      'That page could not be read; check the address or try another page.',
+    'helpers.fix.url_not_allowed': 'Use a public page whose address starts with https://.',
+    'helpers.fix.not_connected': 'Connect the account in Studio › Accounts, then resume.',
+    'helpers.fix.connection_lost': 'Connect the account again in Studio › Accounts, then resume.',
+    'helpers.fix.job_provider_unavailable': 'The job board is down; try again later.',
+    'helpers.fix.search_unavailable': 'Web search is down for now; try again later.',
+    'helpers.fix.web_unavailable': 'Web search is down for now; try again later.',
+    'helpers.fix.tools_unavailable':
+      'A tool this step uses is down; check Studio › Tools and try again later.',
+    'helpers.fix.tool_off':
+      'A tool this step uses is down; check Studio › Tools and try again later.',
+    'helpers.fix.ai_unavailable': 'The AI service is busy or down; try again in a few minutes.',
+    'helpers.fix.ai_timeout': 'The AI took too long; try again, or give this step less text.',
+    'helpers.fix.rate_limited': 'Too many requests at once; wait a minute, then resume.',
+    'helpers.fix.too_many_waiting': 'Let a waiting run finish, or stop one in Activity.',
+    'helpers.fix.no_job': 'Run the flow again and pick a job.',
+    'helpers.fix.validation_failed':
+      'Add what is missing (your profile, or a job when you run it), then run again.',
+    'helpers.fix.invalid_flow': 'The flow changed since this run; start a new run.',
+    'helpers.fix.recipient_not_allowed':
+      'Add the address in Studio › Accounts and ask its owner to confirm.',
+    'helpers.fix.worker_stopped':
+      'The app restarted during the run; resume it: finished steps are kept.',
+    'helpers.fix.wake_lost':
+      'The app restarted during the run; resume it: finished steps are kept.',
     'helpers.tool.for_each.name': 'Start a flow for each',
     'helpers.tool.for_each.short': 'One run per item',
     'helpers.tool.find_offers.name': 'Find new job offers',
@@ -100,6 +139,13 @@ export const steps = defineMessages({
   },
   fr: {
     'helpers.events.title': 'Ce qu’il a fait',
+    'helpers.events.doing': 'Ce qu’il fait',
+    'helpers.monitor.started': 'Démarré à {time}',
+    'helpers.monitor.running_for': 'En cours depuis {time}',
+    'helpers.monitor.step_of': 'Étape {n} sur {total}',
+    'helpers.monitor.progress': 'Avancement de l’exécution',
+    'helpers.run.cancel_confirm': 'Oui, l’arrêter',
+    'helpers.run.keep_going': 'Continuer',
     'helpers.events.suggestions': 'Suggestions de Google Search',
     'helpers.events.plan': 'A choisi les outils à appeler',
     'helpers.events.answer': 'A rédigé la réponse',
@@ -169,6 +215,45 @@ export const steps = defineMessages({
       'Ce flux ne correspond plus au lancement enregistré. Démarrez-en un nouveau.',
     'helpers.rerr.validation_failed':
       'Un agent a besoin d’un élément manquant, comme votre profil ou une offre.',
+    'helpers.fix.title': 'Que faire',
+    'helpers.fix.generic':
+      'Reprenez l’exécution pour réessayer : les étapes terminées sont gardées. Si l’échec se répète, vérifiez les réglages de cette étape.',
+    'helpers.fix.quota_exceeded':
+      'Vous avez utilisé votre quota d’IA du jour ; il repart à minuit UTC. Reprenez l’exécution ensuite.',
+    'helpers.fix.daily_limit': 'Cette action a une limite par jour ; elle repart à minuit UTC.',
+    'helpers.fix.page_unavailable':
+      'Cette page n’a pas pu être lue ; vérifiez l’adresse ou essayez une autre page.',
+    'helpers.fix.url_not_allowed':
+      'Utilisez une page publique dont l’adresse commence par https://.',
+    'helpers.fix.not_connected': 'Connectez le compte dans Studio › Comptes, puis reprenez.',
+    'helpers.fix.connection_lost': 'Reconnectez le compte dans Studio › Comptes, puis reprenez.',
+    'helpers.fix.job_provider_unavailable':
+      'Le site d’offres est indisponible ; réessayez plus tard.',
+    'helpers.fix.search_unavailable':
+      'La recherche web est indisponible pour le moment ; réessayez plus tard.',
+    'helpers.fix.web_unavailable':
+      'La recherche web est indisponible pour le moment ; réessayez plus tard.',
+    'helpers.fix.tools_unavailable':
+      'Un outil de cette étape est indisponible ; voyez Studio › Outils et réessayez plus tard.',
+    'helpers.fix.tool_off':
+      'Un outil de cette étape est indisponible ; voyez Studio › Outils et réessayez plus tard.',
+    'helpers.fix.ai_unavailable':
+      'Le service d’IA est occupé ou indisponible ; réessayez dans quelques minutes.',
+    'helpers.fix.ai_timeout':
+      'L’IA a mis trop de temps ; réessayez, ou donnez moins de texte à cette étape.',
+    'helpers.fix.rate_limited': 'Trop de demandes à la fois ; attendez une minute, puis reprenez.',
+    'helpers.fix.too_many_waiting':
+      'Laissez finir une exécution en attente, ou arrêtez-en une dans Activité.',
+    'helpers.fix.no_job': 'Relancez le flux et choisissez une offre.',
+    'helpers.fix.validation_failed':
+      'Ajoutez ce qui manque (votre profil, ou une offre au lancement), puis relancez.',
+    'helpers.fix.invalid_flow': 'Le flux a changé depuis cette exécution ; lancez-en une nouvelle.',
+    'helpers.fix.recipient_not_allowed':
+      'Ajoutez l’adresse dans Studio › Comptes et demandez à son titulaire de confirmer.',
+    'helpers.fix.worker_stopped':
+      'L’application a redémarré pendant l’exécution ; reprenez-la : les étapes terminées sont gardées.',
+    'helpers.fix.wake_lost':
+      'L’application a redémarré pendant l’exécution ; reprenez-la : les étapes terminées sont gardées.',
     'helpers.tool.for_each.name': 'Lancer un flux pour chaque',
     'helpers.tool.for_each.short': 'Une exécution par élément',
     'helpers.tool.find_offers.name': 'Trouver de nouvelles offres',
@@ -201,6 +286,13 @@ export const steps = defineMessages({
   },
   vi: {
     'helpers.events.title': 'Những gì nó đã làm',
+    'helpers.events.doing': 'Những gì nó đang làm',
+    'helpers.monitor.started': 'Bắt đầu lúc {time}',
+    'helpers.monitor.running_for': 'Đang chạy được {time}',
+    'helpers.monitor.step_of': 'Bước {n}/{total}',
+    'helpers.monitor.progress': 'Tiến độ lần chạy',
+    'helpers.run.cancel_confirm': 'Có, dừng lại',
+    'helpers.run.keep_going': 'Tiếp tục chạy',
     'helpers.events.suggestions': 'Gợi ý của Google Search',
     'helpers.events.plan': 'Đã chọn công cụ để gọi',
     'helpers.events.answer': 'Đã viết câu trả lời',
@@ -268,6 +360,43 @@ export const steps = defineMessages({
       'Luồng này không còn khớp với lần chạy đã lưu. Hãy bắt đầu lần mới.',
     'helpers.rerr.validation_failed':
       'Một agent cần thứ còn thiếu, như hồ sơ của bạn hoặc một tin tuyển dụng.',
+    'helpers.fix.title': 'Cần làm gì',
+    'helpers.fix.generic':
+      'Tiếp tục lần chạy để thử lại: các bước đã xong được giữ lại. Nếu vẫn lỗi, hãy kiểm tra cài đặt của bước này.',
+    'helpers.fix.quota_exceeded':
+      'Bạn đã dùng hết lượt AI hôm nay; lượt được làm mới lúc nửa đêm UTC. Hãy tiếp tục lần chạy sau đó.',
+    'helpers.fix.daily_limit':
+      'Hành động này có giới hạn mỗi ngày; giới hạn được làm mới lúc nửa đêm UTC.',
+    'helpers.fix.page_unavailable':
+      'Không đọc được trang đó; hãy kiểm tra địa chỉ hoặc thử trang khác.',
+    'helpers.fix.url_not_allowed': 'Hãy dùng một trang công khai có địa chỉ bắt đầu bằng https://.',
+    'helpers.fix.not_connected': 'Hãy kết nối tài khoản trong Studio › Tài khoản, rồi tiếp tục.',
+    'helpers.fix.connection_lost':
+      'Hãy kết nối lại tài khoản trong Studio › Tài khoản, rồi tiếp tục.',
+    'helpers.fix.job_provider_unavailable': 'Trang tuyển dụng đang gặp sự cố; hãy thử lại sau.',
+    'helpers.fix.search_unavailable': 'Tìm kiếm web tạm thời không dùng được; hãy thử lại sau.',
+    'helpers.fix.web_unavailable': 'Tìm kiếm web tạm thời không dùng được; hãy thử lại sau.',
+    'helpers.fix.tools_unavailable':
+      'Một công cụ của bước này đang gặp sự cố; xem Studio › Công cụ và thử lại sau.',
+    'helpers.fix.tool_off':
+      'Một công cụ của bước này đang gặp sự cố; xem Studio › Công cụ và thử lại sau.',
+    'helpers.fix.ai_unavailable': 'Dịch vụ AI đang bận hoặc gặp sự cố; hãy thử lại sau vài phút.',
+    'helpers.fix.ai_timeout':
+      'AI phản hồi quá lâu; hãy thử lại, hoặc đưa ít văn bản hơn cho bước này.',
+    'helpers.fix.rate_limited': 'Quá nhiều yêu cầu cùng lúc; hãy đợi một phút rồi tiếp tục.',
+    'helpers.fix.too_many_waiting':
+      'Hãy để một lần chạy đang chờ kết thúc, hoặc dừng một lần trong Hoạt động.',
+    'helpers.fix.no_job': 'Hãy chạy lại quy trình và chọn một tin tuyển dụng.',
+    'helpers.fix.validation_failed':
+      'Hãy bổ sung phần còn thiếu (hồ sơ của bạn, hoặc tin tuyển dụng khi chạy), rồi chạy lại.',
+    'helpers.fix.invalid_flow':
+      'Quy trình đã thay đổi từ lần chạy này; hãy bắt đầu một lần chạy mới.',
+    'helpers.fix.recipient_not_allowed':
+      'Hãy thêm địa chỉ trong Studio › Tài khoản và nhờ chủ địa chỉ xác nhận.',
+    'helpers.fix.worker_stopped':
+      'Ứng dụng đã khởi động lại trong lúc chạy; hãy tiếp tục: các bước đã xong được giữ lại.',
+    'helpers.fix.wake_lost':
+      'Ứng dụng đã khởi động lại trong lúc chạy; hãy tiếp tục: các bước đã xong được giữ lại.',
     'helpers.tool.for_each.name': 'Chạy một quy trình cho mỗi mục',
     'helpers.tool.for_each.short': 'Mỗi mục một lần chạy',
     'helpers.tool.find_offers.name': 'Tìm tin tuyển dụng mới',
