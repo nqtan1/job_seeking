@@ -9,7 +9,8 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { useI18n, useT } from '@/i18n'
 import { ApplyActions } from '@/features/pipeline/ApplyActions'
 import { useDecide, useKeepAnyway, useMarkSeen, useResults, type Result } from './api'
-import { foundOn } from './format'
+import { cn } from 'cn'
+import { CARD, HEAD, foundOn } from './format'
 
 const tone = (score: number) => (score >= 80 ? 'success' : score >= 65 ? 'warning' : 'neutral')
 
@@ -64,7 +65,7 @@ export function NewMatches() {
   return (
     <ul className="space-y-3">
       {results.data.map((r) => (
-        <li key={r.id} className="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
+        <li key={r.id} className={cn(CARD, 'space-y-3')}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate font-medium">{r.title ?? t('radar.m.job')}</p>
@@ -122,13 +123,15 @@ export function InProgress() {
   const results = useResults('approved')
   if (!results.data || results.data.length === 0) return null
   return (
-    <section aria-label={t('radar.m.following')} className="space-y-2">
-      <h2 className="text-sm font-semibold text-muted-foreground">{t('radar.m.following')}</h2>
+    <section aria-labelledby="following-h" className="space-y-3">
+      <h2 id="following-h" className={HEAD}>
+        {t('radar.m.following')}
+      </h2>
       <ul className="space-y-2">
         {results.data.map((r) => (
           <li
             key={r.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-xs"
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{r.title ?? t('radar.m.job')}</p>
@@ -162,7 +165,7 @@ export function Rejected({ minScore }: { minScore: number | undefined }) {
   const navigate = useNavigate()
   if (!results.data || results.data.length === 0) return null
   return (
-    <details className="rounded-xl border bg-card p-4">
+    <details className={CARD}>
       <summary className="cursor-pointer text-sm font-medium">
         {t('radar.m.rejected', { count: results.data.length })}
       </summary>

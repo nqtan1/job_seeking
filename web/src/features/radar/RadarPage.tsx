@@ -1,17 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
-import { ContractPicker } from '@/components/ContractPicker'
-import { PlacePicker } from '@/components/PlacePicker'
+import { cn } from 'cn'
 import { placesLabel } from '@/lib/regions'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StepProgress } from '@/components/StepProgress'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useT } from '@/i18n'
 import { useProfile } from '@/features/candidate/api'
 import { useTask } from '@/lib/api/tasks'
@@ -23,14 +18,14 @@ import {
   useRunSearch,
   useSearches,
   useToggleSearch,
-  useUpdateSearch,
   type Search,
-  type SearchIn,
 } from './api'
 import { ConsentBanner } from './Consent'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Insights } from './Insights'
+import { CARD, HEAD } from './format'
 import { InProgress, NewMatches, Rejected } from './Matches'
+import { RadarForm } from './RadarForm'
 import { StatusStrip } from './StatusStrip'
 import { Timeline } from './Timeline'
 
@@ -40,174 +35,6 @@ const PAUSE_LABEL = {
   inactive: 'radar.pause.inactive',
   failures: 'radar.pause.failures',
 } as const
-
-function SearchForm() {
-  const t = useT()
-  const create = useCreateSearch()
-  const { register, handleSubmit, reset, control } = useForm<SearchIn>({
-    defaultValues: { min_score: 70, daily_limit: 5, enabled: true, contract_type: null },
-  })
-  return (
-    <form
-      className="grid gap-3 sm:grid-cols-4"
-      onSubmit={handleSubmit((v) =>
-        create.mutate(
-          {
-            ...v,
-            query: v.query || null,
-            department: v.department || null,
-            contract_type: v.contract_type || null,
-            min_score: Number(v.min_score),
-            daily_limit: Number(v.daily_limit),
-          },
-          { onSuccess: () => reset() },
-        ),
-      )}
-    >
-      <div className="space-y-1">
-        <Label htmlFor="r-name">{t('radar.f.name')}</Label>
-        <Input
-          id="r-name"
-          placeholder={t('radar.f.name_ph')}
-          {...register('name', { required: true })}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="r-query">{t('radar.f.keywords')}</Label>
-        <Input id="r-query" {...register('query')} />
-        <p className="text-xs text-muted-foreground">{t('radar.f.keywords_hint')}</p>
-      </div>
-      <div className="space-y-1 sm:col-span-2">
-        <Label>{t('radar.f.where')}</Label>
-        <Controller
-          control={control}
-          name="department"
-          render={({ field }) => <PlacePicker value={field.value} onChange={field.onChange} />}
-        />
-      </div>
-      <div className="space-y-1 sm:col-span-4">
-        <Label>{t('radar.f.contracts')}</Label>
-        <Controller
-          control={control}
-          name="contract_type"
-          render={({ field }) => <ContractPicker value={field.value} onChange={field.onChange} />}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="r-score">{t('radar.f.min_fit')}</Label>
-        <Input id="r-score" type="number" min={0} max={100} {...register('min_score')} />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="r-limit">{t('radar.f.daily_limit')}</Label>
-        <Input id="r-limit" type="number" min={1} max={10} {...register('daily_limit')} />
-      </div>
-      {create.isError && (
-        <div className="sm:col-span-4">
-          <ErrorMessage error={create.error} />
-        </div>
-      )}
-      <Button type="submit" className="sm:w-fit" disabled={create.isPending}>
-        {create.isPending ? t('radar.f.adding') : t('radar.f.add')}
-      </Button>
-    </form>
-  )
-}
-
-/** The same fields as a new radar, filled in; saving changes only this radar. */
-function EditForm({ search, onDone }: { search: Search; onDone: () => void }) {
-  const t = useT()
-  const update = useUpdateSearch()
-  const { register, handleSubmit, control } = useForm<SearchIn>({
-    defaultValues: {
-      name: search.name,
-      query: search.query ?? '',
-      department: search.department ?? '',
-      contract_type: search.contract_type,
-      min_score: search.min_score,
-      daily_limit: search.daily_limit,
-    },
-  })
-  return (
-    <form
-      className="grid gap-3 sm:grid-cols-4"
-      onSubmit={handleSubmit((v) =>
-        update.mutate(
-          {
-            id: search.id,
-            changes: {
-              name: v.name,
-              query: v.query || null,
-              department: v.department || null,
-              contract_type: v.contract_type || null,
-              min_score: Number(v.min_score),
-              daily_limit: Number(v.daily_limit),
-            },
-          },
-          { onSuccess: onDone },
-        ),
-      )}
-    >
-      <div className="space-y-1">
-        <Label htmlFor={`e-name-${search.id}`}>{t('radar.f.name')}</Label>
-        <Input id={`e-name-${search.id}`} {...register('name', { required: true })} />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`e-query-${search.id}`}>{t('radar.f.keywords')}</Label>
-        <Input id={`e-query-${search.id}`} {...register('query')} />
-        <p className="text-xs text-muted-foreground">{t('radar.f.keywords_hint')}</p>
-      </div>
-      <div className="space-y-1 sm:col-span-2">
-        <Label>{t('radar.f.where')}</Label>
-        <Controller
-          control={control}
-          name="department"
-          render={({ field }) => <PlacePicker value={field.value} onChange={field.onChange} />}
-        />
-      </div>
-      <div className="space-y-1 sm:col-span-4">
-        <Label>{t('radar.f.contracts')}</Label>
-        <Controller
-          control={control}
-          name="contract_type"
-          render={({ field }) => <ContractPicker value={field.value} onChange={field.onChange} />}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`e-score-${search.id}`}>{t('radar.f.min_fit')}</Label>
-        <Input
-          id={`e-score-${search.id}`}
-          type="number"
-          min={0}
-          max={100}
-          {...register('min_score')}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`e-limit-${search.id}`}>{t('radar.f.daily_limit')}</Label>
-        <Input
-          id={`e-limit-${search.id}`}
-          type="number"
-          min={1}
-          max={10}
-          {...register('daily_limit')}
-        />
-      </div>
-      {update.isError && (
-        <div className="sm:col-span-4">
-          <ErrorMessage error={update.error} />
-        </div>
-      )}
-      <div className="flex gap-2 sm:col-span-4">
-        <Button type="submit" size="sm" disabled={update.isPending}>
-          {t('radar.f.save')}
-        </Button>
-        <Button type="button" size="sm" variant="outline" onClick={onDone}>
-          {t('radar.f.cancel')}
-        </Button>
-      </div>
-    </form>
-  )
-}
 
 function SearchCard({ search }: { search: Search }) {
   const t = useT()
@@ -224,7 +51,7 @@ function SearchCard({ search }: { search: Search }) {
       REFRESH_AFTER_RUN.forEach((queryKey) => qc.invalidateQueries({ queryKey }))
   }, [status, qc])
   return (
-    <li className="space-y-2 rounded-xl border bg-card p-4 shadow-xs">
+    <li className={cn(CARD, 'space-y-2')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="flex items-center gap-2 font-medium">
@@ -276,7 +103,7 @@ function SearchCard({ search }: { search: Search }) {
           </Button>
         </div>
       </div>
-      {editing && <EditForm search={search} onDone={() => setEditing(false)} />}
+      {editing && <RadarForm search={search} onDone={() => setEditing(false)} />}
       {running && (
         <StepProgress steps={[t('radar.card.step_search'), t('radar.card.step_score')]} />
       )}
@@ -309,7 +136,7 @@ function AiUse() {
 function HowItWorks({ open }: { open: boolean }) {
   const t = useT()
   return (
-    <details open={open} className="rounded-xl border bg-card p-4 text-sm">
+    <details open={open} className={cn(CARD, 'text-sm')}>
       <summary className="cursor-pointer font-medium">{t('radar.how.title')}</summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
         {([1, 2, 3, 4] as const).map((n) => (
@@ -329,7 +156,7 @@ function Starter() {
   if (!title) return null
   const [starterA, starterB] = t('radar.starter', { title: '\u0001' }).split('\u0001')
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
       <p className="text-sm">
         {starterA}
         <strong>{title}</strong>
@@ -352,59 +179,73 @@ function Starter() {
 export function RadarPage() {
   const t = useT()
   const searches = useSearches()
-  const [adding, setAdding] = useState(false)
   const count = searches.data?.length ?? 0
   const minScore = searches.data?.[0]?.min_score
   return (
     <Page title={t('radar.page.title')} description={t('radar.page.description')} wide>
       <ConsentBanner />
       <StatusStrip />
-      {count > 0 && (
-        <>
-          <section aria-label={t('radar.page.new_matches')} className="space-y-3">
-            <h2 className="text-sm font-semibold text-muted-foreground">
-              {t('radar.page.new_matches')}
-            </h2>
-            <NewMatches />
-          </section>
-          <InProgress />
-          <Insights />
-          <Rejected minScore={minScore} />
-        </>
-      )}
-      <section aria-label={t('radar.page.your_radars')} className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-muted-foreground">
-            {t('radar.page.your_radars')}
-          </h2>
-          {count < MAX_SEARCHES && (
-            <Button size="sm" variant="outline" onClick={() => setAdding(!adding)}>
-              {adding ? t('radar.page.close') : t('radar.page.new_radar')}
-            </Button>
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-8">
+          {count > 0 && (
+            <section aria-labelledby="matches-h" className="space-y-3">
+              <h2 id="matches-h" className={HEAD}>
+                {t('radar.page.new_matches')}
+              </h2>
+              <NewMatches />
+            </section>
           )}
+          {count > 0 && <InProgress />}
+          <Radars searches={searches} />
+          {count > 0 && <Rejected minScore={minScore} />}
         </div>
-        {count === 0 && !searches.isPending && <Starter />}
-        {adding && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('radar.page.new_radar')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SearchForm />
-            </CardContent>
-          </Card>
-        )}
-        {searches.isPending && <ListSkeleton rows={1} />}
-        {searches.isError && <ErrorMessage error={searches.error} />}
-        <ul className="space-y-2">
-          {searches.data?.map((s) => (
-            <SearchCard key={s.id} search={s} />
-          ))}
-        </ul>
-      </section>
-      <Timeline />
-      <AiUse />
-      <HowItWorks open={count === 0 && !searches.isPending} />
+        <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-4">
+          {count > 0 && <Insights />}
+          <Timeline />
+          <AiUse />
+          <HowItWorks open={count === 0 && !searches.isPending} />
+        </div>
+      </div>
     </Page>
+  )
+}
+
+/** The user's radars (up to three): add one, or run, pause, edit and delete each. */
+function Radars({ searches }: { searches: ReturnType<typeof useSearches> }) {
+  const t = useT()
+  const [adding, setAdding] = useState(false)
+  const count = searches.data?.length ?? 0
+  return (
+    <section aria-labelledby="radars-h" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="radars-h" className={HEAD}>
+          {t('radar.page.your_radars')}
+        </h2>
+        {count < MAX_SEARCHES && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
+          >
+            {adding ? t('radar.page.close') : t('radar.page.new_radar')}
+          </Button>
+        )}
+      </div>
+      {count === 0 && !searches.isPending && <Starter />}
+      {adding && (
+        <div className={cn(CARD, 'space-y-3')}>
+          <h3 className="font-semibold">{t('radar.page.new_radar')}</h3>
+          <RadarForm onDone={() => setAdding(false)} />
+        </div>
+      )}
+      {searches.isPending && <ListSkeleton rows={1} />}
+      {searches.isError && <ErrorMessage error={searches.error} />}
+      <ul className="space-y-3">
+        {searches.data?.map((s) => (
+          <SearchCard key={s.id} search={s} />
+        ))}
+      </ul>
+    </section>
   )
 }

@@ -20,7 +20,7 @@ export const useSearches = () =>
     queryFn: async () => unwrap(await api.GET('/api/v1/radar/searches')),
   })
 
-export type ResultStatus = 'new' | 'approved' | 'dismissed' | 'skipped'
+type ResultStatus = 'new' | 'approved' | 'dismissed' | 'skipped'
 
 export const useResults = (status: ResultStatus = 'new', enabled = true) =>
   useQuery({
@@ -118,7 +118,7 @@ export const useDeleteSearch = () =>
     [SEARCHES, RESULTS, RUNS, STATUS, INSIGHTS],
   )
 
-export type SearchUpdate = components['schemas']['RadarSearchUpdate']
+type SearchUpdate = components['schemas']['RadarSearchUpdate']
 
 export const useUpdateSearch = () =>
   useInvalidating(

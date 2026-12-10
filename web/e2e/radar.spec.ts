@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { expectNoA11yViolations, narrow, places } from './support.ts'
+import { expectNoA11yViolations, places } from './support.ts'
 
 // Needs the isolated stack with the scripted worker: backend/tests/e2e_stack.sh up
 // (fit scores come out as 86, 38, 74 for the three offers; the minimum fit is 70).
@@ -127,7 +127,6 @@ test('radar: the user sees it work, understands the matches and follows one to t
 
   // It shows in the tracker, and the jobs list says where it came from.
   await go(page, 'Tracker')
-  if (narrow(page)) await page.getByRole('tab', { name: /^Applied/ }).click() // one column at a time
   await expect(page.getByRole('region', { name: 'Applied' })).toContainText('Fictiva Logiciels')
   await go(page, 'Jobs')
   await expect(page.getByText('From radar').first()).toBeVisible()

@@ -16,7 +16,7 @@ import {
 } from './api'
 
 /** DRAFT wording: owner/legal review required before release (ADR 0024). */
-export function ConsentText() {
+function ConsentText() {
   const t = useT()
   const items = [
     ['radar.c.runs_h', 'radar.c.runs'],
