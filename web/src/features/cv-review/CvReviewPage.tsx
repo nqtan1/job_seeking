@@ -7,11 +7,13 @@ import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StepProgress } from '@/components/StepProgress'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Panel } from '@/features/today/Panels'
 import { useI18n, type Key } from '@/i18n'
+import { cn } from 'cn'
 import { uploadDocument } from '@/lib/api/documents'
 import {
   LEVELS,
@@ -71,7 +73,11 @@ function Start() {
   ]
 
   return (
-    <Card>
+    <Card className="rounded-2xl bg-linear-to-b from-card to-muted/30">
+      <CardHeader>
+        <CardTitle>{t('cvr.promo.title')}</CardTitle>
+        <CardDescription>{t('cvr.promo.desc')}</CardDescription>
+      </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {picks.map(([id, label, value, onChange, options]) => (
@@ -120,45 +126,59 @@ function Start() {
   )
 }
 
+/** Score chip: colour plus the number (the colour is never the only cue). */
+const tone = (v: number) =>
+  v >= 70
+    ? 'bg-success/15 text-success'
+    : v >= 45
+      ? 'bg-warning/15 text-warning'
+      : 'bg-destructive/10 text-destructive'
+
 function History() {
   const { t, locale } = useI18n()
   const list = useReviews()
   const del = useDeleteReview()
-  if (list.isPending) return <ListSkeleton />
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('cvr.history')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <ErrorMessage error={list.error ?? del.error} />
-        {list.data?.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t('cvr.history_empty')}</p>
-        )}
-        {list.data?.map((r) => (
-          <div key={r.id} className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="font-semibold">{Math.round(r.score)}</span>
-            <span className="min-w-0 flex-1 text-muted-foreground">
-              {t(`cvr.track.${r.track}` as Key)} · {t(`cvr.level.${r.level}` as Key)} ·{' '}
-              {new Date(r.created_at).toLocaleDateString(locale)}
-            </span>
-            <Link
-              to={`/cv-review/${r.id}`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              {t('cvr.open')}
-            </Link>
-            <ConfirmButton
-              label={t('cvr.delete')}
-              confirmLabel={t('cvr.delete_confirm')}
-              variant="outline"
-              pending={del.isPending}
-              onConfirm={(reset) => del.mutate(r.id, { onSettled: reset })}
-            />
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <Panel title={t('cvr.history')}>
+      <ErrorMessage error={list.error ?? del.error} />
+      {list.isPending ? (
+        <ListSkeleton rows={2} />
+      ) : list.data?.length === 0 ? (
+        <p className="px-2 py-3 text-sm text-muted-foreground">{t('cvr.history_empty')}</p>
+      ) : (
+        <ul className="divide-y">
+          {list.data?.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 px-2 py-2.5 text-sm">
+              <span
+                className={cn(
+                  'grid h-9 min-w-11 place-items-center rounded-full px-2 font-semibold tabular-nums',
+                  tone(r.score),
+                )}
+              >
+                {Math.round(r.score)}
+              </span>
+              <span className="min-w-0 flex-1 text-muted-foreground">
+                {t(`cvr.track.${r.track}` as Key)} · {t(`cvr.level.${r.level}` as Key)} ·{' '}
+                {new Date(r.created_at).toLocaleDateString(locale)}
+              </span>
+              <Link
+                to={`/cv-review/${r.id}`}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                {t('cvr.open')}
+              </Link>
+              <ConfirmButton
+                label={t('cvr.delete')}
+                confirmLabel={t('cvr.delete_confirm')}
+                variant="outline"
+                pending={del.isPending}
+                onConfirm={(reset) => del.mutate(r.id, { onSettled: reset })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   )
 }
 

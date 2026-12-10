@@ -55,6 +55,7 @@ function Leave({ block }: { block: boolean }) {
   )
 }
 
+const SEVERITY = ['poor', 'moderate', 'good'] as const
 const MD_PREFIX: Record<string, string> = { heading: '\n## ', bullet: '- ' }
 
 export function ReviewView({ review }: { review: Review }) {
@@ -87,7 +88,7 @@ export function ReviewView({ review }: { review: Review }) {
   return (
     <ViewCtx value={view}>
       <Leave block={dirty && !evaluating} />
-      <Card>
+      <Card className="rounded-2xl bg-linear-to-b from-card to-muted/30">
         <CardContent className="space-y-4">
           <ScoreHeader
             review={review}
@@ -126,24 +127,52 @@ export function ReviewView({ review }: { review: Review }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CvColumn review={review} hidden={tab !== 'cv'} byId={byId} />
-        <section
-          aria-label={t('cvr.col.comments')}
-          className={cn('space-y-3', tab !== 'comments' && 'max-lg:hidden')}
-        >
-          <h2 className="text-sm font-semibold">{t('cvr.col.comments')}</h2>
-          {blocks
-            .flatMap((b) => byId[b.id] ?? [])
-            .map((c) => (
+        <Findings review={review} byId={byId} signals={live?.signals} hidden={tab !== 'comments'} />
+      </div>
+    </ViewCtx>
+  )
+}
+
+/** The comments as cards, grouped by rating, weakest first (each group in CV order). */
+function Findings({
+  review,
+  byId,
+  signals,
+  hidden,
+}: {
+  review: Review
+  byId: Record<string, Comment>
+  signals: Record<string, string[]> | undefined
+  hidden: boolean
+}) {
+  const t = useT()
+  const { blocks, dimensions } = review.data
+  return (
+    <section
+      aria-label={t('cvr.col.comments')}
+      className={cn('space-y-3', hidden && 'max-lg:hidden')}
+    >
+      <h2 className="text-sm font-semibold">{t('cvr.col.comments')}</h2>
+      {SEVERITY.map((rating) => {
+        const group = blocks.flatMap((b) => byId[b.id] ?? []).filter((c) => c.rating === rating)
+        if (group.length === 0) return null
+        return (
+          <div key={rating} className="space-y-2">
+            <h3 className="pt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {t(`cvr.rating.${rating}`)} ({group.length})
+            </h3>
+            {group.map((c) => (
               <CommentCard
                 key={c.block_id}
                 c={c}
                 weight={dimensions[criterion(c.criterion).dim]?.weight}
-                signals={live?.signals[c.block_id] ?? []}
+                signals={signals?.[c.block_id] ?? []}
               />
             ))}
-        </section>
-      </div>
-    </ViewCtx>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 

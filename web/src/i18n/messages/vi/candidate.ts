@@ -59,4 +59,12 @@ export default {
   'candidate.p.edit': 'Chỉnh sửa hồ sơ',
   'candidate.p.empty_title': 'Chưa có hồ sơ',
   'candidate.p.empty_desc': 'CV của bạn giúp ghép việc, viết thư và giúp trợ lý hiểu bạn.',
+  'candidate.p.cv_card': 'CV của bạn',
+  'candidate.p.from_file': 'Tạo từ CV bạn đã tải lên',
+  'candidate.p.by_hand': 'Nhập thủ công',
+  'candidate.p.updated': 'Cập nhật {when}',
+  'candidate.p.completeness': 'Mức hoàn thiện hồ sơ',
+  'candidate.p.contact': 'Thông tin liên hệ',
+  'candidate.p.missing': 'Còn thiếu: {list}. Hồ sơ đầy đủ hơn giúp ghép việc và viết thư tốt hơn.',
+  'candidate.p.complete_it': 'Hoàn thiện hồ sơ',
 } satisfies Record<keyof typeof candidate, string>

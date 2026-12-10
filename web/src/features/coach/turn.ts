@@ -1,0 +1,154 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import {
+  createConversation,
+  regenerateReply,
+  streamMessage,
+  type Citation,
+  type OnEvent,
+  type StreamData,
+} from './api'
+import { cardFromEvent, saveLiveActions, type ActionCardData } from './actions'
+import type { Context, Step } from './activity'
+
+/** The reply being streamed: everything the events have said so far. */
+export type Pending = {
+  user: string
+  assistant: string
+  steps: Step[]
+  context?: Context
+  citations: Citation[]
+  suggestions?: string
+  notices: string[]
+  proposals: ActionCardData[]
+  replacing: boolean // regenerating: the stored last reply is hidden meanwhile
+}
+
+function applyEvent(p: Pending, name: string, data: StreamData): Pending {
+  switch (name) {
+    case 'context':
+      return { ...p, context: data as Context }
+    case 'step': {
+      const step = data as unknown as Step
+      const i = p.steps.findIndex((s) => s.id === step.id)
+      const steps = i < 0 ? [...p.steps, step] : p.steps.map((s, j) => (j === i ? step : s))
+      return { ...p, steps }
+    }
+    case 'token':
+      return { ...p, assistant: p.assistant + String(data.text ?? '') }
+    case 'citations':
+      return { ...p, citations: (data.items as Citation[]) ?? [] }
+    case 'suggestions':
+      return { ...p, suggestions: String(data.html ?? '') }
+    case 'notice':
+      return { ...p, notices: [...p.notices, String(data.code)] }
+    case 'proposal':
+      return { ...p, proposals: [...p.proposals, cardFromEvent(data)] }
+    default:
+      return p
+  }
+}
+
+/** `/chat?ask=…` (the Today ask box) sends at once. The param leaves the address bar without a
+ *  router navigation (that would remount the page and abort the stream); a reload then does not
+ *  resend, and the first reply navigates to `/chat/:id` anyway. */
+export function useAskOnce(send: (content: string) => Promise<void>, ready: boolean) {
+  const [params] = useSearchParams()
+  const ask = params.get('ask')
+  const sent = useRef(false)
+  useEffect(() => {
+    if (!ask || !ready || sent.current) return
+    // next tick: StrictMode's mount-unmount-mount would otherwise abort the stream just started
+    const timer = setTimeout(() => {
+      sent.current = true
+      const url = new URL(window.location.href)
+      url.searchParams.delete('ask')
+      window.history.replaceState(window.history.state, '', url)
+      void send(ask)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [ask, ready, send])
+}
+
+/** One streamed turn at a time, and what is typed in the box meanwhile. */
+export function useChatTurn(
+  conversationId: string | undefined,
+  draftJob: string | null,
+  agentId: string | null,
+  initialText: string,
+  messages: unknown,
+) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [text, setText] = useState(initialText)
+  const [pending, setPending] = useState<Pending>()
+  const [error, setError] = useState<unknown>()
+  const end = useRef<HTMLDivElement>(null)
+  const abort = useRef<AbortController>(undefined)
+
+  useEffect(() => () => abort.current?.abort(), [])
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end' }) // may return a Promise: never return it
+  }, [messages, pending])
+
+  /** Run one streamed turn. `start` posts to the right endpoint; nothing is stored unless the
+   *  reply completes, so on a failure or a stop the user's text goes back in the box. */
+  const run = async (
+    user: string,
+    replacing: boolean,
+    start: (id: string, onEvent: OnEvent, signal: AbortSignal) => Promise<void>,
+  ) => {
+    if (pending) return
+    setError(undefined)
+    setPending({
+      user,
+      assistant: '',
+      steps: [],
+      citations: [],
+      notices: [],
+      proposals: [],
+      replacing,
+    })
+    abort.current = new AbortController()
+    const cards: ActionCardData[] = []
+    let messageId = ''
+    try {
+      const id =
+        conversationId ?? (await createConversation({ job_id: draftJob, agent_id: agentId })).id
+      await start(
+        id,
+        (name, data) => {
+          if (name === 'proposal') cards.push(cardFromEvent(data))
+          if (name === 'done') messageId = String(data.message_id ?? '')
+          setPending((p) => p && applyEvent(p, name, data))
+        },
+        abort.current.signal,
+      )
+      if (cards.length && messageId) saveLiveActions(qc, id, messageId, cards)
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['messages', id] }),
+        qc.invalidateQueries({ queryKey: ['conversations'] }),
+      ])
+      setPending(undefined)
+      if (!conversationId) navigate(`/chat/${id}`, { replace: true })
+    } catch (e) {
+      setPending(undefined)
+      if (!replacing) setText(user)
+      if (!abort.current?.signal.aborted) setError(e) // a stop is not an error
+    }
+  }
+
+  const send = async (content: string) => {
+    if (!content.trim()) return
+    setText('')
+    await run(content, false, (id, onEvent, signal) => streamMessage(id, content, onEvent, signal))
+  }
+
+  const regenerate = (userText: string) =>
+    conversationId &&
+    void run(userText, true, (id, onEvent, signal) => regenerateReply(id, onEvent, signal))
+
+  const stop = () => abort.current?.abort()
+  return { text, setText, pending, error, end, stop, send, regenerate }
+}
