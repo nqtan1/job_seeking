@@ -123,6 +123,10 @@ class InactiveUser:
     language: Language = "en"
 
 
+# Seeded system accounts (the free try's tenant, migration 0051): never swept, listed or counted.
+_PEOPLE = ~User.firebase_uid.startswith("system:")
+
+
 async def inactive_users(
     db: AsyncSession, *, idle_since: datetime, limit: int
 ) -> list[InactiveUser]:
@@ -130,7 +134,10 @@ async def inactive_users(
     ``idle_since``, oldest first, at most ``limit`` (a sweep processes a bounded batch)."""
     active = func.coalesce(User.last_active_at, User.created_at)
     rows = await db.execute(
-        select(User, active).where(active <= idle_since).order_by(active).limit(limit)
+        select(User, active)
+        .where(active <= idle_since, _PEOPLE)
+        .order_by(active)
+        .limit(limit)
     )
     return [
         InactiveUser(
@@ -211,7 +218,7 @@ async def list_users(
     db: AsyncSession, *, q: str | None, limit: int, offset: int
 ) -> tuple[list[User], int]:
     """Platform-wide user list for admins (the one deliberately cross-tenant read)."""
-    where = [User.email.ilike(f"%{q}%")] if q else []
+    where = [_PEOPLE, *([User.email.ilike(f"%{q}%")] if q else [])]
     total = (
         await db.execute(select(func.count()).select_from(User).where(*where))
     ).scalar_one()
@@ -237,13 +244,15 @@ async def platform_stats(db: AsyncSession) -> dict[str, Any]:
                 func.count().filter(User.created_at >= d30),
                 func.count().filter(User.last_active_at >= d7),
                 func.count().filter(User.last_active_at >= d30),
-            ).select_from(User)
+            )
+            .select_from(User)
+            .where(_PEOPLE)
         )
     ).one()
     by_day = (
         await db.execute(
             select(func.date(User.created_at), func.count())
-            .where(User.created_at >= d30)
+            .where(User.created_at >= d30, _PEOPLE)
             .group_by(func.date(User.created_at))
             .order_by(func.date(User.created_at))
         )
@@ -292,7 +301,9 @@ async def set_blocked(
     target = (
         await db.execute(select(User).where(User.id == target_id).with_for_update())
     ).scalar_one_or_none()
-    if target is None:
+    if target is None or target.firebase_uid.startswith(
+        "system:"
+    ):  # e.g. the free try's user
         raise NotFound("User not found.")
     if target.firebase_uid == admin_uid:
         raise ValidationFailed("You cannot block your own account.")

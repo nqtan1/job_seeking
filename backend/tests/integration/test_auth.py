@@ -37,7 +37,13 @@ async def test_valid_token_resolves_current_user_and_writes_no_row(
         "auth-valid@example.test",
     )
     assert user.auth_time > 0
-    count = (await db_session.execute(text("SELECT count(*) FROM users"))).scalar()
+    count = (
+        await db_session.execute(
+            text(  # the seeded system accounts (migration 0051) are not sign-ins
+                "SELECT count(*) FROM users WHERE firebase_uid NOT LIKE 'system:%'"
+            )
+        )
+    ).scalar()
     assert count == 0
 
 

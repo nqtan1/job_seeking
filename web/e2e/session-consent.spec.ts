@@ -9,7 +9,7 @@ const shot = async (page: Page, name: string) => {
 }
 
 async function signUp(page: Page, remember: boolean) {
-  await page.goto('/')
+  await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
   await page
     .getByLabel('Email')
@@ -30,7 +30,7 @@ test('"keep me signed in": unchecked ends with the browser tab session, checked 
   await signUp(pa, false)
   const second = await a.newPage() // a new tab = a new browser session for sessionStorage
   await second.goto('/')
-  await expect(second.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(second.getByRole('link', { name: 'Try it free' })).toBeVisible() // signed out: the public page
   await a.close()
 
   const b = await browser.newContext()

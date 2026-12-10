@@ -13,6 +13,11 @@ export type Event =
   | 'chat_sent'
   | 'flow_run'
   | 'tool_opened'
+  | 'landing_viewed'
+  | 'demo_started' // the free try (ADR 0047): started, answered, or replayed instead
+  | 'demo_done'
+  | 'demo_blocked'
+  | 'demo_saved_after_signup'
   | 'live_view_opened' // a run page opened while the run is still going
   | 'results_opened'
   | 'result_kept'

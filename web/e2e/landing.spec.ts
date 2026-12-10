@@ -1,0 +1,19 @@
+import { expect, test } from '@playwright/test'
+import { expectNoA11yViolations } from './support.ts'
+
+test('a visitor at / sees the public page, tries it, and reaches sign-in', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('personal assistant')
+  await expect(page.getByRole('complementary', { name: 'Example run' })).toBeVisible()
+  await page.getByRole('link', { name: 'Try it free' }).click()
+  await expect(page).toHaveURL(/#try$/)
+  await expect(page.getByText(/^Free try: 1 run, no account needed\./)).toBeInViewport()
+  await expectNoA11yViolations(page)
+
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/signin$/)
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+
+  await page.goto('/tracker') // deep links still ask to sign in
+  await expect(page).toHaveURL(/\/signin$/)
+})

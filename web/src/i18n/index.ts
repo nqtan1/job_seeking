@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { helpers } from './messages/helpers'
+import type { landing } from './messages/landing'
 import type { results } from './messages/results'
 import { admin } from './messages/admin'
 import { candidate } from './messages/candidate'
@@ -37,7 +38,7 @@ const modules = [
   tools,
 ]
 /** Messages that load with their feature (see `registerMessages`): typed here, shipped there. */
-type LazyModules = typeof helpers | typeof results
+type LazyModules = typeof helpers | typeof landing | typeof results
 const en = Object.assign({}, ...modules.map((m) => m.en)) as UnionToObject
 type UnionToObject = UnionToIntersection<((typeof modules)[number] | LazyModules)['en']>
 type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (

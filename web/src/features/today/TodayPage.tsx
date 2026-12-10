@@ -8,7 +8,7 @@ import {
   SendHorizontal,
   X,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -17,7 +17,20 @@ import { MAX_MESSAGE } from '@/features/coach/link'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
 import { cn } from 'cn'
+import { RESULT_KEY } from '@/features/landing/lib'
 import { useInbox, useToday } from './steps'
+
+// Only a visitor who just signed up after the free try has a result to keep (ADR 0047)
+const SaveDemo = lazy(() =>
+  import('@/features/landing/SaveDemo').then((m) => ({ default: m.SaveDemo })),
+)
+const demoResult = () => {
+  try {
+    return !!sessionStorage.getItem(RESULT_KEY)
+  } catch {
+    return false
+  }
+}
 
 const KIND = { chat: MessageSquare, letter: FileText, review: ScanSearch }
 const row = 'flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-accent'
@@ -74,6 +87,11 @@ export function TodayPage() {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-8 p-6 md:p-10">
       <h1 className="text-3xl font-semibold tracking-tight">{t('today.title')}</h1>
+      {demoResult() && (
+        <Suspense fallback={null}>
+          <SaveDemo />
+        </Suspense>
+      )}
       {loading ? (
         <ListSkeleton rows={4} />
       ) : (

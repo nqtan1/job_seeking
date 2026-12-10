@@ -103,6 +103,12 @@ async def test_block_refuses_every_request_until_unblocked_and_is_audited(
         await client.post(f"/api/v1/admin/users/{victim_id}/unblock", headers=boss)
     ).status_code == 204
     assert (await client.get("/api/v1/me", headers=victim)).status_code == 200
+    # the free try's system user (ADR 0047) stays blocked: admin routes do not see it
+    demo_user = "00000000-0000-0000-0000-00000000d3e1"
+    unblock_demo = await client.post(
+        f"/api/v1/admin/users/{demo_user}/unblock", headers=boss
+    )
+    assert unblock_demo.status_code == 404
 
     actions = (await db_session.execute(select(AdminAction.action))).scalars().all()
     assert actions.count("block") >= 1 and actions.count("unblock") >= 1
