@@ -860,7 +860,8 @@ export interface paths {
         /**
          * List Results
          * @description Items of one folder, newest first, paged by ``before`` (the last item's created_at);
-         *     ``all`` = the newest few of every source, not paged.
+         *     ``all`` = the newest few of every source, not paged. ``q``: only titles containing it
+         *     (case-insensitive).
          */
         get: operations["list_results_api_v1_results_get"];
         put?: never;
@@ -9436,6 +9437,7 @@ export interface operations {
                 flow_id?: string | null;
                 before?: string | null;
                 limit?: number;
+                q?: string;
             };
             header?: {
                 "X-Org-Id"?: string | null;

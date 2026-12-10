@@ -129,6 +129,31 @@ async def test_one_folder_pages_by_before(
     assert too_big.status_code == 422
 
 
+async def test_search_matches_titles_and_pages(
+    client: httpx.AsyncClient, db_session: AsyncSession, ada, bob
+):
+    org = await org_of(client, ada)
+    day = datetime(2026, 12, 1, tzinfo=UTC)
+    for n in range(60):  # more than one scan batch: the matches sit on both sides of it
+        title = f"Acme {n}" if n % 20 == 0 else f"other {n}"
+        db_session.add(
+            Note(org_id=org, title=title, body="b", created_at=day + timedelta(n))
+        )
+    await db_session.flush()
+    q = {"folder": "notes", "q": " aCMe ", "limit": 2}
+    first = (await client.get(BASE, headers=ada, params=q)).json()
+    assert [r["title"] for r in first] == ["Acme 40", "Acme 20"]
+    rest = await client.get(
+        BASE, headers=ada, params={**q, "before": first[-1]["created_at"]}
+    )
+    assert [r["title"] for r in rest.json()] == ["Acme 0"]
+    every = (await client.get(BASE, headers=ada, params={"q": "acme 2"})).json()
+    assert [r["title"] for r in every] == ["Acme 20"]
+    assert (await client.get(BASE, headers=bob, params={"q": "acme"})).json() == []
+    long = await client.get(BASE, headers=ada, params={"q": "x" * 101})
+    assert long.status_code == 422
+
+
 async def test_off_is_404_and_me_says_so(client: httpx.AsyncClient, app: FastAPI, ada):
     assert (await client.get("/api/v1/me", headers=ada)).json()[
         "results_enabled"

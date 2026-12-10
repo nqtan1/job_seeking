@@ -52,9 +52,11 @@ async def list_results(
     flow_id: UUID | None = None,
     before: datetime | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 20,
+    q: Annotated[str, Query(max_length=100)] = "",
 ) -> list[ResultItem]:
     """Items of one folder, newest first, paged by ``before`` (the last item's created_at);
-    ``all`` = the newest few of every source, not paged."""
+    ``all`` = the newest few of every source, not paged. ``q``: only titles containing it
+    (case-insensitive)."""
     return await service.items(
         db,
         settings,
@@ -63,4 +65,5 @@ async def list_results(
         flow_id=flow_id,
         before=before,
         limit=limit,
+        q=q.strip(),
     )

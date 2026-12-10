@@ -121,7 +121,8 @@ function firstPick(rows: string[], steps: Map<string, Step>, graph: Graph, run: 
 export function Trace(p: TraceProps) {
   const t = useT()
   const rows = p.order.filter((id) => p.steps.has(id))
-  const bars = useBars([...p.steps.values()])
+  const steps = useMemo(() => [...p.steps.values()], [p.steps])
+  const bars = useBars(steps)
   const [chosen, setChosen] = useState<string | null>(null)
   const [open, setOpen] = useState(true)
   const wide = useWide()

@@ -65,14 +65,16 @@ test('Studio › Tools lists what agents can use, its health, and runs one for r
   // only agent tools; plain names; a tool the running service lacks says so
   expect(await screen.findByText('Save a note')).toBeInTheDocument()
   expect(screen.queryByText(/send an email/i)).not.toBeInTheDocument()
-  expect(await screen.findByText('Online · 42 ms')).toBeInTheDocument()
-  expect(screen.getByText('Not offered by the tools service')).toBeInTheDocument()
+  // plain words for a non-admin: no service, no timings
+  expect(await screen.findByText('Ready')).toBeInTheDocument()
+  expect(screen.queryByText(/Tools service|ms/)).not.toBeInTheDocument()
+  expect(screen.getByText('Not set up yet')).toBeInTheDocument()
   // each served tool says whether it works, in words (no error code for a non-admin)
   expect(screen.getByText('Working')).toBeInTheDocument()
   expect(screen.getByText('Last worked 3 hours ago')).toBeInTheDocument() // and when
   expect(screen.queryByText(/Last failed/)).not.toBeInTheDocument()
   expect(screen.getByText('Not available right now')).toBeInTheDocument()
-  expect(screen.getByText('It is not set up on this server yet.')).toBeInTheDocument()
+  expect(screen.getByText('Not set up yet.')).toBeInTheDocument()
   expect(screen.queryByText(/not_configured/)).not.toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Try Save a note' }))
@@ -93,6 +95,6 @@ test('Studio › Tools lists what agents can use, its health, and runs one for r
     params: { path: { tool_id: 'save_note' } },
     body: { inputs: { title: 'Lyon offers', body: 'Three to read.' }, job_id: null }, // blanks stay out
   })
-  expect(await within(panel).findByText('120 ms on the tools service')).toBeInTheDocument()
-  expect(within(panel).getByText('n1')).toBeInTheDocument()
+  expect(await within(panel).findByText('n1')).toBeInTheDocument()
+  expect(within(panel).queryByText(/120 ms/)).not.toBeInTheDocument()
 })

@@ -17,7 +17,7 @@ test('flow template: install a ready-made flow, run it, the run finishes', async
   await dialog.getByRole('textbox').first().fill('Acme, backend developer, applied last Monday')
   await dialog.getByRole('button', { name: 'Watch it run' }).click()
 
-  const live = page.getByRole('region', { name: 'Live run' })
+  const live = page.getByRole('region', { name: 'Live view' })
   await expect(live.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
   // the scripted worker's helper answer (backend/tests/e2e_worker.py)
   await expect(live.getByRole('region', { name: 'Result' })).toContainText(

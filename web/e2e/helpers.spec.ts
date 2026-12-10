@@ -66,7 +66,7 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
 
   // The run happens in place: the editor stays, the canvas lights up, the result appears beside it.
   await expect(page).toHaveURL(/\/automations\//)
-  const live = page.getByRole('region', { name: 'Live run' })
+  const live = page.getByRole('region', { name: 'Live view' })
   await expect(live.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
   await expect(live.getByRole('region', { name: 'Result' })).toContainText(
     'A canned helper answer.',

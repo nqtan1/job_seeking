@@ -149,19 +149,31 @@ export function ResultsPage() {
   const me = useMe()
   const folders = useFolders()
   useEffect(() => track('results_opened'), [])
-  const [key, setKey] = useState('all')
+  // the folder lives in the URL (?folder=) so back and refresh keep it; replaceState, not a
+  // router navigation: nothing to re-render or abort (AGENTS §8)
+  const [key, setKey] = useState(
+    () => new URLSearchParams(window.location.search).get('folder') ?? 'all',
+  )
+  const pick = (k: string) => {
+    setKey(k)
+    const url = new URL(window.location.href)
+    if (k === 'all') url.searchParams.delete('folder')
+    else url.searchParams.set('folder', k)
+    window.history.replaceState(window.history.state, '', url)
+  }
   const [query, setQuery] = useState('')
+  const [q, setQ] = useState('') // what was searched: the query once typing pauses
+  useEffect(() => {
+    const id = setTimeout(() => setQ(query.trim()), 300)
+    return () => clearTimeout(id)
+  }, [query])
   const tree = entries(folders.data ?? [], t)
   const current = tree.find((e) => e.key === key) ?? tree[0]
-  const list = useResults(current.sel)
+  const list = useResults(current.sel, q)
 
   if (me.data && !me.data.results_enabled) return <Navigate to="/" replace />
   const total = (folders.data ?? []).reduce((n, f) => n + f.count, 0)
-  const items = (list.data?.pages ?? []).flat()
-  const q = query.trim().toLowerCase()
-  const shown = q
-    ? items.filter((i) => `${i.title} ${i.subtitle}`.toLowerCase().includes(q))
-    : items
+  const shown = (list.data?.pages ?? []).flat()
 
   return (
     <Page title={t('results.title')} description={t('results.lead')} wide>
@@ -182,8 +194,11 @@ export function ResultsPage() {
         />
       ) : (
         <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
-          <Folders tree={tree} current={current.key} onPick={setKey} label={t('results.folders')} />
+          <Folders tree={tree} current={current.key} onPick={pick} label={t('results.folders')} />
           <section className="min-w-0 space-y-3">
+            {current.sel.kind === 'flow_runs' && (
+              <p className="text-sm text-muted-foreground">{t('results.flow_runs.hint')}</p>
+            )}
             <div className="relative">
               <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -191,6 +206,7 @@ export function ResultsPage() {
                 type="search"
                 aria-label={t('results.search')}
                 placeholder={t('results.search')}
+                maxLength={100}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />

@@ -9,6 +9,8 @@ export const results = defineMessages({
     'results.keep.hint': 'Save this result as a note in Results, so it is never swept.',
     'results.keep.title': 'Run result, {date}',
     'results.keep.done': 'Kept in Results',
+    'results.flow_runs.hint':
+      'Flow results are kept for 30 days. To keep one for good, open it and use Keep.',
     'results.folders': 'Folders',
     'results.folder.all': 'All',
     'results.folder.flow_runs': 'Flow results',
@@ -34,6 +36,8 @@ export const results = defineMessages({
       'Enregistrer ce résultat comme note dans Résultats, pour qu’il ne soit jamais effacé.',
     'results.keep.title': 'Résultat d’exécution, {date}',
     'results.keep.done': 'Gardé dans Résultats',
+    'results.flow_runs.hint':
+      'Les résultats des flux sont gardés 30 jours. Pour en garder un, ouvrez-le et utilisez Garder.',
     'results.folders': 'Dossiers',
     'results.folder.all': 'Tout',
     'results.folder.flow_runs': 'Résultats des flux',
@@ -59,6 +63,8 @@ export const results = defineMessages({
     'results.keep.hint': 'Lưu kết quả này thành ghi chú trong Kết quả để không bị xóa.',
     'results.keep.title': 'Kết quả lần chạy, {date}',
     'results.keep.done': 'Đã giữ trong Kết quả',
+    'results.flow_runs.hint':
+      'Kết quả quy trình được lưu 30 ngày. Để giữ lâu dài, hãy mở kết quả và chọn Giữ lại.',
     'results.folders': 'Thư mục',
     'results.folder.all': 'Tất cả',
     'results.folder.flow_runs': 'Kết quả quy trình',
