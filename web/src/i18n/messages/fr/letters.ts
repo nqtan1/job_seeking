@@ -7,6 +7,8 @@ export default {
   'letters.empty.title': 'Aucune lettre pour l’instant',
   'letters.empty.description': 'Choisissez une offre ci-dessus et générez votre première lettre.',
   'letters.untitled': 'Lettre sans titre',
+  'letters.open': 'Ouvrir dans l’éditeur',
+  'letters.preview.empty': 'Rien d’écrit pour l’instant.',
   'letters.new.title': 'Nouvelle lettre de motivation',
   'letters.new.no_jobs': 'Ajoutez d’abord une offre sur la page {link}.',
   'letters.new.jobs_link': 'Offres',
@@ -124,6 +126,7 @@ export default {
   'letters.page.write_first': 'Rédigez et enregistrez d’abord chaque paragraphe',
   'letters.page.rendering': 'Génération du PDF…',
   'letters.page.render': 'Générer le PDF',
+  'letters.page.download_pdf': 'Télécharger le PDF',
   'letters.page.ai_note':
     'Rédigée par l’IA à partir de votre profil et de l’offre. Relisez-la, appropriez-vous-la et vérifiez chaque fait avant de l’envoyer.',
   'letters.page.checking_all': 'Vérification de l’orthographe…',

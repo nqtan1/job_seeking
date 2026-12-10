@@ -22,7 +22,8 @@ export default {
   'tracker.track': 'Suivre une candidature',
   'tracker.empty.title': 'Aucune candidature pour l’instant',
   'tracker.empty.description': 'Ajoutez la première pour la suivre de l’idée jusqu’à l’offre.',
-  'tracker.board.status': 'Statut',
+  'tracker.filter': 'Filtrer par entreprise, poste ou lieu',
+  'tracker.filter_none': 'Aucune candidature ne correspond à ce filtre.',
   'tracker.board.empty':
     'Vide. Les candidatures que vous déplacez vers « {label} » apparaissent ici.',
   'tracker.funnel.title': 'Ce qui marche, par source',

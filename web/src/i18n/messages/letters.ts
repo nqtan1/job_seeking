@@ -5,6 +5,8 @@ export const letters = {
   'letters.empty.title': 'No letters yet',
   'letters.empty.description': 'Pick a job above and generate your first letter.',
   'letters.untitled': 'Untitled letter',
+  'letters.open': 'Open in the editor',
+  'letters.preview.empty': 'Nothing written yet.',
   'letters.new.title': 'New cover letter',
   'letters.new.no_jobs': 'Add a job first on the {link} page.',
   'letters.new.jobs_link': 'Jobs',
@@ -117,6 +119,7 @@ export const letters = {
   'letters.page.write_first': 'Write and save every paragraph first',
   'letters.page.rendering': 'Rendering PDF…',
   'letters.page.render': 'Render PDF',
+  'letters.page.download_pdf': 'Download PDF',
   'letters.page.ai_note':
     'Drafted with AI from your profile and the job. Read it, make it yours, and check every fact before you send it.',
   'letters.page.checking_all': 'Checking spelling…',

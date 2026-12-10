@@ -1,15 +1,21 @@
-import { askCoachUrl } from '@/features/coach/link'
+import { CalendarClock } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { useI18n, useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { FitRing } from '@/components/FitRing'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
+import { StatusBadge } from '@/components/StatusBadge'
 import { StepProgress } from '@/components/StepProgress'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { askCoachUrl } from '@/features/coach/link'
 import { useJob, useLatestFit } from '@/features/fit/api'
-import { useApplicationDocuments, useApplications, useInterviewPrep } from './api'
+import { Points } from '@/features/fit/NextSteps'
+import { useI18n, useT } from '@/i18n'
+import { cn } from 'cn'
+import { type Application, useApplicationDocuments, useApplications, useInterviewPrep } from './api'
 import { practicePrompt } from './attention'
+import { STATUS_KEY, TONE } from './constants'
 
 const Bullets = ({ items }: { items: string[] }) => (
   <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
@@ -19,13 +25,13 @@ const Bullets = ({ items }: { items: string[] }) => (
   </ul>
 )
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <Card>
-    <CardHeader>
-      <CardTitle>{title}</CardTitle>
-    </CardHeader>
-    <CardContent className="space-y-2">{children}</CardContent>
-  </Card>
+const CARD = 'space-y-2 rounded-2xl border bg-card p-4 shadow-xs'
+
+const Section = (p: { title: string; className?: string; children: ReactNode }) => (
+  <section className={cn(CARD, p.className)}>
+    <h3 className="font-semibold">{p.title}</h3>
+    {p.children}
+  </section>
 )
 
 function JobSections({ jobId }: { jobId: string }) {
@@ -41,15 +47,23 @@ function JobSections({ jobId }: { jobId: string }) {
         </Section>
       )}
       {fit.data && (
-        <Section title={t('tracker.prep.strong')}>
-          <p className="text-sm font-medium">{t('tracker.prep.strengths')}</p>
-          <Bullets items={fit.data.data.strengths} />
-          <p className="text-sm font-medium">{t('tracker.prep.gaps')}</p>
-          <Bullets items={[...fit.data.data.gaps, ...fit.data.data.key_missing_requirements]} />
+        <>
+          <Points
+            title={t('tracker.prep.strengths')}
+            items={fit.data.data.strengths}
+            tone="success"
+          />
+          <Points
+            title={t('tracker.prep.gaps')}
+            items={[...fit.data.data.gaps, ...fit.data.data.key_missing_requirements]}
+            tone="warning"
+          />
           {fit.data.data.constructive_feedback && (
-            <p className="text-sm text-muted-foreground">{fit.data.data.constructive_feedback}</p>
+            <Section title={t('tracker.prep.strong')}>
+              <p className="text-sm text-muted-foreground">{fit.data.data.constructive_feedback}</p>
+            </Section>
           )}
-        </Section>
+        </>
       )}
     </>
   )
@@ -59,7 +73,7 @@ function Questions({ id }: { id: string }) {
   const t = useT()
   const prep = useInterviewPrep(id)
   return (
-    <Section title={t('tracker.prep.questions')}>
+    <Section title={t('tracker.prep.questions')} className="md:col-span-2">
       {!prep.data && (
         <>
           <p className="text-sm text-muted-foreground">{t('tracker.prep.questions_intro')}</p>
@@ -70,10 +84,13 @@ function Questions({ id }: { id: string }) {
       )}
       {prep.isPending && <StepProgress steps={[t('tracker.prep.reading')]} />}
       {prep.isError && <ErrorMessage error={prep.error} />}
-      <ol className="space-y-4">
-        {prep.data?.questions.map((q) => (
-          <li key={q.question} className="space-y-1">
-            <p className="text-sm font-medium">{q.question}</p>
+      <ol className="space-y-3">
+        {prep.data?.questions.map((q, i) => (
+          <li key={q.question} className="space-y-1 rounded-xl border bg-background p-3">
+            <p className="text-sm font-medium">
+              <span className="mr-1.5 text-muted-foreground tabular-nums">{i + 1}.</span>
+              {q.question}
+            </p>
             <p className="text-xs text-muted-foreground">{q.why_asked}</p>
             <Bullets items={q.answer_outline} />
             {q.from_profile && (
@@ -115,61 +132,81 @@ function Sent({ id }: { id: string }) {
   )
 }
 
+/** The job up top: role, company, stage, interview date, fit; and the practice button. */
+function Hero({ app }: { app: Application }) {
+  const { t, locale } = useI18n()
+  const fit = useLatestFit(app.job_id ?? '')
+  return (
+    <section
+      aria-labelledby="prep-h"
+      className="flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-5 shadow-xs"
+    >
+      {fit.data && <FitRing value={fit.data.score} size={64} />}
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <h2 id="prep-h" className="text-xl font-semibold tracking-tight">
+          {app.job_title || app.company_name}
+        </h2>
+        {app.job_title && <p className="text-sm text-muted-foreground">{app.company_name}</p>}
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <StatusBadge tone={TONE[app.status]}>{t(STATUS_KEY[app.status])}</StatusBadge>
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
+            <CalendarClock className="size-4" aria-hidden />
+            {app.interview_at
+              ? t('tracker.prep.interview_at', {
+                  date: new Date(app.interview_at).toLocaleString(locale, {
+                    dateStyle: 'full',
+                    timeStyle: 'short',
+                  }),
+                })
+              : t('tracker.prep.no_date')}
+          </span>
+        </p>
+      </div>
+      <Link
+        to={askCoachUrl(app.job_id, practicePrompt(app, t))}
+        className={buttonVariants({ size: 'sm' })}
+      >
+        {t('tracker.prep.practise')}
+      </Link>
+    </section>
+  )
+}
+
 /** Everything for interview day on one page: the role, where to prepare, what was sent. */
 export function PrepPage() {
-  const { t, locale } = useI18n()
+  const t = useT()
   const { applicationId = '' } = useParams()
   const apps = useApplications()
   const app = apps.data?.find((a) => a.id === applicationId)
   const back = { to: '/tracker', label: t('tracker.proof.back') }
-  if (apps.isPending)
-    return (
-      <Page title={t('tracker.prep.title')} back={back}>
-        <ListSkeleton />
-      </Page>
-    )
-  if (apps.isError || !app)
-    return (
-      <Page title={t('tracker.prep.title')} back={back}>
-        {apps.isError ? <ErrorMessage error={apps.error} /> : <p>{t('tracker.prep.not_found')}</p>}
-      </Page>
-    )
   return (
-    <Page
-      title={app.job_title ? `${app.job_title} — ${app.company_name}` : app.company_name}
-      description={
-        app.interview_at
-          ? t('tracker.prep.interview_at', {
-              date: new Date(app.interview_at).toLocaleString(locale, {
-                dateStyle: 'full',
-                timeStyle: 'short',
-              }),
-            })
-          : t('tracker.prep.no_date')
-      }
-      back={back}
-      actions={
-        <Link
-          to={askCoachUrl(app.job_id, practicePrompt(app, t))}
-          className={buttonVariants({ size: 'sm' })}
-        >
-          {t('tracker.prep.practise')}
-        </Link>
-      }
-    >
-      {(app.contact || app.notes) && (
-        <Section title={t('tracker.prep.notes')}>
-          {app.contact && (
-            <p className="text-sm">{t('tracker.prep.contact', { contact: app.contact })}</p>
-          )}
-          {app.notes && <p className="text-sm text-muted-foreground">{app.notes}</p>}
-        </Section>
+    <Page title={t('tracker.prep.title')} back={back}>
+      {apps.isPending ? (
+        <ListSkeleton />
+      ) : apps.isError ? (
+        <ErrorMessage error={apps.error} />
+      ) : !app ? (
+        <p>{t('tracker.prep.not_found')}</p>
+      ) : (
+        <>
+          <Hero app={app} />
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            {(app.contact || app.notes) && (
+              <Section title={t('tracker.prep.notes')}>
+                {app.contact && (
+                  <p className="text-sm">{t('tracker.prep.contact', { contact: app.contact })}</p>
+                )}
+                {app.notes && <p className="text-sm text-muted-foreground">{app.notes}</p>}
+              </Section>
+            )}
+            {app.job_id && <JobSections jobId={app.job_id} />}
+            {app.job_id && <Questions id={app.id} />}
+            <Section title={t('tracker.prep.sent')}>
+              <Sent id={app.id} />
+            </Section>
+          </div>
+        </>
       )}
-      {app.job_id && <JobSections jobId={app.job_id} />}
-      {app.job_id && <Questions id={app.id} />}
-      <Section title={t('tracker.prep.sent')}>
-        <Sent id={app.id} />
-      </Section>
     </Page>
   )
 }
