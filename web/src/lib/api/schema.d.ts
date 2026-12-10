@@ -5638,6 +5638,8 @@ export interface components {
             ms?: number | null;
             /** Detail */
             detail?: string | null;
+            /** Search Suggestions Html */
+            search_suggestions_html?: string | null;
         };
         /** StepMeta */
         StepMeta: {

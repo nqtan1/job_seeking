@@ -4,6 +4,7 @@ import { type Key, catalogs, useT } from '@/i18n'
 import { cn } from 'cn'
 import type { components } from '@/lib/api/schema'
 import { toolText } from '@/features/tools/api'
+import { SearchSuggestions } from '@/components/SearchSuggestions'
 
 type StepEvent = components['schemas']['StepEvent']
 
@@ -101,6 +102,14 @@ export function StepEvents({ events, live = false }: { events: StepEvent[]; live
             )}
           </div>
           {e.detail && <Detail text={e.detail} />}
+          {e.search_suggestions_html && (
+            <div className="ms-5.5 mt-1">
+              <SearchSuggestions
+                html={e.search_suggestions_html}
+                title={t('helpers.events.suggestions')}
+              />
+            </div>
+          )}
         </li>
       ))}
     </ol>

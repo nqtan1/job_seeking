@@ -152,7 +152,12 @@ async def test_a_helper_calls_its_read_tools_before_answering_never_a_write(
         ),
     )
     fake_llm.queue_ground(
-        GroundedAnswer(text="Acme makes rockets.", sources=[], queries=[])
+        GroundedAnswer(
+            text="Acme makes rockets.",
+            sources=[],
+            queries=[],
+            suggestions_html="<b>G</b>",
+        )
     )
     fake_llm.queue(feature, runner.output_model(OutputSpec(kind="text"))(text="Hi"))
 
@@ -182,6 +187,10 @@ async def test_a_helper_calls_its_read_tools_before_answering_never_a_write(
     data = "\n".join(p.text for p in answer.parts if isinstance(p, TextPart))
     assert '<data name="tool web_search">' in data and "Acme makes rockets." in data
     assert '<data name="tool profile_read">' in data
+    assert "<b>G</b>" not in data  # Google's suggestions are for the user only
+    assert [e.get("search_suggestions_html") for e in events if e["tool"] == "web_search"] == [
+        None, "<b>G</b>",
+    ]  # fmt: skip
     assert fake_llm.ground_calls == ["Acme"]
 
     # no tools on the helper: one model call, as before

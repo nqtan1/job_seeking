@@ -18,6 +18,8 @@ class StepEvent(BaseModel):
     code: str | None = None
     ms: int | None = None
     detail: str | None = None
+    # a grounded web search's Google Search Suggestions (``tools.SUGGESTIONS``), on its "done"
+    search_suggestions_html: str | None = None
 
 
 OnEvent = Callable[[StepEvent], Awaitable[None]] | None
@@ -39,6 +41,7 @@ class Emitter:
         code: str | None = None,
         since: float | None = None,
         detail: str | None = None,
+        search_suggestions_html: str | None = None,
     ) -> float:
         """Sends one event; ``since`` (a value this returned) fills ``ms``. Returns now."""
         now = time.monotonic()
@@ -52,6 +55,7 @@ class Emitter:
                     code=code,
                     ms=None if since is None else int((now - since) * 1000),
                     detail=detail,
+                    search_suggestions_html=search_suggestions_html,
                 )
             )
         return now

@@ -1,5 +1,6 @@
 import { CircleAlert, Loader2 } from 'lucide-react'
 import { useI18n, type Key, type Vars } from '@/i18n'
+import { SearchSuggestions } from '@/components/SearchSuggestions'
 import type { Citation } from './api'
 import { noticeText, stepLabel, type Context, type Step } from './activity'
 
@@ -118,8 +119,7 @@ export function Activity({
   )
 }
 
-/** Web sources, and Google's Search Suggestion chip: shown unmodified, in a sandboxed frame
- *  (it is third-party HTML: no scripts, no access to this page). */
+/** Web sources, and Google's Search Suggestion chip. */
 export function Sources({
   citations,
   suggestionsHtml,
@@ -153,12 +153,7 @@ export function Sources({
         </div>
       )}
       {suggestionsHtml && (
-        <iframe
-          title={t('coach.activity.suggestions_title')}
-          srcDoc={suggestionsHtml}
-          sandbox="allow-popups allow-popups-to-escape-sandbox"
-          className="h-14 w-full rounded border-0"
-        />
+        <SearchSuggestions html={suggestionsHtml} title={t('coach.activity.suggestions_title')} />
       )}
     </div>
   )

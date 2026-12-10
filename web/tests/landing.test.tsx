@@ -49,6 +49,7 @@ test('one live try per browser: the answer, its steps, then sign up to keep it',
           ...ran('plan', 0),
           kind: 'tool',
           tool: 'web_search',
+          search_suggestions_html: '<p>G</p>',
         },
         ran('answer', 1),
       ],
@@ -60,6 +61,10 @@ test('one live try per browser: the answer, its steps, then sign up to keep it',
   expect(await screen.findByText('Unpaid trial week', {}, { timeout: 2000 })).toBeInTheDocument()
   expect(screen.getByText('High')).toBeInTheDocument()
   expect(screen.getByText('Wrote the answer')).toBeInTheDocument()
+  // Google's Search Suggestions, required with a grounded answer, in a sandboxed frame
+  const chip = screen.getByTitle('Google Search suggestions')
+  expect(chip).toHaveAttribute('srcdoc', '<p>G</p>')
+  expect(chip).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox')
   expect(screen.getByRole('link', { name: 'Save this result: sign up' })).toHaveAttribute(
     'href',
     '/signin?mode=signup',
