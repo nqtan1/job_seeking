@@ -19,6 +19,7 @@ from recruitai.core.errors import (
     problem_responses,
 )
 from recruitai.core.ratelimit import limit_ai
+from recruitai.core.step_events import StepEvent
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.agents.deps import require_enabled
 from recruitai.modules.agents.helpers import service
@@ -31,7 +32,6 @@ from recruitai.modules.agents.helpers.schemas import (
     AgentPatch,
     AgentVersionOut,
     Avatar,
-    ToolUsed,
     TrialIn,
     TrialOut,
     VersionCreate,
@@ -190,7 +190,13 @@ async def trial(
     db: Annotated[AsyncSession, Depends(get_db)],
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
 ) -> TrialOut:
-    """Runs a draft once (Try-it panel). Costs one AI use; nothing is stored."""
+    """Runs a draft once (Try-it panel). Costs one AI use; nothing is stored. ``events`` show
+    the run's plan, tool calls and answer (ADR 0045)."""
+    events: list[StepEvent] = []
+
+    async def on_event(event: StepEvent) -> None:
+        events.append(event)
+
     outcome = await service.try_it(
         db,
         llm,
@@ -200,10 +206,11 @@ async def trial(
         spec=body.spec,
         inputs=body.inputs,
         job_id=body.job_id,
+        on_event=on_event,
     )
     return TrialOut(
         result=outcome.result,
         model=outcome.model,
         latency_ms=outcome.latency_ms,
-        used=[ToolUsed(**u) for u in outcome.used],
+        events=events,
     )

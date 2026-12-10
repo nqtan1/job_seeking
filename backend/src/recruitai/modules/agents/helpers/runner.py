@@ -2,8 +2,9 @@
 Pure of HTTP and of SQL; the service gathers the context and the flow engine (H-03) reuses this."""
 
 import time
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated, Any, Literal
 
@@ -14,7 +15,8 @@ from recruitai.ai.prompts import helper
 from recruitai.ai.text import fence
 from recruitai.config import Settings
 from recruitai.core import tools as registry
-from recruitai.core.errors import ValidationFailed
+from recruitai.core.errors import AppError, ValidationFailed
+from recruitai.core.step_events import Emitter, OnEvent
 from recruitai.modules.agents.helpers.schemas import (
     EXTRA_INPUT,
     OutputSpec,
@@ -25,6 +27,7 @@ MAX_TEXT = 20_000
 MAX_PICKS = 2  # tool calls one run may make before answering
 MAX_ARG = 500  # characters per tool input the model writes
 MAX_TOOL_TEXT = 6_000  # characters of one tool's answer handed to the model
+DETAIL_MAX = 300  # characters of a tool call's inputs or answer shown in the trace
 
 # Runs one tool for this run's tenant (in-process or on the tools service): the caller binds it.
 Use = Callable[[registry.Tool, dict[str, str]], Awaitable[dict[str, str]]]
@@ -94,8 +97,6 @@ class Outcome:
     result: dict[str, Any]
     model: str
     latency_ms: int
-    # the tools this run called, in order: {"tool": id, "ok": bool, "code": error code or ""}
-    used: list[dict[str, Any]] = field(default_factory=list)
 
 
 def usable(spec: VersionSpec, settings: Settings, *, job: bool) -> list[registry.Tool]:
@@ -144,6 +145,27 @@ def _menu(tools: list[registry.Tool]) -> str:
     return "\n".join(lines)
 
 
+@asynccontextmanager
+async def _phase(emit: Emitter, kind: Literal["plan", "answer"]) -> AsyncIterator[None]:
+    """running, then done or error (a safe code, never exception text) around one model call."""
+    t = await emit(kind, "running")
+    try:
+        yield
+    except Exception as exc:
+        code = exc.code if isinstance(exc, AppError) else "step_failed"
+        await emit(kind, "error", code=code, since=t)
+        raise
+    await emit(kind, "done", since=t)
+
+
+def _detail(pairs: dict[str, str]) -> str:
+    """A tool call's inputs or answer as one plain line for the trace, clipped (ADR 0045)."""
+    line = registry.one_line(
+        registry.visible(" · ".join(f"{k}: {v}" for k, v in pairs.items()))
+    )
+    return line if len(line) <= DETAIL_MAX else line[: DETAIL_MAX - 1] + "…"
+
+
 async def _gather(
     llm: LLMGateway,
     spec: VersionSpec,
@@ -151,34 +173,43 @@ async def _gather(
     tools: list[registry.Tool],
     use: Use,
     feature: str,
-) -> tuple[list[Part], list[dict[str, Any]]]:
-    """One planning call picks up to MAX_PICKS of the helper's tools, then they run; their answers
+    emit: Emitter,
+    picks: int,
+) -> list[Part]:
+    """One planning call picks up to ``picks`` of the helper's tools, then they run; their answers
     join the data as fenced blocks. ponytail: one round, no tool reading another's answer; a real
     loop (converse) if helpers need chained lookups."""
-    plan = await generate_retrying_invalid(
-        llm,
-        schema=Plan,
-        system=helper.plan_prompt(spec.instructions, _menu(tools), MAX_PICKS),
-        parts=parts,
-        feature=feature,
-        model=spec.model_tier,
-    )
+    async with _phase(emit, "plan"):
+        plan = await generate_retrying_invalid(
+            llm,
+            schema=Plan,
+            system=helper.plan_prompt(spec.instructions, _menu(tools), picks),
+            parts=parts,
+            feature=feature,
+            model=spec.model_tier,
+        )
     by_id = {t.id: t for t in tools}
     found: list[Part] = []
-    used: list[dict[str, Any]] = []
     offered = [(by_id[p.tool], p) for p in plan.calls if p.tool in by_id]
-    for tool, pick in offered[:MAX_PICKS]:  # a tool it was not offered is ignored
+    for tool, pick in offered[:picks]:  # a tool it was not offered is ignored
         names = {n for n, _ in tool.inputs}
         values = {a.name: a.value[:MAX_ARG] for a in pick.inputs if a.name in names}
+        t = await emit("tool", "running", tool=tool.id, detail=_detail(values))
         try:
             out = await use(tool, values)
         except registry.ToolFailed as exc:
-            used.append({"tool": tool.id, "ok": False, "code": exc.code})
+            await emit("tool", "error", tool=tool.id, code=exc.code, since=t)
             continue
-        used.append({"tool": tool.id, "ok": True, "code": ""})
+        except (
+            Exception
+        ) as exc:  # a quota or outage stops the step: its row still closes
+            code = exc.code if isinstance(exc, AppError) else "step_failed"
+            await emit("tool", "error", tool=tool.id, code=code, since=t)
+            raise
+        await emit("tool", "done", tool=tool.id, since=t, detail=_detail(out))
         text = "\n".join(f"{k}: {v}" for k, v in out.items())[:MAX_TOOL_TEXT]
         found.append(data_block(f"tool {tool.id}", text))
-    return found, used
+    return found
 
 
 async def run(
@@ -190,10 +221,12 @@ async def run(
     feature: str,
     tools: list[registry.Tool] | None = None,
     use: Use | None = None,
+    on_event: OnEvent = None,
+    picks: int = MAX_PICKS,
 ) -> Outcome:
     """``values`` are the declared inputs, ``context`` the attached sources (name → text), and the
     answers of the ``tools`` it chose to call through ``use`` (see ``usable``). Nothing else reaches
-    a step (ADR 0031, no shared memory)."""
+    a step (ADR 0031, no shared memory). ``on_event`` gets the step events (ADR 0045)."""
     check_inputs(spec, values)
     names = [i.name for i in spec.inputs]
     if EXTRA_INPUT not in names:
@@ -205,24 +238,23 @@ async def run(
     ]
     parts += [data_block(name, text) for name, text in context.items()]
     started = time.monotonic()
-    used: list[dict[str, Any]] = []
+    emit = Emitter(on_event)
     if tools and use:
-        found, used = await _gather(llm, spec, parts, tools, use, feature)
-        parts += found
+        parts += await _gather(llm, spec, parts, tools, use, feature, emit, picks)
     parts.append(
         TextPart("Do the task in the owner instructions using the data above.")
     )
-    out = await generate_retrying_invalid(
-        llm,
-        schema=output_model(spec.output),
-        system=helper.system_prompt(spec.instructions, spec.role),
-        parts=parts,
-        feature=feature,
-        model=spec.model_tier,
-    )
+    async with _phase(emit, "answer"):
+        out = await generate_retrying_invalid(
+            llm,
+            schema=output_model(spec.output),
+            system=helper.system_prompt(spec.instructions, spec.role),
+            parts=parts,
+            feature=feature,
+            model=spec.model_tier,
+        )
     return Outcome(
         result=clean(out.model_dump(mode="json")),
         model=llm.model_name(spec.model_tier, feature),
         latency_ms=int((time.monotonic() - started) * 1000),
-        used=used,
     )

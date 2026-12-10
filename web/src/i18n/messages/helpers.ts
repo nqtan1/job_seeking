@@ -9,7 +9,13 @@ export const helpers = defineMessages({
     'helpers.run_tools': 'Also use them when it runs (Try it and flows)',
     'helpers.run_tools_hint':
       'Before answering, it may call up to 2 tools that only read (never ones that change your data). Costs 1 more AI use, plus what those tools use.',
-    'helpers.used_tools': 'Tools it used:',
+    'helpers.events.title': 'What it did',
+    'helpers.events.plan': 'Chose the tools to call',
+    'helpers.events.answer': 'Wrote the answer',
+    'helpers.events.running': 'in progress',
+    'helpers.events.now': 'now',
+    'helpers.events.more': 'more',
+    'helpers.events.less': 'less',
     'helpers.used_failed': 'failed',
     'helpers.guide.title': 'How Studio works',
     'helpers.guide.tools':
@@ -503,7 +509,13 @@ export const helpers = defineMessages({
     'helpers.run_tools': 'Les utiliser aussi quand il s’exécute (Essayer et flux)',
     'helpers.run_tools_hint':
       'Avant de répondre, il peut appeler jusqu’à 2 outils qui lisent seulement (jamais ceux qui modifient vos données). Coûte 1 usage IA de plus, plus ce que ces outils utilisent.',
-    'helpers.used_tools': 'Outils utilisés :',
+    'helpers.events.title': 'Ce qu’il a fait',
+    'helpers.events.plan': 'A choisi les outils à appeler',
+    'helpers.events.answer': 'A rédigé la réponse',
+    'helpers.events.running': 'en cours',
+    'helpers.events.now': 'maintenant',
+    'helpers.events.more': 'plus',
+    'helpers.events.less': 'moins',
     'helpers.used_failed': 'échec',
     'helpers.guide.title': 'Comment fonctionne le Studio',
     'helpers.guide.tools':
@@ -1013,7 +1025,13 @@ export const helpers = defineMessages({
     'helpers.run_tools': 'Dùng cả khi nó chạy (Chạy thử và quy trình)',
     'helpers.run_tools_hint':
       'Trước khi trả lời, nó có thể gọi tối đa 2 công cụ chỉ đọc (không bao giờ dùng công cụ thay đổi dữ liệu của bạn). Tốn thêm 1 lượt AI, cộng với lượt AI của các công cụ đó.',
-    'helpers.used_tools': 'Công cụ đã dùng:',
+    'helpers.events.title': 'Những gì nó đã làm',
+    'helpers.events.plan': 'Đã chọn công cụ để gọi',
+    'helpers.events.answer': 'Đã viết câu trả lời',
+    'helpers.events.running': 'đang chạy',
+    'helpers.events.now': 'bây giờ',
+    'helpers.events.more': 'xem thêm',
+    'helpers.events.less': 'thu gọn',
     'helpers.used_failed': 'lỗi',
     'helpers.guide.title': 'Studio hoạt động thế nào',
     'helpers.guide.tools':

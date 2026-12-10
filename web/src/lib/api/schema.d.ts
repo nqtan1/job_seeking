@@ -1272,7 +1272,8 @@ export interface paths {
         put?: never;
         /**
          * Trial
-         * @description Runs a draft once (Try-it panel). Costs one AI use; nothing is stored.
+         * @description Runs a draft once (Try-it panel). Costs one AI use; nothing is stored. ``events`` show
+         *     the run's plan, tool calls and answer (ADR 0045).
          */
         post: operations["trial_api_v1_agents__agent_id__trial_post"];
         delete?: never;
@@ -5579,6 +5580,29 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** StepEvent */
+        StepEvent: {
+            /** At */
+            at: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plan" | "tool" | "answer";
+            /** Tool */
+            tool?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "error";
+            /** Code */
+            code?: string | null;
+            /** Ms */
+            ms?: number | null;
+            /** Detail */
+            detail?: string | null;
+        };
         /** StepMeta */
         StepMeta: {
             /** Tool */
@@ -5762,20 +5786,8 @@ export interface components {
             remote: boolean;
         };
         /**
-         * ToolUsed
-         * @description A tool the run called by itself, before answering; ``code`` says why it failed.
-         */
-        ToolUsed: {
-            /** Tool */
-            tool: string;
-            /** Ok */
-            ok: boolean;
-            /** Code */
-            code: string;
-        };
-        /**
          * ToolsStatusOut
-         * @description ``served`` None: tools run in-process (no service configured).
+         * @description ``served`` None: tools run in-process (no service configured). ``tools``: by tool id.
          */
         ToolsStatusOut: {
             /** Remote */
@@ -5841,8 +5853,11 @@ export interface components {
             model: string;
             /** Latency Ms */
             latency_ms: number;
-            /** Used */
-            used: components["schemas"]["ToolUsed"][];
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["StepEvent"][];
         };
         /** UnifiedJobSearchResponse */
         UnifiedJobSearchResponse: {

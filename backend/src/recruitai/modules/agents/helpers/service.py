@@ -14,6 +14,7 @@ from recruitai.core import tools as registry
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.ids import new_id
+from recruitai.core.step_events import OnEvent
 from recruitai.modules.agents import versioning
 from recruitai.modules.agents.helpers import repository, runner
 from recruitai.modules.agents.helpers.models import Agent, AgentVersion
@@ -280,6 +281,7 @@ async def try_it(
     spec: VersionSpec,
     inputs: dict[str, str],
     job_id: UUID | None,
+    on_event: OnEvent = None,
 ) -> runner.Outcome:
     """Runs a draft spec once. Quota and ``ai_calls`` are handled by the tenant-bound gateway;
     nothing is stored."""
@@ -299,6 +301,7 @@ async def try_it(
         ),  # not `agent`: expired by the rollback
         tools=runner.usable(spec, get_settings(), job=job_id is not None),
         use=tool_use(db, llm, org_id=org_id, user_id=user_id, job_id=job_id),
+        on_event=on_event,
     )
 
 

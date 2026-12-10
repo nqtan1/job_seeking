@@ -6,12 +6,12 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Spinner } from '@/components/Spinner'
-import { StatusBadge } from '@/components/StatusBadge'
-import { toolText } from '@/features/tools/api'
 import { useAiUse } from '@/features/radar/api'
 import { MAX_INPUT_CHARS, type VersionSpec } from './graph'
 import { JobSelect, Result } from './ui'
-import { useTrial } from './api'
+import { StepEvents } from './StepEvents'
+import { KeepButton } from '@/features/results/KeepButton'
+import { useAgent, useTrial } from './api'
 
 /** "Try it": runs the draft (unsaved) once on sample text or a real job. Nothing is stored. */
 export function TryPanel({
@@ -26,6 +26,7 @@ export function TryPanel({
 }) {
   const t = useT()
   const trial = useTrial()
+  const agent = useAgent(agentId) // cached by the editor that shows this panel: its name titles a kept result
   const use = useAiUse()
   const [values, setValues] = useState<Record<string, string>>({})
   const [jobId, setJobId] = useState('')
@@ -91,19 +92,40 @@ export function TryPanel({
       <ErrorMessage error={trial.error} />
       <div aria-live="polite">
         {trial.data && (
-          <div className="overflow-hidden rounded-xl border bg-background">
-            <div className="p-4">
-              <Result value={trial.data.result} large />
-            </div>
-            <UsedTools used={trial.data.used} />
-            <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground tabular-nums">
-              {trial.data.model} · {(trial.data.latency_ms / 1000).toFixed(1)} s
-            </p>
-          </div>
+          <TrialResult
+            data={trial.data}
+            at={new Date(trial.submittedAt).toISOString()}
+            name={agent.data?.name}
+          />
         )}
       </div>
       {receives && <Receives spec={spec} />}
     </section>
+  )
+}
+
+type Trial = NonNullable<ReturnType<typeof useTrial>['data']>
+
+/** One try's answer, the steps it took, its cost, and "Keep" (ADR 0046). */
+function TrialResult({ data, at, name }: { data: Trial; at: string; name?: string }) {
+  return (
+    <div className="overflow-hidden rounded-xl border bg-background">
+      <div className="p-4">
+        <Result value={data.result} large />
+      </div>
+      {/* a run without tools is only its answer: the footer already says it */}
+      {data.events.some((e) => e.kind !== 'answer') && (
+        <div className="border-t px-4 py-2">
+          <StepEvents events={data.events} />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2">
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {data.model} · {(data.latency_ms / 1000).toFixed(1)} s
+        </p>
+        <KeepButton result={data.result} at={at} name={name} />
+      </div>
+    </div>
   )
 }
 
@@ -127,22 +149,5 @@ export function Receives({ spec }: { spec: VersionSpec }) {
       </ol>
       <p className="mt-2 text-xs text-muted-foreground">{t('helpers.receives.never')}</p>
     </details>
-  )
-}
-
-/** The tools a run called by itself before answering (none: nothing shown). */
-function UsedTools({ used }: { used: { tool: string; ok: boolean }[] }) {
-  const t = useT()
-  if (!used.length) return null
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 border-t px-4 py-2 text-xs">
-      <span className="text-muted-foreground">{t('helpers.used_tools')}</span>
-      {used.map((u, i) => (
-        <StatusBadge key={i} tone={u.ok ? 'success' : 'danger'}>
-          {toolText(t, u.tool, 'name')}
-          {!u.ok && ` · ${t('helpers.used_failed')}`}
-        </StatusBadge>
-      ))}
-    </div>
   )
 }
