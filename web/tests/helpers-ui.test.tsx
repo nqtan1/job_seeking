@@ -806,3 +806,88 @@ test('a waiting run says when it wakes up and can be stopped', async () => {
   expect(await screen.findByText(/Waiting until/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Stop/ })).toBeInTheDocument()
 })
+
+test('a running run is a Live view: what each step is doing now, then its input, steps and output', async () => {
+  const N = { i: 'n-input', a: 'n-agent', o: 'n-output' }
+  const graph = {
+    schema_version: 1,
+    nodes: [
+      { type: 'input', id: N.i, fields: [{ name: 'notes', label: 'Notes' }] },
+      { type: 'agent', id: N.a, agent_id: 'a1', agent_version_id: 'v3' },
+      { type: 'output', id: N.o, fields: [{ name: 'text', label: 'Text' }] },
+    ],
+    edges: [],
+  }
+  const base = { error_code: null, model: null, started_at: null, finished_at: null }
+  const run = {
+    id: 'r4',
+    flow_id: 'f1',
+    flow_version_id: 'fv1',
+    status: 'running',
+    error_code: null,
+    created_at: '2026-11-02T10:00:00Z',
+    started_at: '2026-11-02T10:00:00Z',
+    finished_at: null,
+    inputs: {},
+    job_id: null,
+    result: null,
+    handoffs: [
+      { edge_id: 'e1', from_node: N.i, to_node: N.a, payload: { notes: 'Applied to Acme' } },
+    ],
+    steps: [
+      {
+        ...base,
+        node_id: N.i,
+        position: 0,
+        status: 'done',
+        output: { notes: 'x' },
+        latency_ms: 5,
+        events: [],
+      },
+      {
+        ...base,
+        node_id: N.a,
+        position: 1,
+        status: 'running',
+        output: null,
+        latency_ms: null,
+        events: [
+          { at: 0, kind: 'plan', status: 'running' },
+          { at: 0.4, kind: 'plan', status: 'done', ms: 400 },
+          { at: 0.4, kind: 'tool', tool: 'web_search', status: 'running' },
+        ],
+      },
+      {
+        ...base,
+        node_id: N.o,
+        position: 2,
+        status: 'pending',
+        output: null,
+        latency_ms: null,
+        events: [],
+      },
+    ],
+  }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/flow-runs/{run_id}') return { data: run }
+    if (url === '/api/v1/flows/{flow_id}/versions')
+      return { data: [{ id: 'fv1', flow_id: 'f1', version: 1, graph, note: '', created_at: '' }] }
+    if (url === '/api/v1/agents') return { data: [AGENT] }
+    return { data: [] }
+  })
+  open(<RunPage />, '/automations/runs/:runId', '/automations/runs/r4')
+
+  expect(await screen.findByRole('heading', { name: 'Live view' })).toBeInTheDocument()
+  // the running step opens first and says what it is doing, from its last event
+  expect(await screen.findByText('Search the web…')).toBeInTheDocument()
+  const panel = screen.getByRole('region', { name: 'Mira' })
+  const headings = within(panel)
+    .getAllByRole('heading', { level: 4 })
+    .map((h) => h.textContent)
+  expect(headings).toEqual(['Input', 'What it did', 'Output'])
+  expect(panel).toHaveTextContent('Applied to Acme')
+  expect(within(panel).getByRole('list', { name: 'What it did' })).toHaveTextContent(
+    'Search the web · in progress',
+  )
+  expect(panel).toHaveTextContent('Nothing to show.') // no output yet
+})

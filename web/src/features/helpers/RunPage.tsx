@@ -1,52 +1,54 @@
 import '@/features/helpers/lib'
-import { Ban, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
-import {
-  type Dispatch,
-  type SetStateAction,
-  Suspense,
-  lazy,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
+import { Ban, Pause, Play, RotateCcw } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import { cn } from 'cn'
 import { useI18n, useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
+import { KeepButton } from '@/features/results/KeepButton'
+import { track } from '@/lib/analytics'
 import { replayFrames, useErrText, usePlayback } from './playback'
 import {
   type Run,
   isLive,
   useAgents,
   useCancelRun,
+  useFlow,
   useFlowVersions,
   useResumeRun,
   useRun,
   useSpecs,
   useToolTable,
 } from './api'
-import { DataFlowTable, EdgeInspector } from './FlowPanels'
+import { DataFlowTable } from './FlowPanels'
 import { type Graph, orderOf } from './graph'
 import { when } from '@/lib/time'
 import { useLabels } from './lib'
-import { RunSummary, Trace } from './RunParts'
-import { StepsList } from './StepsList'
+import { RunSummary } from './RunParts'
+import { MapSection } from './RunMap'
+import { Trace } from './RunTrace'
 import { Details } from './ui'
 import type { Selection } from './Canvas'
-
-const Canvas = lazy(() => import('./Canvas'))
 
 export function RunPage() {
   const t = useT()
   const { runId } = useParams()
   const run = useRun(runId)
   const tools = useToolTable()
+  // while it runs, the page is a monitor ("Live view", ADR 0044); afterwards the run's record
+  const live = !!run.data && isLive(run.data.status)
+  useEffect(() => {
+    if (live) track('live_view_opened')
+  }, [live])
   return (
-    <Page title={t('helpers.run')} back={{ to: '/activity', label: t('nav.activity') }} wide>
+    <Page
+      title={t(live ? 'helpers.monitor.title' : 'helpers.run')}
+      back={{ to: '/activity', label: t('nav.activity') }}
+      wide
+    >
       {run.data && tools.data ? (
         <View run={run.data} />
       ) : run.error || tools.error ? (
@@ -58,9 +60,7 @@ export function RunPage() {
   )
 }
 
-type Labels = ReturnType<typeof useLabels>
 type Moods = ReturnType<typeof usePlayback>['moods']
-type Packets = ReturnType<typeof usePlayback>['packets']
 type ReplayState = { i: number; playing: boolean; status: string }
 
 function useReplay(run: Run, graph: Graph | undefined, moods: Moods) {
@@ -109,6 +109,7 @@ function RunHeader({
   errText: ReturnType<typeof useErrText>
 }) {
   const { t, locale } = useI18n()
+  const flow = useFlow(run.flow_id) // its name titles a kept result
   const actions = (
     <>
       {live && (
@@ -121,6 +122,13 @@ function RunHeader({
           <Ban data-icon="inline-start" />
           {t('helpers.run.cancel')}
         </Button>
+      )}
+      {run.status === 'done' && run.result && (
+        <KeepButton
+          result={run.result as Record<string, unknown>}
+          at={run.created_at}
+          name={flow.data?.name}
+        />
       )}
       {run.status === 'failed' && !stepFailed && (
         <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate(run.id)}>
@@ -211,113 +219,6 @@ function ReplayControls({
   )
 }
 
-function MapToolbar({
-  mapOpen,
-  setMapOpen,
-  view,
-  setView,
-}: {
-  mapOpen: boolean
-  setMapOpen: Dispatch<SetStateAction<boolean>>
-  view: 'canvas' | 'steps'
-  setView: (v: 'canvas' | 'steps') => void
-}) {
-  const t = useT()
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-expanded={mapOpen}
-        onClick={() => setMapOpen((o) => !o)}
-        className="-ml-1 text-base font-semibold"
-      >
-        <ChevronRight
-          data-icon="inline-start"
-          className={cn('transition-transform duration-200', mapOpen && 'rotate-90')}
-        />
-        {t('helpers.ui.map')}
-      </Button>
-      <span className="flex-1" />
-      <div role="group" aria-label={t('helpers.view')} className="flex gap-1">
-        {(['canvas', 'steps'] as const).map((v) => (
-          <Button
-            key={v}
-            size="sm"
-            variant={view === v ? 'default' : 'outline'}
-            aria-pressed={view === v}
-            onClick={() => {
-              setView(v)
-              setMapOpen(true)
-            }}
-          >
-            {t(`helpers.view.${v}`)}
-          </Button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function MapSection({
-  run,
-  graph,
-  specs,
-  titles,
-  avatars,
-  moods,
-  packets,
-  selection,
-  onSelect,
-}: {
-  run: Run
-  graph: Graph
-  specs: ReturnType<typeof useSpecs>['specs']
-  titles: Labels['titles']
-  avatars: Labels['avatars']
-  moods: Moods
-  packets: Packets
-  selection: Selection
-  onSelect: (s: Selection) => void
-}) {
-  const t = useT()
-  const desktop = window.matchMedia?.('(min-width: 1024px)').matches === true
-  const [mapOpen, setMapOpen] = useState(desktop)
-  const [view, setView] = useState<'canvas' | 'steps'>(() =>
-    window.matchMedia?.('(min-width: 1024px)').matches ? 'canvas' : 'steps',
-  )
-  const statusLabels = useMemo(
-    () => new Map(run.steps.map((s) => [s.node_id, t(`helpers.run.status.${s.status}`)])),
-    [run.steps, t],
-  )
-  const common = { graph, specs, titles, avatars, moods, selection, readOnly: true, onSelect }
-  return (
-    <section className="space-y-3">
-      <MapToolbar mapOpen={mapOpen} setMapOpen={setMapOpen} view={view} setView={setView} />
-      {mapOpen &&
-        (view === 'steps' ? (
-          <StepsList {...common} />
-        ) : (
-          <Suspense fallback={<ListSkeleton rows={4} />}>
-            <Canvas {...common} packets={packets} statusLabels={statusLabels} />
-          </Suspense>
-        ))}
-      {selection?.kind === 'edge' && (
-        <EdgeInspector
-          key={selection.id}
-          graph={graph}
-          specs={specs}
-          edgeId={selection.id}
-          titles={titles}
-          avatars={avatars}
-          readOnly
-          actual={run.handoffs.find((h) => h.edge_id === selection.id)}
-        />
-      )}
-    </section>
-  )
-}
-
 function View({ run }: { run: Run }) {
   const t = useT()
   const versions = useFlowVersions(run.flow_id)
@@ -369,7 +270,7 @@ function View({ run }: { run: Run }) {
             />
           </section>
 
-          <Details>
+          <Details defaultOpen={live}>
             <ReplayControls
               run={run}
               live={live}

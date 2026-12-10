@@ -13,6 +13,7 @@ export type Event =
   | 'chat_sent'
   | 'flow_run'
   | 'tool_opened'
+  | 'live_view_opened' // a run page opened while the run is still going
   | 'results_opened'
   | 'result_kept'
 
