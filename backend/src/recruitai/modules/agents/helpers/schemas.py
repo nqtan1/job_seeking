@@ -251,6 +251,5 @@ class TrialOut(BaseModel):
     result: dict[str, Any]
     model: str
     latency_ms: int
-    events: list[
-        StepEvent
-    ] = []  # plan → tool calls → answer, without inputs or answers
+    # plan → tool calls → answer; a tool call's ``detail`` is plain, untrusted text
+    events: list[StepEvent] = []

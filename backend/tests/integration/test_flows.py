@@ -643,6 +643,19 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
         "failed"
     ]  # no spinner on a cancelled run
 
+    # a failed step takes no more events, even from the claim that owned it, and that claim's
+    # tracer stops the step (the engine ends the run's work: no more paid model calls)
+    from recruitai.core.step_events import StepEvent
+    from recruitai.modules.agents.flows import agent_step
+
+    plan = StepEvent(at=2, kind="plan", status="running")
+    assert not await repo.append_step_event(
+        db_session, org_id=org, step_id=step.id, attempt=fresh, event=plan.model_dump()
+    )
+    trace = agent_step.tracer(db_session, org_id=org, step_id=step.id, attempt=fresh)
+    with pytest.raises(agent_step.StepLost):
+        await trace(plan)
+
     # a live model call is never taken for stuck: the thresholds follow the model timeout
     from recruitai.modules.agents.flows.runs import abandoned_after, stale_after
 

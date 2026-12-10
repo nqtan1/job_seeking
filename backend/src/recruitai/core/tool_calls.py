@@ -42,18 +42,21 @@ def remote(tool: Tool) -> bool:
     return tool.mcp and bool(get_settings().tools_url)
 
 
-# the codes that mean "the tool is broken", not "the input was wrong" (4xx, limits, no job...)
-_BROKEN = frozenset(
-    {
-        "internal_error",
-        "tool_failed",
-        "tools_unavailable",
-        "upstream_unavailable",
-        "search_unavailable",
-        "delivery_unknown",
-    }
+# A 5xx is an outage (UpstreamUnavailable, a down connector, an internal error) except in the
+# 502 family of ToolFailed, which mostly carries the user's side (no job, a refused address, a
+# daily limit): among 502s only these codes mean the tool itself is broken. 4xx never count.
+_BROKEN_502 = frozenset(
+    {"tool_failed", "tools_unavailable", "search_unavailable", "delivery_unknown"}
 )
+
+
+def _broken(exc: AppError) -> bool:
+    status = int(exc.status_code)
+    return status >= 500 and (status != 502 or exc.code in _BROKEN_502)
+
+
 _HOUR = 3600
+_COUNT_TIMEOUT_S = 0.5
 
 
 async def invoke(tool: Tool, call: Call) -> dict[str, str]:
@@ -62,9 +65,7 @@ async def invoke(tool: Tool, call: Call) -> dict[str, str]:
     try:
         out = await _invoke(tool, call)
     except AppError as exc:
-        await _count(
-            call, tool.id, ok=not (exc.status_code >= 500 and exc.code in _BROKEN)
-        )
+        await _count(call, tool.id, ok=not _broken(exc))
         raise
     except Exception:
         await _count(call, tool.id, ok=False)
@@ -83,14 +84,21 @@ async def _count(call: Call, tool_id: str, *, ok: bool) -> None:
     engine = bind if isinstance(bind, AsyncEngine) else getattr(bind, "engine", None)
     if engine is None:
         return
-    try:
-        await throttle.count(
-            engine, f"tool:{tool_id}:{'ok' if ok else 'fail'}", per_s=_HOUR
-        )
-    except SQLAlchemyError as exc:  # health is best effort: the call goes on
+    # bounded: in-process the caller still holds a pooled connection, so a busy pool must
+    # never stall the call for the sake of a health count
+    with anyio.move_on_after(_COUNT_TIMEOUT_S) as scope:
+        try:
+            await throttle.count(
+                engine, f"tool:{tool_id}:{'ok' if ok else 'fail'}", per_s=_HOUR
+            )
+        except SQLAlchemyError as exc:  # health is best effort: the call goes on
+            logger.warning(
+                "tool outcome not counted",
+                extra={"tool": tool_id, "error_type": type(exc).__name__},
+            )
+    if scope.cancelled_caught:
         logger.warning(
-            "tool outcome not counted",
-            extra={"tool": tool_id, "error_type": type(exc).__name__},
+            "tool outcome not counted", extra={"tool": tool_id, "error_type": "timeout"}
         )
 
 
@@ -130,12 +138,12 @@ async def _invoke(tool: Tool, call: Call) -> dict[str, str]:
 
 def _error(data: dict[str, Any]) -> ToolFailed:
     """The service's AppError again, same code, status and (app-written) detail, so a call
-    behaves the same in-process and remote (a 404 stays a 404)."""
+    behaves the same in-process and remote (a 404 stays a 404, a 503 a 503)."""
     code = str(data.get("code") or "")
     detail = str(data.get("detail") or "")[:300] or None
     err = ToolFailed(detail, code=code if _CODE.fullmatch(code) else "tool_failed")
     status = data.get("status")
-    if isinstance(status, int) and 400 <= status < 500:
+    if isinstance(status, int) and 400 <= status < 600:
         err.status_code = status
     return err
 
@@ -191,8 +199,9 @@ async def _outcomes(
 ) -> list[tuple[str, datetime, int]]:
     if db is None:  # the service check alone (tools service tests)
         return []
+    keys = [f"tool:{t}:{o}" for t in registry.all() for o in ("ok", "fail")]
     query = select(RateHit.key, RateHit.window_start, RateHit.count).where(
-        RateHit.key.like("tool:%"), RateHit.window_start >= since
+        RateHit.key.in_(keys), RateHit.window_start >= since
     )
     return [(k, at, n) for k, at, n in await db.execute(query)]
 

@@ -1,10 +1,12 @@
 """Action blocks (ADR 0032): the page reader refuses the private network, and the graph knows tools."""
 
+import httpx
 import pytest
 
 import recruitai.packs  # noqa: F401  every pack registers its tools
 from recruitai.core import tools as registry
-from recruitai.modules.agents.blocks.errors import ToolFailed
+from recruitai.modules.agents.blocks import web
+from recruitai.modules.agents.blocks.errors import PageUnavailable, ToolFailed
 from recruitai.modules.agents.blocks.web import MAX_TEXT, fetch_public_page, page_text
 from recruitai.modules.agents.flows import graph as g
 from tests.unit.test_flow_graph import ids
@@ -27,6 +29,32 @@ from tests.unit.test_flow_graph import ids
 async def test_the_page_reader_never_reaches_a_private_or_odd_address(url):
     with pytest.raises(ToolFailed):  # UrlNotAllowed, or a failed lookup: never a fetch
         await fetch_public_page(url)
+
+
+async def test_a_page_its_site_refuses_is_the_users_page_not_a_broken_tool(monkeypatch):
+    """A 4xx (page_unavailable), so one user's bad page never marks read_page broken for all."""
+
+    async def public(host: str) -> str:
+        return "93.184.216.34"
+
+    monkeypatch.setattr(web, "_public_address", public)
+    answers = [
+        httpx.ConnectTimeout("slow"),
+        httpx.Response(404),
+        httpx.Response(200, headers={"content-type": "application/pdf"}),
+    ]
+    for answer in answers:
+
+        async def send(self, request, answer=answer, **kw):
+            if isinstance(answer, Exception):
+                raise answer
+            answer.request = request
+            return answer
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", send)
+        with pytest.raises(PageUnavailable) as err:
+            await fetch_public_page("https://example.com/job")
+        assert (err.value.status_code, err.value.code) == (422, "page_unavailable")
 
 
 def test_page_text_drops_scripts_and_keeps_the_words():

@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from recruitai.modules.agents.blocks.errors import ToolFailed, UrlNotAllowed
+from recruitai.modules.agents.blocks.errors import PageUnavailable, UrlNotAllowed
 
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_REDIRECTS = 3
@@ -31,8 +31,8 @@ async def _public_address(host: str) -> str:
         infos = await asyncio.get_running_loop().getaddrinfo(
             host, 443, type=socket.SOCK_STREAM
         )
-    except OSError as exc:
-        raise ToolFailed() from exc
+    except OSError as exc:  # the name does not resolve: the user's address
+        raise PageUnavailable() from exc
     addresses = [ipaddress.ip_address(i[4][0]) for i in infos]
     if not addresses or not all(a.is_global for a in addresses):
         raise UrlNotAllowed()
@@ -71,7 +71,16 @@ def page_text(markup: str) -> str:
 
 async def fetch_public_page(url: str) -> str:
     """GET a public https page and return its text. https on 443 only, every hop (redirects too)
-    re-checked, the connection pinned to the checked IP, 1 MiB and 10 s at most."""
+    re-checked, the connection pinned to the checked IP, 1 MiB and 10 s at most. Anything the
+    target site does wrong (an error, a timeout, no text) is ``PageUnavailable``: the user's page,
+    not a broken tool."""
+    try:
+        return await _fetch(url)
+    except (TimeoutError, httpx.HTTPError) as exc:
+        raise PageUnavailable() from exc
+
+
+async def _fetch(url: str) -> str:
     async with asyncio.timeout(FETCH_TIMEOUT_S):
         async with httpx.AsyncClient(follow_redirects=False) as client:
             for _ in range(MAX_REDIRECTS + 1):
@@ -102,17 +111,17 @@ async def fetch_public_page(url: str) -> str:
                         url = urljoin(url, response.headers.get("location", ""))
                         continue
                     if response.status_code >= 400:
-                        raise ToolFailed()
+                        raise PageUnavailable()
                     if (
                         response.headers.get("content-encoding", "identity")
                         != "identity"
                     ):
-                        raise ToolFailed()
+                        raise PageUnavailable()
                     kind = (
                         response.headers.get("content-type", "").split(";")[0].strip()
                     )
                     if kind not in ("text/html", "text/plain", "application/xhtml+xml"):
-                        raise ToolFailed()
+                        raise PageUnavailable()
                     body = b""
                     async for chunk in response.aiter_bytes():
                         body += chunk
@@ -122,4 +131,4 @@ async def fetch_public_page(url: str) -> str:
                         response.encoding or "utf-8", errors="replace"
                     )
                     return page_text(text) if kind != "text/plain" else text[:MAX_TEXT]
-    raise ToolFailed()  # too many redirects
+    raise PageUnavailable()  # too many redirects

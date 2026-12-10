@@ -1,6 +1,7 @@
 """One event shape for what happens inside an agent step: plan, tool calls, answer (ADR 0045).
-Ids, status, error code, timing, and for a tool call a clipped plain-text ``detail`` (its inputs
-when running, the start of its answer when done): untrusted, stored with the run, never logged."""
+Ids, status, error code, timing, and for a tool call a plain-text ``detail`` of at most 300 chars
+(its inputs when running, the start of its answer when done), and a web search's Google Search
+Suggestions markup: untrusted, exported and deleted with the run, never logged."""
 
 import time
 from collections.abc import Awaitable, Callable

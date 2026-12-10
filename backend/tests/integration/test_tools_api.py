@@ -12,7 +12,8 @@ from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.ai.prompts.jobs import PROMPT_VERSION
 from recruitai.config import get_settings
 from recruitai.core import tool_calls, tools
-from recruitai.core.errors import NotFound
+from recruitai.core.errors import AppError, NotFound, UpstreamUnavailable
+from recruitai.modules.agents.connections.service import NotAvailable
 from tests.unit.test_jobs_parser import blank_job
 
 
@@ -137,12 +138,17 @@ async def test_status_shows_each_tool_working_failing_or_untried(
         assert (await client.post(url, headers=ada, json=note)).status_code == 404
     assert (await health())["save_note"]["state"] == "working"
 
-    async def broken(c: tools.Call) -> dict[str, str]:
-        raise tools.ToolFailed()
+    # an outage counts whatever its code (France Travail down, a connector, the AI gateway)
+    outages = [tools.ToolFailed(), UpstreamUnavailable(code="job_provider_unavailable")]
+    outages += [NotAvailable(), UpstreamUnavailable(code="ai_timeout"), AppError()]
+    for exc in outages:
 
-    monkeypatch.setitem(tools._HANDLERS, "save_note", broken)
-    for _ in range(5):
-        assert (await client.post(url, headers=ada, json=note)).status_code == 502
+        async def broken(c: tools.Call, exc: AppError = exc) -> dict[str, str]:
+            raise exc
+
+        monkeypatch.setitem(tools._HANDLERS, "save_note", broken)
+        r = await client.post(url, headers=ada, json=note)
+        assert r.status_code == exc.status_code >= 500
     assert (await health())["save_note"] == {
         "state": "unavailable",
         "reason": "failing",

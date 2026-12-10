@@ -24,7 +24,7 @@ from recruitai.core.step_events import StepEvent
 from recruitai.core.throttle import hit_shared
 from recruitai.modules.demo import service
 
-BURST_PER_MIN = 30  # all visitors together: no trusted client IP to key on
+BURST_PER_MIN = 5  # all visitors together: no trusted client IP to key on
 
 
 def _enabled(settings: Annotated[Settings, Depends(get_settings)]) -> None:
