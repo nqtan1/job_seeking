@@ -28,10 +28,10 @@ from recruitai.modules.agents.blocks.schemas import (
     ToolTryIn,
     ToolTryOut,
 )
-from recruitai.modules.agents.deps import require_enabled
+from recruitai.modules.agents.deps import require_draft, require_enabled
+from recruitai.modules.agents.flows import draft, schedules, starters
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import runs as flow_runs
-from recruitai.modules.agents.flows import schedules, starters
 from recruitai.modules.agents.flows import service as flows
 from recruitai.modules.agents.flows.models import (
     Flow,
@@ -42,12 +42,15 @@ from recruitai.modules.agents.flows.models import (
 from recruitai.modules.agents.flows.schemas import (
     FlowCreate,
     FlowDetail,
+    FlowDraftIn,
+    FlowDraftOut,
     FlowOut,
     FlowPatch,
     FlowVersionCreate,
     FlowVersionOut,
     HandoffOut,
     IssueOut,
+    JobHunterIn,
     PreviewIn,
     PreviewOut,
     PreviewValue,
@@ -125,13 +128,52 @@ async def create_flow(body: FlowCreate, ctx: Ctx, db: Db) -> FlowDetail:
     "/flows/starters/job-hunter",
     status_code=201,
     response_model=FlowDetail,
-    responses=problem_responses(Unauthorized, ValidationFailed),
+    responses=problem_responses(Unauthorized, Conflict, ValidationFailed),
 )
-async def install_job_hunter(ctx: Ctx, db: Db) -> FlowDetail:
+async def install_job_hunter(
+    ctx: Ctx, db: Db, body: JobHunterIn | None = None
+) -> FlowDetail:
     """The ready-made job hunter (search sentence -> new offers -> one prepared run per offer).
-    Asking again returns the one that exists."""
+    Asking again returns the one that exists. With a ``query`` (and ``where``), that search
+    becomes its daily morning run (the first schedule is updated, else one is made)."""
     f, v = await starters.install_job_hunter(db, org_id=ctx.org_id)
+    if body and (what := registry.one_line(body.query)):
+        query = ", ".join(filter(None, (what, registry.one_line(body.where))))
+        await starters.daily(
+            db, org_id=ctx.org_id, user_id=ctx.user_id, flow=f, query=query
+        )
     return await _flow_detail(db, ctx, f, v)
+
+
+@router.post(
+    "/flows/draft",
+    status_code=201,
+    response_model=FlowDraftOut,
+    dependencies=[
+        Depends(require_draft),
+        Depends(verify_app_check),
+        Depends(limit_ai),
+    ],
+    responses=problem_responses(Unauthorized, NotFound, ValidationFailed),
+)
+async def draft_flow(
+    body: FlowDraftIn,
+    ctx: Ctx,
+    db: Db,
+    settings: Annotated[Settings, Depends(get_settings)],
+    llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
+) -> FlowDraftOut:
+    """A sentence -> a saved flow to review, built only from existing steps (one AI use). It is
+    never run or scheduled here: ``suggested_schedule`` and ``suggested_inputs`` are what the
+    sentence asked for. 422 ``unknown_block`` / ``draft_empty`` when no valid draft came out.
+    A job search reuses the job hunter (the existing one when there is one)."""
+    d = await draft.draft_flow(db, llm, settings, org_id=ctx.org_id, text=body.text)
+    detail = await _flow_detail(db, ctx, d.flow, d.version)
+    return FlowDraftOut(
+        **detail.model_dump(),
+        suggested_inputs=d.inputs,
+        suggested_schedule=d.schedule,
+    )
 
 
 @router.get(
@@ -426,9 +468,19 @@ async def list_all_runs(
         before_id=before_id,
         limit=limit,
     )
-    return [
-        RunListItem(**_run_summary(r).model_dump(), flow_name=name) for r, name in rows
-    ]
+    progress = await flow_runs.run_progress(
+        db, org_id=ctx.org_id, run_ids=[r.id for r, _ in rows]
+    )
+    items = []
+    for r, name in rows:
+        total, done, current = progress.get(r.id, (0, 0, None))
+        items.append(
+            RunListItem(
+                **_run_summary(r).model_dump(), flow_name=name, done_steps=done,
+                total_steps=total, current_step=current[:80] if current else None,
+            )
+        )  # fmt: skip
+    return items
 
 
 @router.post(

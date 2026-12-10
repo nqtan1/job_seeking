@@ -169,9 +169,14 @@ class RunOut(RunSummary):
 
 
 class RunListItem(RunSummary):
-    """One row of the "all runs" page."""
+    """One row of the "all runs" page, with its progress ("Step 3 of 5 · Red-flag checker")."""
 
     flow_name: str
+    done_steps: int = 0
+    total_steps: int = 0
+    current_step: str | None = Field(
+        None, description="The step in progress: its agent's name, else its block id"
+    )
 
 
 Cadence = Literal["hourly", "daily", "weekly"]
@@ -219,3 +224,44 @@ class ScheduleOut(BaseModel):
     paused_reason: Literal["failures", "inactive"] | None
     next_run_at: datetime
     last_run_at: datetime | None
+
+
+MAX_DRAFT_CHARS = 500
+
+
+class JobHunterIn(Strict):
+    """The search on the Jobs page, run by the hunter every morning (optional)."""
+
+    query: str | None = Field(None, max_length=200)
+    where: str | None = Field(None, max_length=100)
+
+
+class FlowDraftIn(Strict):
+    text: str = Field(min_length=1, max_length=MAX_DRAFT_CHARS)
+
+
+class DraftPlan(BaseModel):
+    """Model output (ADR 0048): a plan the server turns into a graph from known steps only."""
+
+    kind: Literal["job_search", "steps"]
+    name: str
+    query: str
+    steps: list[str] = Field(max_length=6)
+    cadence: Literal["none", "hourly", "daily", "weekly"]
+    at_time: str
+    weekday: int | None
+
+
+class DraftSchedule(BaseModel):
+    """A schedule read from the sentence: shown to the user, never created by the draft."""
+
+    cadence: Cadence
+    at_time: str | None
+    weekday: int | None
+
+
+class FlowDraftOut(FlowDetail):
+    """The saved draft (not run, not scheduled) and what the sentence suggests for it."""
+
+    suggested_inputs: dict[str, str]
+    suggested_schedule: DraftSchedule | None

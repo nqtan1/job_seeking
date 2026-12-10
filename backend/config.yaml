@@ -17,6 +17,8 @@ demo_enabled: true
 demo_daily_cap: 200
 # The Results page (ADR 0046): read-only, nothing stored.
 results_enabled: true
+# Draft a flow from a sentence (ADR 0048): one AI call, saved as a draft, never run or scheduled.
+flow_draft_enabled: true
 
 agents:
   cv_extract: {provider: gemini, model: gemini-3.5-flash-lite}
@@ -37,3 +39,5 @@ agents:
   summarise: {provider: gemini, model: gemini-3.5-flash-lite}
   # the Web search tool (flows, agents, the free try): grounding needs Gemini
   flow_web_search: {provider: gemini, model: gemini-3.8-flash}
+  # a sentence -> a draft flow from existing blocks (one short structured call)
+  flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}

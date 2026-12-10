@@ -5,6 +5,7 @@ saves the new offers, and starts "Offer processor" for each: fit check, then (ab
 letter, interview preparation, CV advice and a tracker card. Everything is built from the same
 parts a user could assemble by hand, so it stays editable."""
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -12,15 +13,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import NotFound
 from recruitai.modules.agents.flows import graph as g
+from recruitai.modules.agents.flows import repository as repo
+from recruitai.modules.agents.flows import runs as flow_runs
+from recruitai.modules.agents.flows import schedules
 from recruitai.modules.agents.flows import service as flows
-from recruitai.modules.agents.flows.models import Flow, FlowVersion
-from recruitai.modules.agents.flows.schemas import FlowCreate, FlowVersionCreate
+from recruitai.modules.agents.flows.models import Flow, FlowSchedule, FlowVersion
+from recruitai.modules.agents.flows.schemas import (
+    FlowCreate,
+    FlowVersionCreate,
+    RunIn,
+    ScheduleIn,
+)
 from recruitai.modules.agents.helpers import service
 from recruitai.modules.agents.helpers.schemas import AgentCreate, VersionSpec
 
 HUNTER = "Job hunter"
 PROCESSOR = "Offer processor"
 MIN_FIT = 60
+DEFAULT_HOUR = 8
+# ponytail: no stored user time zone yet; the user's other schedules give theirs, else this one
+DEFAULT_TZ = "Europe/Paris"
 PROCESSOR_TEXT = (
     "One saved offer: fit check, then letter, interview prep, CV advice and a tracker card if "
     "the fit is above {}."
@@ -209,3 +221,55 @@ async def set_min_fit(
             description=PROCESSOR_TEXT.format(min_fit),
         )
     return True
+
+
+async def _zone(db: AsyncSession, org_id: UUID, user_id: UUID) -> str:
+    """The time zone of the user's newest schedule (the web sends the browser's), else the default."""
+    rows = await repo.schedules_for_org(db, org_id=org_id)
+    mine = [s for s in rows if s.user_id == user_id]
+    return max(mine, key=lambda s: s.created_at).timezone if mine else DEFAULT_TZ
+
+
+async def daily(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    flow: Flow,
+    query: str,
+    hour: int = DEFAULT_HOUR,
+) -> FlowSchedule:
+    """One daily schedule of the hunter: the first one is updated in place, else one is made."""
+    existing = await repo.list_schedules(db, org_id=org_id, flow_id=flow.id)
+    tz = existing[0].timezone if existing else await _zone(db, org_id, user_id)
+    data = ScheduleIn(
+        cadence="daily",
+        at_time=f"{hour:02d}:00",
+        weekday=None,
+        timezone=tz,
+        inputs={"query": query},
+        job_id=None,
+    )
+    if not existing:
+        return await schedules.create_schedule(
+            db, org_id=org_id, user_id=user_id, flow_id=flow.id, data=data
+        )
+    s = existing[0]
+    await flow_runs.prepare_run(
+        db, org_id=org_id, flow_id=flow.id, data=RunIn(inputs=data.inputs)
+    )
+    values: dict[str, Any] = {
+        "cadence": "daily",
+        "at_time": data.at_time,
+        "weekday": None,
+        "inputs": dict(data.inputs),
+        "enabled": True,
+        "paused_reason": None,
+        "consecutive_failures": 0,
+        "next_run_at": schedules.next_run(
+            "daily", data.at_time, None, tz, datetime.now(UTC)
+        ),
+    }
+    await repo.update_schedule(db, org_id=org_id, schedule_id=s.id, values=values)
+    await db.commit()
+    return s
