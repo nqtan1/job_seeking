@@ -1,7 +1,10 @@
 """DTOs of ``/tools`` (ADR 0039, 0043). Names and descriptions are not here: the web translates them."""
 
+from datetime import datetime
+
 from pydantic import BaseModel
 
+from recruitai.core.tool_calls import Reason, State
 from recruitai.core.tools import Effect, Tool
 from recruitai.modules.agents.helpers.schemas import RunInputs
 
@@ -51,10 +54,22 @@ class ToolTryOut(BaseModel):
     remote: bool  # ran on the tools service (False: in-process, local dev)
 
 
+class ToolHealthOut(BaseModel):
+    """One tool's health from its counted outcomes (rule: ``core.tool_calls.health``).
+    ``reason`` is set only when ``state`` is ``unavailable``. ``last_ok`` / ``last_fail``: start of
+    the newest hourly window (last 24 h) with a counted success / failure, None if none."""
+
+    state: State
+    reason: Reason | None
+    last_ok: datetime | None
+    last_fail: datetime | None
+
+
 class ToolsStatusOut(BaseModel):
-    """``served`` None: tools run in-process (no service configured)."""
+    """``served`` None: tools run in-process (no service configured). ``tools``: by tool id."""
 
     remote: bool
     ok: bool
     served: list[str] | None
     latency_ms: int
+    tools: dict[str, ToolHealthOut]

@@ -56,6 +56,7 @@ _ROWS = (
         ("status",),
         effect="outside",
         cap=Cap(100, 5000),
+        needs=("telegram_bot_token", "telegram_bot_username"),
     ),
     # passes its input on, later
     Tool("wait", "core", (("value", True),), ("value",), pauses=True),

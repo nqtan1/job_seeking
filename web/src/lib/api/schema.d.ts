@@ -1308,7 +1308,9 @@ export interface paths {
         };
         /**
          * Tools Status
-         * @description Is the tools service alive, and which tools does it serve (ADR 0043)? Checked on demand only.
+         * @description Is the tools service alive, which tools does it serve, and is each tool working:
+         *     ``working``, ``unavailable`` (``not_configured``, ``service_down``, ``failing``) or
+         *     ``untried``, from the outcomes of the last 24 h (ADR 0043). Checked on demand only.
          */
         get: operations["tools_status_api_v1_tools_status_get"];
         put?: never;
@@ -5552,6 +5554,25 @@ export interface components {
             /** Download Url */
             download_url?: string | null;
         };
+        /**
+         * ToolHealthOut
+         * @description One tool's health from its counted outcomes (rule: ``core.tool_calls.health``).
+         *     ``reason`` is set only when ``state`` is ``unavailable``. ``last_ok`` / ``last_fail``: start of
+         *     the newest hourly window (last 24 h) with a counted success / failure, None if none.
+         */
+        ToolHealthOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "unavailable" | "untried";
+            /** Reason */
+            reason: ("not_configured" | "failing" | "service_down") | null;
+            /** Last Ok */
+            last_ok: string | null;
+            /** Last Fail */
+            last_fail: string | null;
+        };
         /** ToolInput */
         ToolInput: {
             /** Name */
@@ -5668,6 +5689,10 @@ export interface components {
             served: string[] | null;
             /** Latency Ms */
             latency_ms: number;
+            /** Tools */
+            tools: {
+                [key: string]: components["schemas"]["ToolHealthOut"];
+            };
         };
         /** TransformNode */
         TransformNode: {

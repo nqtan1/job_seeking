@@ -95,6 +95,8 @@ class Tool:
     flag: str | None = None
     # served by the tools service over MCP (ADR 0043); its handler needs only a plain Call
     mcp: bool = False
+    # names of the Settings that must be set for it to work (the Tools page says "not configured")
+    needs: tuple[str, ...] = ()
 
 
 _TOOLS: dict[str, Tool] = {}

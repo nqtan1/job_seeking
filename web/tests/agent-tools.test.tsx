@@ -5,7 +5,9 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ data: { helpers_enabled: true } }) }))
+vi.mock('@/features/settings/api', () => ({
+  useMe: () => ({ data: { helpers_enabled: true, is_admin: false } }),
+}))
 
 const tool = (id: string, over: object = {}) => ({
   id,
@@ -36,8 +38,23 @@ test('Studio › Tools lists what agents can use, its health, and runs one for r
   mocks.GET.mockImplementation(async (url: string) => ({
     data:
       url === '/api/v1/tools'
-        ? [save, tool('profile_read'), tool('send_email', { mcp: false })]
-        : { remote: true, ok: true, served: ['save_note'], latency_ms: 42 },
+        ? [save, tool('profile_read'), tool('job_search'), tool('send_email', { mcp: false })]
+        : {
+            remote: true,
+            ok: true,
+            served: ['save_note', 'job_search'],
+            latency_ms: 42,
+            tools: {
+              save_note: {
+                state: 'working',
+                reason: null,
+                last_ok: new Date(Date.now() - 3 * 3600_000).toISOString(),
+                last_fail: null,
+              },
+              job_search: { state: 'unavailable', reason: 'not_configured' },
+              profile_read: { state: 'untried', reason: null },
+            },
+          },
   }))
   mocks.POST.mockResolvedValue({
     data: { outputs: { note_id: 'n1' }, latency_ms: 120, remote: true },
@@ -49,7 +66,14 @@ test('Studio › Tools lists what agents can use, its health, and runs one for r
   expect(await screen.findByText('Save a note')).toBeInTheDocument()
   expect(screen.queryByText(/send an email/i)).not.toBeInTheDocument()
   expect(await screen.findByText('Online · 42 ms')).toBeInTheDocument()
-  expect(screen.getByText('Not served')).toBeInTheDocument()
+  expect(screen.getByText('Not offered by the tools service')).toBeInTheDocument()
+  // each served tool says whether it works, in words (no error code for a non-admin)
+  expect(screen.getByText('Working')).toBeInTheDocument()
+  expect(screen.getByText('Last worked 3 hours ago')).toBeInTheDocument() // and when
+  expect(screen.queryByText(/Last failed/)).not.toBeInTheDocument()
+  expect(screen.getByText('Not available right now')).toBeInTheDocument()
+  expect(screen.getByText('It is not set up on this server yet.')).toBeInTheDocument()
+  expect(screen.queryByText(/not_configured/)).not.toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Try Save a note' }))
   const panel = screen.getByRole('dialog', { name: 'Save a note' })

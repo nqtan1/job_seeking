@@ -5,7 +5,8 @@ so a tool behaves the same whoever calls it. Caps, quotas and proposals stay wit
 import logging
 import re
 import time
-from typing import Any, cast
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal, cast
 
 import anyio
 import httpx2
@@ -13,8 +14,15 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp_types import RequestParamsMeta
 from mcp_types.version import LATEST_MODERN_VERSION
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from recruitai.config import get_settings
+from recruitai.core import throttle
+from recruitai.core import tools as registry
+from recruitai.core.errors import AppError
+from recruitai.core.throttle import RateHit
 from recruitai.core.tools import Call, Tool, ToolFailed, handler
 
 logger = logging.getLogger(__name__)
@@ -34,7 +42,59 @@ def remote(tool: Tool) -> bool:
     return tool.mcp and bool(get_settings().tools_url)
 
 
+# the codes that mean "the tool is broken", not "the input was wrong" (4xx, limits, no job...)
+_BROKEN = frozenset(
+    {
+        "internal_error",
+        "tool_failed",
+        "tools_unavailable",
+        "upstream_unavailable",
+        "search_unavailable",
+        "delivery_unknown",
+    }
+)
+_HOUR = 3600
+
+
 async def invoke(tool: Tool, call: Call) -> dict[str, str]:
+    """Every tool call of the app comes through here (the tools service runs handlers directly),
+    so its outcome is counted here once, for the Tools page's health (``status``)."""
+    try:
+        out = await _invoke(tool, call)
+    except AppError as exc:
+        await _count(
+            call, tool.id, ok=not (exc.status_code >= 500 and exc.code in _BROKEN)
+        )
+        raise
+    except Exception:
+        await _count(call, tool.id, ok=False)
+        raise
+    await _count(call, tool.id, ok=True)
+    return out
+
+
+async def _count(call: Call, tool_id: str, *, ok: bool) -> None:
+    """One hourly window per tool and outcome in ``rate_hits`` (keys only, never arguments or
+    answers), on the caller's engine (API or worker) in its own short transaction, so the
+    caller's transaction is untouched; never breaks the call."""
+    bind = (
+        call.db.bind
+    )  # an engine, or a connection in tests: count on its engine either way
+    engine = bind if isinstance(bind, AsyncEngine) else getattr(bind, "engine", None)
+    if engine is None:
+        return
+    try:
+        await throttle.count(
+            engine, f"tool:{tool_id}:{'ok' if ok else 'fail'}", per_s=_HOUR
+        )
+    except SQLAlchemyError as exc:  # health is best effort: the call goes on
+        logger.warning(
+            "tool outcome not counted",
+            extra={"tool": tool_id, "error_type": type(exc).__name__},
+        )
+
+
+async def _invoke(tool: Tool, call: Call) -> dict[str, str]:
     url = get_settings().tools_url
     if not (tool.mcp and url):
         return await handler(tool.id)(call)
@@ -80,8 +140,85 @@ def _error(data: dict[str, Any]) -> ToolFailed:
     return err
 
 
-async def status() -> dict[str, Any]:
-    """The Tools page's health check, on demand only (an idle service must stay at zero)."""
+State = Literal["working", "unavailable", "untried"]
+Reason = Literal["not_configured", "failing", "service_down"]
+Hits = list[tuple[datetime, bool, int]]  # (hourly window start, ok, count)
+
+
+async def status(db: AsyncSession | None = None) -> dict[str, Any]:
+    """The Tools page's health check, on demand only (an idle service must stay at zero): the
+    service answers, and each tool's state from its counted outcomes (one read of ``rate_hits``)."""
+    service = await _service()
+    now = datetime.now(UTC)
+    hits: dict[str, Hits] = {}
+    for key, start, count in await _outcomes(db, since=now - timedelta(days=1)):
+        _, tool_id, outcome = key.split(":")
+        hits.setdefault(tool_id, []).append((start, outcome == "ok", count))
+    settings = get_settings()
+    service["tools"] = {
+        t.id: _entry(
+            hits.get(t.id, []),
+            health(
+                configured=all(getattr(settings, n) for n in t.needs),
+                service_down=t.mcp and not service["ok"],
+                hits=hits.get(t.id, []),
+                now=now,
+            ),
+        )
+        for t in registry.all().values()
+        if not t.chat_only and (t.flag is None or getattr(settings, t.flag))
+    }
+    return service
+
+
+def _entry(hits: Hits, verdict: tuple[State, Reason | None]) -> dict[str, Any]:
+    """The verdict, and the start of the newest hourly window with an ok / a failed outcome."""
+
+    def last(ok: bool) -> datetime | None:
+        return max((at for at, good, _ in hits if good is ok), default=None)
+
+    state, reason = verdict
+    return {
+        "state": state,
+        "reason": reason,
+        "last_ok": last(True),
+        "last_fail": last(False),
+    }
+
+
+async def _outcomes(
+    db: AsyncSession | None, *, since: datetime
+) -> list[tuple[str, datetime, int]]:
+    if db is None:  # the service check alone (tools service tests)
+        return []
+    query = select(RateHit.key, RateHit.window_start, RateHit.count).where(
+        RateHit.key.like("tool:%"), RateHit.window_start >= since
+    )
+    return [(k, at, n) for k, at, n in await db.execute(query)]
+
+
+def health(
+    *, configured: bool, service_down: bool, hits: Hits, now: datetime
+) -> tuple[State, Reason | None]:
+    """First match wins: a Setting in ``Tool.needs`` unset -> unavailable/not_configured; served
+    remotely and the service does not answer -> unavailable/service_down; more failures than
+    successes in this hour and the last, or failures and no success in 24 h -> unavailable/failing;
+    a success in 24 h -> working; else untried. A 4xx (the user's input) counts as a success."""
+    if not configured:
+        return "unavailable", "not_configured"
+    if service_down:
+        return "unavailable", "service_down"
+
+    def total(ok: bool, hours: int) -> int:
+        since = now - timedelta(hours=hours)
+        return sum(n for at, good, n in hits if good is ok and at > since)
+
+    if total(False, 2) > total(True, 2) or (total(False, 24) and not total(True, 24)):
+        return "unavailable", "failing"
+    return ("working", None) if total(True, 24) else ("untried", None)
+
+
+async def _service() -> dict[str, Any]:
     url = get_settings().tools_url
     if not url:
         return {"remote": False, "ok": True, "served": None, "latency_ms": 0}
