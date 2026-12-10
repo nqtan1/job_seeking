@@ -27,6 +27,7 @@ AGENTS = (
     "helper",
     "helper_smart",
     "summarise",
+    "flow_web_search",
 )
 
 

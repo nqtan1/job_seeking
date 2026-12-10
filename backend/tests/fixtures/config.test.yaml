@@ -14,3 +14,4 @@ agents:
   helper: {provider: gemini}
   helper_smart: {provider: gemini}
   summarise: {provider: gemini}
+  flow_web_search: {provider: gemini}
