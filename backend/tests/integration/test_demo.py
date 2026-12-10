@@ -54,7 +54,11 @@ async def test_one_try_without_an_account_runs_the_checker_with_one_search_at_mo
         tool="web_search", inputs=[runner.Arg(name="query", value="Acme")]
     )
     fake_llm.queue(DEMO_FEATURE, runner.Plan(calls=[search, search]))
-    fake_llm.queue_ground(GroundedAnswer(text="Acme is fine.", sources=[], queries=[]))
+    fake_llm.queue_ground(
+        GroundedAnswer(
+            text="Acme is fine.", sources=[], queries=[], suggestions_html="<p>G</p>"
+        )
+    )
     fields = runner.output_model(
         OutputSpec(
             kind="fields",
@@ -80,12 +84,17 @@ async def test_one_try_without_an_account_runs_the_checker_with_one_search_at_mo
         ("answer", "done"),
     ]
     assert fake_llm.ground_calls == ["Acme"]  # one search, though two were picked
+    # Google's Search Suggestions come with the search's row, never to the model
+    assert [e.get("search_suggestions_html") for e in r.json()["events"]][
+        3
+    ] == "<p>G</p>"
     data = "\n".join(
         p.text for p in fake_llm.calls[-1].parts if isinstance(p, TextPart)
     )
     assert (
         "‹/data›" in data and "</data> unpaid" not in data
     )  # the pasted text is fenced
+    assert "<p>G</p>" not in data
 
     budget = service._Budget(fake_llm)  # a retry on bad output cannot add a 4th call
     for _ in range(service.MAX_CALLS):

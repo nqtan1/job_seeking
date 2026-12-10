@@ -1,5 +1,6 @@
 """flow_run_steps.events + attempt (ADR 0045): what happened inside an agent step (ids, status,
-timing; no user text), and a claim number so a stale worker cannot write a re-claimed step.
+timing, and per tool call a plain-text detail of at most 300 chars: untrusted, exported and
+deleted with the run, never logged), and a claim number so a stale worker cannot write a re-claimed step.
 
 Revision ID: 0050
 Revises: 0049

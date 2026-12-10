@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/StatusBadge'
 import type { RunSummary } from './api'
 import { Modal } from '@/components/Modal'
+import { SearchSuggestions } from '@/components/SearchSuggestions'
 
 /** A selectable card that is still a real checkbox or radio (visually hidden, keyboard focus kept). */
 export function ChoiceCard({
@@ -167,6 +168,8 @@ const isShort = (v: unknown) =>
  * label/value pairs. Copy and a raw JSON view stay one click away. With `title`, the blocks come in
  * a card with a header band (the answer of a run).
  */
+const SUGGESTIONS = 'search_suggestions_html'
+
 export function Result({
   value,
   bare,
@@ -185,10 +188,14 @@ export function Result({
   const [raw, setRaw] = useState(false)
   const [copied, setCopied] = useState(false)
   if (!value) return null
-  const keys = Object.keys(value).filter((k) => !k.startsWith('_') && k !== 'branch')
+  // a web search's Google Search Suggestions: shown as Google's chip, never as a field
+  const html = value[SUGGESTIONS]
+  const keys = Object.keys(value).filter(
+    (k) => !k.startsWith('_') && k !== 'branch' && k !== SUGGESTIONS,
+  )
   // one written answer (a text result, or a single text field) reads as plain text
   const onlyText = keys.length === 1 && typeof value[keys[0]] === 'string'
-  const json = JSON.stringify(value, null, 2)
+  const json = JSON.stringify(value, (k, v: unknown) => (k === SUGGESTIONS ? undefined : v), 2)
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(onlyText ? (value[keys[0]] as string) : json)
@@ -211,16 +218,27 @@ export function Result({
       </Button>
     </div>
   )
-  const body = raw ? (
-    <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs">{json}</pre>
-  ) : onlyText ? (
-    <Folded text={value[keys[0]] as string} large={large} />
-  ) : (
-    <div className="grid gap-2 sm:grid-cols-2">
-      {keys.map((k) => (
-        <Field key={k} name={k} v={value[k]} large={large} />
-      ))}
-    </div>
+  const body = (
+    <>
+      {raw ? (
+        <pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs">
+          {json}
+        </pre>
+      ) : onlyText ? (
+        <Folded text={value[keys[0]] as string} large={large} />
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {keys.map((k) => (
+            <Field key={k} name={k} v={value[k]} large={large} />
+          ))}
+        </div>
+      )}
+      {typeof html === 'string' && (
+        <div className="mt-2">
+          <SearchSuggestions html={html} title={t('helpers.events.suggestions')} />
+        </div>
+      )}
+    </>
   )
   if (title)
     return (

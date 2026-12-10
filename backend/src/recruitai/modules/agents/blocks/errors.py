@@ -53,3 +53,14 @@ class DeliveryUnknown(ToolFailed):
 class SearchUnavailable(ToolFailed):
     code = "search_unavailable"
     default_detail = "Web search is not available right now."
+
+
+class PageUnavailable(ToolFailed):
+    """The page's own site refused, timed out or sent no readable text: the user's address,
+    not a broken tool (a 4xx, so the Tools page health does not count it)."""
+
+    status_code = 422
+    code = "page_unavailable"
+    default_detail = (
+        "That page could not be read. Check the address or try another page."
+    )

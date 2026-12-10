@@ -134,9 +134,8 @@ class StepOut(BaseModel):
     latency_ms: int | None
     started_at: datetime | None
     finished_at: datetime | None
-    events: list[
-        StepEvent
-    ]  # inside an agent step (ADR 0045): no tool inputs or answers
+    # inside an agent step (ADR 0045); a tool call's ``detail`` is plain, untrusted text
+    events: list[StepEvent]
 
 
 class HandoffOut(BaseModel):

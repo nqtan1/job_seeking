@@ -91,13 +91,15 @@ async def append_step_event(
     attempt: int,
     event: dict[str, Any],
 ) -> bool:
-    """Append one event in SQL (no read-modify-write), only for the claim that owns the step."""
+    """Append one event in SQL (no read-modify-write), only for the claim that owns the step
+    while it runs (a failed or finished step gets no more events)."""
     result = await session.execute(
         update(FlowRunStep)
         .where(
             FlowRunStep.id == step_id,
             FlowRunStep.org_id == org_id,
             FlowRunStep.attempt == attempt,
+            FlowRunStep.status == "running",
         )
         .values(
             events=FlowRunStep.events.op("||", return_type=JSONB)(

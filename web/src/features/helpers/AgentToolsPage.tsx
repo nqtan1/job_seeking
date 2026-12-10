@@ -1,6 +1,6 @@
 import { FlaskConical, Play, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { useState } from 'react'
-import { type Key, catalogs, useT } from '@/i18n'
+import { type Key, catalogs, useI18n, useT } from '@/i18n'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Modal } from '@/components/Modal'
@@ -12,12 +12,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useMe } from '@/features/settings/api'
+import type { components } from '@/lib/api/schema'
+import { relTime } from '@/lib/time'
 import { type Tool, toolText, useTools } from '@/features/tools/api'
 import { useToolsStatus, useTryTool } from './api'
 import { OutputList } from './EdgeInspector'
 import { MAX_INPUT_CHARS } from './graph'
 import { toolFields } from './samples'
-import { ToolHealth } from './ToolHealth'
 import { JobSelect, Result, StudioGuide } from './ui'
 
 type T = ReturnType<typeof useT>
@@ -73,15 +75,21 @@ export function AgentToolsPage() {
   )
 }
 
+/** Can agents use the tools: "Ready" or "Down right now"; where they run and how fast is for admins. */
 function ServiceStatus({ status }: { status: Status }) {
   const t = useT()
+  const admin = useMe().data?.is_admin
   const s = status.data
   return (
     <div className="flex items-center gap-2 text-sm" role="status">
-      <span className="text-muted-foreground">{t('helpers.tools.service')}</span>
+      {admin && <span className="text-muted-foreground">{t('helpers.tools.service')}</span>}
       {status.isFetching ? (
         <Spinner />
-      ) : !s ? null : !s.remote ? (
+      ) : !s ? null : !admin ? (
+        <StatusBadge tone={!s.remote || s.ok ? 'success' : 'danger'}>
+          {t(!s.remote || s.ok ? 'helpers.tools.ready' : 'helpers.tools.down')}
+        </StatusBadge>
+      ) : !s.remote ? (
         <StatusBadge>{t('helpers.tools.inprocess')}</StatusBadge>
       ) : s.ok ? (
         <StatusBadge tone="success">{t('helpers.tools.online', { ms: s.latency_ms })}</StatusBadge>
@@ -111,9 +119,7 @@ function Facts({ tool }: { tool: Tool }) {
       ) : (
         <StatusBadge tone="warning">{t('helpers.tools.writes')}</StatusBadge>
       )}
-      {tool.ai_uses > 0 && (
-        <StatusBadge tone="info">{t('helpers.tools.ai_uses', { count: tool.ai_uses })}</StatusBadge>
-      )}
+      {tool.ai_uses > 0 && <StatusBadge tone="info">{t('helpers.tools.uses_ai')}</StatusBadge>}
       {tool.needs_job && <StatusBadge>{t('helpers.tools.needs_job')}</StatusBadge>}
       {tool.daily_cap !== null && (
         <StatusBadge>{t('helpers.tools.cap', { count: tool.daily_cap })}</StatusBadge>
@@ -134,6 +140,7 @@ function ToolCard({
   onTry: () => void
 }) {
   const t = useT()
+  const admin = useMe().data?.is_admin
   const name = toolText(t, tool.id, 'name')
   // only a running service can be missing a tool (an older image than the api)
   const missing = served != null && !served.includes(tool.id)
@@ -142,7 +149,9 @@ function ToolCard({
       <div className="flex items-start justify-between gap-2">
         <h2 className="leading-tight font-semibold">{name}</h2>
         {missing ? (
-          <StatusBadge tone="danger">{t('helpers.tools.not_served')}</StatusBadge>
+          <StatusBadge tone="danger">
+            {t(admin ? 'helpers.tools.not_served' : 'helpers.tools.not_set_up')}
+          </StatusBadge>
         ) : (
           <ToolHealth health={health} />
         )}
@@ -212,6 +221,7 @@ function InputField({
 
 function TryPanel({ tool, onClose }: { tool: Tool; onClose: () => void }) {
   const t = useT()
+  const admin = useMe().data?.is_admin // timings and where it ran are engineer detail
   const run = useTryTool()
   const [values, setValues] = useState<Record<string, string>>({})
   const [jobId, setJobId] = useState('')
@@ -291,17 +301,52 @@ function TryPanel({ tool, onClose }: { tool: Tool; onClose: () => void }) {
               <div className="p-4">
                 <Result value={run.data.outputs} large />
               </div>
-              <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground tabular-nums">
-                {t(run.data.remote ? 'helpers.tools.on_service' : 'helpers.tools.in_app', {
-                  ms: run.data.latency_ms,
-                })}
-              </p>
+              {admin && (
+                <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground tabular-nums">
+                  {t(run.data.remote ? 'helpers.tools.on_service' : 'helpers.tools.in_app', {
+                    ms: run.data.latency_ms,
+                  })}
+                </p>
+              )}
             </div>
           ) : (
             <OutputList fields={toolFields(tool.outputs)} bare />
           )}
         </section>
       </div>
+    </div>
+  )
+}
+
+type Health = components['schemas']['ToolHealthOut']
+
+const TONE = { working: 'success', unavailable: 'danger', untried: 'neutral' } as const
+
+/** Is this tool working (ADR 0043 tool health): a badge, a plain reason and when it last worked
+ *  or failed. The reason code is for admins only. */
+function ToolHealth({ health }: { health: Health | undefined }) {
+  const t = useT()
+  const { locale } = useI18n()
+  const admin = useMe().data?.is_admin
+  if (!health) return null
+  const why = health.reason ?? (health.state === 'unavailable' ? 'failing' : health.state)
+  return (
+    <div className="flex flex-col items-end gap-1 text-right">
+      <StatusBadge tone={TONE[health.state]}>
+        {t(`helpers.tools.health.${health.state}`)}
+      </StatusBadge>
+      <p className="text-xs text-muted-foreground">
+        {t(`helpers.tools.why.${why}`)}
+        {admin && health.reason && <code className="ml-1">({health.reason})</code>}
+      </p>
+      {(['last_ok', 'last_fail'] as const).map(
+        (k) =>
+          health[k] && (
+            <p key={k} className="text-xs text-muted-foreground">
+              {t(`helpers.tools.${k}`, { when: relTime(health[k], locale) })}
+            </p>
+          ),
+      )}
     </div>
   )
 }

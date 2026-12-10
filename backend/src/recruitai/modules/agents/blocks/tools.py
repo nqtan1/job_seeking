@@ -29,7 +29,7 @@ from recruitai.core.telegram import (
     TelegramError,
     get_telegram,
 )
-from recruitai.core.tools import Call, one_line
+from recruitai.core.tools import SUGGESTIONS, Call, one_line
 from recruitai.modules.agents.blocks.errors import (
     ConnectionLost,
     DeliveryUnknown,
@@ -106,10 +106,13 @@ async def _web_search(c: Call) -> dict[str, str]:
         feature="flow_web_search@1",
         continuation=False,  # a step that starts a search is quota-checked
     )
-    return {
+    out = {
         "text": answer.text,
         "sources": "\n".join(f"{s.title}: {s.uri}" for s in answer.sources),
     }
+    if answer.suggestions_html:
+        out[SUGGESTIONS] = answer.suggestions_html
+    return out
 
 
 async def _read_page(c: Ctx) -> dict[str, str]:

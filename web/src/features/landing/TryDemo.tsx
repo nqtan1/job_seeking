@@ -8,14 +8,21 @@ import { useT } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
-import { RECORDED_EVENTS, RECORDED_RISK, RECORDED_SIGNS, RESULT_KEY, USED_KEY } from './lib'
+import {
+  RECORDED_EVENTS,
+  RECORDED_RISK,
+  RECORDED_SIGNS,
+  RESULT_KEY,
+  USED_KEY,
+  RISKS,
+  type Shown,
+  type Why,
+} from './lib'
+import { Result } from './TryResult'
 
 type StepEvent = components['schemas']['StepEvent']
-type Shown = { events: StepEvent[]; risk: string; signs: string[]; why?: Why }
-type Why = 'used' | 'full' | 'failed'
 
 const MAX = 4000
-const RISKS = ['low', 'medium', 'high'] as const
 const WAITING: StepEvent[] = [{ at: 0, kind: 'plan', status: 'running' }] // the agent plans first
 
 function store(where: Storage, key: string, value: string) {
@@ -45,18 +52,23 @@ export function TryDemo() {
   })
   const [text, setText] = useState(() => t('landing.try.sample'))
   const [busy, setBusy] = useState(false)
+  const [crowded, setCrowded] = useState(false) // the burst limit: try again shortly
   const [shown, setShown] = useState<Shown | null>(() => (usedHere() ? recorded('used') : null))
 
   async function run() {
     track('demo_started')
     setBusy(true)
-    const { data, response } = await api
+    setCrowded(false)
+    const { data, error, response } = await api
       .POST('/api/v1/demo/run', { body: { text } })
-      .catch(() => ({ data: undefined, response: undefined }))
+      .catch(() => ({ data: undefined, error: undefined, response: undefined }))
     setBusy(false)
     if (!data) {
       track('demo_blocked')
-      setShown(recorded(response?.status === 429 ? 'full' : 'failed'))
+      // the day's cap is `quota_exceeded`; any other 429 is the burst window
+      const capped = (error as { code?: string } | undefined)?.code === 'quota_exceeded'
+      if (response?.status === 429 && !capped) setCrowded(true)
+      else setShown(recorded(capped ? 'full' : 'failed'))
       return
     }
     track('demo_done')
@@ -76,6 +88,7 @@ export function TryDemo() {
     <div className="space-y-4">
       <p className="text-muted-foreground">{t('landing.try.lead')}</p>
       <p className="font-medium">{t('landing.try.limit')}</p>
+      <p className="text-sm text-muted-foreground">{t('landing.try.ai')}</p>
       {live && (
         <div className="space-y-2">
           <Label htmlFor="try-text">{t('landing.try.label')}</Label>
@@ -85,9 +98,18 @@ export function TryDemo() {
             maxLength={MAX}
             disabled={busy || !!shown}
             onChange={(e) => setText(e.target.value)}
+            aria-describedby="try-privacy"
             className="min-h-32 bg-background"
           />
+          <p id="try-privacy" className="text-sm text-muted-foreground">
+            {t('landing.try.private')}
+          </p>
         </div>
+      )}
+      {crowded && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('landing.try.busy')}
+        </p>
       )}
       {!shown && (
         <Button onClick={() => void run()} disabled={busy || !text.trim()}>
@@ -97,44 +119,10 @@ export function TryDemo() {
       {busy && <StepEvents events={WAITING} live />}
       {shown && <Result shown={shown} />}
       {shown && (
-        <Link to="/signin" className={buttonVariants()}>
+        <Link to="/signin?mode=signup" className={buttonVariants()}>
           {shown.why ? t('landing.sign_up') : t('landing.try.save')}
         </Link>
       )}
-    </div>
-  )
-}
-
-function Result({ shown }: { shown: Shown }) {
-  const t = useT()
-  const risk = RISKS.find((r) => r === shown.risk)
-  return (
-    <div role="status" className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground">
-      {shown.why && (
-        <p className="text-sm">
-          <span className="me-2 rounded-full border px-2 py-0.5 text-xs font-medium">
-            {t('landing.try.recorded')}
-          </span>
-          {t(`landing.try.${shown.why}`)}
-        </p>
-      )}
-      <StepEvents events={shown.events} />
-      <p>
-        <span className="font-medium">{t('landing.try.risk')}: </span>
-        {risk ? t(`landing.try.risk.${risk}`) : shown.risk}
-      </p>
-      <div>
-        <p className="font-medium">{t('landing.try.signs')}</p>
-        {shown.signs.length ? (
-          <ul className="list-disc space-y-1 ps-5">
-            {shown.signs.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">{t('landing.try.none')}</p>
-        )}
-      </div>
     </div>
   )
 }

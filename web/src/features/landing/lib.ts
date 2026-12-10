@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import type { components } from '@/lib/api/schema'
 
 type StepEvent = components['schemas']['StepEvent']
+export type Why = 'used' | 'full' | 'failed' // why a recorded run is shown
+export type Shown = { events: StepEvent[]; risk: string; signs: string[]; why?: Why }
+export const RISKS = ['low', 'medium', 'high'] as const
 
 /** A real run of the red-flag checker on the sample ad, replayed when the live try is off,
  *  full, failing or already used (ADR 0047). Its signs are message keys, shown in the UI language. */
@@ -18,16 +21,16 @@ export const RECORDED_SIGNS = [
 ] as const
 
 export const USED_KEY = 'demo-used' // localStorage: this browser had its one try
-export const RESULT_KEY = 'demo-result' // sessionStorage: the result text, saved after sign-up
+export const RESULT_KEY = 'demo-result' // sessionStorage: the result text, saved after sign-up; SessionGuard clears it by this literal
 
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 
 /**
- * A looping step counter for the hero's example run: 0..steps, one step every `stepMs`,
- * holds the last one for `holdMs`, then starts over. Reduced motion: always the last step.
- * A hidden tab pauses it where it is.
+ * A step counter that plays a run: 0..steps, one step every `stepMs`, holds the last one for
+ * `holdMs`, then starts over (the hero); `holdMs` null plays once and stops (the free try).
+ * Reduced motion: always the last step. A hidden tab pauses it where it is.
  */
-export function useLoop(steps: number, stepMs = 700, holdMs = 3000): number {
+export function useLoop(steps: number, stepMs = 700, holdMs: number | null = 3000): number {
   const [calm] = useState(still)
   const [i, setI] = useState(0)
   const [hidden, setHidden] = useState(() => document.hidden)
@@ -39,7 +42,9 @@ export function useLoop(steps: number, stepMs = 700, holdMs = 3000): number {
   useEffect(() => {
     if (calm || hidden) return
     const end = i >= steps
-    const id = window.setTimeout(() => setI(end ? 0 : i + 1), end ? holdMs : stepMs)
+    const wait = end ? holdMs : stepMs
+    if (wait === null) return // played once: stay on the result
+    const id = window.setTimeout(() => setI(end ? 0 : i + 1), wait)
     return () => clearTimeout(id)
   }, [i, calm, hidden, steps, stepMs, holdMs])
   return calm ? steps : i

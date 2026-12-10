@@ -8,7 +8,7 @@ test('Studio › Tools: try an agent tool for real in the side panel', async ({ 
     .getByRole('navigation', { name: 'Section' })
     .getByRole('link', { name: 'Tools', exact: true })
     .click()
-  await expect(page.getByText('Running inside the app')).toBeVisible() // no tools service in e2e
+  await expect(page.getByRole('status').getByText('Ready', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Try Save a note' }).click()
   const panel = page.getByRole('dialog', { name: 'Save a note' })
@@ -16,8 +16,7 @@ test('Studio › Tools: try an agent tool for real in the side panel', async ({ 
   await panel.getByLabel('Note text').fill('Three to read this week.')
   await expectNoA11yViolations(page)
   await panel.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(panel.getByText(/ms inside the app/)).toBeVisible({ timeout: 30_000 })
-  await expect(panel.getByRole('heading', { name: 'Result' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Result' })).toBeVisible({ timeout: 30_000 })
 
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(panel).toBeHidden()

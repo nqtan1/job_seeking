@@ -643,6 +643,19 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
         "failed"
     ]  # no spinner on a cancelled run
 
+    # a failed step takes no more events, even from the claim that owned it, and that claim's
+    # tracer stops the step (the engine ends the run's work: no more paid model calls)
+    from recruitai.core.step_events import StepEvent
+    from recruitai.modules.agents.flows import agent_step
+
+    plan = StepEvent(at=2, kind="plan", status="running")
+    assert not await repo.append_step_event(
+        db_session, org_id=org, step_id=step.id, attempt=fresh, event=plan.model_dump()
+    )
+    trace = agent_step.tracer(db_session, org_id=org, step_id=step.id, attempt=fresh)
+    with pytest.raises(agent_step.StepLost):
+        await trace(plan)
+
     # a live model call is never taken for stuck: the thresholds follow the model timeout
     from recruitai.modules.agents.flows.runs import abandoned_after, stale_after
 
@@ -1010,6 +1023,7 @@ async def test_action_blocks_search_read_look_up_a_job_and_fill_the_tracker_once
             text="Acme hires.",
             sources=[Source("Acme", "https://acme.test")],
             queries=[],
+            suggestions_html="<u>G</u>",
         )
     )
     i, web, jobs_, page, look, track, o = (
@@ -1054,6 +1068,8 @@ async def test_action_blocks_search_read_look_up_a_job_and_fill_the_tracker_once
     assert out["answer"] == "Acme hires." and "Développeur Python" in out["offers"]
     assert out["page"] == "A page about Acme." and pages == ["https://acme.test/jobs"]
     assert out["card"].startswith("added:")
+    web_step = next(s for s in run["steps"] if s["node_id"] == web["id"])
+    assert web_step["output"]["search_suggestions_html"] == "<u>G</u>"  # shown with it
     cards = (await client.get("/api/v1/applications", headers=ada)).json()
     assert len(cards) == 1  # one tracker card
 
@@ -1915,7 +1931,12 @@ async def test_an_agent_step_calls_its_read_tools_first_when_switched_on(
     )
     fake_llm.queue(feature_of(a), runner.Plan(calls=[pick]))
     fake_llm.queue_ground(
-        GroundedAnswer(text="Acme builds rockets.", sources=[], queries=[])
+        GroundedAnswer(
+            text="Acme builds rockets.",
+            sources=[],
+            queries=[],
+            suggestions_html="<i>G</i>",
+        )
     )
     fake_llm.queue(feature_of(a), TEXT(text="Rockets, mostly."))
 
@@ -1937,3 +1958,5 @@ async def test_an_agent_step_calls_its_read_tools_first_when_switched_on(
     assert [e["detail"] for e in events if e["kind"] == "tool"] == [
         "query: Acme", "text: Acme builds rockets. · sources:",
     ]  # fmt: skip
+    assert events[3]["search_suggestions_html"] == "<i>G</i>"
+    assert "<i>G</i>" not in sent_text(fake_llm.calls[-1])

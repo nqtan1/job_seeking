@@ -144,7 +144,7 @@ test('trying a helper needs its required input and shows the answer, its cost an
   await user.type(screen.getByLabelText('Notes', { selector: '#try-notes' }), 'Applied last week')
   await user.click(run)
   expect(await screen.findByText('Dear team…')).toBeInTheDocument()
-  expect(screen.getByText('m1 · 1.2 s')).toBeInTheDocument()
+  expect(screen.getByText('1.2 s')).toBeInTheDocument() // the model name is for admins only
   expect(screen.getByRole('button', { name: 'Keep' })).toBeInTheDocument() // the answer can be kept in Results
   // one row per step, in order: a closed step shows its time, a failed tool says so
   const steps = within(screen.getByRole('list', { name: 'What it did' })).getAllByRole('listitem')
@@ -348,7 +348,7 @@ test('a finished run leads with its summary and the result, then the steps', asy
   )
   // the trace opens on the answer; picking a step shows what it did
   await userEvent.click(screen.getByRole('button', { name: /Mira/ }))
-  expect(screen.getByText(/· m1/)).toBeInTheDocument()
+  expect(screen.queryByText(/m1/)).not.toBeInTheDocument() // the model name is for admins only
 })
 
 test('recent runs link back to their run page, newest first', async () => {
@@ -704,7 +704,7 @@ describe('the live run in the editor', () => {
     await user.click(screen.getByRole('button', { name: 'Watch it run' }))
 
     // still on the editor, with the live panel and a locked editor
-    const panel = await screen.findByRole('region', { name: 'Live run' })
+    const panel = await screen.findByRole('region', { name: 'Live view' })
     expect(router.state.location.pathname).toBe('/f/f1')
     expect(screen.getByText(/editing is paused/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
@@ -734,7 +734,7 @@ describe('the live run in the editor', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('region', { name: 'Live run' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Live view' })).not.toBeInTheDocument()
     expect(screen.queryByText(/editing is paused/)).not.toBeInTheDocument()
   })
 

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
@@ -20,17 +20,27 @@ export const useFolders = () =>
     queryFn: async () => unwrap(await api.GET('/api/v1/results/folders')),
   })
 
-/** One folder, paged by the last item's date; "all" is one page (newest few of each source). */
-export const useResults = ({ kind, flowId }: Selection) =>
+/** One folder, paged by the last item's date; "all" is one page (newest few of each source).
+ *  `q` keeps titles that contain it (searched on the server, not in the loaded pages). */
+export const useResults = ({ kind, flowId }: Selection, q: string) =>
   useInfiniteQuery({
-    queryKey: [...RESULTS, kind, flowId ?? ''],
+    queryKey: [...RESULTS, kind, flowId ?? '', q],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
       unwrap(
         await api.GET('/api/v1/results', {
-          params: { query: { folder: kind, flow_id: flowId, before: pageParam, limit: PAGE } },
+          params: {
+            query: {
+              folder: kind,
+              flow_id: flowId,
+              before: pageParam,
+              limit: PAGE,
+              q: q || undefined,
+            },
+          },
         }),
       ),
+    placeholderData: keepPreviousData, // typing a search keeps the list on screen
     getNextPageParam: (last) =>
       kind !== 'all' && last.length === PAGE ? last[last.length - 1].created_at : undefined,
   })

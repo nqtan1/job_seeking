@@ -21,18 +21,25 @@ from recruitai.modules.agents.helpers import runner, service
 logger = logging.getLogger(__name__)
 
 
+class StepLost(Exception):
+    """This claim no longer owns a running step (another worker took it, or it failed): the step
+    stops at its next event, so a lost worker stops paying for model calls."""
+
+
 def tracer(db: AsyncSession, *, org_id: UUID, step_id: UUID, attempt: int) -> OnEvent:
     """Store each event at once and commit, so the run page sees it while the step runs and no
     transaction stays open across the next model call."""
 
     async def on_event(event: StepEvent) -> None:
-        await flow_repo.append_step_event(
+        if not await flow_repo.append_step_event(
             db,
             org_id=org_id,
             step_id=step_id,
             attempt=attempt,
             event=event.model_dump(exclude_none=True),
-        )
+        ):
+            await db.rollback()
+            raise StepLost
         await db.commit()
 
     return on_event
@@ -67,7 +74,7 @@ async def run_agent(
             ),
             on_event=on_event,
         )
-    except AppError:
+    except (AppError, StepLost):
         raise
     except Exception as exc:  # noqa: BLE001  (a safe code, never exception text)
         logger.error("helper step failed", extra={"error_type": type(exc).__name__})

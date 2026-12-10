@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { registerMessages, useI18n } from '@/i18n'
 import { results } from '@/i18n/messages/results'
 import { track } from '@/lib/analytics'
+import { describeError } from '@/lib/problem'
 import { toast } from '@/lib/toast'
 import { useMe } from '@/features/settings/api'
 import { useKeepAsNote } from './api'
@@ -39,6 +40,7 @@ export function KeepButton({
           track('result_kept')
           toast(t('results.keep.done'))
         },
+        onError: (e) => toast(describeError(e)), // a small button: no room for an inline error
       },
     )
   if (!me.data?.results_enabled) return null // it would point at a page this account cannot see

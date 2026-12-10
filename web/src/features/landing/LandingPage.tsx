@@ -1,13 +1,12 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import {
-  Activity,
-  Bot,
   FolderCheck,
+  PenLine,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Workflow,
-  Wrench,
+  Target,
   type LucideIcon,
 } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
@@ -21,13 +20,11 @@ import { TryDemo } from './TryDemo'
 registerMessages(landing) // with this lazy chunk, before the page renders
 
 const STEPS = [1, 2, 3] as const
-const GETS = ['tools', 'agents', 'flows', 'live', 'results'] as const
-const NEXT = [1, 2, 3] as const
+const GETS = ['scams', 'fit', 'letters', 'results'] as const
 const ICONS: Record<(typeof GETS)[number], LucideIcon> = {
-  tools: Wrench,
-  agents: Bot,
-  flows: Workflow,
-  live: Activity,
+  scams: ShieldAlert,
+  fit: Target,
+  letters: PenLine,
   results: FolderCheck,
 }
 const SECTION = 'mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16'
@@ -56,10 +53,9 @@ export function LandingPage() {
       </header>
       <main>
         <Hero />
+        <Try />
         <How />
         <Gets />
-        <Building />
-        <Try />
       </main>
       <footer className="border-t">
         <p
@@ -98,7 +94,10 @@ function Hero() {
           <a href="#try" className={buttonVariants({ size: 'lg' })}>
             {t('landing.try')}
           </a>
-          <Link to="/signin" className={buttonVariants({ size: 'lg', variant: 'outline' })}>
+          <Link
+            to="/signin?mode=signup"
+            className={buttonVariants({ size: 'lg', variant: 'outline' })}
+          >
             {t('landing.sign_up')}
           </Link>
         </div>
@@ -140,7 +139,7 @@ function Gets() {
       <h2 id="landing-get" className={H2}>
         {t('landing.get.title')}
       </h2>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {GETS.map((k) => {
           const Icon = ICONS[k]
           return (
@@ -151,22 +150,6 @@ function Gets() {
             </li>
           )
         })}
-      </ul>
-    </section>
-  )
-}
-
-function Building() {
-  const t = useT()
-  return (
-    <section aria-labelledby="landing-next" className={`${SECTION} space-y-4`}>
-      <h2 id="landing-next" className={H2}>
-        {t('landing.next.title')}
-      </h2>
-      <ul className="list-disc space-y-1 ps-5 text-muted-foreground">
-        {NEXT.map((n) => (
-          <li key={n}>{t(`landing.next.${n}`)}</li>
-        ))}
       </ul>
     </section>
   )

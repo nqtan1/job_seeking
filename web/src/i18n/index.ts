@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { helpers } from './messages/helpers'
 import type { landing } from './messages/landing'
 import type { results } from './messages/results'
+import type { steps } from './messages/steps'
 import { admin } from './messages/admin'
 import { candidate } from './messages/candidate'
 import { coach } from './messages/coach'
@@ -21,7 +22,8 @@ export type Lang = (typeof LANGS)[number]
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', fr: 'Français', vi: 'Tiếng Việt' }
 const LOCALES: Record<Lang, string> = { en: 'en-GB', fr: 'fr-FR', vi: 'vi-VN' }
 
-/** One module per feature; a language file must define every key of its English file. */
+/** One module per feature, in English; its French and Vietnamese live in `messages/fr|vi/`
+ *  (each must define every key of the English file) and load only when that language is on. */
 const modules = [
   common,
   jobs,
@@ -38,18 +40,26 @@ const modules = [
   tools,
 ]
 /** Messages that load with their feature (see `registerMessages`): typed here, shipped there. */
-type LazyModules = typeof helpers | typeof landing | typeof results
-const en = Object.assign({}, ...modules.map((m) => m.en)) as UnionToObject
-type UnionToObject = UnionToIntersection<((typeof modules)[number] | LazyModules)['en']>
+type LazyModules = typeof helpers | typeof landing | typeof results | typeof steps
+const en = Object.assign({}, ...modules) as UnionToObject
+type UnionToObject = UnionToIntersection<(typeof modules)[number] | LazyModules['en']>
 type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (
   x: infer I,
 ) => void
   ? I
   : never
-const catalog: Record<Lang, Record<string, string>> = {
-  en,
-  fr: Object.assign({}, ...modules.map((m) => m.fr)),
-  vi: Object.assign({}, ...modules.map((m) => m.vi)),
+const catalog: Record<Lang, Record<string, string>> = { en, fr: {}, vi: {} }
+
+/** One chunk per language (`./fr.ts`, `./vi.ts`), fetched the first time it is needed. */
+const LOAD = { fr: () => import('./fr'), vi: () => import('./vi') }
+const loaded = new Set<Lang>(['en'])
+
+/** Fetch a language's messages; `main.tsx` awaits the active one before the first render. */
+export async function loadLang(lang: Lang) {
+  if (lang === 'en' || loaded.has(lang)) return
+  const { default: files } = await LOAD[lang]()
+  for (const m of Object.values(files)) Object.assign(catalog[lang], m)
+  loaded.add(lang)
 }
 
 /** Add a feature's messages once its code is loaded (the feature's pages import the module that
@@ -91,6 +101,17 @@ apply(current)
 /** Switch the interface now (and remember it on this device). Saving it to the account is the
  *  caller's job: see `useSetLanguage`. */
 export function setLang(lang: Lang) {
+  wanted = lang
+  if (loaded.has(lang)) return commit(lang)
+  // The interface keeps its language until the new one has loaded (on a failed load, English
+  // fills the missing messages: see `translate`).
+  void loadLang(lang)
+    .catch(() => {})
+    .then(() => wanted === lang && commit(lang))
+}
+
+let wanted = current
+function commit(lang: Lang) {
   if (lang === current) return
   current = lang
   try {
@@ -111,8 +132,9 @@ export function translate(lang: Lang, key: Key, vars?: Vars): string {
   let k: string = key
   if (vars && typeof vars.count === 'number') {
     const form = `${key}_${new Intl.PluralRules(LOCALES[lang]).select(vars.count)}`
-    if (form in catalog[lang]) k = form
-    else if (`${key}_other` in catalog[lang]) k = `${key}_other`
+    const has = (x: string) => x in catalog[lang] || x in catalog.en
+    if (has(form)) k = form
+    else if (has(`${key}_other`)) k = `${key}_other`
   }
   const text = catalog[lang][k] ?? catalog.en[k] ?? k
   return vars ? text.replace(/\{(\w+)\}/g, (m, name: string) => String(vars[name] ?? m)) : text

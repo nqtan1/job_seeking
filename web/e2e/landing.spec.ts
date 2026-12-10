@@ -5,6 +5,10 @@ test('a visitor at / sees the public page, tries it, and reaches sign-in', async
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('personal assistant')
   await expect(page.getByRole('complementary', { name: 'Example run' })).toBeVisible()
+  // the free try comes right after the hero
+  const sections = page.locator('main > section')
+  await expect(sections.nth(0)).toHaveAttribute('aria-labelledby', 'landing-title')
+  await expect(sections.nth(1)).toHaveAttribute('id', 'try')
   await page.getByRole('link', { name: 'Try it free' }).click()
   await expect(page).toHaveURL(/#try$/)
   await expect(page.getByText(/^Free try: 1 run, no account needed\./)).toBeInViewport()
@@ -13,6 +17,11 @@ test('a visitor at / sees the public page, tries it, and reaches sign-in', async
   await page.getByRole('link', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/signin$/)
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Sign up free' }).first().click()
+  await expect(page).toHaveURL(/\/signin\?mode=signup$/)
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
 
   await page.goto('/tracker') // deep links still ask to sign in
   await expect(page).toHaveURL(/\/signin$/)

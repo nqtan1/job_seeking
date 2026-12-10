@@ -372,7 +372,12 @@ async def _run_node(
             trace = agent_step.tracer(
                 db, org_id=run.org_id, step_id=step.id, attempt=attempt
             )
-            return await agent_step.run_agent(db, llm, run, node, agents, values, trace)
+            try:
+                return await agent_step.run_agent(
+                    db, llm, run, node, agents, values, trace
+                )
+            except agent_step.StepLost:
+                raise _Stop from None
         case g.ToolNode():
             return await tool_step.run_tool(db, llm, kit, run, step, node, values)
     raise AppError(code="unknown_node")

@@ -167,6 +167,38 @@ _COUNT = {
 }
 
 
+SEARCH_SCAN = 500  # newest items a search looks through per call
+
+
+async def _search(
+    load: Load,
+    db: AsyncSession,
+    org_id: UUID,
+    flow_id: UUID | None,
+    before: datetime | None,
+    limit: int,
+    q: str,
+) -> list[ResultItem]:
+    """Items whose title holds ``q`` (case-insensitive), newest first, paged like the folder.
+    Filtered here, not in SQL: titles come from several modules (a fit's is the job's title)."""
+    # ponytail: scans the newest SEARCH_SCAN items of the folder (per source); a per-source SQL
+    # filter if libraries grow large (runs are swept after 30 days).
+    if not q:
+        return await load(db, org_id, flow_id, before, limit)
+    needle, out = q.casefold(), list[ResultItem]()
+    for _ in range(
+        SEARCH_SCAN // MAX_PAGE
+    ):  # bounded: a miss never reads the whole library
+        if len(out) >= limit:
+            break
+        batch = await load(db, org_id, flow_id, before, MAX_PAGE)
+        out += [r for r in batch if needle in r.title.casefold()]
+        if len(batch) < MAX_PAGE:
+            break
+        before = batch[-1].created_at
+    return out[:limit]
+
+
 async def folders(
     db: AsyncSession, settings: Settings, *, org_id: UUID
 ) -> list[Folder]:
@@ -192,19 +224,23 @@ async def items(
     flow_id: UUID | None,
     before: datetime | None,
     limit: int,
+    q: str = "",
 ) -> list[ResultItem]:
     """One folder paged by ``before`` (created_at of the last item seen), or, when ``folder`` is
-    None, the newest few of every source merged by date (no paging)."""
+    None, the newest few of every source merged by date (no paging). ``q`` keeps titles that
+    contain it."""
     # ponytail: rows sharing one created_at (same transaction) can be skipped at a page edge; every
     # source writes one row per request, so add an id tie-break to the cursor only if that changes.
     kinds = _kinds(settings)
     if folder is not None:
         if folder not in kinds:
             return []
-        return await _LOAD[folder](db, org_id, flow_id, before, limit)
+        return await _search(_LOAD[folder], db, org_id, flow_id, before, limit, q)
     merged = [
         item
         for kind in kinds
-        for item in await _LOAD[kind](db, org_id, None, None, ALL_PER_SOURCE)
+        for item in await _search(
+            _LOAD[kind], db, org_id, None, None, ALL_PER_SOURCE, q
+        )
     ]
     return sorted(merged, key=lambda r: r.created_at, reverse=True)

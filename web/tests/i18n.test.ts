@@ -1,10 +1,22 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import '@/features/helpers/lib'
-import { LANGS, catalogs, translate } from '@/i18n'
+import { LANGS, catalogs, currentLang, loadLang, setLang, translate } from '@/i18n'
 
 const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
+it('loads a language when the user switches to it, keeping the current one meanwhile', async () => {
+  expect(catalogs.vi['lang.label']).toBeUndefined() // only English ships in the bundle
+  setLang('vi')
+  expect(currentLang()).toBe('en')
+  await vi.waitFor(() => expect(currentLang()).toBe('vi'))
+  expect(translate('vi', 'lang.label')).toBe('Ngôn ngữ')
+  setLang('en')
+  expect(currentLang()).toBe('en') // a loaded language switches at once
+})
+
 describe('i18n catalogs', () => {
+  beforeAll(() => Promise.all([loadLang('fr'), loadLang('vi')]))
+
   it('has the same keys and the same {placeholders} in every language', () => {
     for (const [key, text] of Object.entries(catalogs.en)) {
       for (const lang of LANGS) {

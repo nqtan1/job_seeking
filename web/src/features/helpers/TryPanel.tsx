@@ -11,6 +11,7 @@ import { MAX_INPUT_CHARS, type VersionSpec } from './graph'
 import { JobSelect, Result } from './ui'
 import { StepEvents } from './StepEvents'
 import { KeepButton } from '@/features/results/KeepButton'
+import { useMe } from '@/features/settings/api'
 import { useAgent, useTrial } from './api'
 
 /** "Try it": runs the draft (unsaved) once on sample text or a real job. Nothing is stored. */
@@ -108,6 +109,7 @@ type Trial = NonNullable<ReturnType<typeof useTrial>['data']>
 
 /** One try's answer, the steps it took, its cost, and "Keep" (ADR 0046). */
 function TrialResult({ data, at, name }: { data: Trial; at: string; name?: string }) {
+  const admin = useMe().data?.is_admin // the model name is engineer detail
   return (
     <div className="overflow-hidden rounded-xl border bg-background">
       <div className="p-4">
@@ -121,7 +123,8 @@ function TrialResult({ data, at, name }: { data: Trial; at: string; name?: strin
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2">
         <p className="text-xs text-muted-foreground tabular-nums">
-          {data.model} · {(data.latency_ms / 1000).toFixed(1)} s
+          {admin && `${data.model} · `}
+          {(data.latency_ms / 1000).toFixed(1)} s
         </p>
         <KeepButton result={data.result} at={at} name={name} />
       </div>

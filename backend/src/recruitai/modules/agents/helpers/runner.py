@@ -206,7 +206,13 @@ async def _gather(
             code = exc.code if isinstance(exc, AppError) else "step_failed"
             await emit("tool", "error", tool=tool.id, code=code, since=t)
             raise
-        await emit("tool", "done", tool=tool.id, since=t, detail=_detail(out))
+        html = out.pop(
+            registry.SUGGESTIONS, None
+        )  # for the user's eyes, not the model's
+        await emit(
+            "tool", "done", tool=tool.id, since=t, detail=_detail(out),
+            search_suggestions_html=html,
+        )  # fmt: skip
         text = "\n".join(f"{k}: {v}" for k, v in out.items())[:MAX_TOOL_TEXT]
         found.append(data_block(f"tool {tool.id}", text))
     return found

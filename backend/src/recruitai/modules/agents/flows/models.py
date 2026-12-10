@@ -250,7 +250,9 @@ class FlowRunStep(Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # what happened inside an agent step (ADR 0045, ``core.step_events``): no user text
+    # what happened inside an agent step (ADR 0045, ``core.step_events``): ids, status, timing,
+    # and per tool call a plain-text ``detail`` (<= 300 chars, untrusted): exported and deleted
+    # with the run, never logged
     events: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )

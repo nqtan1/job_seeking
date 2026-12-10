@@ -39,6 +39,11 @@ class Call:
 # takes a Call (or a flow step's Ctx, a Call)
 Handler = Callable[[Any], Awaitable[dict[str, str]]]
 
+# An extra key of a grounded tool's answer: Google's Search Suggestion markup (grounding terms: shown
+# with the answer, unmodified, in a sandboxed frame). For display only: never handed to a model or
+# to another step (not a declared output), never logged.
+SUGGESTIONS = "search_suggestions_html"
+
 
 def one_line(value: str | None) -> str:
     """Text a tool hands on in one line (titles, names, places)."""

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useT } from '@/i18n'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
+import { useMe } from '@/features/settings/api'
 import type { Step } from './api'
 import type { Graph } from './graph'
 import { seconds } from './lib'
@@ -92,6 +93,7 @@ export function StepPanel({
 }) {
   const t = useT()
   const events = s.events ?? []
+  const admin = useMe().data?.is_admin // the model name is engineer detail
   return (
     <section aria-label={title} className="min-w-0 space-y-3">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -99,7 +101,7 @@ export function StepPanel({
         <span className="text-xs text-muted-foreground">
           {t(`helpers.run.status.${s.status}`)}
           {s.latency_ms != null && ` · ${seconds(s.latency_ms)}`}
-          {s.model && ` · ${s.model}`}
+          {admin && s.model && ` · ${s.model}`}
         </span>
       </header>
       {s.status === 'skipped' && (

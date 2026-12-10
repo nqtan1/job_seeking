@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useForm, type FieldError } from 'react-hook-form'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { getAdditionalUserInfo } from 'firebase/auth'
 import { z } from 'zod'
 import { LanguageSelect } from '@/components/LanguageSelect'
@@ -129,7 +129,11 @@ function useSignInForm() {
   const [reason] = useState(() => REASONS[peekEndReason() ?? ''])
   useEffect(() => clearEndReason, [])
   const [remember, setRemember] = useState(false)
-  const [mode, setMode] = useState<Mode>('signin')
+  const [params] = useSearchParams()
+  // `/signin?mode=signup` (the public page's "Sign up free") opens the create-account form
+  const [mode, setMode] = useState<Mode>(() =>
+    params.get('mode') === 'signup' ? 'signup' : 'signin',
+  )
   const [error, setError] = useState<Key>()
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false) // one request at a time: the form, Google, a reset
