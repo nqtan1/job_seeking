@@ -1,0 +1,143 @@
+"""Results library (ADR 0046): folders, one folder paged, the merged view, tenancy and the flag."""
+
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.config import get_settings
+from recruitai.modules.letters.models import Letter
+from recruitai.modules.notes.models import Note
+from tests.integration.test_flows import (
+    edge,
+    input_node,
+    make_flow,
+    org_of,
+    output_node,
+    run_now,
+)
+
+BASE = "/api/v1/results"
+
+
+@pytest.fixture(autouse=True)
+def _on(app: FastAPI) -> None:
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"results_enabled": True}
+    )
+
+
+async def _letter(db: AsyncSession, org) -> None:
+    db.add(
+        Letter(
+            org_id=org,
+            content={
+                "subject": "Data engineer at Acme",
+                "recipient": {"company": "Acme"},
+            },
+            language="en",
+            tone="professional",
+            length="standard",
+            company_type="corporate",
+            schema_version=1,
+        )
+    )
+    await db.flush()
+
+
+async def test_folders_items_and_the_merged_view(
+    client: httpx.AsyncClient, db_session, fake_llm: FakeLLMGateway, task_app, ada, bob
+):
+    org = await org_of(client, ada)
+    note = {"title": "Acme notes", "body": "Acme hires in Lyon."}
+    assert (
+        await client.post("/api/v1/notes", headers=ada, json=note)
+    ).status_code == 201
+    await _letter(db_session, org)
+    i, o = input_node("n"), output_node("r")
+    flow = await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
+    run = await run_now(client, db_session, fake_llm, ada, flow, {"n": "hello"}, org)
+    assert run["status"] == "done", run
+
+    folders = {
+        f["kind"]: f for f in (await client.get(f"{BASE}/folders", headers=ada)).json()
+    }
+    assert {k: f["count"] for k, f in folders.items()} == {
+        "flow_runs": 1,
+        "notes": 1,
+        "letters": 1,
+        "cv_reviews": 0,
+        "fit": 0,
+    }
+    assert folders["flow_runs"]["flows"] == [
+        {"flow_id": flow["id"], "name": "F", "count": 1}
+    ]
+
+    every = (await client.get(BASE, headers=ada)).json()
+    assert sorted(r["kind"] for r in every) == ["flow_runs", "letters", "notes"]
+    by_kind = {r["kind"]: r for r in every}
+    assert by_kind["flow_runs"]["link"] == f"/automations/runs/{run['id']}"
+    assert "hello" in by_kind["flow_runs"]["subtitle"]
+    assert by_kind["letters"]["title"] == "Data engineer at Acme"
+    assert (
+        by_kind["notes"]["subtitle"] == "Acme hires in Lyon."
+        and by_kind["notes"]["link"] is None
+    )
+    one = await client.get(
+        BASE, headers=ada, params={"folder": "flow_runs", "flow_id": flow["id"]}
+    )
+    assert [r["id"] for r in one.json()] == [run["id"]]
+
+    # another org sees nothing, even asking for this flow by id
+    assert all(
+        f["count"] == 0
+        for f in (await client.get(f"{BASE}/folders", headers=bob)).json()
+    )
+    assert (await client.get(BASE, headers=bob)).json() == []
+    other = await client.get(
+        BASE, headers=bob, params={"folder": "flow_runs", "flow_id": flow["id"]}
+    )
+    assert other.json() == []
+
+
+async def test_one_folder_pages_by_before(
+    client: httpx.AsyncClient, db_session: AsyncSession, ada
+):
+    org = await org_of(client, ada)
+    day = datetime(2026, 12, 1, tzinfo=UTC)  # one test transaction: now() would tie
+    for n in range(3):
+        db_session.add(
+            Note(org_id=org, title=f"n{n}", body="b", created_at=day + timedelta(n))
+        )
+    await db_session.flush()
+    first = (
+        await client.get(BASE, headers=ada, params={"folder": "notes", "limit": 2})
+    ).json()
+    assert [r["title"] for r in first] == ["n2", "n1"]
+    rest = await client.get(
+        BASE,
+        headers=ada,
+        params={"folder": "notes", "limit": 2, "before": first[-1]["created_at"]},
+    )
+    assert [r["title"] for r in rest.json()] == ["n0"]
+    too_big = await client.get(
+        BASE, headers=ada, params={"folder": "notes", "limit": 51}
+    )
+    assert too_big.status_code == 422
+
+
+async def test_off_is_404_and_me_says_so(client: httpx.AsyncClient, app: FastAPI, ada):
+    assert (await client.get("/api/v1/me", headers=ada)).json()[
+        "results_enabled"
+    ] is True
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"results_enabled": False}
+    )
+    assert (await client.get(BASE, headers=ada)).status_code == 404
+    assert (await client.get(f"{BASE}/folders", headers=ada)).status_code == 404
+    assert (await client.get("/api/v1/me", headers=ada)).json()[
+        "results_enabled"
+    ] is False

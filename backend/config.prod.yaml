@@ -15,6 +15,8 @@ helpers_enabled: true
 cv_review_enabled: true
 # Notes (web & research pack): on; the privacy page lists notes (plan R, M4).
 notes_enabled: true
+# The Results page (ADR 0046): off until the owner has tried it on dev.
+results_enabled: false
 
 agents:
   cv_extract: {provider: gemini, model: gemini-3.5-flash-lite}

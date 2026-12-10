@@ -166,6 +166,8 @@ class Settings(BaseSettings):
     cv_review_enabled: bool = False
     # Notes and the web & research tools (save_note, summarise): off = /notes answers 503 notes_disabled.
     notes_enabled: bool = False
+    # Results library (ADR 0046): off = every /results route answers 404 and the page is hidden.
+    results_enabled: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 

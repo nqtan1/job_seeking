@@ -1,5 +1,6 @@
 """All SQL for the cvreview module. Every query filters by org_id."""
 
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import delete as sa_delete
@@ -100,3 +101,21 @@ async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[CvReview]:
         select(CvReview).where(CvReview.org_id == org_id).order_by(CvReview.created_at)
     )
     return list(rows.scalars())
+
+
+async def summaries(
+    session: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
+) -> list[tuple[UUID, str, str, int, datetime]]:
+    """(id, track, level, score, created at), newest first; the CV text is never read."""
+    stmt = select(
+        CvReview.id, CvReview.track, CvReview.level, CvReview.score, CvReview.created_at
+    ).where(CvReview.org_id == org_id)
+    if before is not None:
+        stmt = stmt.where(CvReview.created_at < before)
+    stmt = stmt.order_by(CvReview.created_at.desc(), CvReview.id.desc()).limit(limit)
+    return list((await session.execute(stmt)).all())
+
+
+async def count(session: AsyncSession, *, org_id: UUID) -> int:
+    stmt = select(func.count()).select_from(CvReview).where(CvReview.org_id == org_id)
+    return (await session.execute(stmt)).scalar_one()

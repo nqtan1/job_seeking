@@ -13,6 +13,8 @@ export type Event =
   | 'chat_sent'
   | 'flow_run'
   | 'tool_opened'
+  | 'results_opened'
+  | 'result_kept'
 
 const STORE = 'analytics-consent'
 export type Consent = 'yes' | 'no'

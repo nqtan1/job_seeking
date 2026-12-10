@@ -110,6 +110,11 @@ const pages: RouteObject[] = [
               import('@/features/radar/RadarPage').then((m) => ({ Component: m.RadarPage })),
           },
           {
+            path: '/results',
+            lazy: () =>
+              import('@/features/results/ResultsPage').then((m) => ({ Component: m.ResultsPage })),
+          },
+          {
             path: '/tracker',
             lazy: () =>
               import('@/features/tracker/TrackerPage').then((m) => ({ Component: m.TrackerPage })),

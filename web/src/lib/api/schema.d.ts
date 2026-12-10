@@ -830,6 +830,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/results/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folders
+         * @description Automatic folders with their counts; flow results have one subfolder per flow.
+         */
+        get: operations["list_folders_api_v1_results_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Results
+         * @description Items of one folder, newest first, paged by ``before`` (the last item's created_at);
+         *     ``all`` = the newest few of every source, not paged.
+         */
+        get: operations["list_results_api_v1_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coach/conversations": {
         parameters: {
             query?: never;
@@ -3510,6 +3551,18 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["IssueOut"][];
         };
+        /** FlowFolder */
+        FlowFolder: {
+            /**
+             * Flow Id
+             * Format: uuid
+             */
+            flow_id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
         /** FlowOut */
         FlowOut: {
             /**
@@ -3590,6 +3643,21 @@ export interface components {
             title: string | null;
             /** Company */
             company: string | null;
+        };
+        /** Folder */
+        Folder: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "flow_runs" | "notes" | "letters" | "cv_reviews" | "fit";
+            /** Count */
+            count: number;
+            /**
+             * Flows
+             * @default []
+             */
+            flows: components["schemas"]["FlowFolder"][];
         };
         /**
          * Formation
@@ -4210,6 +4278,11 @@ export interface components {
              * @default false
              */
             cv_review_enabled: boolean;
+            /**
+             * Results Enabled
+             * @default false
+             */
+            results_enabled: boolean;
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**
@@ -5076,6 +5149,30 @@ export interface components {
             task_id: string;
             /** Status Url */
             status_url: string;
+        };
+        /** ResultItem */
+        ResultItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "flow_runs" | "notes" | "letters" | "cv_reviews" | "fit";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Link */
+            link: string | null;
         };
         /** ReviewData */
         ReviewData: {
@@ -9200,6 +9297,111 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_folders_api_v1_results_folders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_results_api_v1_results_get: {
+        parameters: {
+            query?: {
+                folder?: ("flow_runs" | "notes" | "letters" | "cv_reviews" | "fit") | "all";
+                flow_id?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultItem"][];
+                };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {

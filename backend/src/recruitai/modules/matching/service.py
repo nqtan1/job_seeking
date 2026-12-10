@@ -1,6 +1,7 @@
 """Fit analysis: the caller's Master profile against one job of theirs. No FastAPI imports;
 the LLM arrives as an argument. Other modules are reached only through their services."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -118,3 +119,14 @@ async def export_data(
     return {
         "fit_analyses": rows_as_dicts(await repository.all_for_org(db, org_id=org_id))
     }
+
+
+async def summaries(
+    db: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
+) -> list[tuple[UUID, UUID, str, int, datetime]]:
+    """Light rows for the results library (ADR 0046), newest first."""
+    return await repository.summaries(db, org_id=org_id, before=before, limit=limit)
+
+
+async def count(db: AsyncSession, *, org_id: UUID) -> int:
+    return await repository.count(db, org_id=org_id)

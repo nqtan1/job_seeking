@@ -45,6 +45,7 @@ class MeResponse(BaseModel):
     job_views: JobViews = []
     helpers_enabled: bool = False
     cv_review_enabled: bool = False
+    results_enabled: bool = False
     session: SessionPolicyOut
 
 

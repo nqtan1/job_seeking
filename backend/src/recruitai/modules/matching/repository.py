@@ -1,8 +1,9 @@
 """All SQL for the matching module. Every query filters by org_id."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.matching.models import FitAnalysis
@@ -64,3 +65,23 @@ async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[FitAnalysi
         .order_by(FitAnalysis.created_at)
     )
     return list(rows.scalars())
+
+
+async def summaries(
+    session: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
+) -> list[tuple[UUID, UUID, str, int, datetime]]:
+    """(id, job id, verdict, score, created at), newest first: light columns only."""
+    fa = FitAnalysis
+    stmt = select(fa.id, fa.job_id, fa.verdict, fa.score, fa.created_at)
+    stmt = stmt.where(fa.org_id == org_id)
+    if before is not None:
+        stmt = stmt.where(fa.created_at < before)
+    stmt = stmt.order_by(fa.created_at.desc(), fa.id.desc()).limit(limit)
+    return list((await session.execute(stmt)).all())
+
+
+async def count(session: AsyncSession, *, org_id: UUID) -> int:
+    stmt = select(func.count()).select_from(FitAnalysis)
+    return (
+        await session.execute(stmt.where(FitAnalysis.org_id == org_id))
+    ).scalar_one()

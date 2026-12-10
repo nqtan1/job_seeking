@@ -1,5 +1,6 @@
 """All SQL for the notes module. Every query filters by org_id."""
 
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import delete as sa_delete
@@ -61,3 +62,20 @@ async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[Note]:
         select(Note).where(Note.org_id == org_id).order_by(Note.created_at)
     )
     return list(rows.scalars())
+
+
+async def summaries(
+    session: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
+) -> list[tuple[UUID, str, str, datetime]]:
+    """(id, title, start of the body, created at), newest first: light columns only."""
+    stmt = select(Note.id, Note.title, func.left(Note.body, 140), Note.created_at)
+    stmt = stmt.where(Note.org_id == org_id)
+    if before is not None:
+        stmt = stmt.where(Note.created_at < before)
+    stmt = stmt.order_by(Note.created_at.desc(), Note.id.desc()).limit(limit)
+    return list((await session.execute(stmt)).all())
+
+
+async def count(session: AsyncSession, *, org_id: UUID) -> int:
+    stmt = select(func.count()).select_from(Note).where(Note.org_id == org_id)
+    return (await session.execute(stmt)).scalar_one()
