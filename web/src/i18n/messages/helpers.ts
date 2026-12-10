@@ -19,7 +19,10 @@ export const helpers = defineMessages({
     'helpers.guide.flows':
       'Steps that run one after another: Start, your agents and tools, Result. Add a step and it links itself in. Run it yourself or on a schedule.',
     'helpers.issue.generic': 'This step has a problem. Check its links.',
-    'helpers.tab.accounts': 'Accounts',
+    // Studio page subtitles (W6)
+    'helpers.sub.agents': 'Agents do one task for you, with the tools you allow.',
+    'helpers.sub.flows': 'Flows chain agents and actions, on demand or on a schedule.',
+    'helpers.sub.accounts': 'Accounts your flows can send to: email contacts and Telegram.',
     'helpers.connections.connected': 'Connected',
     'helpers.connections.waiting': 'Waiting for Telegram',
     'helpers.connections.not_connected': 'Not connected',
@@ -255,7 +258,6 @@ export const helpers = defineMessages({
     'helpers.run.resume': 'Resume from the failed step',
     'helpers.run.no_result': 'Ended without a result: a condition led nowhere.',
     'helpers.back_flows': 'Back to flows',
-    'helpers.auto.sections': 'Flow sections',
     'helpers.st.followup.input': 'Company, role, when I applied',
     'helpers.st.reply.input': 'The recruiter’s message',
     'helpers.blank.instructions': 'Describe what this agent should do, in plain words.',
@@ -511,7 +513,13 @@ export const helpers = defineMessages({
     'helpers.guide.flows':
       'Des étapes qui s’enchaînent : Départ, vos agents et outils, Résultat. Ajoutez une étape, elle se relie toute seule. Lancez-le vous-même ou selon un planning.',
     'helpers.issue.generic': 'Cette étape a un problème. Vérifiez ses liens.',
-    'helpers.tab.accounts': 'Comptes',
+    // Studio page subtitles (W6)
+    'helpers.sub.agents':
+      'Les agents font une tâche pour vous, avec les outils que vous autorisez.',
+    'helpers.sub.flows':
+      'Les flux enchaînent agents et actions, à la demande ou selon un calendrier.',
+    'helpers.sub.accounts':
+      'Les comptes auxquels vos flux peuvent envoyer : contacts e-mail et Telegram.',
     'helpers.connections.connected': 'Connecté',
     'helpers.connections.waiting': 'En attente de Telegram',
     'helpers.connections.not_connected': 'Non connecté',
@@ -756,7 +764,6 @@ export const helpers = defineMessages({
     'helpers.run.resume': 'Reprendre à l’étape en échec',
     'helpers.run.no_result': 'Terminé sans résultat : une condition ne mène nulle part.',
     'helpers.back_flows': 'Retour aux flux',
-    'helpers.auto.sections': 'Sections des flux',
     'helpers.st.followup.input': 'Entreprise, poste, date de candidature',
     'helpers.st.reply.input': 'Le message du recruteur',
     'helpers.blank.instructions': 'Décrivez avec vos mots ce que cet agent doit faire.',
@@ -1016,7 +1023,11 @@ export const helpers = defineMessages({
     'helpers.guide.flows':
       'Các bước chạy nối tiếp nhau: Bắt đầu, các agent và công cụ, Kết quả. Thêm một bước là nó tự nối vào. Tự chạy hoặc đặt lịch.',
     'helpers.issue.generic': 'Bước này có vấn đề. Hãy kiểm tra các liên kết.',
-    'helpers.tab.accounts': 'Tài khoản',
+    // Studio page subtitles (W6)
+    'helpers.sub.agents': 'Agent làm một việc cho bạn, với các công cụ bạn cho phép.',
+    'helpers.sub.flows': 'Quy trình nối các agent và hành động, khi bạn cần hoặc theo lịch.',
+    'helpers.sub.accounts':
+      'Các tài khoản quy trình của bạn có thể gửi tới: liên hệ email và Telegram.',
     'helpers.connections.connected': 'Đã kết nối',
     'helpers.connections.waiting': 'Đang chờ Telegram',
     'helpers.connections.not_connected': 'Chưa kết nối',
@@ -1255,7 +1266,6 @@ export const helpers = defineMessages({
     'helpers.run.resume': 'Tiếp tục từ bước bị lỗi',
     'helpers.run.no_result': 'Kết thúc không có kết quả: một điều kiện không dẫn tới đâu.',
     'helpers.back_flows': 'Quay lại quy trình',
-    'helpers.auto.sections': 'Các mục quy trình',
     'helpers.st.followup.input': 'Công ty, vị trí, ngày nộp hồ sơ',
     'helpers.st.reply.input': 'Tin nhắn của nhà tuyển dụng',
     'helpers.blank.instructions': 'Hãy mô tả bằng lời của bạn agent này cần làm gì.',

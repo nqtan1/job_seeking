@@ -81,6 +81,13 @@ const pages: RouteObject[] = [
               })),
           },
           {
+            path: '/accounts',
+            lazy: () =>
+              import('@/features/helpers/AccountsPage').then((m) => ({
+                Component: m.AccountsPage,
+              })),
+          },
+          {
             path: '/automations',
             lazy: () =>
               import('@/features/helpers/AutomationsPage').then((m) => ({
@@ -105,14 +112,14 @@ const pages: RouteObject[] = [
               })),
           },
           {
-            path: '/radar',
-            lazy: () =>
-              import('@/features/radar/RadarPage').then((m) => ({ Component: m.RadarPage })),
-          },
-          {
             path: '/results',
             lazy: () =>
               import('@/features/results/ResultsPage').then((m) => ({ Component: m.ResultsPage })),
+          },
+          {
+            path: '/radar',
+            lazy: () =>
+              import('@/features/radar/RadarPage').then((m) => ({ Component: m.RadarPage })),
           },
           {
             path: '/tracker',

@@ -145,8 +145,12 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   await page.getByRole('button', { name: /Start a flow for each/ }).click()
   await expect(page.getByText('Choose the flow to start.')).toBeVisible({ timeout: 15_000 })
 
-  // Contacts: add someone to email; they stay "waiting for their OK" until they confirm.
-  await page.goto('/automations?tab=contacts')
+  // Studio › Accounts: add someone to email; they stay "waiting for their OK" until they confirm.
+  await page.goto('/automations')
+  await page
+    .getByRole('navigation', { name: 'Section' })
+    .getByRole('link', { name: 'Accounts', exact: true })
+    .click()
   await expect(page.getByText(/No one yet/)).toBeVisible()
   // a new address each run: a real address may only be mailed 3 times a day
   await page.getByLabel('Add a contact').fill(`friend-${Date.now()}@example.com`)
