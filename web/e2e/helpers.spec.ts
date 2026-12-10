@@ -18,6 +18,10 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
   await places(page).getByRole('link', { name: 'Studio' }).click()
+  await page
+    .getByRole('navigation', { name: 'Section' })
+    .getByRole('link', { name: 'Agents', exact: true })
+    .click() // Studio opens on Overview (ADR 0048)
 
   // A helper from a template opens in the editor with its own id and character.
   await expect(page.getByText('No agent yet')).toBeVisible()
@@ -83,12 +87,15 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
     'A canned helper answer.',
   )
   // a step opens on Input → What it did → Output (the live view's step details)
-  await page
-    .getByRole('list', { name: 'Steps' })
-    .first()
-    .getByRole('button', { name: /Mira/ })
-    .click()
-  await expect(page.getByRole('heading', { name: 'What it did' })).toBeVisible()
+  // the running step opens by itself (on a phone a second click would fold it): open it only if closed
+  const did = page.getByRole('heading', { name: 'What it did' })
+  if (!(await did.isVisible()))
+    await page
+      .getByRole('list', { name: 'Steps' })
+      .first()
+      .getByRole('button', { name: /Mira/ })
+      .click()
+  await expect(did).toBeVisible()
   // Details opens by itself when the page was opened while the run was going: open it only if closed
   const details = page.locator('details', { has: page.locator('summary', { hasText: 'Details' }) })
   if ((await details.first().getAttribute('open')) === null)

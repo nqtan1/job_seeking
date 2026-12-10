@@ -17,12 +17,13 @@ export function ContactsTab() {
   const contacts = useContacts()
   const remove = useRemoveContact()
   return (
-    <section aria-labelledby="contacts-h" className="space-y-3">
-      <div>
-        <h2 id="contacts-h" className="text-lg font-semibold tracking-tight">
-          {t('helpers.contacts.title')}
-        </h2>
-      </div>
+    <section
+      aria-labelledby="contacts-h"
+      className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground shadow-xs"
+    >
+      <h2 id="contacts-h" className="text-base font-semibold">
+        {t('helpers.contacts.title')}
+      </h2>
       <AddContact />
       <ErrorMessage error={remove.error} />
       {contacts.isPending ? (
@@ -30,7 +31,7 @@ export function ContactsTab() {
       ) : contacts.error ? (
         <ErrorMessage error={contacts.error} />
       ) : (
-        <ul className="divide-y rounded-2xl border">
+        <ul className="divide-y rounded-xl border">
           {contacts.data.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <span className="min-w-0 break-all text-sm font-medium">{c.email}</span>

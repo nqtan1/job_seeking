@@ -9,7 +9,7 @@ export function AccountsPage() {
   const t = useT()
   return (
     <Page title={t('nav.accounts')} description={t('helpers.sub.accounts')}>
-      <div className="space-y-10">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <ConnectionsTab />
         <ContactsTab />
       </div>

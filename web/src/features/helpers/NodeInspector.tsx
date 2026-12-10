@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Avatar } from './Avatar'
-import { useAgent, useFlows } from './api'
+import { useAgent, useFlows, useToolsStatus } from './api'
+import { ToolHealth } from './AgentToolsPage'
 import { type AvatarSpec, PALETTES } from './avatar'
 import {
   type Graph,
@@ -344,9 +345,13 @@ function ConditionSettings({ node, patch }: { node: Of<'condition'>; patch: Patc
 
 function ToolSettings({ node, patch }: { node: Of<'tool'>; patch: Patch }) {
   const t = useT()
+  const health = useToolsStatus().data?.tools?.[node.tool]
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{toolText(t, node.tool, 'about')}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{toolText(t, node.tool, 'about')}</p>
+        <ToolHealth health={health} compact />
+      </div>
       {node.tool === 'for_each' && <FlowPicker node={node} patch={patch} />}
       {node.tool === 'wait' && (
         <div className="space-y-1">

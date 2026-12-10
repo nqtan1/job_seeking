@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { registerMessages, useT } from '@/i18n'
-import type { Agent } from './api'
+import { type Agent, type RunListItem, useAllRuns } from './api'
 import type { AvatarSpec } from './avatar'
 import type { Graph } from './graph'
 import { helpers } from '@/i18n/messages/helpers'
@@ -61,6 +61,23 @@ export function clearDraft(key: string): void {
   } catch {
     /* nothing to clear */
   }
+}
+
+/** Each flow's last run. Runs come newest first, so the first one seen for a flow is its last. */
+export function useLastRuns() {
+  const runs = useAllRuns({})
+  const last = new Map<string, RunListItem>()
+  for (const r of runs.data?.pages.flat() ?? []) if (!last.has(r.flow_id)) last.set(r.flow_id, r)
+  return last
+}
+
+/** Lists longer than this get a filter box. */
+export const SEARCH_FROM = 6
+
+/** Does any of `texts` contain the typed filter (any case, surrounding spaces ignored)? */
+export const matches = (query: string, ...texts: (string | null | undefined)[]) => {
+  const q = query.trim().toLowerCase()
+  return !q || texts.some((x) => x?.toLowerCase().includes(q))
 }
 
 /** Hover lift of a gallery card: moves only transform and shadow, and not at all when motion is reduced. */

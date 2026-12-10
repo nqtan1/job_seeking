@@ -16,7 +16,10 @@ import { useMe } from '@/features/settings/api'
 import type { components } from '@/lib/api/schema'
 import { relTime } from '@/lib/time'
 import { type Tool, toolText, useTools } from '@/features/tools/api'
+import { cn } from 'cn'
 import { useToolsStatus, useTryTool } from './api'
+import { SearchBox } from './cards'
+import { LIFT, SEARCH_FROM, matches } from './lib'
 import { OutputList } from './EdgeInspector'
 import { MAX_INPUT_CHARS } from './graph'
 import { toolFields } from './samples'
@@ -36,7 +39,11 @@ export function AgentToolsPage() {
   const tools = useTools()
   const status = useToolsStatus()
   const [open, setOpen] = useState<Tool | null>(null)
-  const list = (tools.data ?? []).filter((x) => x.mcp)
+  const [query, setQuery] = useState('')
+  const all = (tools.data ?? []).filter((x) => x.mcp)
+  const list = all.filter((x) =>
+    matches(query, toolText(t, x.id, 'name'), toolText(t, x.id, 'about')),
+  )
   return (
     <Page
       title={t('nav.tools')}
@@ -44,14 +51,26 @@ export function AgentToolsPage() {
       actions={<ServiceStatus status={status} />}
     >
       <StudioGuide here="tools" />
+      {all.length > SEARCH_FROM && (
+        <SearchBox
+          id="tools-q"
+          label={t('helpers.search.tools')}
+          value={query}
+          onChange={setQuery}
+        />
+      )}
       {tools.isPending ? (
         <ListSkeleton />
       ) : tools.error ? (
         <ErrorMessage error={tools.error} />
-      ) : list.length === 0 ? (
+      ) : all.length === 0 ? (
         <EmptyState icon={FlaskConical} title={t('helpers.tools.empty')} />
+      ) : list.length === 0 ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('helpers.search.none')}
+        </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((tool) => (
             <ToolCard
               key={tool.id}
@@ -145,7 +164,7 @@ function ToolCard({
   // only a running service can be missing a tool (an older image than the api)
   const missing = served != null && !served.includes(tool.id)
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
+    <li className={cn('flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs', LIFT)}>
       <div className="flex items-start justify-between gap-2">
         <h2 className="leading-tight font-semibold">{name}</h2>
         {missing ? (
@@ -321,10 +340,26 @@ function TryPanel({ tool, onClose }: { tool: Tool; onClose: () => void }) {
 type Health = components['schemas']['ToolHealthOut']
 
 const TONE = { working: 'success', unavailable: 'danger', untried: 'neutral' } as const
+const DOT = { working: 'bg-success', unavailable: 'bg-destructive', untried: 'bg-muted-foreground' }
+
+/** The smallest health sign (flow canvas, "+ Add" menu): a coloured dot named for screen readers. */
+export function ToolHealthDot({ health }: { health: Health | undefined }) {
+  const t = useT()
+  if (!health) return null
+  const label = t(`helpers.tools.health.${health.state}`)
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={cn('inline-block size-2 shrink-0 rounded-full', DOT[health.state])}
+    />
+  )
+}
 
 /** Is this tool working (ADR 0043 tool health): a badge, a plain reason and when it last worked
- *  or failed. The reason code is for admins only. */
-function ToolHealth({ health }: { health: Health | undefined }) {
+ *  or failed. The reason code is for admins only; `compact` (Studio overview) drops the reason. */
+export function ToolHealth({ health, compact }: { health: Health | undefined; compact?: boolean }) {
   const t = useT()
   const { locale } = useI18n()
   const admin = useMe().data?.is_admin
@@ -335,10 +370,12 @@ function ToolHealth({ health }: { health: Health | undefined }) {
       <StatusBadge tone={TONE[health.state]}>
         {t(`helpers.tools.health.${health.state}`)}
       </StatusBadge>
-      <p className="text-xs text-muted-foreground">
-        {t(`helpers.tools.why.${why}`)}
-        {admin && health.reason && <code className="ml-1">({health.reason})</code>}
-      </p>
+      {!compact && (
+        <p className="text-xs text-muted-foreground">
+          {t(`helpers.tools.why.${why}`)}
+          {admin && health.reason && <code className="ml-1">({health.reason})</code>}
+        </p>
+      )}
       {(['last_ok', 'last_fail'] as const).map(
         (k) =>
           health[k] && (

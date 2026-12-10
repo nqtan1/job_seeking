@@ -1,27 +1,31 @@
 import '@/features/helpers/lib'
 import { MessageCircle, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { cn } from 'cn'
 import { useI18n, useT } from '@/i18n'
+import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Modal } from '@/components/Modal'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { toolText, useTools } from '@/features/tools/api'
+import { useTools } from '@/features/tools/api'
 import { useAgents, useArchiveAgent, useCreateAgent } from './api'
 import { Avatar } from './Avatar'
-import { ItemCard, StudioGuide } from './ui'
-import { LIFT } from './lib'
+import { StudioGuide } from './ui'
+import { AgentCard, SearchBox, SectionHead } from './cards'
+import { LIFT, SEARCH_FROM, matches } from './lib'
 import { PALETTES, avatarFromSeed } from './avatar'
 import type { VersionSpec } from './graph'
 import { BLANK_SPEC, PICKS, STARTERS, type Pick, localized, pickSpec } from './starters'
 
 export function HelpersPage() {
   const t = useT()
-  const [picking, setPicking] = useState(false)
+  // ?new=1 (Studio overview's "New agent") opens the picker straight away
+  const [params] = useSearchParams()
+  const [picking, setPicking] = useState(params.get('new') === '1')
   return (
     <Page
       title={t('nav.agents')}
@@ -68,21 +72,6 @@ function ChatLink({ to, name }: { to: string; name: string }) {
   )
 }
 
-/** The tools an agent may use in chat, by name. */
-function ToolChips({ ids }: { ids: string[] }) {
-  const t = useT()
-  if (!ids.length) return null
-  return (
-    <ul aria-label={t('nav.tools')} className="flex flex-wrap gap-1">
-      {ids.map((id) => (
-        <li key={id} className="rounded bg-muted px-1.5 text-xs leading-5">
-          {toolText(t, id, 'name')}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function PickModal({
   open,
   onClose,
@@ -120,22 +109,16 @@ function PickModal({
   )
 }
 
-function AgentCard({
-  a,
-  archive,
-}: {
-  a: NonNullable<ReturnType<typeof useAgents>['data']>[number]
-  archive: ReturnType<typeof useArchiveAgent>
-}) {
+type Agent = NonNullable<ReturnType<typeof useAgents>['data']>[number]
+
+function AgentItem({ a, archive }: { a: Agent; archive: ReturnType<typeof useArchiveAgent> }) {
   const t = useT()
   return (
-    <ItemCard
-      title={a.name}
-      lead={
-        <Tint palette={a.avatar.palette}>
-          <Avatar spec={a.avatar} size={48} />
-        </Tint>
-      }
+    <AgentCard
+      name={a.name}
+      avatar={a.avatar}
+      description={a.description}
+      tools={a.tools}
       footer={
         <>
           <ChatLink to={`/chat?agent=${a.id}`} name={a.name} />
@@ -161,12 +144,7 @@ function AgentCard({
           />
         </>
       }
-    >
-      {a.description && (
-        <p className="line-clamp-2 text-sm text-muted-foreground">{a.description}</p>
-      )}
-      <ToolChips ids={a.tools} />
-    </ItemCard>
+    />
   )
 }
 
@@ -180,9 +158,7 @@ function Starters({
   const t = useT()
   return (
     <section aria-labelledby="starters-h" className="space-y-3">
-      <h2 id="starters-h" className="text-sm font-medium text-muted-foreground">
-        {t('helpers.starters')}
-      </h2>
+      <SectionHead id="starters-h" title={t('helpers.starters')} />
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {STARTERS.map((s) => {
           const av = avatarFromSeed(s.id)
@@ -218,7 +194,7 @@ function HelpersTab({ picking, onClose }: { picking: boolean; onClose: () => voi
   const agents = useAgents()
   const create = useCreateAgent()
   const archive = useArchiveAgent()
-  const tools = useTools()
+  const [query, setQuery] = useState('')
 
   const start = (name: string, description: string, spec: VersionSpec) =>
     create.mutate(
@@ -231,39 +207,58 @@ function HelpersTab({ picking, onClose }: { picking: boolean; onClose: () => voi
       ? start(t('helpers.new_name'), '', localized(BLANK_SPEC, ['helpers.fixed.notes'], t))
       : start(t(`helpers.role.${p}`), '', pickSpec(p))
 
+  const shown = (agents.data ?? []).filter((a) => matches(query, a.name, a.description))
   return (
     <div className="space-y-8">
       <ErrorMessage error={create.error ?? archive.error} />
       <PickModal open={picking} onClose={onClose} pending={create.isPending} onPick={pick} />
+      {(agents.data?.length ?? 0) > SEARCH_FROM && (
+        <SearchBox
+          id="agents-q"
+          label={t('helpers.search.agents')}
+          value={query}
+          onChange={setQuery}
+        />
+      )}
       <ul aria-label={t('nav.agents')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <ItemCard
-          title={t('nav.coach')}
-          lead={
-            <Tint palette={COACH.palette}>
-              <Avatar spec={COACH} size={48} />
-            </Tint>
-          }
-          footer={<ChatLink to="/chat" name={t('nav.coach')} />}
-        >
-          <ToolChips
-            ids={(tools.data ?? []).filter((x) => COACH_TOOLS.includes(x.id)).map((x) => x.id)}
-          />
-        </ItemCard>
-        {agents.data?.map((a) => (
-          <AgentCard key={a.id} a={a} archive={archive} />
+        {!query && <CoachCard />}
+        {shown.map((a) => (
+          <AgentItem key={a.id} a={a} archive={archive} />
         ))}
       </ul>
       {agents.isPending ? (
         <ListSkeleton />
       ) : agents.error ? (
         <ErrorMessage error={agents.error} />
+      ) : agents.data.length === 0 ? (
+        <EmptyState
+          icon={Plus}
+          title={t('helpers.empty')}
+          description={t('helpers.studio.agents_empty')}
+        />
       ) : (
-        agents.data.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t('helpers.empty')}</p>
+        shown.length === 0 && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('helpers.search.none')}
+          </p>
         )
       )}
 
       <Starters pending={create.isPending} start={start} />
     </div>
+  )
+}
+
+/** The Assistant itself: always there, with the tools it reads in chat. */
+function CoachCard() {
+  const t = useT()
+  const tools = useTools()
+  return (
+    <AgentCard
+      name={t('nav.coach')}
+      avatar={COACH}
+      tools={(tools.data ?? []).filter((x) => COACH_TOOLS.includes(x.id)).map((x) => x.id)}
+      footer={<ChatLink to="/chat" name={t('nav.coach')} />}
+    />
   )
 }

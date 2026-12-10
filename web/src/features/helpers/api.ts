@@ -193,6 +193,13 @@ export const useInstallJobHunter = () =>
     [FLOWS, AGENTS],
   )
 
+/** "Build it" (ADR 0048): one AI call turns a sentence into a draft flow; never runs by itself. */
+export const useDraftFlow = () =>
+  useInvalidating(
+    async (text: string) => unwrap(await api.POST('/api/v1/flows/draft', { body: { text } })),
+    [FLOWS, AGENTS],
+  )
+
 export const useAddFlowVersion = () =>
   useInvalidating(
     async (v: { id: string; basedOn: number; graph: Graph; note?: string }) =>
