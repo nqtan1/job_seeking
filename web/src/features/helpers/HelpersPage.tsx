@@ -25,6 +25,7 @@ export function HelpersPage() {
   return (
     <Page
       title={t('nav.agents')}
+      description={t('helpers.sub.agents')}
       actions={
         <Button size="sm" onClick={() => setPicking(true)}>
           <Plus data-icon="inline-start" />

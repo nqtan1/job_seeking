@@ -1,0 +1,210 @@
+"""Results library (ADR 0046): read-only aggregation of what other modules made for the user.
+
+No table of its own and nothing copied, so nothing to export or delete here: privacy export and
+deletion already cover every source. Sources are reached only through their ``service.py``; a
+source whose feature flag is off is left out. No FastAPI imports."""
+
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.config import Settings
+from recruitai.modules.agents.flows import runs as flows
+from recruitai.modules.cvreview import service as cvreview
+from recruitai.modules.jobs import service as jobs
+from recruitai.modules.letters import service as letters
+from recruitai.modules.matching import service as matching
+from recruitai.modules.notes import service as notes
+
+Kind = Literal["flow_runs", "notes", "letters", "cv_reviews", "fit"]
+KINDS: tuple[Kind, ...] = ("flow_runs", "notes", "letters", "cv_reviews", "fit")
+MAX_PAGE = 50
+ALL_PER_SOURCE = 10
+
+
+class FlowFolder(BaseModel):
+    flow_id: UUID
+    name: str
+    count: int
+
+
+class Folder(BaseModel):
+    kind: Kind
+    count: int
+    flows: list[FlowFolder] = []  # only for flow_runs: one subfolder per flow
+
+
+class ResultItem(BaseModel):
+    kind: Kind
+    id: UUID
+    title: str
+    subtitle: str
+    created_at: datetime
+    link: str | None  # the web page that opens it; None for a note (shown in place)
+
+
+Load = Callable[
+    [AsyncSession, UUID, UUID | None, datetime | None, int],
+    Awaitable[list[ResultItem]],
+]
+
+
+def _kinds(settings: Settings) -> list[Kind]:
+    off = {
+        "flow_runs": not settings.helpers_enabled,
+        "notes": not settings.notes_enabled,
+        "cv_reviews": not settings.cv_review_enabled,
+    }
+    return [k for k in KINDS if not off.get(k, False)]
+
+
+async def _runs(
+    db: AsyncSession,
+    org_id: UUID,
+    flow_id: UUID | None,
+    before: datetime | None,
+    n: int,
+) -> list[ResultItem]:
+    rows = await flows.result_summaries(
+        db, org_id=org_id, flow_id=flow_id, before=before, limit=n
+    )
+    return [
+        ResultItem(
+            kind="flow_runs",
+            id=i,
+            title=t,
+            subtitle=s or "",
+            created_at=c,
+            link=f"/automations/runs/{i}",
+        )
+        for i, t, s, c in rows
+    ]
+
+
+async def _notes(
+    db: AsyncSession, org_id: UUID, _: UUID | None, before: datetime | None, n: int
+) -> list[ResultItem]:
+    rows = await notes.summaries(db, org_id=org_id, before=before, limit=n)
+    return [
+        ResultItem(kind="notes", id=i, title=t, subtitle=s, created_at=c, link=None)
+        for i, t, s, c in rows
+    ]
+
+
+async def _letters(
+    db: AsyncSession, org_id: UUID, _: UUID | None, before: datetime | None, n: int
+) -> list[ResultItem]:
+    rows = await letters.summaries(db, org_id=org_id, before=before, limit=n)
+    return [
+        ResultItem(
+            kind="letters",
+            id=i,
+            title=t,
+            subtitle=s,
+            created_at=c,
+            link=f"/letters/{i}",
+        )
+        for i, t, s, c in rows
+    ]
+
+
+async def _reviews(
+    db: AsyncSession, org_id: UUID, _: UUID | None, before: datetime | None, n: int
+) -> list[ResultItem]:
+    rows = await cvreview.summaries(db, org_id=org_id, before=before, limit=n)
+    return [
+        ResultItem(
+            kind="cv_reviews",
+            id=i,
+            title=track,
+            subtitle=f"{score}/100 · {level}",
+            created_at=c,
+            link=f"/cv-review/{i}",
+        )
+        for i, track, level, score, c in rows
+    ]
+
+
+async def _fits(
+    db: AsyncSession, org_id: UUID, _: UUID | None, before: datetime | None, n: int
+) -> list[ResultItem]:
+    rows = await matching.summaries(db, org_id=org_id, before=before, limit=n)
+    titles = await jobs.titles_for(
+        db, org_id=org_id, job_ids=list({job for _, job, *_ in rows})
+    )
+    items = []
+    for i, job, verdict, score, c in rows:
+        title, company = titles.get(job, ("", None))
+        items.append(
+            ResultItem(
+                kind="fit",
+                id=i,
+                title=title,
+                created_at=c,
+                subtitle=" · ".join(filter(None, [f"{score}/100", verdict, company])),
+                link=f"/jobs/{job}/fit",
+            )
+        )
+    return items
+
+
+_LOAD: dict[Kind, Load] = {
+    "flow_runs": _runs,
+    "notes": _notes,
+    "letters": _letters,
+    "cv_reviews": _reviews,
+    "fit": _fits,
+}
+_COUNT = {
+    "notes": notes.count,
+    "letters": letters.count,
+    "cv_reviews": cvreview.count,
+    "fit": matching.count,
+}
+
+
+async def folders(
+    db: AsyncSession, settings: Settings, *, org_id: UUID
+) -> list[Folder]:
+    out = []
+    for kind in _kinds(settings):
+        if kind == "flow_runs":
+            subs = [
+                FlowFolder(flow_id=f, name=name, count=n)
+                for f, name, n in await flows.result_counts(db, org_id=org_id)
+            ]
+            out.append(Folder(kind=kind, count=sum(s.count for s in subs), flows=subs))
+        else:
+            out.append(Folder(kind=kind, count=await _COUNT[kind](db, org_id=org_id)))
+    return out
+
+
+async def items(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    org_id: UUID,
+    folder: Kind | None,
+    flow_id: UUID | None,
+    before: datetime | None,
+    limit: int,
+) -> list[ResultItem]:
+    """One folder paged by ``before`` (created_at of the last item seen), or, when ``folder`` is
+    None, the newest few of every source merged by date (no paging)."""
+    # ponytail: rows sharing one created_at (same transaction) can be skipped at a page edge; every
+    # source writes one row per request, so add an id tie-break to the cursor only if that changes.
+    kinds = _kinds(settings)
+    if folder is not None:
+        if folder not in kinds:
+            return []
+        return await _LOAD[folder](db, org_id, flow_id, before, limit)
+    merged = [
+        item
+        for kind in kinds
+        for item in await _LOAD[kind](db, org_id, None, None, ALL_PER_SOURCE)
+    ]
+    return sorted(merged, key=lambda r: r.created_at, reverse=True)

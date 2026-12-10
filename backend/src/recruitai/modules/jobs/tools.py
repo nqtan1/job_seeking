@@ -133,6 +133,7 @@ register(
         (("query", True), ("department", False)),
         ("text", "count"),
         mcp=True,
+        needs=("france_travail_client_id", "france_travail_client_secret"),
     ),
     _job_search,
 )
@@ -148,6 +149,7 @@ register(
         ai_uses=1,  # reads the search sentence
         chat=True,
         mcp=True,
+        needs=("france_travail_client_id", "france_travail_client_secret"),
     ),
     _find_offers,
 )

@@ -162,10 +162,21 @@ async def test_a_helper_calls_its_read_tools_before_answering_never_a_write(
         json={"spec": spec, "inputs": {"notes": "n"}},
     )
     assert r.status_code == 200, r.text
-    assert r.json()["used"] == [  # at most MAX_PICKS, in the order picked
-        {"tool": "profile_read", "ok": True, "code": ""},
-        {"tool": "web_search", "ok": True, "code": ""},
+    events = r.json()[
+        "events"
+    ]  # plan → at most MAX_PICKS tools, in order → answer; ids only
+    assert [(e["kind"], e["tool"], e["status"]) for e in events] == [
+        ("plan", None, "running"),
+        ("plan", None, "done"),
+        ("tool", "profile_read", "running"),
+        ("tool", "profile_read", "done"),
+        ("tool", "web_search", "running"),
+        ("tool", "web_search", "done"),
+        ("answer", None, "running"),
+        ("answer", None, "done"),
     ]
+    assert all(e["ms"] >= 0 for e in events if e["status"] == "done")
+    assert [e["at"] for e in events] == sorted(e["at"] for e in events)
     plan, answer = fake_llm.calls[-2:]
     assert "- web_search:" in plan.system and "add_to_tracker" not in plan.system
     data = "\n".join(p.text for p in answer.parts if isinstance(p, TextPart))
@@ -181,7 +192,8 @@ async def test_a_helper_calls_its_read_tools_before_answering_never_a_write(
         headers=ada,
         json={"spec": SPEC, "inputs": {"notes": "n"}},
     )
-    assert r.json()["used"] == [] and len(fake_llm.calls) == n + 1
+    assert len(fake_llm.calls) == n + 1
+    assert [e["kind"] for e in r.json()["events"]] == ["answer", "answer"]  # no plan
 
 
 async def test_context_sources_exclude_identity_and_stay_in_the_org(

@@ -14,6 +14,7 @@ from recruitai.core import tools as registry
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.ids import new_id
+from recruitai.core.step_events import OnEvent
 from recruitai.modules.agents import versioning
 from recruitai.modules.agents.helpers import repository, runner
 from recruitai.modules.agents.helpers.models import Agent, AgentVersion
@@ -22,6 +23,8 @@ from recruitai.modules.agents.helpers.schemas import (
     AgentCreate,
     AgentPatch,
     Avatar,
+    OutputField,
+    OutputSpec,
     VersionCreate,
     VersionSpec,
     chat_tool,
@@ -280,6 +283,7 @@ async def try_it(
     spec: VersionSpec,
     inputs: dict[str, str],
     job_id: UUID | None,
+    on_event: OnEvent = None,
 ) -> runner.Outcome:
     """Runs a draft spec once. Quota and ``ai_calls`` are handled by the tenant-bound gateway;
     nothing is stored."""
@@ -299,7 +303,67 @@ async def try_it(
         ),  # not `agent`: expired by the rollback
         tools=runner.usable(spec, get_settings(), job=job_id is not None),
         use=tool_use(db, llm, org_id=org_id, user_id=user_id, job_id=job_id),
+        on_event=on_event,
     )
+
+
+DEMO_FEATURE = helper.feature("demo", "redflags")
+_DEMO_INSTRUCTIONS = (
+    "Read the job and list warning signs a job seeker should know about: vague duties, "
+    "unrealistic requirements, pay or contract concerns, pressure wording. Then give a risk "
+    "level. Use what the job text says, and a web search about the employer if it helps. "
+    "Always answer in the language of the job text."
+)
+
+
+async def run_demo(
+    db: AsyncSession,
+    llm: LLMGateway,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    text: str,
+    on_event: OnEvent = None,
+) -> dict[str, Any]:
+    """The public free try (ADR 0047): the ready-made "Job red-flag checker" (web starter
+    ``redflags``) on pasted text, which the runner fences like any untrusted data. At most one web
+    search, run in-process on ``llm`` (never on the tools service: it would spend another quota),
+    and only if the backend can ground. Nothing is stored."""
+    spec = VersionSpec(
+        instructions=_DEMO_INSTRUCTIONS,
+        tools=["web_search"],
+        run_tools=True,
+        output=OutputSpec(
+            kind="fields",
+            fields=[
+                OutputField(
+                    name="risk", type="choice", options=["low", "medium", "high"]
+                ),
+                OutputField(name="signs", type="list"),
+            ],
+        ),
+    )
+    search = registry.get("web_search")
+    grounded = llm.capabilities(
+        "flow_web_search"
+    ).web_grounding  # what its handler asks
+
+    async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:
+        call = registry.Call(db, llm, org_id, user_id, None, values)
+        return await registry.handler(tool.id)(call)
+
+    outcome = await runner.run(
+        llm,
+        spec,
+        values={},
+        context={"job": text},
+        feature=DEMO_FEATURE,
+        tools=[search] if grounded else [],
+        use=use,
+        on_event=on_event,
+        picks=1,
+    )
+    return outcome.result
 
 
 async def export_data(

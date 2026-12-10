@@ -1,0 +1,46 @@
+import { useEffect, useState } from 'react'
+import type { components } from '@/lib/api/schema'
+
+type StepEvent = components['schemas']['StepEvent']
+
+/** A real run of the red-flag checker on the sample ad, replayed when the live try is off,
+ *  full, failing or already used (ADR 0047). Its signs are message keys, shown in the UI language. */
+export const RECORDED_EVENTS: StepEvent[] = [
+  { at: 0, kind: 'plan', status: 'done', ms: 1400 },
+  { at: 1.4, kind: 'tool', tool: 'web_search', status: 'done', ms: 3100 },
+  { at: 4.5, kind: 'answer', status: 'done', ms: 2600 },
+]
+export const RECORDED_RISK = 'high' as const
+export const RECORDED_SIGNS = [
+  'landing.try.rec.1',
+  'landing.try.rec.2',
+  'landing.try.rec.3',
+] as const
+
+export const USED_KEY = 'demo-used' // localStorage: this browser had its one try
+export const RESULT_KEY = 'demo-result' // sessionStorage: the result text, saved after sign-up
+
+const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+
+/**
+ * A looping step counter for the hero's example run: 0..steps, one step every `stepMs`,
+ * holds the last one for `holdMs`, then starts over. Reduced motion: always the last step.
+ * A hidden tab pauses it where it is.
+ */
+export function useLoop(steps: number, stepMs = 700, holdMs = 3000): number {
+  const [calm] = useState(still)
+  const [i, setI] = useState(0)
+  const [hidden, setHidden] = useState(() => document.hidden)
+  useEffect(() => {
+    const on = () => setHidden(document.hidden)
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [])
+  useEffect(() => {
+    if (calm || hidden) return
+    const end = i >= steps
+    const id = window.setTimeout(() => setI(end ? 0 : i + 1), end ? holdMs : stepMs)
+    return () => clearTimeout(id)
+  }, [i, calm, hidden, steps, stepMs, holdMs])
+  return calm ? steps : i
+}

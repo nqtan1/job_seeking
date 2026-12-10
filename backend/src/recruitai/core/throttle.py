@@ -9,7 +9,7 @@ from collections import defaultdict, deque
 from datetime import datetime
 
 from sqlalchemy import DateTime, Integer, Text, delete, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from recruitai.config import get_settings
@@ -75,6 +75,13 @@ async def hit_shared(
             await conn.execute(_UPSERT, {"key": f"{name}:{key}", "per": per_s})
         ).one()
     return None if row[0] <= limit else max(1, int(row[1]))
+
+
+async def count(engine: AsyncEngine, key: str, *, per_s: float) -> None:
+    """Adds one to ``key``'s current window, in its own short transaction, with no limit: a
+    counter for health signals (``core/tool_calls.py``), swept like the rate limits."""
+    async with engine.begin() as conn:
+        await conn.execute(_UPSERT, {"key": key, "per": per_s})
 
 
 async def sweep(session: AsyncSession, *, cutoff: datetime) -> int:

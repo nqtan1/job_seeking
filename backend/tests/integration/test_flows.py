@@ -604,21 +604,36 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
         for s in await repo.list_steps(db_session, org_id=org, run_id=run_id)
         if str(s.node_id) == a["id"]
     )
-    assert await repo.claim_step(db_session, org_id=org, step_id=step.id)
+    slow = await repo.claim_step(db_session, org_id=org, step_id=step.id)
+    assert slow == 1
+    assert await repo.append_step_event(
+        db_session, org_id=org, step_id=step.id, attempt=slow,
+        event={"at": 0, "kind": "plan", "status": "running"},
+    )  # fmt: skip
 
-    # the run is resumed under a slow worker: its step goes back to pending...
+    # the run is resumed under a slow worker: its step goes back to pending, its trace emptied,
+    # and a new worker claims it again...
     await repo.reset_unfinished_steps(db_session, org_id=org, run_id=run_id)
-    # ...so the slow worker's late answer is refused instead of overwriting the new worker's
-    assert not await repo.set_step(
+    assert not await repo.append_step_event(
         db_session,
         org_id=org,
         step_id=step.id,
-        only_if=("running",),
-        status="done",
-        output={"text": "late"},
-    )
-
-    assert await repo.claim_step(db_session, org_id=org, step_id=step.id)
+        attempt=slow,
+        event={"at": 1, "kind": "tool", "status": "running"},
+    )  # fmt: skip  (refused already before the new claim: the reset ended the old one)
+    fresh = await repo.claim_step(db_session, org_id=org, step_id=step.id)
+    assert fresh is not None and fresh > slow
+    # ...so the slow worker's late answer, failure and events are refused, not written over it
+    for late in ({"status": "done", "output": {"text": "late"}}, {"status": "failed"}):
+        assert not await repo.set_step(
+            db_session, org_id=org, step_id=step.id, only_if=("running",), attempt=slow, **late
+        )  # fmt: skip
+    assert not await repo.append_step_event(
+        db_session, org_id=org, step_id=step.id, attempt=slow,
+        event={"at": 1, "kind": "answer", "status": "done"},
+    )  # fmt: skip
+    await db_session.refresh(step)
+    assert (step.status, step.output, step.events) == ("running", None, [])
     cancelled = await client.post(f"{BASE}/flow-runs/{run_id}/cancel", headers=ada)
     assert cancelled.json()["status"] == "cancelled"
     steps = (await client.get(f"{BASE}/flow-runs/{run_id}", headers=ada)).json()[
@@ -1911,3 +1926,14 @@ async def test_an_agent_step_calls_its_read_tools_first_when_switched_on(
     assert "Acme builds rockets." in sent_text(
         fake_llm.calls[-1]
     )  # the answer saw the tool's
+    # the step's trace says what happened inside it, in order; tool rows say what was asked/answered
+    events = next(st for st in run["steps"] if st["node_id"] == s["id"])["events"]
+    trace = [(e["kind"], e.get("tool"), e["status"]) for e in events]
+    assert trace == [
+        ("plan", None, "running"), ("plan", None, "done"),
+        ("tool", "web_search", "running"), ("tool", "web_search", "done"),
+        ("answer", None, "running"), ("answer", None, "done"),
+    ]  # fmt: skip
+    assert [e["detail"] for e in events if e["kind"] == "tool"] == [
+        "query: Acme", "text: Acme builds rockets. · sources:",
+    ]  # fmt: skip

@@ -58,6 +58,7 @@ def test_every_api_route_requires_authentication():
     tree must reach the Firebase token check (directly or through the org context)."""
     from fastapi.routing import APIRoute
 
+    from recruitai.core.app_check import verify_app_check
     from recruitai.core.auth import (
         get_current_user,
         get_current_user_strict,
@@ -69,6 +70,11 @@ def test_every_api_route_requires_authentication():
     for route in app.routes:
         if isinstance(route, APIRoute) and route.path.startswith("/api/v1"):
             calls = _dependency_calls(route.dependant)
+            if (
+                route.path == "/api/v1/demo/run"
+            ):  # public by design (ADR 0047): App Check only
+                assert verify_app_check in calls
+                continue
             if not (
                 {get_current_user, get_current_user_strict, require_recent_auth} & calls
             ):

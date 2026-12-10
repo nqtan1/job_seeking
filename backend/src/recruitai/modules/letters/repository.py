@@ -1,5 +1,6 @@
 """All SQL for the letters module. Every query filters by org_id."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -139,3 +140,24 @@ async def all_versions_for_org(
         .order_by(LetterVersion.letter_id, LetterVersion.n)
     )
     return list(rows.scalars())
+
+
+async def summaries(
+    session: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
+) -> list[tuple[UUID, str, str, datetime]]:
+    """(id, subject, company, created at), newest first; the letter body is never read."""
+    stmt = select(
+        Letter.id,
+        func.coalesce(Letter.content["subject"].astext, ""),
+        func.coalesce(Letter.content["recipient"]["company"].astext, ""),
+        Letter.created_at,
+    ).where(Letter.org_id == org_id)
+    if before is not None:
+        stmt = stmt.where(Letter.created_at < before)
+    stmt = stmt.order_by(Letter.created_at.desc(), Letter.id.desc()).limit(limit)
+    return list((await session.execute(stmt)).all())
+
+
+async def count(session: AsyncSession, *, org_id: UUID) -> int:
+    stmt = select(func.count()).select_from(Letter).where(Letter.org_id == org_id)
+    return (await session.execute(stmt)).scalar_one()

@@ -693,3 +693,14 @@ async def export_data(
 
 async def count_letters(db: AsyncSession) -> int:
     return await count_rows(db, Letter)
+
+
+async def summaries(
+    db: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
+) -> list[tuple[UUID, str, str, datetime]]:
+    """Light rows for the results library (ADR 0046), newest first."""
+    return await repository.summaries(db, org_id=org_id, before=before, limit=limit)
+
+
+async def count(db: AsyncSession, *, org_id: UUID) -> int:
+    return await repository.count(db, org_id=org_id)

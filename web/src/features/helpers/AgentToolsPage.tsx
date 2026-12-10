@@ -17,6 +17,7 @@ import { useToolsStatus, useTryTool } from './api'
 import { OutputList } from './EdgeInspector'
 import { MAX_INPUT_CHARS } from './graph'
 import { toolFields } from './samples'
+import { ToolHealth } from './ToolHealth'
 import { JobSelect, Result, StudioGuide } from './ui'
 
 type T = ReturnType<typeof useT>
@@ -26,7 +27,7 @@ const HIDDEN = new Set(['start'])
 const LONG = new Set(['body', 'text', 'notes'])
 const known = (t: T, key: string) => (key in catalogs.en ? t(key as Key) : '')
 
-/** Studio › Tools (ADR 0043): the tools agents can use, whether the tools service answers, and a
+/** Studio › Tools (ADR 0043): the tools agents can use, whether each one works, and a
  *  side panel to run one for real with what it needs, showing exactly what it gives back. */
 export function AgentToolsPage() {
   const t = useT()
@@ -54,6 +55,7 @@ export function AgentToolsPage() {
               key={tool.id}
               tool={tool}
               served={status.data?.served}
+              health={status.data?.tools[tool.id]}
               onTry={() => setOpen(tool)}
             />
           ))}
@@ -123,10 +125,12 @@ function Facts({ tool }: { tool: Tool }) {
 function ToolCard({
   tool,
   served,
+  health,
   onTry,
 }: {
   tool: Tool
   served: string[] | null | undefined
+  health: Parameters<typeof ToolHealth>[0]['health']
   onTry: () => void
 }) {
   const t = useT()
@@ -140,7 +144,7 @@ function ToolCard({
         {missing ? (
           <StatusBadge tone="danger">{t('helpers.tools.not_served')}</StatusBadge>
         ) : (
-          served != null && <StatusBadge tone="success">{t('helpers.tools.ready')}</StatusBadge>
+          <ToolHealth health={health} />
         )}
       </div>
       <p className="line-clamp-3 text-sm text-muted-foreground">{toolText(t, tool.id, 'about')}</p>

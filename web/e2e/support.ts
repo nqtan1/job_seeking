@@ -12,7 +12,7 @@ export const narrow = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768
 export const places = (page: Page) => page.getByRole('navigation', { name: /^(Main|Places)$/ })
 
 export async function signUp(page: Page, prefix: string) {
-  await page.goto('/')
+  await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
   await page.getByLabel('Email').fill(`${prefix}${Date.now()}@example.com`)
   await page.getByLabel('Password', { exact: true }).fill('password123')

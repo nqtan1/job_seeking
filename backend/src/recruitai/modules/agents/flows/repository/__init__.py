@@ -57,6 +57,7 @@ from recruitai.modules.agents.flows.repository.schedules import (
     update_schedule,
 )
 from recruitai.modules.agents.flows.repository.steps import (
+    append_step_event,
     claim_step,
     create_steps,
     list_handoffs,
@@ -72,6 +73,7 @@ __all__ = [
     "MAX_WAITING_RUNS_PER_ORG",
     "add_flow_version",
     "all_for_org",
+    "append_step_event",
     "claim_due_schedules",
     "claim_effect",
     "claim_run",

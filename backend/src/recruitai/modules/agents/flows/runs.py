@@ -25,6 +25,7 @@ from recruitai.modules.agents.flows.models import (
     FlowRunStep,
     FlowVersion,
 )
+from recruitai.modules.agents.flows.repository import results as result_rows
 from recruitai.modules.agents.flows.schemas import RunIn
 from recruitai.modules.agents.flows.service import (
     ai_calls,
@@ -408,3 +409,23 @@ async def sweep_old_runs(db: AsyncSession, *, cutoff: datetime) -> int:
     deleted = await repo.delete_runs_older_than(db, cutoff=cutoff)
     await db.commit()
     return deleted
+
+
+async def result_summaries(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    flow_id: UUID | None,
+    before: datetime | None,
+    limit: int,
+) -> list[tuple[UUID, str, str, datetime]]:
+    """Finished runs with a result, for the results library (ADR 0046), newest first."""
+    return await result_rows.result_summaries(
+        db, org_id=org_id, flow_id=flow_id, before=before, limit=limit
+    )
+
+
+async def result_counts(
+    db: AsyncSession, *, org_id: UUID
+) -> list[tuple[UUID, str, int]]:
+    return await result_rows.result_counts(db, org_id=org_id)

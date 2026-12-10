@@ -70,15 +70,16 @@ test('signed in: index is Home, the menu switches places, career pages sit in Jo
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
 })
 
-test('with helpers on: Activity and Studio join the menu, the coach chat sits in Home, Studio holds Agents, Flows and Tools', async () => {
+test('with helpers on: Activity and Studio join the menu, the coach chat sits in Home, Studio holds Agents, Flows, Tools and Accounts', async () => {
   state.user = { email: 'a@b.co' }
-  state.me = { is_admin: false, helpers_enabled: true }
+  state.me = { is_admin: false, helpers_enabled: true, results_enabled: true }
   const { unmount } = open('/chat')
   expect(await screen.findByRole('heading', { name: 'Coach' })).toBeInTheDocument()
   const main = within(screen.getByRole('navigation', { name: 'Main' }))
   expect(main.getAllByRole('link').map((a) => a.textContent)).toEqual([
     'Home',
     'Job search',
+    'Results',
     'Activity',
     'Studio',
   ])
@@ -87,7 +88,12 @@ test('with helpers on: Activity and Studio join the menu, the coach chat sits in
 
   open('/automations')
   const tabs = within(await screen.findByRole('navigation', { name: 'Section' }))
-  expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual(['Agents', 'Flows', 'Tools'])
+  expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual([
+    'Agents',
+    'Flows',
+    'Tools',
+    'Accounts',
+  ])
   expect(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Studio' }),
   ).toHaveAttribute('aria-current', 'page')

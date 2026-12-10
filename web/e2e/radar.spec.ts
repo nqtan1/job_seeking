@@ -33,7 +33,7 @@ test('radar: the user sees it work, understands the matches and follows one to t
   page.on('pageerror', (e) => problems.push(e.message))
 
   // A new user with a CV.
-  await page.goto('/')
+  await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
   await page.getByLabel('Email').fill(`radar${Date.now()}@example.com`)
   await page.getByLabel('Password', { exact: true }).fill('password123')

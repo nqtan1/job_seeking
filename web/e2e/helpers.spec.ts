@@ -82,7 +82,17 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   await expect(page.getByRole('region', { name: 'Result' })).toContainText(
     'A canned helper answer.',
   )
-  await page.locator('summary', { hasText: 'Details' }).first().click()
+  // a step opens on Input → What it did → Output (the live view's step details)
+  await page
+    .getByRole('list', { name: 'Steps' })
+    .first()
+    .getByRole('button', { name: /Mira/ })
+    .click()
+  await expect(page.getByRole('heading', { name: 'What it did' })).toBeVisible()
+  // Details opens by itself when the page was opened while the run was going: open it only if closed
+  const details = page.locator('details', { has: page.locator('summary', { hasText: 'Details' }) })
+  if ((await details.first().getAttribute('open')) === null)
+    await page.locator('summary', { hasText: 'Details' }).first().click()
   await page.getByRole('button', { name: 'Steps', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Data between steps' })).toContainText('characters')
   await page.getByRole('button', { name: 'Replay' }).click()
@@ -145,8 +155,12 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   await page.getByRole('button', { name: /Start a flow for each/ }).click()
   await expect(page.getByText('Choose the flow to start.')).toBeVisible({ timeout: 15_000 })
 
-  // Contacts: add someone to email; they stay "waiting for their OK" until they confirm.
-  await page.goto('/automations?tab=contacts')
+  // Studio › Accounts: add someone to email; they stay "waiting for their OK" until they confirm.
+  await page.goto('/automations')
+  await page
+    .getByRole('navigation', { name: 'Section' })
+    .getByRole('link', { name: 'Accounts', exact: true })
+    .click()
   await expect(page.getByText(/No one yet/)).toBeVisible()
   // a new address each run: a real address may only be mailed 3 times a day
   await page.getByLabel('Add a contact').fill(`friend-${Date.now()}@example.com`)

@@ -15,6 +15,7 @@ from pydantic import (
 
 from recruitai.ai.prompts.roles import MAX_PREFERENCES, ROLES
 from recruitai.core import tools as registry
+from recruitai.core.step_events import StepEvent
 from recruitai.modules.agents.base import Strict
 
 # Every helper step also takes this optional input, so anything can be handed to any helper (a helper
@@ -246,16 +247,10 @@ class TrialIn(RunInputs):
     spec: VersionSpec
 
 
-class ToolUsed(BaseModel):
-    """A tool the run called by itself, before answering; ``code`` says why it failed."""
-
-    tool: str
-    ok: bool
-    code: str
-
-
 class TrialOut(BaseModel):
     result: dict[str, Any]
     model: str
     latency_ms: int
-    used: list[ToolUsed]
+    events: list[
+        StepEvent
+    ] = []  # plan → tool calls → answer, without inputs or answers

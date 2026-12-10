@@ -830,6 +830,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/results/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folders
+         * @description Automatic folders with their counts; flow results have one subfolder per flow.
+         */
+        get: operations["list_folders_api_v1_results_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Results
+         * @description Items of one folder, newest first, paged by ``before`` (the last item's created_at);
+         *     ``all`` = the newest few of every source, not paged.
+         */
+        get: operations["list_results_api_v1_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coach/conversations": {
         parameters: {
             query?: never;
@@ -1231,9 +1272,31 @@ export interface paths {
         put?: never;
         /**
          * Trial
-         * @description Runs a draft once (Try-it panel). Costs one AI use; nothing is stored.
+         * @description Runs a draft once (Try-it panel). Costs one AI use; nothing is stored. ``events`` show
+         *     the run's plan, tool calls and answer (ADR 0045).
          */
         post: operations["trial_api_v1_agents__agent_id__trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run
+         * @description Runs the Job red-flag checker once on a job ad. Nothing is stored but AI-call metadata;
+         *     over the day's cap it answers ``quota_exceeded``.
+         */
+        post: operations["run_api_v1_demo_run_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1308,7 +1371,9 @@ export interface paths {
         };
         /**
          * Tools Status
-         * @description Is the tools service alive, and which tools does it serve (ADR 0043)? Checked on demand only.
+         * @description Is the tools service alive, which tools does it serve, and is each tool working:
+         *     ``working``, ``unavailable`` (``not_configured``, ``service_down``, ``failing``) or
+         *     ``untried``, from the outcomes of the last 24 h (ADR 0043). Checked on demand only.
          */
         get: operations["tools_status_api_v1_tools_status_get"];
         put?: never;
@@ -3139,6 +3204,20 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** DemoIn */
+        DemoIn: {
+            /** Text */
+            text: string;
+        };
+        /** DemoOut */
+        DemoOut: {
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+            /** Events */
+            events: components["schemas"]["StepEvent"][];
+        };
         /** Dimension */
         Dimension: {
             /** Score */
@@ -3508,6 +3587,18 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["IssueOut"][];
         };
+        /** FlowFolder */
+        FlowFolder: {
+            /**
+             * Flow Id
+             * Format: uuid
+             */
+            flow_id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
         /** FlowOut */
         FlowOut: {
             /**
@@ -3588,6 +3679,21 @@ export interface components {
             title: string | null;
             /** Company */
             company: string | null;
+        };
+        /** Folder */
+        Folder: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "flow_runs" | "notes" | "letters" | "cv_reviews" | "fit";
+            /** Count */
+            count: number;
+            /**
+             * Flows
+             * @default []
+             */
+            flows: components["schemas"]["FlowFolder"][];
         };
         /**
          * Formation
@@ -4208,6 +4314,11 @@ export interface components {
              * @default false
              */
             cv_review_enabled: boolean;
+            /**
+             * Results Enabled
+             * @default false
+             */
+            results_enabled: boolean;
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**
@@ -5075,6 +5186,30 @@ export interface components {
             /** Status Url */
             status_url: string;
         };
+        /** ResultItem */
+        ResultItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "flow_runs" | "notes" | "letters" | "cv_reviews" | "fit";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Link */
+            link: string | null;
+        };
         /** ReviewData */
         ReviewData: {
             /** Blocks */
@@ -5480,6 +5615,29 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** StepEvent */
+        StepEvent: {
+            /** At */
+            at: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plan" | "tool" | "answer";
+            /** Tool */
+            tool?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "error";
+            /** Code */
+            code?: string | null;
+            /** Ms */
+            ms?: number | null;
+            /** Detail */
+            detail?: string | null;
+        };
         /** StepMeta */
         StepMeta: {
             /** Tool */
@@ -5520,6 +5678,8 @@ export interface components {
             started_at: string | null;
             /** Finished At */
             finished_at: string | null;
+            /** Events */
+            events: components["schemas"]["StepEvent"][];
         };
         /** Strength */
         Strength: {
@@ -5551,6 +5711,25 @@ export interface components {
             error_code: string | null;
             /** Download Url */
             download_url?: string | null;
+        };
+        /**
+         * ToolHealthOut
+         * @description One tool's health from its counted outcomes (rule: ``core.tool_calls.health``).
+         *     ``reason`` is set only when ``state`` is ``unavailable``. ``last_ok`` / ``last_fail``: start of
+         *     the newest hourly window (last 24 h) with a counted success / failure, None if none.
+         */
+        ToolHealthOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "unavailable" | "untried";
+            /** Reason */
+            reason: ("not_configured" | "failing" | "service_down") | null;
+            /** Last Ok */
+            last_ok: string | null;
+            /** Last Fail */
+            last_fail: string | null;
         };
         /** ToolInput */
         ToolInput: {
@@ -5644,20 +5823,8 @@ export interface components {
             remote: boolean;
         };
         /**
-         * ToolUsed
-         * @description A tool the run called by itself, before answering; ``code`` says why it failed.
-         */
-        ToolUsed: {
-            /** Tool */
-            tool: string;
-            /** Ok */
-            ok: boolean;
-            /** Code */
-            code: string;
-        };
-        /**
          * ToolsStatusOut
-         * @description ``served`` None: tools run in-process (no service configured).
+         * @description ``served`` None: tools run in-process (no service configured). ``tools``: by tool id.
          */
         ToolsStatusOut: {
             /** Remote */
@@ -5668,6 +5835,10 @@ export interface components {
             served: string[] | null;
             /** Latency Ms */
             latency_ms: number;
+            /** Tools */
+            tools: {
+                [key: string]: components["schemas"]["ToolHealthOut"];
+            };
         };
         /** TransformNode */
         TransformNode: {
@@ -5719,8 +5890,11 @@ export interface components {
             model: string;
             /** Latency Ms */
             latency_ms: number;
-            /** Used */
-            used: components["schemas"]["ToolUsed"][];
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["StepEvent"][];
         };
         /** UnifiedJobSearchResponse */
         UnifiedJobSearchResponse: {
@@ -9205,6 +9379,111 @@ export interface operations {
             };
         };
     };
+    list_folders_api_v1_results_folders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_results_api_v1_results_get: {
+        parameters: {
+            query?: {
+                folder?: ("flow_runs" | "notes" | "letters" | "cv_reviews" | "fit") | "all";
+                flow_id?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultItem"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_conversations_api_v1_coach_conversations_get: {
         parameters: {
             query?: {
@@ -10963,6 +11242,77 @@ export interface operations {
             };
             /** @description The request could not be processed because some values are invalid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A service we depend on is temporarily unavailable. Please try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    run_api_v1_demo_run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Daily AI usage limit reached. Please try again tomorrow. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

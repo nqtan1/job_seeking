@@ -1,0 +1,193 @@
+import { Sparkles, Target } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { cn } from 'cn'
+import { useI18n, useT } from '@/i18n'
+import { ErrorMessage } from '@/components/ErrorMessage'
+import { Spinner } from '@/components/Spinner'
+import { Button } from '@/components/ui/button'
+import {
+  useAgents,
+  useCreateAgent,
+  useCreateFlow,
+  type AgentDetail,
+  useInstallJobHunter,
+} from './api'
+import { Avatar } from './Avatar'
+import { LIFT } from './lib'
+import { avatarFromSeed } from './avatar'
+import { MAX_HELPERS } from './graph'
+import { STARTERS, TEMPLATES, type Template, localized, templateGraph } from './starters'
+
+/** The ready-made job hunter: type a search as a sentence and it prepares each new offer. */
+function JobHunterTile() {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const install = useInstallJobHunter()
+  return (
+    <Tile
+      icon={
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+          <Target className="size-5" aria-hidden />
+        </span>
+      }
+      name={t('helpers.hunter.title')}
+      busy={install.isPending}
+      busyLabel={t('app.loading')}
+      disabled={install.isPending}
+      onUse={() =>
+        install.mutate(undefined, { onSuccess: (f) => navigate(`/automations/${f.id}`) })
+      }
+    >
+      <ErrorMessage error={install.error} />
+    </Tile>
+  )
+}
+
+/** One compact tile: name and one button. */
+function Tile({
+  icon,
+  name,
+  busy,
+  busyLabel,
+  disabled,
+  onUse,
+  children,
+}: {
+  icon: ReactNode
+  name: string
+  busy: boolean
+  busyLabel: string
+  disabled: boolean
+  onUse: () => void
+  children?: ReactNode
+}) {
+  const { t } = useI18n()
+  return (
+    <li className={cn('flex flex-col gap-3 rounded-2xl border bg-card p-4', LIFT)}>
+      <div className="flex items-center gap-3">
+        {icon}
+        <p className="min-w-0 font-semibold">{name}</p>
+      </div>
+      <Button
+        variant="outline"
+        className="mt-auto self-start"
+        disabled={disabled}
+        aria-label={`${t('helpers.use_starter')}: ${name}`}
+        onClick={onUse}
+      >
+        {busy ? <Spinner /> : <Sparkles data-icon="inline-start" />}
+        {busy ? busyLabel : t('helpers.use_starter')}
+      </Button>
+      {children}
+    </li>
+  )
+}
+
+type BuildError = { id: string; cause?: unknown; cap?: number; partial?: boolean }
+
+function useBuildTemplate() {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const agents = useAgents()
+  const createAgent = useCreateAgent()
+  const createFlow = useCreateFlow()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<BuildError | null>(null)
+  const made = useRef(new Map<string, AgentDetail[]>())
+
+  const build = async (tpl: Template) => {
+    const have = made.current.get(tpl.id) ?? []
+    const need = tpl.helpers.length - have.length
+    if (agents.data && agents.data.length + need > MAX_HELPERS) {
+      setError({ id: tpl.id, cap: need })
+      return
+    }
+    setBusy(tpl.id)
+    setError(null)
+    try {
+      for (const sid of tpl.helpers.slice(have.length)) {
+        const s = STARTERS.find((x) => x.id === sid)!
+        have.push(
+          await createAgent.mutateAsync({
+            name: t(s.name),
+            description: '',
+            spec: localized(s.spec, s.inputLabels, t),
+            note: '',
+          }),
+        )
+        made.current.set(tpl.id, have)
+      }
+      const flow = await createFlow.mutateAsync({
+        name: t(tpl.name),
+        description: '',
+        graph: templateGraph(
+          tpl,
+          have.map((a) => ({ agent_id: a.id, agent_version_id: a.version_id })),
+          t,
+        ),
+        note: '',
+      })
+      made.current.delete(tpl.id)
+      navigate(`/automations/${flow.id}`)
+    } catch (cause) {
+      setError({ id: tpl.id, cause, partial: made.current.has(tpl.id) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return { busy, error, build }
+}
+
+function TemplateError({ error }: { error: BuildError }) {
+  const t = useT()
+  return error.cap ? (
+    <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+      {t('helpers.pages.tpl.cap', { max: MAX_HELPERS, count: error.cap })}
+    </p>
+  ) : (
+    <div className="space-y-2">
+      {error.partial && (
+        <p className="text-sm text-muted-foreground">{t('helpers.pages.tpl.partial')}</p>
+      )}
+      <ErrorMessage error={error.cause} />
+    </div>
+  )
+}
+
+/** Flows › Ready-made: one click builds a template flow (and its agents). */
+export function ReadyMade() {
+  const { t } = useI18n()
+  const { busy, error, build } = useBuildTemplate()
+
+  return (
+    <section aria-labelledby="ready-h" className="space-y-3">
+      <h2 id="ready-h" className="text-lg font-semibold tracking-tight">
+        {t('helpers.pages.tpl.title')}
+      </h2>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <JobHunterTile />
+        {TEMPLATES.map((tpl) => (
+          <Tile
+            key={tpl.id}
+            icon={
+              <span className="flex -space-x-2" aria-hidden>
+                {tpl.helpers.map((h) => (
+                  <Avatar key={h} spec={avatarFromSeed(h)} size={36} />
+                ))}
+              </span>
+            }
+            name={t(tpl.name)}
+            busy={busy === tpl.id}
+            busyLabel={t('app.loading')}
+            disabled={busy !== null}
+            onUse={() => build(tpl)}
+          >
+            {error?.id === tpl.id && <TemplateError error={error} />}
+          </Tile>
+        ))}
+      </ul>
+    </section>
+  )
+}

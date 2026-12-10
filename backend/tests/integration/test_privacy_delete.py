@@ -2,6 +2,7 @@
 nobody else's data is touched; a revoked token is refused; a fresh sign-in starts empty."""
 
 import asyncio
+import importlib
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
@@ -30,8 +31,20 @@ ORG_TABLES = (
     "application_events", "conversations", "messages", "radar_searches", "radar_results",
     "radar_runs", "consents", "agents", "agent_versions", "flows", "flow_versions", "flow_runs",
     "flow_run_steps", "flow_run_handoffs", "flow_schedules", "flow_effects", "email_recipients", "connections",
-    "cv_reviews", "notes",
+    "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
 )  # fmt: skip
+
+
+def test_every_table_holding_an_org_s_rows_is_checked_on_delete():
+    """A new table with ``org_id`` must join ORG_TABLES, so account deletion is proven to empty it."""
+    from recruitai.core.db import Base
+
+    importlib.import_module(
+        "recruitai.models"
+    )  # registers every table on Base.metadata
+
+    with_org = {t.name for t in Base.metadata.sorted_tables if "org_id" in t.c}
+    assert with_org == set(ORG_TABLES)
 
 
 @pytest.fixture
@@ -160,6 +173,27 @@ async def _fill_account(
         await conn.execute(
             text(
                 "INSERT INTO notes (id, org_id, title, body) VALUES (gen_random_uuid(), :o, 't', 'b')"
+            ),
+            {"o": me["active_org_id"]},
+        )
+        # the Assistant's memory, a pending proposal card, a document attached to an application
+        await conn.execute(
+            text("INSERT INTO user_memory (org_id) VALUES (:o)"),
+            {"o": me["active_org_id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO coach_actions (id, org_id, conversation_id, tool, args, summary, untrusted)"
+                " SELECT gen_random_uuid(), :o, id, 'save_note', '{}', 's', false"
+                " FROM conversations WHERE org_id = :o LIMIT 1"
+            ),
+            {"o": me["active_org_id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO application_documents (application_id, document_id, org_id)"
+                " SELECT a.id, d.id, :o FROM applications a, documents d"
+                " WHERE a.org_id = :o AND d.org_id = :o LIMIT 1"
             ),
             {"o": me["active_org_id"]},
         )

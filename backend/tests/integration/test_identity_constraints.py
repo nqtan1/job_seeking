@@ -26,8 +26,13 @@ async def _rejects(session: AsyncSession, obj, match: str | None = None) -> None
             session.add(obj)
 
 
+# the free try's system tenant seeded by migration 0051: one org, one user, one membership
+SEEDED = 1
+
+
 async def _count(session: AsyncSession, table: str) -> int:
-    return (await session.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one()
+    rows = (await session.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one()
+    return rows - SEEDED
 
 
 async def test_ids_are_uuid7_and_created_at_is_set_by_the_database(

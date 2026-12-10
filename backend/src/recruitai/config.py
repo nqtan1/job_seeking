@@ -27,6 +27,7 @@ AGENTS = (
     "helper",
     "helper_smart",
     "summarise",
+    "flow_web_search",
 )
 
 
@@ -118,6 +119,10 @@ class Settings(BaseSettings):
     # Every authenticated request, per user and per minute and per instance: bounds a script that
     # hammers cheap routes (reads, writes) that have no limit of their own.
     api_rate_limit_per_min: int = 300
+    # The public free try (ADR 0047): off = POST /demo/run answers 404 and the Landing replays a
+    # recorded run. The cap is the worst-case AI calls per UTC day for all visitors together.
+    demo_enabled: bool = False
+    demo_daily_cap: int = Field(200, ge=0)
     ai_call_timeout_s: float = 30.0
     ai_max_retries: int = 3
     # config.yaml `agents:`; every name in AGENTS must be present.
@@ -165,6 +170,8 @@ class Settings(BaseSettings):
     cv_review_enabled: bool = False
     # Notes and the web & research tools (save_note, summarise): off = /notes answers 503 notes_disabled.
     notes_enabled: bool = False
+    # Results library (ADR 0046): off = every /results route answers 404 and the page is hidden.
+    results_enabled: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 

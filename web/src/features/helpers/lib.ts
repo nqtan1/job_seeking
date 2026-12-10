@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { registerMessages, useT } from '@/i18n'
 import type { Agent } from './api'
 import type { AvatarSpec } from './avatar'
@@ -68,3 +68,14 @@ export const LIFT =
 
 // Imported by every Helpers page: the translations ship with the (lazy) pages, not the entry bundle.
 registerMessages(helpers)
+
+const WIDE = '(min-width: 1024px)'
+const wideNow = () => window.matchMedia?.(WIDE).matches === true
+const onWide = (change: () => void) => {
+  const query = window.matchMedia?.(WIDE)
+  query?.addEventListener('change', change)
+  return () => query?.removeEventListener('change', change)
+}
+
+/** Desktop layout (panel beside the list) or phone (details under the row); follows a resize. */
+export const useWide = () => useSyncExternalStore(onWide, wideNow)

@@ -29,7 +29,7 @@ test.afterEach(() => fs.rmSync(AI_OFF, { force: true }))
 test('radar: a run interrupted by the AI is explained, loses nothing and is retried in one click', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
   await page.getByLabel('Email').fill(`retry${Date.now()}@example.com`)
   await page.getByLabel('Password', { exact: true }).fill('password123')

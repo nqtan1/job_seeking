@@ -86,4 +86,6 @@ test('agents are cards: the Coach first with its chat tools, then each agent wit
   // a run page sits under /automations but is lit as Activity
   const lit = navFor({ helpers_enabled: true }).filter((p) => inPlace(p, '/automations/runs/r1'))
   expect(lit.map((p) => p.to)).toEqual(['/activity'])
+  // Results only with its flag (routes.test covers it on)
+  expect(navFor({ helpers_enabled: true }).map((p) => p.to)).not.toContain('/results')
 })

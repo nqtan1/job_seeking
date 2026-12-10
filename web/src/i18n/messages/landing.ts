@@ -1,0 +1,223 @@
+import { defineMessages } from '../define'
+
+// The public page (ADR 0044): loaded with its lazy chunk, never in the first bundle.
+export const landing = defineMessages({
+  en: {
+    'landing.hero.example': 'Example run',
+    'landing.hero.checker': 'Job red-flag checker',
+    'landing.hero.yourself': 'Try it yourself',
+    'landing.badge': 'Personal assistant · job search first',
+    'landing.title': 'Your personal assistant, starting with your job search.',
+    'landing.lead':
+      'RecruitAI reads your CV and the jobs you care about, then its agents and flows do the legwork: find offers, check the fit, draft letters, track applications. You stay in charge.',
+    'landing.try': 'Try it free',
+    'landing.sign_in': 'Sign in',
+    'landing.sign_up': 'Sign up free',
+    'landing.how.title': 'How it works',
+    'landing.how.1.title': 'Add your CV and jobs',
+    'landing.how.1.text': 'Upload your CV once, then add jobs or let a search find them.',
+    'landing.how.2.title': 'Agents and flows work for you',
+    'landing.how.2.text':
+      'The Assistant and your agents search, compare and draft. Anything that writes or sends waits for your OK.',
+    'landing.how.3.title': 'You see every step and keep the results',
+    'landing.how.3.text': 'Follow each run in the Live view and keep what matters in Results.',
+    'landing.get.title': 'What you get',
+    'landing.get.tools': 'Tools',
+    'landing.get.tools.text': 'Job search, fit check, cover letters, CV review, interview prep.',
+    'landing.get.agents': 'Agents',
+    'landing.get.agents.text': 'Agents you set up once, with the tools they may use.',
+    'landing.get.flows': 'Flows',
+    'landing.get.flows.text': 'Steps that run on a schedule, with your approval where it counts.',
+    'landing.get.live': 'Live view',
+    'landing.get.live.text': 'Watch a run step by step, as it happens.',
+    'landing.get.results': 'Results',
+    'landing.get.results.text': 'Everything you keep, in one place.',
+    'landing.next.title': 'What we are building',
+    'landing.next.1': 'More packs beyond job search, on the same Assistant.',
+    'landing.next.2': 'More tools your agents can use, all read-only unless you confirm.',
+    'landing.next.3': 'Smarter reminders that tell you what needs you today.',
+    'landing.try.title': 'Try it free',
+    'landing.try.lead':
+      'Paste a job ad, or keep the sample: the Job red-flag checker reads it and tells you what to watch out for.',
+    'landing.try.label': 'Job ad',
+    'landing.try.sample':
+      'Sales Ninja wanted! Join our fast-growing family. Unpaid trial week, then commission only (earn up to €10,000 a month!). No experience needed, but you must be available 7 days a week and start tomorrow. Send a copy of your ID and your bank details to apply.',
+    'landing.try.run': 'Run it',
+    'landing.try.recorded': 'Recorded example',
+    'landing.try.full': 'The free try is full for today. Here is a recorded example instead.',
+    'landing.try.failed':
+      'The free try is not available right now. Here is a recorded example instead.',
+    'landing.try.used':
+      'You already used your free try in this browser. Here is a recorded example.',
+    'landing.try.risk': 'Risk level',
+    'landing.try.risk.low': 'Low',
+    'landing.try.risk.medium': 'Medium',
+    'landing.try.risk.high': 'High',
+    'landing.try.signs': 'Warning signs',
+    'landing.try.none': 'No warning signs found.',
+    'landing.try.save': 'Save this result: sign up',
+    'landing.try.rec.1': 'Unpaid trial week, then commission only: no guaranteed pay.',
+    'landing.try.rec.2': 'Asks for your ID and bank details before any interview.',
+    'landing.try.rec.3': 'Pressure wording: start tomorrow, available 7 days a week.',
+    'landing.saved.title': 'Save your first result',
+    'landing.saved.text': 'The red-flag check you ran before signing up can be kept as a note.',
+    'landing.saved.save': 'Save as a note',
+    'landing.saved.dismiss': 'No thanks',
+    'landing.saved.note': 'Free try: job red-flag check',
+    'landing.saved.done': 'Saved in your notes.',
+    'landing.try.limit':
+      'Free try: 1 run, no account needed. Sign up free to keep the result and run it again.',
+    'landing.privacy':
+      'Your data stays yours: never used to train AI models, export or delete it anytime.',
+    'landing.privacy_link': 'Privacy policy',
+  },
+  fr: {
+    'landing.hero.example': 'Exemple d’exécution',
+    'landing.hero.checker': 'Détecteur de signaux d’alerte',
+    'landing.hero.yourself': 'Essayez vous-même',
+    'landing.badge': 'Assistant personnel · la recherche d’emploi d’abord',
+    'landing.title': 'Votre assistant personnel, en commençant par votre recherche d’emploi.',
+    'landing.lead':
+      'RecruitAI lit votre CV et les offres qui vous intéressent, puis ses agents et ses flux font le travail : trouver des offres, vérifier l’adéquation, rédiger des lettres, suivre les candidatures. Vous gardez la main.',
+    'landing.try': 'Essayer gratuitement',
+    'landing.sign_in': 'Se connecter',
+    'landing.sign_up': 'S’inscrire gratuitement',
+    'landing.how.title': 'Comment ça marche',
+    'landing.how.1.title': 'Ajoutez votre CV et des offres',
+    'landing.how.1.text':
+      'Déposez votre CV une fois, puis ajoutez des offres ou laissez une recherche les trouver.',
+    'landing.how.2.title': 'Les agents et les flux travaillent pour vous',
+    'landing.how.2.text':
+      'L’Assistant et vos agents cherchent, comparent et rédigent. Tout ce qui écrit ou envoie attend votre accord.',
+    'landing.how.3.title': 'Vous voyez chaque étape et gardez les résultats',
+    'landing.how.3.text':
+      'Suivez chaque exécution dans le Suivi en direct et gardez l’essentiel dans Résultats.',
+    'landing.get.title': 'Ce que vous obtenez',
+    'landing.get.tools': 'Outils',
+    'landing.get.tools.text':
+      'Recherche d’emploi, adéquation, lettres de motivation, revue de CV, préparation d’entretien.',
+    'landing.get.agents': 'Agents',
+    'landing.get.agents.text':
+      'Des agents configurés une fois, avec les outils qu’ils peuvent utiliser.',
+    'landing.get.flows': 'Flux',
+    'landing.get.flows.text':
+      'Des étapes qui s’exécutent selon un calendrier, avec votre accord quand il compte.',
+    'landing.get.live': 'Suivi en direct',
+    'landing.get.live.text': 'Suivez une exécution étape par étape, en temps réel.',
+    'landing.get.results': 'Résultats',
+    'landing.get.results.text': 'Tout ce que vous gardez, au même endroit.',
+    'landing.next.title': 'Ce que nous construisons',
+    'landing.next.1': 'D’autres domaines que la recherche d’emploi, avec le même Assistant.',
+    'landing.next.2': 'Plus d’outils pour vos agents, en lecture seule sauf si vous confirmez.',
+    'landing.next.3': 'Des rappels plus utiles qui disent ce qui vous attend aujourd’hui.',
+    'landing.try.title': 'Essayer gratuitement',
+    'landing.try.lead':
+      'Collez une offre, ou gardez l’exemple : le Détecteur de signaux d’alerte la lit et vous dit à quoi faire attention.',
+    'landing.try.label': 'Offre d’emploi',
+    'landing.try.sample':
+      'Recherche Ninja de la vente ! Rejoignez notre famille en pleine croissance. Semaine d’essai non payée, puis rémunération à la commission uniquement (jusqu’à 10 000 € par mois !). Aucune expérience requise, mais vous devez être disponible 7 jours sur 7 et commencer demain. Envoyez une copie de votre pièce d’identité et votre RIB pour postuler.',
+    'landing.try.run': 'Lancer',
+    'landing.try.recorded': 'Exemple enregistré',
+    'landing.try.full':
+      'L’essai gratuit est complet pour aujourd’hui. Voici un exemple enregistré.',
+    'landing.try.failed':
+      'L’essai gratuit n’est pas disponible pour le moment. Voici un exemple enregistré.',
+    'landing.try.used':
+      'Vous avez déjà utilisé votre essai gratuit dans ce navigateur. Voici un exemple enregistré.',
+    'landing.try.risk': 'Niveau de risque',
+    'landing.try.risk.low': 'Faible',
+    'landing.try.risk.medium': 'Moyen',
+    'landing.try.risk.high': 'Élevé',
+    'landing.try.signs': 'Signaux d’alerte',
+    'landing.try.none': 'Aucun signal d’alerte trouvé.',
+    'landing.try.save': 'Garder ce résultat : s’inscrire',
+    'landing.try.rec.1':
+      'Semaine d’essai non payée, puis commission seulement : aucun salaire garanti.',
+    'landing.try.rec.2': 'Demande votre pièce d’identité et votre RIB avant tout entretien.',
+    'landing.try.rec.3': 'Formulation pressante : commencer demain, disponible 7 jours sur 7.',
+    'landing.saved.title': 'Gardez votre premier résultat',
+    'landing.saved.text':
+      'La vérification faite avant votre inscription peut être gardée comme note.',
+    'landing.saved.save': 'Garder comme note',
+    'landing.saved.dismiss': 'Non merci',
+    'landing.saved.note': 'Essai gratuit : signaux d’alerte d’une offre',
+    'landing.saved.done': 'Gardé dans vos notes.',
+    'landing.try.limit':
+      'Essai gratuit : 1 exécution, sans compte. Inscrivez-vous gratuitement pour garder le résultat et le relancer.',
+    'landing.privacy':
+      'Vos données restent les vôtres : jamais utilisées pour entraîner l’IA, exportables ou supprimables à tout moment.',
+    'landing.privacy_link': 'Politique de confidentialité',
+  },
+  vi: {
+    'landing.hero.example': 'Ví dụ một lần chạy',
+    'landing.hero.checker': 'Dò dấu hiệu cảnh báo',
+    'landing.hero.yourself': 'Tự thử ngay',
+    'landing.badge': 'Trợ lý cá nhân · bắt đầu với tìm việc',
+    'landing.title': 'Trợ lý cá nhân của bạn, bắt đầu với việc tìm việc.',
+    'landing.lead':
+      'RecruitAI đọc CV của bạn và các tin tuyển dụng bạn quan tâm, rồi các agent và quy trình làm phần việc nặng: tìm tin, đánh giá mức phù hợp, soạn thư, theo dõi hồ sơ ứng tuyển. Bạn luôn là người quyết định.',
+    'landing.try': 'Dùng thử miễn phí',
+    'landing.sign_in': 'Đăng nhập',
+    'landing.sign_up': 'Đăng ký miễn phí',
+    'landing.how.title': 'Cách hoạt động',
+    'landing.how.1.title': 'Thêm CV và tin tuyển dụng',
+    'landing.how.1.text': 'Tải CV lên một lần, rồi thêm tin tuyển dụng hoặc để tìm kiếm tự tìm.',
+    'landing.how.2.title': 'Agent và quy trình làm việc cho bạn',
+    'landing.how.2.text':
+      'Trợ lý và các agent của bạn tìm kiếm, so sánh và soạn thảo. Mọi việc ghi hoặc gửi đều chờ bạn đồng ý.',
+    'landing.how.3.title': 'Bạn thấy từng bước và giữ kết quả',
+    'landing.how.3.text':
+      'Theo dõi từng lần chạy trong Theo dõi trực tiếp và giữ những gì quan trọng trong Kết quả.',
+    'landing.get.title': 'Bạn nhận được gì',
+    'landing.get.tools': 'Công cụ',
+    'landing.get.tools.text':
+      'Tìm việc, đánh giá mức phù hợp, thư xin việc, nhận xét CV, chuẩn bị phỏng vấn.',
+    'landing.get.agents': 'Agent',
+    'landing.get.agents.text': 'Thiết lập một lần, cùng các công cụ được phép dùng.',
+    'landing.get.flows': 'Quy trình',
+    'landing.get.flows.text': 'Các bước chạy theo lịch, có sự đồng ý của bạn khi cần.',
+    'landing.get.live': 'Theo dõi trực tiếp',
+    'landing.get.live.text': 'Xem một lần chạy từng bước, ngay khi nó diễn ra.',
+    'landing.get.results': 'Kết quả',
+    'landing.get.results.text': 'Mọi thứ bạn giữ lại, ở cùng một chỗ.',
+    'landing.next.title': 'Chúng tôi đang xây dựng',
+    'landing.next.1': 'Thêm lĩnh vực ngoài tìm việc, với cùng một Trợ lý.',
+    'landing.next.2': 'Thêm công cụ cho agent, chỉ đọc trừ khi bạn xác nhận.',
+    'landing.next.3': 'Nhắc việc thông minh hơn, cho biết hôm nay việc gì cần bạn.',
+    'landing.try.title': 'Dùng thử miễn phí',
+    'landing.try.lead':
+      'Dán một tin tuyển dụng, hoặc giữ mẫu sẵn có: agent Dò dấu hiệu cảnh báo sẽ đọc và cho bạn biết cần lưu ý gì.',
+    'landing.try.label': 'Tin tuyển dụng',
+    'landing.try.sample':
+      'Tuyển "Ninja bán hàng"! Gia nhập gia đình đang phát triển nhanh của chúng tôi. Tuần thử việc không lương, sau đó chỉ hưởng hoa hồng (lên đến 10.000 € mỗi tháng!). Không cần kinh nghiệm, nhưng phải làm 7 ngày một tuần và bắt đầu ngay ngày mai. Gửi bản sao giấy tờ tùy thân và thông tin tài khoản ngân hàng để ứng tuyển.',
+    'landing.try.run': 'Chạy',
+    'landing.try.recorded': 'Ví dụ đã ghi lại',
+    'landing.try.full': 'Lượt dùng thử miễn phí hôm nay đã hết. Đây là một ví dụ đã ghi lại.',
+    'landing.try.failed': 'Hiện chưa dùng thử được. Đây là một ví dụ đã ghi lại.',
+    'landing.try.used':
+      'Bạn đã dùng lượt thử miễn phí trên trình duyệt này. Đây là một ví dụ đã ghi lại.',
+    'landing.try.risk': 'Mức rủi ro',
+    'landing.try.risk.low': 'Thấp',
+    'landing.try.risk.medium': 'Trung bình',
+    'landing.try.risk.high': 'Cao',
+    'landing.try.signs': 'Dấu hiệu cảnh báo',
+    'landing.try.none': 'Không thấy dấu hiệu cảnh báo nào.',
+    'landing.try.save': 'Lưu kết quả này: đăng ký',
+    'landing.try.rec.1':
+      'Tuần thử việc không lương, sau đó chỉ có hoa hồng: không có lương cố định.',
+    'landing.try.rec.2': 'Đòi giấy tờ tùy thân và tài khoản ngân hàng trước cả phỏng vấn.',
+    'landing.try.rec.3': 'Lời lẽ gây áp lực: bắt đầu ngay ngày mai, làm 7 ngày một tuần.',
+    'landing.saved.title': 'Lưu kết quả đầu tiên của bạn',
+    'landing.saved.text':
+      'Kết quả kiểm tra bạn chạy trước khi đăng ký có thể được lưu thành ghi chú.',
+    'landing.saved.save': 'Lưu thành ghi chú',
+    'landing.saved.dismiss': 'Không, cảm ơn',
+    'landing.saved.note': 'Dùng thử: dấu hiệu cảnh báo của tin tuyển dụng',
+    'landing.saved.done': 'Đã lưu vào ghi chú.',
+    'landing.try.limit':
+      'Dùng thử miễn phí: 1 lần chạy, không cần tài khoản. Đăng ký miễn phí để giữ kết quả và chạy lại.',
+    'landing.privacy':
+      'Dữ liệu luôn thuộc về bạn: không bao giờ dùng để huấn luyện AI, xuất hoặc xóa bất cứ lúc nào.',
+    'landing.privacy_link': 'Chính sách bảo mật',
+  },
+})

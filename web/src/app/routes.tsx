@@ -81,6 +81,13 @@ const pages: RouteObject[] = [
               })),
           },
           {
+            path: '/accounts',
+            lazy: () =>
+              import('@/features/helpers/AccountsPage').then((m) => ({
+                Component: m.AccountsPage,
+              })),
+          },
+          {
             path: '/automations',
             lazy: () =>
               import('@/features/helpers/AutomationsPage').then((m) => ({
@@ -103,6 +110,11 @@ const pages: RouteObject[] = [
               import('@/features/helpers/HelperEditor').then((m) => ({
                 Component: m.HelperEditor,
               })),
+          },
+          {
+            path: '/results',
+            lazy: () =>
+              import('@/features/results/ResultsPage').then((m) => ({ Component: m.ResultsPage })),
           },
           {
             path: '/radar',

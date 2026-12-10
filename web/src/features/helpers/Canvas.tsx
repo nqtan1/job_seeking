@@ -2,16 +2,13 @@ import '@xyflow/react/dist/style.css'
 import {
   Background,
   BaseEdge,
-  type Connection,
   Controls,
   type Edge,
   EdgeLabelRenderer,
-  type EdgeChange,
   type EdgeProps,
   Handle,
   MarkerType,
   type Node,
-  type NodeChange,
   type NodeProps,
   Position,
   ReactFlow,
@@ -29,15 +26,11 @@ import {
   type GraphNode,
   type Refusal,
   type Specs,
-  connect,
   mappedInputs,
-  moveNode,
   outputsOf,
-  refusal,
-  removeEdge,
-  removeNode,
   typeKey,
 } from './graph'
+import { gestures } from './canvasGestures'
 import { KIND } from './nodeKind'
 
 export type Selection = { kind: 'node' | 'edge'; id: string } | null
@@ -118,7 +111,12 @@ function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
         {data.avatar && <Avatar spec={data.avatar} mood={data.mood} size={36} />}
         <div className="min-w-0">
           <p className="truncate text-sm leading-tight font-medium">{data.title}</p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{data.statusLabel}</p>
+          <p
+            className={`mt-0.5 truncate text-xs ${data.mood === 'thinking' ? 'text-primary motion-safe:animate-pulse' : 'text-muted-foreground'}`}
+            title={data.statusLabel}
+          >
+            {data.statusLabel}
+          </p>
         </div>
       </div>
       {data.outs.length > 0 && n.type !== 'output' && (
@@ -245,7 +243,10 @@ function Inner(p: CanvasProps) {
   const { box, fit } = useFit(p.graph, p.fitSignal)
   const nodes = useStepNodes(p)
   const edges = useFlowEdges(p)
-  const { onNodesChange, onEdgesChange, onConnect, isValidConnection } = gestures(p)
+  const { onNodesChange, onEdgesChange, onConnect, isValidConnection } = gestures<
+    Node<StepData>,
+    Edge<FlowEdgeData>
+  >(p)
 
   return (
     <div
@@ -389,54 +390,4 @@ function useFlowEdges(p: CanvasProps): Edge<FlowEdgeData>[] {
       },
     }))
   }, [graph.edges, graph.nodes, p.packets, p.avatars, p.selection, readOnly, t, dark])
-}
-
-/** Canvas gestures turned into the same pure graph edits the Steps list uses. */
-function gestures(p: CanvasProps) {
-  const { graph, specs, readOnly } = p
-  const onNodesChange = (changes: NodeChange<Node<StepData>>[]) => {
-    if (readOnly || !p.onGraph) return
-    for (const c of changes)
-      if (c.type === 'select' && c.selected) p.onSelect?.({ kind: 'node', id: c.id })
-    // applied on top of the latest graph, so two gestures in one frame cannot lose each other
-    p.onGraph((g) => {
-      let next = g
-      for (const c of changes) {
-        if (c.type === 'position' && c.position)
-          next = moveNode(next, c.id, c.position.x, c.position.y)
-        else if (c.type === 'remove') {
-          const n = next.nodes.find((x) => x.id === c.id)
-          if (n && n.type !== 'input' && n.type !== 'output') next = removeNode(next, c.id)
-        }
-      }
-      return next === g ? g : next
-    })
-  }
-
-  const onConnect = (c: Connection) => {
-    if (readOnly || !p.onGraph || !c.source || !c.target) return
-    const port = (c.sourceHandle ?? 'out') as 'out' | 'true' | 'false'
-    const r = connect(graph, c.source, port, c.target, specs)
-    if (r.refused) p.onRefuse?.(r.refused)
-    else {
-      p.onGraph(r.graph)
-      if (r.edge) p.onSelect?.({ kind: 'edge', id: r.edge.id })
-    }
-  }
-
-  const onEdgesChange = (changes: EdgeChange<Edge<FlowEdgeData>>[]) => {
-    if (readOnly || !p.onGraph) return
-    for (const c of changes)
-      if (c.type === 'select' && c.selected) p.onSelect?.({ kind: 'edge', id: c.id })
-    p.onGraph((g) => {
-      let next = g
-      for (const c of changes) if (c.type === 'remove') next = removeEdge(next, c.id)
-      return next === g ? g : next
-    })
-  }
-  const isValidConnection = (c: Edge | Connection) =>
-    !!c.source &&
-    !!c.target &&
-    refusal(graph, c.source, (c.sourceHandle ?? 'out') as string, c.target) === null
-  return { onNodesChange, onEdgesChange, onConnect, isValidConnection }
 }

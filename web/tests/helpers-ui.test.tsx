@@ -42,7 +42,9 @@ vi.mock('@/lib/api/client', () => ({
       url === '/api/v1/tools' ? Promise.resolve({ data: tools }) : mocks.GET(url, ...rest),
   },
 }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ data: { helpers_enabled: true } }) }))
+vi.mock('@/features/settings/api', () => ({
+  useMe: () => ({ data: { helpers_enabled: true, results_enabled: true } }),
+}))
 vi.mock('@/features/helpers/Canvas', () => ({ default: () => <div>canvas</div> })) // no layout in jsdom
 
 const AVATAR = { seed: 'a1', body: 0, palette: 0, eyes: 0, accessory: 0 }
@@ -114,6 +116,8 @@ test('editing a helper: a version is saved on the version it started from, and a
   expect(box).toHaveValue('Shorter.')
 })
 
+const LONG = `title: <b>Acme</b> · summary: ${'x'.repeat(150)}`
+
 test('trying a helper needs its required input and shows the answer, its cost and the tools it used', async () => {
   const user = userEvent.setup()
   open(<HelperEditor />, '/helpers/:agentId', '/helpers/a1')
@@ -126,9 +130,14 @@ test('trying a helper needs its required input and shows the answer, its cost an
       result: { text: 'Dear team…' },
       model: 'm1',
       latency_ms: 1200,
-      used: [
-        { tool: 'web_search', ok: true, code: '' },
-        { tool: 'profile_read', ok: false, code: 'not_found' },
+      events: [
+        { at: 0, kind: 'plan', status: 'running' },
+        { at: 0.4, kind: 'plan', status: 'done', ms: 400 },
+        { at: 0.4, kind: 'tool', tool: 'web_search', status: 'running', detail: 'query: Acme' },
+        { at: 0.9, kind: 'tool', tool: 'web_search', status: 'done', ms: 500, detail: LONG },
+        { at: 0.9, kind: 'tool', tool: 'profile_read', status: 'running' },
+        { at: 1, kind: 'tool', tool: 'profile_read', status: 'error', code: 'not_found', ms: 100 },
+        { at: 1, kind: 'answer', status: 'running' },
       ],
     },
   })
@@ -136,9 +145,20 @@ test('trying a helper needs its required input and shows the answer, its cost an
   await user.click(run)
   expect(await screen.findByText('Dear team…')).toBeInTheDocument()
   expect(screen.getByText('m1 · 1.2 s')).toBeInTheDocument()
-  const used = screen.getByText('Tools it used:').parentElement!
-  expect(within(used).getByText('Search the web')).toBeInTheDocument()
-  expect(within(used).getByText(/Read my profile · failed/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Keep' })).toBeInTheDocument() // the answer can be kept in Results
+  // one row per step, in order: a closed step shows its time, a failed tool says so
+  const steps = within(screen.getByRole('list', { name: 'What it did' })).getAllByRole('listitem')
+  expect(steps.map((li) => li.textContent)).toEqual([
+    'Chose the tools to call0.4 s',
+    `Search the web0.5 squery: Acme\n→ ${LONG}more`, // asked, then answered: plain text, 2 lines
+    'Read my profile · failed0.1 s',
+    'Wrote the answer · in progress',
+  ])
+  await user.click(within(steps[1]).getByRole('button', { name: 'more' }))
+  expect(within(steps[1]).getByRole('button', { name: 'less' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
   expect(mocks.POST.mock.calls[0][1].body.inputs).toEqual({ notes: 'Applied last week' })
 })
 
@@ -265,7 +285,7 @@ test('typing choice options with commas keeps what you type, and the draft sends
   expect(options).toHaveValue('red,blue, green') // commas survive every keystroke
 
   mocks.POST.mockResolvedValueOnce({
-    data: { result: { risk: 'low' }, model: 'm', latency_ms: 10, used: [] },
+    data: { result: { risk: 'low' }, model: 'm', latency_ms: 10, events: [] },
   })
   await user.type(screen.getByLabelText('Notes', { selector: '#try-notes' }), 'x')
   await user.click(screen.getByRole('button', { name: 'Run' }))
@@ -785,4 +805,89 @@ test('a waiting run says when it wakes up and can be stopped', async () => {
   open(<RunPage />, '/automations/runs/:runId', '/automations/runs/r3')
   expect(await screen.findByText(/Waiting until/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Stop/ })).toBeInTheDocument()
+})
+
+test('a running run is a Live view: what each step is doing now, then its input, steps and output', async () => {
+  const N = { i: 'n-input', a: 'n-agent', o: 'n-output' }
+  const graph = {
+    schema_version: 1,
+    nodes: [
+      { type: 'input', id: N.i, fields: [{ name: 'notes', label: 'Notes' }] },
+      { type: 'agent', id: N.a, agent_id: 'a1', agent_version_id: 'v3' },
+      { type: 'output', id: N.o, fields: [{ name: 'text', label: 'Text' }] },
+    ],
+    edges: [],
+  }
+  const base = { error_code: null, model: null, started_at: null, finished_at: null }
+  const run = {
+    id: 'r4',
+    flow_id: 'f1',
+    flow_version_id: 'fv1',
+    status: 'running',
+    error_code: null,
+    created_at: '2026-11-02T10:00:00Z',
+    started_at: '2026-11-02T10:00:00Z',
+    finished_at: null,
+    inputs: {},
+    job_id: null,
+    result: null,
+    handoffs: [
+      { edge_id: 'e1', from_node: N.i, to_node: N.a, payload: { notes: 'Applied to Acme' } },
+    ],
+    steps: [
+      {
+        ...base,
+        node_id: N.i,
+        position: 0,
+        status: 'done',
+        output: { notes: 'x' },
+        latency_ms: 5,
+        events: [],
+      },
+      {
+        ...base,
+        node_id: N.a,
+        position: 1,
+        status: 'running',
+        output: null,
+        latency_ms: null,
+        events: [
+          { at: 0, kind: 'plan', status: 'running' },
+          { at: 0.4, kind: 'plan', status: 'done', ms: 400 },
+          { at: 0.4, kind: 'tool', tool: 'web_search', status: 'running' },
+        ],
+      },
+      {
+        ...base,
+        node_id: N.o,
+        position: 2,
+        status: 'pending',
+        output: null,
+        latency_ms: null,
+        events: [],
+      },
+    ],
+  }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/flow-runs/{run_id}') return { data: run }
+    if (url === '/api/v1/flows/{flow_id}/versions')
+      return { data: [{ id: 'fv1', flow_id: 'f1', version: 1, graph, note: '', created_at: '' }] }
+    if (url === '/api/v1/agents') return { data: [AGENT] }
+    return { data: [] }
+  })
+  open(<RunPage />, '/automations/runs/:runId', '/automations/runs/r4')
+
+  expect(await screen.findByRole('heading', { name: 'Live view' })).toBeInTheDocument()
+  // the running step opens first and says what it is doing, from its last event
+  expect(await screen.findByText('Search the web…')).toBeInTheDocument()
+  const panel = screen.getByRole('region', { name: 'Mira' })
+  const headings = within(panel)
+    .getAllByRole('heading', { level: 4 })
+    .map((h) => h.textContent)
+  expect(headings).toEqual(['Input', 'What it did', 'Output'])
+  expect(panel).toHaveTextContent('Applied to Acme')
+  expect(within(panel).getByRole('list', { name: 'What it did' })).toHaveTextContent(
+    'Search the web · in progress',
+  )
+  expect(panel).toHaveTextContent('Nothing to show.') // no output yet
 })

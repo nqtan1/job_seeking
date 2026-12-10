@@ -1,7 +1,8 @@
-import { Bot, History, House, Search, type LucideIcon } from 'lucide-react'
+import { Bot, FolderOpen, History, House, Search, type LucideIcon } from 'lucide-react'
 import { SCREENS, type Tab } from '@/features/tools/screens'
 
-type Flags = { helpers_enabled?: boolean; cv_review_enabled?: boolean } | undefined
+type Flags =
+  { helpers_enabled?: boolean; cv_review_enabled?: boolean; results_enabled?: boolean } | undefined
 type Node = Tab & { tabs?: Tab[]; screens?: Node[] }
 type Place = Node & { icon: LucideIcon }
 
@@ -23,8 +24,10 @@ const STUDIO: Place = {
     { to: '/helpers', label: 'nav.agents' },
     { to: '/automations', label: 'nav.flows' },
     { to: '/agent-tools', label: 'nav.tools' },
+    { to: '/accounts', label: 'nav.accounts' },
   ],
 }
+const RESULTS: Place = { to: '/results', label: 'nav.results', icon: FolderOpen }
 const ACTIVITY: Place = { to: '/activity', label: 'nav.activity', icon: History }
 
 const under = (path: string, to: string) =>
@@ -43,6 +46,7 @@ export const inPlace = (p: Node, path: string): boolean =>
 export const navFor = (me: Flags) => [
   HOME,
   SEARCH,
+  ...(me?.results_enabled ? [RESULTS] : []),
   ...(me?.helpers_enabled ? [ACTIVITY, STUDIO] : []),
 ]
 
