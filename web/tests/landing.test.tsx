@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { routes } from '@/app/routes'
 import { HeroDemo } from '@/features/landing/HeroDemo'
@@ -22,7 +22,10 @@ test('a visitor at / sees the public page; deep links still go to sign-in', asyn
   expect(screen.getByRole('link', { name: 'Try it free' })).toHaveAttribute('href', '#try')
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/signin')
   for (const a of screen.getAllByRole('link', { name: 'Sign up free' }))
-    expect(a).toHaveAttribute('href', '/signin')
+    expect(a).toHaveAttribute('href', '/signin?mode=signup')
+  // the free try comes right after the hero
+  const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'))
+  expect(regions.slice(0, 2)).toEqual(['landing-title', 'landing-try'])
   expect(screen.getByRole('region', { name: 'Try it free' })).toHaveTextContent(
     'Free try: 1 run, no account needed. Sign up free to keep the result and run it again.',
   )
@@ -39,18 +42,30 @@ const ran = (kind: 'plan' | 'answer', at: number) => ({ at, kind, status: 'done'
 test('one live try per browser: the answer, its steps, then sign up to keep it', async () => {
   localStorage.clear()
   api.POST.mockResolvedValue({
-    data: { result: { risk: 'high', signs: ['Unpaid trial week'] }, events: [ran('answer', 0)] },
+    data: {
+      result: { risk: 'high', signs: ['Unpaid trial week'] },
+      events: [
+        {
+          ...ran('plan', 0),
+          kind: 'tool',
+          tool: 'web_search',
+        },
+        ran('answer', 1),
+      ],
+    },
   })
   const first = tryIt()
   expect((screen.getByLabelText('Job ad') as HTMLTextAreaElement).value).toContain('Unpaid trial')
   fireEvent.click(screen.getByRole('button', { name: 'Run it' }))
-  expect(await screen.findByText('Unpaid trial week')).toBeInTheDocument()
+  expect(await screen.findByText('Unpaid trial week', {}, { timeout: 2000 })).toBeInTheDocument()
   expect(screen.getByText('High')).toBeInTheDocument()
   expect(screen.getByText('Wrote the answer')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Save this result: sign up' })).toHaveAttribute(
     'href',
-    '/signin',
+    '/signin?mode=signup',
   )
+  expect(screen.getAllByText('Answer written by AI. It can be wrong.')).toHaveLength(2)
+  expect(screen.getByLabelText('Job ad')).toHaveAccessibleDescription(/not stored on our servers/)
   expect(api.POST).toHaveBeenCalledWith('/api/v1/demo/run', {
     body: { text: expect.stringContaining('Sales Ninja') },
   })
@@ -62,13 +77,38 @@ test('one live try per browser: the answer, its steps, then sign up to keep it',
   expect(screen.queryByRole('button', { name: 'Run it' })).toBeNull()
 })
 
-test('a full or failing try replays the recorded run instead', async () => {
+test('the answer plays its steps one by one, then the verdict', async () => {
   localStorage.clear()
-  for (const [response, text] of [
-    [{ status: 429 }, 'The free try is full for today.'],
-    [{ status: 404 }, 'The free try is not available right now.'],
+  vi.useFakeTimers()
+  api.POST.mockResolvedValue({
+    data: { result: { risk: 'low', signs: [] }, events: [ran('plan', 0), ran('answer', 1)] },
+  })
+  tryIt()
+  fireEvent.click(screen.getByRole('button', { name: 'Run it' }))
+  await act(async () => {}) // the answer arrives
+  expect(screen.queryByText('Low')).toBeNull()
+  act(() => vi.advanceTimersByTime(500))
+  expect(screen.queryByText('Wrote the answer')).toBeNull() // still writing it
+  expect(screen.queryByText('Low')).toBeNull()
+  act(() => vi.advanceTimersByTime(500))
+  expect(screen.getByText('Wrote the answer')).toBeInTheDocument()
+  expect(screen.getByText('Low')).toBeInTheDocument()
+  vi.useRealTimers()
+})
+
+test('busy: try again shortly; a full or failing try replays the recorded run instead', async () => {
+  localStorage.clear()
+  api.POST.mockResolvedValueOnce({ error: { code: 'rate_limited' }, response: { status: 429 } })
+  const busy = tryIt()
+  fireEvent.click(screen.getByRole('button', { name: 'Run it' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Busy right now')
+  expect(screen.getByRole('button', { name: 'Run it' })).toBeEnabled() // not spent
+  busy.unmount()
+  for (const [error, response, text] of [
+    [{ code: 'quota_exceeded' }, { status: 429 }, 'The free try is full for today.'],
+    [{ code: 'not_found' }, { status: 404 }, 'The free try is not available right now.'],
   ] as const) {
-    api.POST.mockResolvedValueOnce({ error: { code: 'x' }, response })
+    api.POST.mockResolvedValueOnce({ error, response })
     const view = tryIt()
     fireEvent.click(screen.getByRole('button', { name: 'Run it' }))
     expect(await screen.findByText(text, { exact: false })).toBeInTheDocument()

@@ -3,13 +3,28 @@ import { defineMessages } from '../define'
 // The public page (ADR 0044): loaded with its lazy chunk, never in the first bundle.
 export const landing = defineMessages({
   en: {
+    // also in helpers.ts: the free try shows step events without the Studio catalog
     'landing.hero.example': 'Example run',
     'landing.hero.checker': 'Job red-flag checker',
     'landing.hero.yourself': 'Try it yourself',
     'landing.badge': 'Personal assistant · job search first',
     'landing.title': 'Your personal assistant, starting with your job search.',
     'landing.lead':
-      'RecruitAI reads your CV and the jobs you care about, then its agents and flows do the legwork: find offers, check the fit, draft letters, track applications. You stay in charge.',
+      'Spot scam offers, know your fit before you apply, get letters drafted for you and keep track of every application. You stay in charge: nothing is sent without your OK.',
+    'landing.get.scams': 'Spot scam offers',
+    'landing.get.scams.text':
+      'Unpaid trials, fees, requests for your ID or bank details: flagged before you reply.',
+    'landing.get.fit': 'Know your fit before applying',
+    'landing.get.fit.text': 'See how your CV matches a job and what to put forward.',
+    'landing.get.letters': 'Letters drafted for you',
+    'landing.get.letters.text': 'A cover letter for each job, from your CV, ready to edit.',
+    'landing.get.results': 'See every step, keep every result',
+    'landing.get.results.text':
+      'Watch each run as it happens and find everything again in Results.',
+    'landing.try.ai': 'Answer written by AI. It can be wrong.',
+    'landing.try.private':
+      'What you paste is used only for this answer and is not stored on our servers.',
+    'landing.try.busy': 'Busy right now, try again in a minute.',
     'landing.try': 'Try it free',
     'landing.sign_in': 'Sign in',
     'landing.sign_up': 'Sign up free',
@@ -22,20 +37,6 @@ export const landing = defineMessages({
     'landing.how.3.title': 'You see every step and keep the results',
     'landing.how.3.text': 'Follow each run in the Live view and keep what matters in Results.',
     'landing.get.title': 'What you get',
-    'landing.get.tools': 'Tools',
-    'landing.get.tools.text': 'Job search, fit check, cover letters, CV review, interview prep.',
-    'landing.get.agents': 'Agents',
-    'landing.get.agents.text': 'Agents you set up once, with the tools they may use.',
-    'landing.get.flows': 'Flows',
-    'landing.get.flows.text': 'Steps that run on a schedule, with your approval where it counts.',
-    'landing.get.live': 'Live view',
-    'landing.get.live.text': 'Watch a run step by step, as it happens.',
-    'landing.get.results': 'Results',
-    'landing.get.results.text': 'Everything you keep, in one place.',
-    'landing.next.title': 'What we are building',
-    'landing.next.1': 'More packs beyond job search, on the same Assistant.',
-    'landing.next.2': 'More tools your agents can use, all read-only unless you confirm.',
-    'landing.next.3': 'Smarter reminders that tell you what needs you today.',
     'landing.try.title': 'Try it free',
     'landing.try.lead':
       'Paste a job ad, or keep the sample: the Job red-flag checker reads it and tells you what to watch out for.',
@@ -78,7 +79,23 @@ export const landing = defineMessages({
     'landing.badge': 'Assistant personnel · la recherche d’emploi d’abord',
     'landing.title': 'Votre assistant personnel, en commençant par votre recherche d’emploi.',
     'landing.lead':
-      'RecruitAI lit votre CV et les offres qui vous intéressent, puis ses agents et ses flux font le travail : trouver des offres, vérifier l’adéquation, rédiger des lettres, suivre les candidatures. Vous gardez la main.',
+      'Repérez les offres frauduleuses, connaissez votre adéquation avant de postuler, recevez des lettres déjà rédigées et suivez chaque candidature. Vous gardez la main : rien n’est envoyé sans votre accord.',
+    'landing.get.scams': 'Repérez les offres frauduleuses',
+    'landing.get.scams.text':
+      'Essai non payé, frais, demande de pièce d’identité ou de RIB : signalés avant que vous répondiez.',
+    'landing.get.fit': 'Votre adéquation avant de postuler',
+    'landing.get.fit.text':
+      'Voyez comment votre CV correspond à une offre et quoi mettre en avant.',
+    'landing.get.letters': 'Des lettres rédigées pour vous',
+    'landing.get.letters.text':
+      'Une lettre de motivation par offre, à partir de votre CV, prête à modifier.',
+    'landing.get.results': 'Chaque étape visible, chaque résultat gardé',
+    'landing.get.results.text':
+      'Suivez chaque exécution en direct et retrouvez tout dans Résultats.',
+    'landing.try.ai': 'Réponse rédigée par une IA. Elle peut se tromper.',
+    'landing.try.private':
+      'Ce que vous collez sert uniquement à cette réponse et n’est pas stocké sur nos serveurs.',
+    'landing.try.busy': 'Trop de demandes pour le moment, réessayez dans une minute.',
     'landing.try': 'Essayer gratuitement',
     'landing.sign_in': 'Se connecter',
     'landing.sign_up': 'S’inscrire gratuitement',
@@ -93,23 +110,6 @@ export const landing = defineMessages({
     'landing.how.3.text':
       'Suivez chaque exécution dans le Suivi en direct et gardez l’essentiel dans Résultats.',
     'landing.get.title': 'Ce que vous obtenez',
-    'landing.get.tools': 'Outils',
-    'landing.get.tools.text':
-      'Recherche d’emploi, adéquation, lettres de motivation, revue de CV, préparation d’entretien.',
-    'landing.get.agents': 'Agents',
-    'landing.get.agents.text':
-      'Des agents configurés une fois, avec les outils qu’ils peuvent utiliser.',
-    'landing.get.flows': 'Flux',
-    'landing.get.flows.text':
-      'Des étapes qui s’exécutent selon un calendrier, avec votre accord quand il compte.',
-    'landing.get.live': 'Suivi en direct',
-    'landing.get.live.text': 'Suivez une exécution étape par étape, en temps réel.',
-    'landing.get.results': 'Résultats',
-    'landing.get.results.text': 'Tout ce que vous gardez, au même endroit.',
-    'landing.next.title': 'Ce que nous construisons',
-    'landing.next.1': 'D’autres domaines que la recherche d’emploi, avec le même Assistant.',
-    'landing.next.2': 'Plus d’outils pour vos agents, en lecture seule sauf si vous confirmez.',
-    'landing.next.3': 'Des rappels plus utiles qui disent ce qui vous attend aujourd’hui.',
     'landing.try.title': 'Essayer gratuitement',
     'landing.try.lead':
       'Collez une offre, ou gardez l’exemple : le Détecteur de signaux d’alerte la lit et vous dit à quoi faire attention.',
@@ -155,7 +155,23 @@ export const landing = defineMessages({
     'landing.badge': 'Trợ lý cá nhân · bắt đầu với tìm việc',
     'landing.title': 'Trợ lý cá nhân của bạn, bắt đầu với việc tìm việc.',
     'landing.lead':
-      'RecruitAI đọc CV của bạn và các tin tuyển dụng bạn quan tâm, rồi các agent và quy trình làm phần việc nặng: tìm tin, đánh giá mức phù hợp, soạn thư, theo dõi hồ sơ ứng tuyển. Bạn luôn là người quyết định.',
+      'Nhận ra tin tuyển dụng lừa đảo, biết mức phù hợp trước khi ứng tuyển, có thư xin việc soạn sẵn và theo dõi mọi hồ sơ ứng tuyển. Bạn luôn là người quyết định: không gì được gửi khi chưa có sự đồng ý của bạn.',
+    'landing.get.scams': 'Nhận ra tin lừa đảo',
+    'landing.get.scams.text':
+      'Thử việc không lương, đòi phí, đòi giấy tờ tùy thân hay tài khoản ngân hàng: được cảnh báo trước khi bạn trả lời.',
+    'landing.get.fit': 'Biết mức phù hợp trước khi ứng tuyển',
+    'landing.get.fit.text':
+      'Xem CV của bạn khớp với tin tuyển dụng đến đâu và nên nhấn mạnh điều gì.',
+    'landing.get.letters': 'Thư xin việc soạn sẵn',
+    'landing.get.letters.text':
+      'Mỗi tin một thư xin việc, dựa trên CV của bạn, sẵn sàng để chỉnh sửa.',
+    'landing.get.results': 'Thấy từng bước, giữ mọi kết quả',
+    'landing.get.results.text':
+      'Theo dõi từng lần chạy ngay khi diễn ra và tìm lại mọi thứ trong Kết quả.',
+    'landing.try.ai': 'Câu trả lời do AI viết. AI có thể sai.',
+    'landing.try.private':
+      'Nội dung bạn dán chỉ dùng cho câu trả lời này và không được lưu trên máy chủ của chúng tôi.',
+    'landing.try.busy': 'Hệ thống đang bận, vui lòng thử lại sau một phút.',
     'landing.try': 'Dùng thử miễn phí',
     'landing.sign_in': 'Đăng nhập',
     'landing.sign_up': 'Đăng ký miễn phí',
@@ -169,21 +185,6 @@ export const landing = defineMessages({
     'landing.how.3.text':
       'Theo dõi từng lần chạy trong Theo dõi trực tiếp và giữ những gì quan trọng trong Kết quả.',
     'landing.get.title': 'Bạn nhận được gì',
-    'landing.get.tools': 'Công cụ',
-    'landing.get.tools.text':
-      'Tìm việc, đánh giá mức phù hợp, thư xin việc, nhận xét CV, chuẩn bị phỏng vấn.',
-    'landing.get.agents': 'Agent',
-    'landing.get.agents.text': 'Thiết lập một lần, cùng các công cụ được phép dùng.',
-    'landing.get.flows': 'Quy trình',
-    'landing.get.flows.text': 'Các bước chạy theo lịch, có sự đồng ý của bạn khi cần.',
-    'landing.get.live': 'Theo dõi trực tiếp',
-    'landing.get.live.text': 'Xem một lần chạy từng bước, ngay khi nó diễn ra.',
-    'landing.get.results': 'Kết quả',
-    'landing.get.results.text': 'Mọi thứ bạn giữ lại, ở cùng một chỗ.',
-    'landing.next.title': 'Chúng tôi đang xây dựng',
-    'landing.next.1': 'Thêm lĩnh vực ngoài tìm việc, với cùng một Trợ lý.',
-    'landing.next.2': 'Thêm công cụ cho agent, chỉ đọc trừ khi bạn xác nhận.',
-    'landing.next.3': 'Nhắc việc thông minh hơn, cho biết hôm nay việc gì cần bạn.',
     'landing.try.title': 'Dùng thử miễn phí',
     'landing.try.lead':
       'Dán một tin tuyển dụng, hoặc giữ mẫu sẵn có: agent Dò dấu hiệu cảnh báo sẽ đọc và cho bạn biết cần lưu ý gì.',

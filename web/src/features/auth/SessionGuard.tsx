@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useT } from '@/i18n'
 import { useMe } from '@/features/settings/api'
 import { isRemembered, reauthenticate, signOut, usesPassword } from '@/lib/auth'
+import { auth } from '@/lib/firebase'
 import {
   broadcastSignOut,
   registerEndSession,
@@ -117,6 +118,14 @@ export function SessionGuard() {
     return () => registerEndSession(undefined)
   }, [])
   useSignOutBroadcast(() => void leaveRef.current('other-tab'))
+  // Signed out (any path: menu, idle, other tab): the free try's result must not be offered to
+  // the next person on this tab. A literal, not landing/lib's RESULT_KEY: keeps that chunk lazy.
+  useEffect(
+    () => () => {
+      if (!auth.currentUser) sessionStorage.removeItem('demo-result')
+    },
+    [],
+  )
 
   const idle = useIdleSession(limit, limit > 0)
   const minutes = Math.floor(idle.secondsLeft / 60)

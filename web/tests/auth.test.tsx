@@ -83,18 +83,18 @@ test('sign-in form validates input, then maps SDK errors to a safe message', asy
   expect(screen.queryByText(/raw sdk text/)).not.toBeInTheDocument()
 })
 
-test('a sign-up whose verification mail fails still succeeds; passwords must match', async () => {
+test('?mode=signup opens sign-up; a failed verification mail still succeeds; passwords match', async () => {
   fb.createUser.mockResolvedValue({ user: { uid: 'u' } })
   fb.sendVerification.mockRejectedValue(new Error('mail down'))
   await expect(signUpWithEmail('a@b.co', 'password1')).resolves.toBeDefined()
 
   const user = userEvent.setup()
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/signin?mode=signup']}>
       <SignIn />
     </MemoryRouter>,
-  )
-  await user.click(screen.getByRole('button', { name: 'No account? Sign up' }))
+  ) // the public page's "Sign up free" opens the create-account form
+  expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
   await user.type(screen.getByLabelText('Email'), '  Ada@B.co ')
   await user.type(screen.getByLabelText('Password'), 'password1')
   await user.type(screen.getByLabelText('Confirm password'), 'password2')
