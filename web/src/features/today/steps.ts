@@ -78,6 +78,7 @@ export function useToday() {
     steps,
     todo: steps.find((s) => !s.done),
     profile: !!profile.data,
+    name: profile.data?.data.personal_info.name.split(' ')[0] ?? '',
     reminders: reminders({
       followUps: list.filter(
         (a) => a.status === 'applied' && a.applied_at && now - Date.parse(a.applied_at) > WEEK,
@@ -132,3 +133,14 @@ export function useInbox() {
   )
   return { id, items: items.slice(-5).reverse() }
 }
+
+/** Live runs, the same query (key and request) as the sidebar's Running now, so they share the cache. */
+export const useRunningNow = () =>
+  useQuery({
+    queryKey: ['helper-runs', 'running-now'],
+    refetchInterval: 10_000,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/flow-runs', { params: { query: { status: 'running', limit: 3 } } }),
+      ),
+  })

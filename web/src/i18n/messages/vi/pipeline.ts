@@ -2,7 +2,6 @@ import type { pipeline } from '../pipeline'
 
 export default {
   'pipeline.step.review': 'Đánh giá CV của bạn',
-  'today.title': 'Trang chủ',
   'today.reminders': 'Cần bạn xử lý',
   'today.ask': 'Hỏi trợ lý của bạn',
   'today.ask_hint': 'Hỏi về một việc làm, một lá thư hay bước tiếp theo…',
@@ -24,6 +23,18 @@ export default {
   'today.saved': 'Đã lưu',
   'today.applied': 'Đã ứng tuyển',
   'today.interviews': 'Phỏng vấn',
+  'today.greet.morning': 'Chào buổi sáng',
+  'today.greet.afternoon': 'Chào buổi chiều',
+  'today.greet.evening': 'Chào buổi tối',
+  'today.ask_more':
+    'Trợ lý đọc CV, việc làm và danh sách theo dõi của bạn, và hỏi bạn trước khi thay đổi bất cứ điều gì.',
+  'today.open': 'Mở',
+  'today.inbox_empty': 'Khi một agent hoặc quy trình chạy, kết quả sẽ đến đây.',
+  'today.running_empty': 'Không có lần chạy nào. Hãy chạy một quy trình từ Studio.',
+  'today.live': 'Theo dõi trực tiếp: {name}',
+  'today.results': 'Kết quả mới nhất',
+  'today.results_empty':
+    'Chưa có gì. Thư, đánh giá mức phù hợp và kết quả quy trình sẽ hiện ở đây.',
   'pipeline.applied_toast': 'Đã đánh dấu là đã ứng tuyển',
   'pipeline.added_toast': 'Đã thêm vào mục theo dõi của bạn',
   'pipeline.view': 'Xem trong mục theo dõi',
