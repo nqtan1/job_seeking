@@ -5643,6 +5643,8 @@ export interface components {
             started_at: string | null;
             /** Finished At */
             finished_at: string | null;
+            /** Events */
+            events: components["schemas"]["StepEvent"][];
         };
         /** Strength */
         Strength: {

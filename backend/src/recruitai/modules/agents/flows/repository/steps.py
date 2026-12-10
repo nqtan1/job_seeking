@@ -3,7 +3,8 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, type_coerce, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +41,11 @@ async def list_steps(
     )
 
 
-async def claim_step(session: AsyncSession, *, org_id: UUID, step_id: UUID) -> bool:
+async def claim_step(
+    session: AsyncSession, *, org_id: UUID, step_id: UUID
+) -> int | None:
+    """Pending → running; returns this claim's ``attempt`` (pass it to every later write), or None
+    if another worker has the step."""
     result = await session.execute(
         update(FlowRunStep)
         .where(
@@ -48,9 +53,12 @@ async def claim_step(session: AsyncSession, *, org_id: UUID, step_id: UUID) -> b
             FlowRunStep.org_id == org_id,
             FlowRunStep.status == "pending",
         )
-        .values(status="running", started_at=func.now())
+        .values(
+            status="running", started_at=func.now(), attempt=FlowRunStep.attempt + 1
+        )
+        .returning(FlowRunStep.attempt)
     )
-    return rows_affected(result) == 1
+    return result.scalar_one_or_none()
 
 
 async def set_step(
@@ -59,16 +67,45 @@ async def set_step(
     org_id: UUID,
     step_id: UUID,
     only_if: tuple[str, ...] | None = None,
+    attempt: int | None = None,
     **values: Any,
 ) -> bool:
-    """Update a step; with ``only_if`` only from those statuses, so a worker that lost its step
-    (the run was resumed under it) cannot overwrite the new worker's result."""
+    """Update a step; with ``only_if`` only from those statuses and with ``attempt`` only for that
+    claim, so a worker that lost its step (the run was resumed and the step claimed again under
+    it) cannot overwrite the new worker's result."""
     stmt = update(FlowRunStep).where(
         FlowRunStep.id == step_id, FlowRunStep.org_id == org_id
     )
     if only_if is not None:
         stmt = stmt.where(FlowRunStep.status.in_(only_if))
+    if attempt is not None:
+        stmt = stmt.where(FlowRunStep.attempt == attempt)
     return rows_affected(await session.execute(stmt.values(**values))) == 1
+
+
+async def append_step_event(
+    session: AsyncSession,
+    *,
+    org_id: UUID,
+    step_id: UUID,
+    attempt: int,
+    event: dict[str, Any],
+) -> bool:
+    """Append one event in SQL (no read-modify-write), only for the claim that owns the step."""
+    result = await session.execute(
+        update(FlowRunStep)
+        .where(
+            FlowRunStep.id == step_id,
+            FlowRunStep.org_id == org_id,
+            FlowRunStep.attempt == attempt,
+        )
+        .values(
+            events=FlowRunStep.events.op("||", return_type=JSONB)(
+                type_coerce([event], JSONB)
+            )
+        )
+    )
+    return rows_affected(result) == 1
 
 
 async def reset_unfinished_steps(
@@ -90,6 +127,8 @@ async def reset_unfinished_steps(
             output=None,
             model=None,
             latency_ms=None,
+            events=[],
+            attempt=FlowRunStep.attempt + 1,  # the old claim can no longer write
         )
     )
 

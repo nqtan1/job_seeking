@@ -250,6 +250,12 @@ class FlowRunStep(Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # what happened inside an agent step (ADR 0045, ``core.step_events``): no user text
+    events: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    # bumped by each claim; every write of the claimer checks it (a stale worker writes nothing)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
 
 class FlowRunHandoff(Base):

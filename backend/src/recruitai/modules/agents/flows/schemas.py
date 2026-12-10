@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from recruitai.core.step_events import StepEvent
 from recruitai.modules.agents.base import Strict
 from recruitai.modules.agents.flows.graph import Graph, MapEntry
 from recruitai.modules.agents.helpers.schemas import (
@@ -133,6 +134,9 @@ class StepOut(BaseModel):
     latency_ms: int | None
     started_at: datetime | None
     finished_at: datetime | None
+    events: list[
+        StepEvent
+    ]  # inside an agent step (ADR 0045): no tool inputs or answers
 
 
 class HandoffOut(BaseModel):

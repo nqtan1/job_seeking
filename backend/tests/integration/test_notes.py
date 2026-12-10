@@ -126,7 +126,7 @@ async def test_a_flow_step_of_a_switched_off_pack_fails_with_a_clear_code(
     client: httpx.AsyncClient, db_session: AsyncSession, fake_llm: FakeLLMGateway,
     task_app, ada, monkeypatch,
 ):  # fmt: skip
-    from recruitai.modules.agents.flows import engine
+    from recruitai.modules.agents.flows import tool_step
     from tests.integration.test_flows import (
         edge,
         input_node,
@@ -144,7 +144,7 @@ async def test_a_flow_step_of_a_switched_off_pack_fails_with_a_clear_code(
     )  # fmt: skip
     off = get_settings().model_copy(update={"notes_enabled": False})
     monkeypatch.setattr(
-        engine, "get_settings", lambda: off
+        tool_step, "get_settings", lambda: off
     )  # the worker reads settings directly
     org = await org_of(client, ada)
     run = await run_now(client, db_session, fake_llm, ada, flow, {"t": "hello"}, org)
