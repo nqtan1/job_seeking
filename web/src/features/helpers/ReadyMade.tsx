@@ -20,12 +20,13 @@ import { MAX_HELPERS } from './graph'
 import { STARTERS, TEMPLATES, type Template, localized, templateGraph } from './starters'
 
 /** The ready-made job hunter: type a search as a sentence and it prepares each new offer. */
-function JobHunterTile() {
+function JobHunterTile({ chip }: { chip: boolean }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const install = useInstallJobHunter()
   return (
     <Tile
+      chip={chip}
       icon={
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
           <Target className="size-5" aria-hidden />
@@ -44,8 +45,9 @@ function JobHunterTile() {
   )
 }
 
-/** One compact tile: name and one button. */
+/** One compact tile: name and one button; `chip` is just the button (Studio overview). */
 function Tile({
+  chip,
   icon,
   name,
   busy,
@@ -54,6 +56,7 @@ function Tile({
   onUse,
   children,
 }: {
+  chip: boolean
   icon: ReactNode
   name: string
   busy: boolean
@@ -63,6 +66,22 @@ function Tile({
   children?: ReactNode
 }) {
   const { t } = useI18n()
+  if (chip)
+    return (
+      <li className="space-y-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          aria-label={`${t('helpers.use_starter')}: ${name}`}
+          onClick={onUse}
+        >
+          {busy ? <Spinner /> : <Sparkles data-icon="inline-start" />}
+          {name}
+        </Button>
+        {children}
+      </li>
+    )
   return (
     <li className={cn('flex flex-col gap-3 rounded-2xl border bg-card p-4', LIFT)}>
       <div className="flex items-center gap-3">
@@ -156,38 +175,53 @@ function TemplateError({ error }: { error: BuildError }) {
   )
 }
 
-/** Flows › Ready-made: one click builds a template flow (and its agents). */
-export function ReadyMade() {
+/** Flows › Ready-made: one click builds a template flow (and its agents). `chips`: one row of
+ *  buttons under the Studio build box. */
+export function ReadyMade({ chips = false }: { chips?: boolean }) {
   const { t } = useI18n()
   const { busy, error, build } = useBuildTemplate()
-
+  const tiles = (
+    <>
+      <JobHunterTile chip={chips} />
+      {TEMPLATES.map((tpl) => (
+        <Tile
+          key={tpl.id}
+          chip={chips}
+          icon={
+            <span className="flex -space-x-2" aria-hidden>
+              {tpl.helpers.map((h) => (
+                <Avatar key={h} spec={avatarFromSeed(h)} size={36} />
+              ))}
+            </span>
+          }
+          name={t(tpl.name)}
+          busy={busy === tpl.id}
+          busyLabel={t('app.loading')}
+          disabled={busy !== null}
+          onUse={() => build(tpl)}
+        >
+          {error?.id === tpl.id && <TemplateError error={error} />}
+        </Tile>
+      ))}
+    </>
+  )
+  if (chips)
+    return (
+      <div className="flex flex-wrap items-start gap-2">
+        <span id="ready-h" className="py-1.5 text-sm text-muted-foreground">
+          {t('helpers.studio.start_from')}
+        </span>
+        <ul aria-labelledby="ready-h" className="flex flex-wrap gap-2">
+          {tiles}
+        </ul>
+      </div>
+    )
   return (
     <section aria-labelledby="ready-h" className="space-y-3">
       <h2 id="ready-h" className="text-lg font-semibold tracking-tight">
         {t('helpers.pages.tpl.title')}
       </h2>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <JobHunterTile />
-        {TEMPLATES.map((tpl) => (
-          <Tile
-            key={tpl.id}
-            icon={
-              <span className="flex -space-x-2" aria-hidden>
-                {tpl.helpers.map((h) => (
-                  <Avatar key={h} spec={avatarFromSeed(h)} size={36} />
-                ))}
-              </span>
-            }
-            name={t(tpl.name)}
-            busy={busy === tpl.id}
-            busyLabel={t('app.loading')}
-            disabled={busy !== null}
-            onUse={() => build(tpl)}
-          >
-            {error?.id === tpl.id && <TemplateError error={error} />}
-          </Tile>
-        ))}
-      </ul>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{tiles}</ul>
     </section>
   )
 }

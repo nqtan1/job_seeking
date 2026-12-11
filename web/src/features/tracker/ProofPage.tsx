@@ -83,26 +83,28 @@ export function ProofPage() {
         <p className="text-sm text-muted-foreground">{t('tracker.proof.none')}</p>
       )}
       {rows.length > 0 && (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">{t('tracker.proof.date')}</th>
-              <th className="py-2 pr-4 font-medium">{t('tracker.proof.company')}</th>
-              <th className="py-2 pr-4 font-medium">{t('tracker.proof.job')}</th>
-              <th className="py-2 font-medium">{t('tracker.proof.step')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-b">
-                <td className="py-2 pr-4 tabular-nums">{r.at.slice(0, 10)}</td>
-                <td className="py-2 pr-4">{r.company_name}</td>
-                <td className="py-2 pr-4">{r.job_title ?? ''}</td>
-                <td className="py-2">{step(r.step)}</td>
+        <div className="overflow-x-auto rounded-2xl border bg-card px-4 shadow-xs print:border-0 print:px-0 print:shadow-none">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-muted-foreground">
+                <th className="py-2 pr-4 font-medium">{t('tracker.proof.date')}</th>
+                <th className="py-2 pr-4 font-medium">{t('tracker.proof.company')}</th>
+                <th className="py-2 pr-4 font-medium">{t('tracker.proof.job')}</th>
+                <th className="py-2 font-medium">{t('tracker.proof.step')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="border-b last:border-0">
+                  <td className="py-2 pr-4 tabular-nums">{r.at.slice(0, 10)}</td>
+                  <td className="py-2 pr-4">{r.company_name}</td>
+                  <td className="py-2 pr-4">{r.job_title ?? ''}</td>
+                  <td className="py-2">{step(r.step)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Page>
   )

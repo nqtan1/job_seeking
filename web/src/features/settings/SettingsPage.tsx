@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/Skeleton'
@@ -237,50 +237,81 @@ function DeleteCard() {
   )
 }
 
+/** One group of settings: a heading, then its cards in two columns on wide screens. */
+function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 id={id} className="text-lg font-semibold tracking-tight">
+        {title}
+      </h2>
+      <div className="grid items-start gap-4 md:grid-cols-2">{children}</div>
+    </section>
+  )
+}
+
+const WIDE = 'md:col-span-2'
+
+function AccountCard() {
+  const t = useT()
+  const me = useMe()
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('settings.account')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {me.isPending && <Skeleton className="h-5 w-48" />}
+        {me.isError && <ErrorMessage error={me.error} />}
+        {me.data && (
+          <p className="break-all">{t('settings.signed_in_as', { email: me.data.user.email })}</p>
+        )}
+        <p className="flex flex-wrap items-center gap-2">
+          {t('settings.plan')} <StatusBadge tone="info">{t('settings.free')}</StatusBadge>
+          <span className="text-muted-foreground">{t('settings.plan_hint')}</span>
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function SettingsPage() {
   const t = useT()
   const setLanguage = useSetLanguage()
-  const me = useMe()
   return (
     <Page title={t('settings.title')} description={t('settings.description')}>
-      <div className="max-w-2xl space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('lang.label')}</CardTitle>
-            <CardDescription>{t('lang.hint')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <LanguageSelect onChange={(l) => setLanguage.mutate(l)} />
-            {setLanguage.isError && <ErrorMessage error={setLanguage.error} />}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('settings.account')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {me.isPending && <Skeleton className="h-5 w-48" />}
-            {me.isError && <ErrorMessage error={me.error} />}
-            {me.data && <p>{t('settings.signed_in_as', { email: me.data.user.email })}</p>}
-          </CardContent>
-        </Card>
-        <SignInMethods />
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              {t('settings.plan')} <StatusBadge tone="info">{t('settings.free')}</StatusBadge>
-            </CardTitle>
-            <CardDescription>{t('settings.plan_hint')}</CardDescription>
-          </CardHeader>
-        </Card>
-        <MemoryCard />
-        <RemindersCard />
-        <AiActivityCard />
-        <ConsentSettings />
-        <AnalyticsCard />
-        <SessionsCard />
-        <ExportCard />
-        <DeleteCard />
+      <div className="space-y-10">
+        <Group id="set-account" title={t('settings.sec.account')}>
+          <AccountCard />
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('lang.label')}</CardTitle>
+              <CardDescription>{t('lang.hint')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <LanguageSelect onChange={(l) => setLanguage.mutate(l)} />
+              {setLanguage.isError && <ErrorMessage error={setLanguage.error} />}
+            </CardContent>
+          </Card>
+          <SignInMethods />
+          <SessionsCard />
+        </Group>
+        <Group id="set-assistant" title={t('settings.sec.assistant')}>
+          <div className={WIDE}>
+            <MemoryCard />
+          </div>
+          <RemindersCard />
+          <AiActivityCard />
+        </Group>
+        <Group id="set-privacy" title={t('settings.sec.privacy')}>
+          <div className={WIDE}>
+            <ConsentSettings />
+          </div>
+          <AnalyticsCard />
+          <ExportCard />
+          <div className={WIDE}>
+            <DeleteCard />
+          </div>
+        </Group>
       </div>
     </Page>
   )

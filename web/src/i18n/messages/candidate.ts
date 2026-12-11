@@ -57,4 +57,12 @@ export const candidate = {
   'candidate.p.edit': 'Edit profile',
   'candidate.p.empty_title': 'No profile yet',
   'candidate.p.empty_desc': 'Your CV powers job matching, letters and the assistant.',
+  'candidate.p.cv_card': 'Your CV',
+  'candidate.p.from_file': 'Built from your uploaded CV',
+  'candidate.p.by_hand': 'Filled in by hand',
+  'candidate.p.updated': 'Updated {when}',
+  'candidate.p.completeness': 'Profile completeness',
+  'candidate.p.contact': 'Contact details',
+  'candidate.p.missing': 'Missing: {list}. A fuller profile gives better matches and letters.',
+  'candidate.p.complete_it': 'Complete my profile',
 } as const

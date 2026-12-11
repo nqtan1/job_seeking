@@ -60,4 +60,13 @@ export default {
   'candidate.p.edit': 'Modifier le profil',
   'candidate.p.empty_title': 'Pas encore de profil',
   'candidate.p.empty_desc': 'Votre CV alimente la recherche d’offres, les lettres et l’assistant.',
+  'candidate.p.cv_card': 'Votre CV',
+  'candidate.p.from_file': 'Construit à partir de votre CV',
+  'candidate.p.by_hand': 'Saisi à la main',
+  'candidate.p.updated': 'Mis à jour {when}',
+  'candidate.p.completeness': 'Profil complété',
+  'candidate.p.contact': 'Coordonnées',
+  'candidate.p.missing':
+    'Manquant : {list}. Un profil plus complet donne de meilleures offres et lettres.',
+  'candidate.p.complete_it': 'Compléter mon profil',
 } satisfies Record<keyof typeof candidate, string>

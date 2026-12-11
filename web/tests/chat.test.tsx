@@ -25,6 +25,9 @@ vi.mock('@/features/helpers/api', () => ({
   }),
 }))
 vi.mock('@/features/coach/api', () => ({
+  useChats: () => ({
+    data: [{ id: 'c9', title: 'Older chat', job_id: null, updated_at: '2026-01-01T00:00:00Z' }],
+  }),
   useConversation: () => ({ data: undefined }),
   useDeleteConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useSetFocus: () => ({ mutate: vi.fn(), isPending: false }),
@@ -60,6 +63,9 @@ test('without a profile the coach asks for the CV first', () => {
 test('a suggestion starts a conversation and streams the reply', async () => {
   mocks.profile = { data: { id: 'p' }, isPending: false }
   renderWithApp(<ChatPage />, { at: '/', path: '/' })
+  // the other chats sit beside this one
+  const list = screen.getByRole('complementary', { name: 'Chats' })
+  expect(within(list).getByRole('link', { name: /Older chat/ })).toHaveAttribute('href', '/chat/c9')
   await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
   expect(await screen.findByText('there', { selector: 'strong' })).toBeInTheDocument()
   expect(streamMessage).toHaveBeenCalledWith(

@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n'
 import { cn } from 'cn'
 import { useChangeStatus, type Application, type Status } from './api'
 import type { Attention } from './attention'
-import { STATUS_KEY, appName, sourceLabel, type T } from './constants'
+import { STATUS_KEY, TONE, appName, sourceLabel, type T } from './constants'
 
 /** The forward step worth a one-tap button; rejected/ghosted stay in the "Other" menu. */
 const FORWARD = (s: Status) => s !== 'rejected' && s !== 'ghosted' && s !== 'to_apply'
@@ -24,6 +24,23 @@ function cue(a: Attention, t: T) {
   if (a.kind === 'ghost')
     return { text: t('tracker.card.no_reply', { days: a.days }), tone: 'danger' as const }
   return { text: t('tracker.card.follow_up', { days: a.days }), tone: 'warning' as const }
+}
+
+/** The stage pill, and the follow-up or interview cue when there is one. */
+function Badges({ app, attention }: { app: Application; attention?: Attention }) {
+  const { t } = useI18n()
+  const flag = attention && cue(attention, t)
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <StatusBadge tone={TONE[app.status]}>{t(STATUS_KEY[app.status])}</StatusBadge>
+      {flag && (
+        <StatusBadge tone={flag.tone}>
+          <TriangleAlert className="mr-1 size-3" aria-hidden />
+          {flag.text}
+        </StatusBadge>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -55,13 +72,13 @@ export function ApplicationCard({
         }),
       }),
   ].filter(Boolean)
-  const flag = attention && cue(attention, t)
+  const flag = !!attention
   return (
     <li
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', app.id)}
       className={cn(
-        'space-y-2 rounded-lg border bg-card p-3 text-sm shadow-xs md:cursor-grab md:active:cursor-grabbing',
+        'space-y-2 rounded-xl border bg-card p-3 text-sm shadow-xs md:cursor-grab md:active:cursor-grabbing',
         flag && 'border-warning/50',
       )}
     >
@@ -88,12 +105,7 @@ export function ApplicationCard({
           </span>
         )}
       </button>
-      {flag && (
-        <StatusBadge tone={flag.tone}>
-          <TriangleAlert className="mr-1 size-3" aria-hidden />
-          {flag.text}
-        </StatusBadge>
-      )}
+      <Badges app={app} attention={attention} />
       {app.next_statuses.length > 0 && (
         <div className="flex items-center gap-2">
           {forward && (

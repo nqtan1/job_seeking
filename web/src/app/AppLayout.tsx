@@ -46,7 +46,7 @@ export function AppLayout() {
       <SessionGuard />
       <aside
         className={cn(
-          'hidden shrink-0 border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:block',
+          'hidden shrink-0 border-r bg-card text-sidebar-foreground transition-[width] duration-200 md:block',
           collapsed ? 'w-14' : 'w-64',
         )}
       >
@@ -58,7 +58,7 @@ export function AppLayout() {
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} />
           <aside
             onClick={(e) => (e.target as HTMLElement).closest('a') && setDrawer(false)}
-            className="relative h-full w-72 max-w-[85vw] border-r bg-sidebar text-sidebar-foreground shadow-xl"
+            className="relative h-full w-72 max-w-[85vw] border-r bg-card text-sidebar-foreground shadow-xl"
           >
             <Sidebar collapsed={false} />
           </aside>

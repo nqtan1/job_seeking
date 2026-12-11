@@ -54,7 +54,7 @@ function TelegramCard({ status, available }: { status: string | undefined; avail
   return (
     <section
       aria-labelledby="conn-telegram"
-      className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground"
+      className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="conn-telegram" className="text-base font-semibold">

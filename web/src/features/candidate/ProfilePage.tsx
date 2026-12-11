@@ -1,22 +1,20 @@
 import { FileUp, Pencil } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useState, type ReactNode } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
-import { StepProgress } from '@/components/StepProgress'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/settings/api'
 import { SignatureCard } from '@/features/signature/SignatureCard'
 import { useT } from '@/i18n'
 import { useExtractProfile, useProfile, type Profile } from './api'
 import { ProfileForm } from './ProfileForm'
+import { Completeness, CvCard, CvReviewPromo, UploadCard } from './ProfileSide'
 import { ProfileView } from './ProfileView'
 
+/** The profile (ADR 0048 style): its sections as cards; on the side the CV it came from,
+ *  how complete it is and the CV review. Editing is a separate mode. */
 export function ProfilePage() {
   const t = useT()
   const profile = useProfile()
@@ -24,6 +22,10 @@ export function ProfilePage() {
   const cvReview = useMe().data?.cv_review_enabled
   const [editing, setEditing] = useState(false)
   const [replacing, setReplacing] = useState(false)
+  const edit = () => {
+    setReplacing(false)
+    setEditing(true)
+  }
 
   if (profile.isPending)
     return (
@@ -43,52 +45,31 @@ export function ProfilePage() {
       </Page>
     )
 
-  const upload = (
-    <UploadCard
-      hasProfile={!!profile.data}
-      extract={extract}
-      onExtracted={() => {
-        // A fresh extraction is reviewed in the form before it is trusted.
-        setReplacing(false)
-        setEditing(true)
-      }}
-    />
-  )
+  // A fresh extraction is reviewed in the form before it is trusted.
+  const upload = <UploadCard hasProfile={!!profile.data} extract={extract} onExtracted={edit} />
+  const data = profile.data
+  const viewing = data && !editing
 
   return (
     <Page
       title={t('candidate.p.title')}
       description={
-        profile.data
+        data
           ? editing
             ? t('candidate.p.desc_edit')
             : t('candidate.p.desc_view')
           : t('candidate.p.desc_new')
       }
-    >
-      {profile.data ? (
-        editing ? (
-          <div className="mx-auto max-w-3xl">
-            <ProfileForm
-              key={profile.data.document_id ?? profile.data.id}
-              profile={profile.data}
-              onSaved={() => setEditing(false)}
-              onCancel={() => setEditing(false)}
-            />
-          </div>
-        ) : (
-          <ProfileShown
-            profile={profile.data}
-            upload={replacing && upload}
-            cvReview={cvReview}
-            onReplace={() => setReplacing((r) => !r)}
-            onEdit={() => {
-              setReplacing(false)
-              setEditing(true)
-            }}
-          />
+      actions={
+        viewing && (
+          <Button onClick={edit}>
+            <Pencil />
+            {t('candidate.p.edit')}
+          </Button>
         )
-      ) : (
+      }
+    >
+      {!data ? (
         <div className="mx-auto max-w-xl space-y-6 pt-6">
           <EmptyState
             icon={FileUp}
@@ -97,102 +78,51 @@ export function ProfilePage() {
           />
           {upload}
         </div>
+      ) : editing ? (
+        <div className="mx-auto max-w-3xl">
+          <ProfileForm
+            key={data.document_id ?? data.id}
+            profile={data}
+            onSaved={() => setEditing(false)}
+            onCancel={() => setEditing(false)}
+          />
+        </div>
+      ) : (
+        <ProfileShown
+          profile={data}
+          upload={replacing && upload}
+          cvReview={cvReview}
+          replacing={replacing}
+          onReplace={() => setReplacing((r) => !r)}
+          onEdit={edit}
+        />
       )}
     </Page>
   )
 }
 
-function UploadCard({
-  hasProfile,
-  extract,
-  onExtracted,
-}: {
-  hasProfile: boolean
-  extract: ReturnType<typeof useExtractProfile>
-  onExtracted: () => void
-}) {
-  const t = useT()
-  const steps = [t('candidate.p.step1'), t('candidate.p.step2'), t('candidate.p.step3')]
-  const file = useRef<HTMLInputElement>(null)
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{hasProfile ? t('candidate.p.replace') : t('candidate.p.start')}</CardTitle>
-        <CardDescription>{t('candidate.p.upload_hint')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Label htmlFor="cv">{t('candidate.p.cv_file')}</Label>
-        <Input
-          id="cv"
-          type="file"
-          accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
-          ref={file}
-          disabled={extract.isPending}
-        />
-        {extract.isError && <ErrorMessage error={extract.error} />}
-        {extract.isPending && <StepProgress steps={steps} />}
-        <Button
-          loading={extract.isPending}
-          onClick={() => {
-            const f = file.current?.files?.[0]
-            if (f) extract.mutate(f, { onSuccess: onExtracted })
-          }}
-        >
-          {!extract.isPending && <FileUp />}
-          {extract.isPending ? t('candidate.p.extracting') : t('candidate.p.extract')}
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}
-
-function CvReviewPromo() {
-  const t = useT()
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('cvr.promo.title')}</CardTitle>
-        <CardDescription>{t('cvr.promo.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Link to="/cv-review" className={buttonVariants()}>
-          {t('cvr.promo.cta')}
-        </Link>
-      </CardContent>
-    </Card>
-  )
-}
-
-function ProfileShown({
-  profile,
-  upload,
-  cvReview,
-  onReplace,
-  onEdit,
-}: {
+/** Sections | the side cards, side by side when wide, stacked (side first) on a phone. */
+function ProfileShown(props: {
   profile: Profile
   upload: ReactNode
   cvReview: boolean | undefined
+  replacing: boolean
   onReplace: () => void
   onEdit: () => void
 }) {
-  const t = useT()
+  const { profile } = props
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onReplace}>
-          <FileUp />
-          {t('candidate.p.update_cv')}
-        </Button>
-        <Button onClick={onEdit}>
-          <Pencil />
-          {t('candidate.p.edit')}
-        </Button>
+    <div className="flex flex-wrap items-start gap-6">
+      <aside className="flex min-w-0 flex-[1_1_18rem] flex-col gap-4 lg:order-last lg:sticky lg:top-20">
+        <CvCard profile={profile} replacing={props.replacing} onReplace={props.onReplace} />
+        {props.upload}
+        <Completeness profile={profile} onEdit={props.onEdit} />
+        {props.cvReview && <CvReviewPromo />}
+      </aside>
+      <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-4">
+        <ProfileView profile={profile} />
+        <SignatureCard name={profile.data.personal_info.name} />
       </div>
-      {upload}
-      {cvReview && <CvReviewPromo />}
-      <ProfileView profile={profile} />
-      <SignatureCard name={profile.data.personal_info.name} />
     </div>
   )
 }

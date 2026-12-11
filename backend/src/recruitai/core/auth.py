@@ -97,11 +97,15 @@ async def _verify(
         logger.info("reauth_required", extra={"reason": "absolute"})
         raise ReauthRequired(recent=False)
     if max_age_s is not None:
-        if age > max_age_s + leeway:
-            logger.info("step_up_fail")
-            raise ReauthRequired(recent=True)
-        logger.info("step_up_ok")
+        _check_recent(user, max_age_s, leeway)
     return user
+
+
+def _check_recent(user: CurrentUser, max_age_s: int, leeway: int) -> None:
+    if time.time() - user.auth_time > max_age_s + leeway:
+        logger.info("step_up_fail")
+        raise ReauthRequired(recent=True)
+    logger.info("step_up_ok")
 
 
 async def get_current_user(
@@ -154,6 +158,18 @@ async def require_admin(
     if not is_admin(user, settings):
         raise Forbidden("Admin only.")
     return user
+
+
+async def require_admin_recent(
+    admin: Annotated[CurrentUser, Depends(require_admin)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> CurrentUser:
+    """Admin writes (block a user, change an AI model): step-up like account deletion (ADR 0024).
+    Reuses the token ``require_admin`` already verified: one Firebase check per request."""
+    _check_recent(
+        admin, settings.stepup_max_age_seconds, settings.auth_time_leeway_seconds
+    )
+    return admin
 
 
 async def set_account_disabled(

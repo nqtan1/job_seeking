@@ -1,17 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { FileText } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
-import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StepProgress } from '@/components/StepProgress'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { ApplyActions } from '@/features/pipeline/ApplyActions'
 import { useT } from '@/i18n'
 import { useTask } from '@/lib/api/tasks'
-import { describeError } from '@/lib/problem'
 import { DeleteLetterButton } from './DeleteLetterButton'
 import {
   useEditBlock,
@@ -22,6 +20,7 @@ import {
   type Letter,
 } from './api'
 import { BlockEditor } from './BlockEditor'
+import { CheckToolbar, PreviewPane } from './EditorParts'
 import { editorBlocks, ideasFor, type EditorBlock as Block } from './blocks'
 import { RecipientPanel } from './RecipientPanel'
 import { SignaturePanel } from '@/features/signature/SignaturePanel'
@@ -136,6 +135,16 @@ function LetterEditor({ letterId }: { letterId: string }) {
           >
             {rendering ? t('letters.page.rendering') : t('letters.page.render')}
           </Button>
+          {pdf.url && (
+            <a
+              href={pdf.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ size: 'sm', variant: 'outline' })}
+            >
+              <Download /> {t('letters.page.download_pdf')}
+            </a>
+          )}
           <DeleteLetterButton id={letterId} onDeleted={() => navigate('/letters')} />
           {letter.data.job_id && (
             <ApplyActions jobId={letter.data.job_id} pdfDocumentId={letter.data.pdf_document_id} />
@@ -272,111 +281,5 @@ function EditColumn({
       ))}
       {edit.isError && <ErrorMessage error={edit.error} />}
     </div>
-  )
-}
-
-function CheckToolbar({
-  spell,
-  checkingAll,
-  checkable,
-  checkedCount,
-  issueCount,
-  unsaved,
-  saving,
-  onCheckAll,
-  onApplyAll,
-  onSaveAll,
-}: {
-  spell: Spelling['spell']
-  checkingAll: boolean
-  checkable: number
-  checkedCount: number
-  issueCount: number
-  unsaved: number
-  saving: boolean
-  onCheckAll: () => void
-  onApplyAll: () => void
-  onSaveAll: () => void
-}) {
-  const t = useT()
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button
-        size="sm"
-        variant="outline"
-        loading={checkingAll}
-        disabled={spell.isPending || checkable === 0}
-        onClick={onCheckAll}
-      >
-        {checkingAll ? t('letters.page.checking_all') : t('letters.page.check_all')}
-      </Button>
-      {issueCount > 1 && (
-        <Button size="sm" variant="outline" onClick={onApplyAll}>
-          {t('letters.page.apply_all', { n: issueCount })}
-        </Button>
-      )}
-      {unsaved > 1 && (
-        <Button size="sm" loading={saving} onClick={onSaveAll}>
-          {saving ? t('letters.page.saving') : t('letters.page.save_n', { n: unsaved })}
-        </Button>
-      )}
-      <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
-        {checkedCount === 0
-          ? ''
-          : checkedCount < checkable
-            ? issueCount === 0
-              ? t('letters.page.progress_none', {
-                  done: checkedCount,
-                  total: checkable,
-                })
-              : t('letters.page.progress', {
-                  done: checkedCount,
-                  total: checkable,
-                  count: issueCount,
-                })
-            : issueCount === 0
-              ? t('letters.spell.none')
-              : t('letters.page.below', { count: issueCount })}
-      </span>
-    </div>
-  )
-}
-
-function PreviewPane({
-  pdf,
-  render,
-  renderFailed,
-}: {
-  pdf: ReturnType<typeof usePdfPreview>
-  render: ReturnType<typeof useRender>
-  renderFailed: boolean
-}) {
-  const t = useT()
-  return (
-    <>
-      {pdf.failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t('letters.page.pdf_failed')}
-        </p>
-      )}
-      {renderFailed && (
-        <p role="alert" className="text-sm text-destructive">
-          {render.isError ? describeError(render.error) : t('letters.page.render_failed')}
-        </p>
-      )}
-      {pdf.url ? (
-        <iframe
-          title={t('letters.page.preview_title')}
-          src={pdf.url}
-          className="h-[70vh] w-full rounded-xl border bg-white shadow-xs"
-        />
-      ) : (
-        <EmptyState
-          icon={FileText}
-          title={t('letters.page.no_preview')}
-          description={t('letters.page.no_preview_desc')}
-        />
-      )}
-    </>
   )
 }

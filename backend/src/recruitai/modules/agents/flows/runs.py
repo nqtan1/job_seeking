@@ -267,6 +267,12 @@ async def rerun(
     return run
 
 
+async def run_progress(
+    db: AsyncSession, *, org_id: UUID, run_ids: list[UUID]
+) -> dict[UUID, tuple[int, int, str | None]]:
+    return await repo.run_progress(db, org_id=org_id, run_ids=run_ids)
+
+
 async def list_org_runs(
     db: AsyncSession,
     *,

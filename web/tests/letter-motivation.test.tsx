@@ -105,3 +105,30 @@ test('"I write it myself" sends the own_words mode with the user\'s note', async
     }),
   )
 })
+
+test('saved letters show as cards; picking one previews it with a way into the editor', async () => {
+  const user = userEvent.setup()
+  const letter = (id: string, subject: string, body: string) => ({
+    id,
+    job_id: 'j1',
+    language: 'en',
+    tone: 'warm',
+    pdf_document_id: null,
+    updated_at: '2026-12-01T10:00:00Z',
+    content: { subject, salutation: 'Hello', opening: '', body: [body], closing: 'Bye' },
+  })
+  mocks.GET.mockImplementation(async (url: string) =>
+    url === '/api/v1/letters'
+      ? { data: [letter('l1', 'First', 'Body one'), letter('l2', 'Second', 'Body two')] }
+      : { data: [{ id: 'j1', data: { title: 'Dev', company: { name: 'Acme' } } }] },
+  )
+  renderWithApp(<LettersPage />, { at: '/letters', path: '/letters' })
+  expect(await screen.findByText('Body one')).toBeInTheDocument() // the newest is previewed
+  expect(screen.queryByLabelText('Job')).not.toBeInTheDocument() // the form waits for a click
+  await user.click(screen.getByRole('button', { name: /Second/ }))
+  expect(screen.getByText('Body two')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Open in the editor' })).toHaveAttribute(
+    'href',
+    '/letters/l2',
+  )
+})

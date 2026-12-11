@@ -56,7 +56,7 @@ test('no analysis yet → run it for the chosen company type → report is shown
 
   mocks.POST.mockResolvedValueOnce({ data: fit })
   await user.click(screen.getByRole('button', { name: 'Analyse my fit' }))
-  expect(await screen.findByRole('img', { name: 'Score 72 out of 100' })).toBeInTheDocument()
+  expect(await screen.findByRole('img', { name: 'Fit 72%' })).toBeInTheDocument()
   expect(screen.getByText('Kubernetes')).toBeInTheDocument()
   // the offer itself sits next to the analysis
   expect(screen.getByText('Job description')).toBeInTheDocument()

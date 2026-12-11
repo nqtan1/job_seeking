@@ -17,10 +17,11 @@ const HOME: Place = {
 }
 const SEARCH: Place = { to: '/tools', label: 'nav.search', icon: Search, screens: SCREENS }
 const STUDIO: Place = {
-  to: '/helpers',
+  to: '/studio',
   label: 'nav.studio',
   icon: Bot,
   tabs: [
+    { to: '/studio', label: 'nav.overview' },
     { to: '/helpers', label: 'nav.agents' },
     { to: '/automations', label: 'nav.flows' },
     { to: '/agent-tools', label: 'nav.tools' },

@@ -1,4 +1,4 @@
-import { Kanban, Plus } from 'lucide-react'
+import { Kanban, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useT } from '@/i18n'
@@ -7,6 +7,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useApplications, useChangeStatus, type Status } from './api'
 import { ApplicationDrawer } from './ApplicationDrawer'
@@ -14,6 +15,28 @@ import { ApplicationForm } from './ApplicationForm'
 import { needsAttention } from './attention'
 import { Board } from './Board'
 import { AttentionPanel, Funnel } from './Insights'
+
+/** Narrows the board to the applications whose company, role or place match. */
+function Filter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT()
+  return (
+    <div className="relative w-full sm:w-80">
+      <Search
+        className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
+        className="pl-8"
+        type="search"
+        aria-label={t('tracker.filter')}
+        placeholder={t('tracker.filter')}
+        maxLength={100}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  )
+}
 
 export function TrackerPage() {
   const t = useT()
@@ -24,6 +47,11 @@ export function TrackerPage() {
   const attention = useMemo(
     () => new Map(needsAttention(apps.data ?? []).map((a) => [a.app.id, a])),
     [apps.data],
+  )
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const shown = (apps.data ?? []).filter((a) =>
+    [a.company_name, a.job_title, a.location].some((v) => v?.toLowerCase().includes(q)),
   )
   const open = apps.data?.find((a) => a.id === openId)
   // Dropping a card on a column is the same call as the move buttons; the server still
@@ -89,7 +117,14 @@ export function TrackerPage() {
         />
       )}
       {apps.data && apps.data.length > 0 && (
-        <Board apps={apps.data} attention={attention} onOpen={setOpenId} onDrop={drop} />
+        <>
+          <Filter value={query} onChange={setQuery} />
+          {shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('tracker.filter_none')}</p>
+          ) : (
+            <Board apps={shown} attention={attention} onOpen={setOpenId} onDrop={drop} />
+          )}
+        </>
       )}
       {open && <ApplicationDrawer key={open.id} app={open} onClose={() => setOpenId(undefined)} />}
     </Page>

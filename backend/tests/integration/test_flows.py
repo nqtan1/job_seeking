@@ -925,6 +925,17 @@ async def test_all_runs_can_be_filtered_paged_and_run_again(
         await client.get(f"{BASE}/flow-runs?status=weird", headers=ada)
     ).status_code == 422
     assert (await client.get(f"{BASE}/flow-runs", headers=bob)).json() == []  # private
+    # progress for the sidebar: counts, and the name of the step in progress
+    assert (everything[1]["done_steps"], everything[1]["total_steps"]) == (3, 3)
+    assert everything[1]["current_step"] is None
+    await db_session.execute(
+        text(
+            "UPDATE flow_run_steps SET status = 'running' WHERE run_id = :r AND node_id = :n"
+        ),
+        {"r": UUID(failed["id"]), "n": UUID(a["id"])},
+    )
+    row = (await client.get(f"{BASE}/flow-runs", headers=ada)).json()[0]
+    assert row["current_step"] == x["name"] and row["total_steps"] == 3
 
     again = await client.post(f"{BASE}/flow-runs/{done['id']}/rerun", headers=ada)
     assert again.status_code == 202 and again.json()["id"] != done["id"]
@@ -1785,8 +1796,33 @@ async def test_the_job_hunter_installs_in_one_click_and_only_once(client, ada):
         "CV advice",
     }
 
-    again = await client.post(f"{BASE}/flows/starters/job-hunter", headers=ada)
-    assert again.json()["id"] == hunter["id"]  # the same one, nothing duplicated
+    assert (
+        await client.get(f"{BASE}/flows/{hunter['id']}/schedules", headers=ada)
+    ).json() == []  # no search given: nothing scheduled
+
+    # the Jobs page's search becomes the morning run; asking again updates it in place
+    for body, query in (
+        ({"query": " data  analyst ", "where": "Lyon (69)"}, "data analyst, Lyon (69)"),
+        ({"query": "AI engineer"}, "AI engineer"),
+    ):
+        again = await client.post(
+            f"{BASE}/flows/starters/job-hunter", headers=ada, json=body
+        )
+        assert again.json()["id"] == hunter["id"]  # the same one, nothing duplicated
+        [s] = (
+            await client.get(f"{BASE}/flows/{hunter['id']}/schedules", headers=ada)
+        ).json()
+        assert (s["cadence"], s["at_time"], s["inputs"]) == (
+            "daily",
+            "08:00",
+            {"query": query},
+        )
+    too_long = {"query": "x" * 201}
+    assert (
+        await client.post(
+            f"{BASE}/flows/starters/job-hunter", headers=ada, json=too_long
+        )
+    ).status_code == 422
     assert len((await client.get(f"{BASE}/flows", headers=ada)).json()) == 2
     assert len((await client.get("/api/v1/agents", headers=ada)).json()) == 3
 

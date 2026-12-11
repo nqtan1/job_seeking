@@ -143,6 +143,11 @@ test('the criterion panel shows title, weight and source; a dimension jump selec
   expect(link).toHaveAttribute('href', expect.stringContaining('inc.com'))
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
 
+  // findings are grouped by rating, weakest first
+  const groups = within(screen.getByRole('region', { name: 'Comments' }))
+  const titles = groups.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  expect(titles).toEqual(['Weak (1)', 'To improve (1)'])
+
   const dims = screen.getByRole('region', { name: 'Dimensions' })
   expect(within(dims).getByText('Small scope.')).toBeInTheDocument() // model-scored reason
   expect(card).not.toHaveClass('ring-2')

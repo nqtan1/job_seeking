@@ -13,7 +13,7 @@ export function Funnel() {
   const rows = useFunnel().data?.rows ?? []
   if (rows.length === 0) return null
   return (
-    <details className="group rounded-xl border p-4">
+    <details className="group rounded-2xl border bg-card p-4 shadow-xs">
       <summary className="cursor-pointer rounded text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         {t('tracker.funnel.title')}
       </summary>
@@ -42,7 +42,7 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
   return (
     <section
       aria-label={t('tracker.attn.title')}
-      className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-4"
+      className="space-y-2 rounded-2xl border border-warning/40 bg-warning/10 p-4"
     >
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         {t('tracker.attn.title')} <StatusBadge tone="warning">{items.length}</StatusBadge>

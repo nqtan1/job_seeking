@@ -1,9 +1,10 @@
+import './lib' // registers the Studio messages for every component here
 import { Bot, Check, ChevronRight, Copy, type LucideIcon, Workflow, Wrench } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { Link, useBlocker } from 'react-router'
 import { useT } from '@/i18n'
-import { LIFT } from './lib'
+import { useErrHint } from './playback'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
@@ -22,6 +23,7 @@ export function ChoiceCard({
   icon: Icon,
   title,
   hint,
+  aside,
 }: {
   type: 'checkbox' | 'radio'
   name?: string
@@ -30,6 +32,8 @@ export function ChoiceCard({
   icon?: LucideIcon
   title: string
   hint?: string
+  /** Shown at the end of the card, before the tick (such as a tool's health). */
+  aside?: ReactNode
 }) {
   return (
     <label
@@ -56,6 +60,7 @@ export function ChoiceCard({
         <span className="block text-sm font-medium">{title}</span>
         {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
       </span>
+      {aside}
       <span
         aria-hidden
         className={cn(
@@ -67,35 +72,6 @@ export function ChoiceCard({
         {checked && <span className="size-1.5 rounded-full bg-primary-foreground" />}
       </span>
     </label>
-  )
-}
-
-/** A helper or a flow in the gallery: the whole card opens it (stretched link), the quiet
- *  archive action sits above the link. `lead` is the avatar or icon, `children` the detail line. */
-export function ItemCard({
-  title,
-  lead,
-  footer,
-  children,
-}: {
-  title: string
-  lead: ReactNode
-  footer: ReactNode
-  children?: ReactNode
-}) {
-  return (
-    <li className={cn('flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-xs', LIFT)}>
-      <div className="flex items-start gap-3">
-        {lead}
-        <div className="min-w-0 space-y-1">
-          <h3 className="truncate font-semibold">{title}</h3>
-          {children}
-        </div>
-      </div>
-      <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
-        {footer}
-      </div>
-    </li>
   )
 }
 
@@ -389,6 +365,31 @@ const TONE = {
 } as const
 
 type Status = RunSummary['status']
+
+/** A run or step failure: the reason in plain words, a fixed "what to do" hint, and the raw code
+ *  (small, for support). */
+export function ErrorWithHint({
+  code,
+  message,
+}: {
+  code: string | null | undefined
+  message: string
+}) {
+  const t = useT()
+  const hint = useErrHint()
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="text-destructive">
+        {message}
+        {code && <code className="ml-1.5 text-xs text-muted-foreground">({code})</code>}
+      </p>
+      <p>
+        <span className="font-medium">{t('helpers.fix.title')}: </span>
+        {hint(code)}
+      </p>
+    </div>
+  )
+}
 
 export function RunStatusBadge({ status }: { status: Status }) {
   const t = useT()

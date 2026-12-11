@@ -91,6 +91,10 @@ test('an existing profile is shown as blocks; Edit opens the form, saving return
   expect(screen.getByText('Python')).toBeInTheDocument()
   expect(screen.getByText('Prof. Durand')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Save profile' })).not.toBeInTheDocument()
+  // completeness: name, skills, experience of six parts; the rest is named
+  const done = screen.getByRole('progressbar', { name: 'Profile completeness' })
+  expect(done).toHaveAttribute('aria-valuenow', '50')
+  expect(screen.getByText(/Missing: Contact details, About you, Education/)).toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Edit profile' }))
   await user.click(await screen.findByRole('button', { name: 'Save profile' }))

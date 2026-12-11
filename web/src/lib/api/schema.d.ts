@@ -1334,9 +1334,33 @@ export interface paths {
         /**
          * Install Job Hunter
          * @description The ready-made job hunter (search sentence -> new offers -> one prepared run per offer).
-         *     Asking again returns the one that exists.
+         *     Asking again returns the one that exists. With a ``query`` (and ``where``), that search
+         *     becomes its daily morning run (the first schedule is updated, else one is made).
          */
         post: operations["install_job_hunter_api_v1_flows_starters_job_hunter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flows/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Flow
+         * @description A sentence -> a saved flow to review, built only from existing steps (one AI use). It is
+         *     never run or scheduled here: ``suggested_schedule`` and ``suggested_inputs`` are what the
+         *     sentence asked for. 422 ``unknown_block`` / ``draft_empty`` when no valid draft came out.
+         *     A job search reuses the job hunter (the existing one when there is one).
+         */
+        post: operations["draft_flow_api_v1_flows_draft_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3279,6 +3303,21 @@ export interface components {
              */
             document_id: string;
         };
+        /**
+         * DraftSchedule
+         * @description A schedule read from the sentence: shown to the user, never created by the draft.
+         */
+        DraftSchedule: {
+            /**
+             * Cadence
+             * @enum {string}
+             */
+            cadence: "hourly" | "daily" | "weekly";
+            /** At Time */
+            at_time: string | null;
+            /** Weekday */
+            weekday: number | null;
+        };
         /** Edge */
         Edge: {
             /**
@@ -3587,6 +3626,50 @@ export interface components {
             graph: components["schemas"]["Graph"];
             /** Issues */
             issues: components["schemas"]["IssueOut"][];
+        };
+        /** FlowDraftIn */
+        FlowDraftIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * FlowDraftOut
+         * @description The saved draft (not run, not scheduled) and what the sentence suggests for it.
+         */
+        FlowDraftOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Current Version */
+            current_version: number;
+            /** Archived */
+            archived: boolean;
+            /** Max Ai Calls */
+            max_ai_calls: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            graph: components["schemas"]["Graph"];
+            /** Issues */
+            issues: components["schemas"]["IssueOut"][];
+            /** Suggested Inputs */
+            suggested_inputs: {
+                [key: string]: string;
+            };
+            suggested_schedule: components["schemas"]["DraftSchedule"] | null;
         };
         /** FlowFolder */
         FlowFolder: {
@@ -3947,6 +4030,16 @@ export interface components {
              * @enum {string}
              */
             severity: "error" | "warning";
+        };
+        /**
+         * JobHunterIn
+         * @description The search on the Jobs page, run by the hunter every morning (optional).
+         */
+        JobHunterIn: {
+            /** Query */
+            query?: string | null;
+            /** Where */
+            where?: string | null;
         };
         /** JobOut */
         JobOut: {
@@ -4320,6 +4413,11 @@ export interface components {
              * @default false
              */
             results_enabled: boolean;
+            /**
+             * Flow Draft Enabled
+             * @default false
+             */
+            flow_draft_enabled: boolean;
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**
@@ -5258,7 +5356,7 @@ export interface components {
         };
         /**
          * RunListItem
-         * @description One row of the "all runs" page.
+         * @description One row of the "all runs" page, with its progress ("Step 3 of 5 · Red-flag checker").
          */
         RunListItem: {
             /**
@@ -5301,6 +5399,21 @@ export interface components {
             finished_at: string | null;
             /** Flow Name */
             flow_name: string;
+            /**
+             * Done Steps
+             * @default 0
+             */
+            done_steps: number;
+            /**
+             * Total Steps
+             * @default 0
+             */
+            total_steps: number;
+            /**
+             * Current Step
+             * @description The step in progress: its agent's name, else its block id
+             */
+            current_step?: string | null;
         };
         /** RunOut */
         RunOut: {
@@ -11431,7 +11544,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JobHunterIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -11444,6 +11561,70 @@ export interface operations {
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    draft_flow_api_v1_flows_draft_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowDraftOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

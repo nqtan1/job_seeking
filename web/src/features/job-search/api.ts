@@ -3,6 +3,7 @@ import { api } from '@/lib/api/client'
 import { uploadDocument } from '@/lib/api/documents'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { useInvalidating } from '@/lib/query'
 import { tNow } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { REFRESH_AFTER_RUN } from '@/features/radar/api'
@@ -119,3 +120,11 @@ export function usePatchJob(id: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   })
 }
+
+/** "Search every morning": the ready-made job hunter; with a search, it becomes its daily run. */
+export const useEveryMorning = () =>
+  useInvalidating(
+    async (body: { query?: string; where?: string }) =>
+      unwrap(await api.POST('/api/v1/flows/starters/job-hunter', { body })),
+    [['helper-flows'], ['helpers'], ['helper-schedules']],
+  )

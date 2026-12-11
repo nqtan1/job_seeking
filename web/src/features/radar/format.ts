@@ -1,6 +1,6 @@
 import type { Key, Vars } from '@/i18n'
 
-export type Tr = (key: Key, vars?: Vars) => string
+type Tr = (key: Key, vars?: Vars) => string
 
 const dayDiff = (d: Date, now: Date) => {
   const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
@@ -51,3 +51,7 @@ const STOP_KEYS: Record<string, Key> = {
 /** Why a run stopped, in words; unknown codes read as a generic failure. */
 export const stopText = (t: Tr, reason: string) =>
   t(STOP_KEYS[reason] ?? 'radar.stop.internal_error')
+
+/** The radar page's card and section heading, as in Studio (ADR 0048). */
+export const CARD = 'rounded-2xl border bg-card p-4 shadow-xs'
+export const HEAD = 'text-lg font-semibold tracking-tight'

@@ -92,6 +92,12 @@ beforeEach(() => {
 
 test('editing a helper: a version is saved on the version it started from, and a stale save never overwrites', async () => {
   const user = userEvent.setup()
+  const down = { state: 'unavailable', reason: 'failing', last_ok: null, last_fail: null }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/agents/{agent_id}') return { data: AGENT }
+    if (url === '/api/v1/tools/status') return { data: { tools: { web_search: down } } }
+    return { data: [] }
+  })
   open(<HelperEditor />, '/helpers/:agentId', '/helpers/a1')
   const box = await screen.findByLabelText('Instructions')
   const save = screen.getByRole('button', { name: /^Save/ })
@@ -99,8 +105,10 @@ test('editing a helper: a version is saved on the version it started from, and a
 
   await user.clear(box)
   await user.type(box, 'Shorter.')
-  // the tool picker offers only chat tools and saves their ids on the version
-  await user.click(await screen.findByRole('checkbox', { name: 'Search the web' }))
+  // the tool picker offers only chat tools, shows a failing one as such, and saves their ids
+  const web = await screen.findByRole('checkbox', { name: /^Search the web/ })
+  await waitFor(() => expect(web).toHaveAccessibleName(/Not available right now/))
+  await user.click(web)
   expect(screen.queryByRole('checkbox', { name: 'Search jobs' })).not.toBeInTheDocument()
   expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
   mocks.POST.mockResolvedValueOnce({ error: { status: 409, code: 'conflict', detail: 'changed' } })
@@ -347,8 +355,18 @@ test('a finished run leads with its summary and the result, then the steps', asy
     'A canned helper answer.',
   )
   // the trace opens on the answer; picking a step shows what it did
-  await userEvent.click(screen.getByRole('button', { name: /Mira/ }))
+  await userEvent.click(
+    within(screen.getByRole('region', { name: 'Steps' })).getByRole('button', { name: /Mira/ }),
+  )
   expect(screen.queryByText(/m1/)).not.toBeInTheDocument() // the model name is for admins only
+  // Run again starts a new run with the same inputs
+  mocks.POST.mockResolvedValueOnce({ data: { ...run, id: 'r9', status: 'queued' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}/rerun', {
+      params: { path: { run_id: 'r2' } },
+    }),
+  )
 })
 
 test('recent runs link back to their run page, newest first', async () => {
@@ -515,7 +533,11 @@ describe('platform pages', () => {
     const first = Array.from({ length: 30 }, (_, i) =>
       RUN(
         `r${i}`,
-        i === 0 ? { status: 'failed', error_code: 'ai_timeout', trigger: 'schedule' } : {},
+        i === 0
+          ? { status: 'failed', error_code: 'ai_timeout', trigger: 'schedule' }
+          : i === 1
+            ? { status: 'running', done_steps: 1, total_steps: 3, current_step: 'Mira' }
+            : {},
       ),
     )
     mocks.GET.mockImplementation(
@@ -549,10 +571,24 @@ describe('platform pages', () => {
     expect(
       await screen.findByText('This step failed. Resume to try again: finished steps are kept.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Scheduled')).toBeInTheDocument()
+    // a failed run says what to do and opens in the Live view; a running one shows how far it is
+    expect(
+      screen.getByText('The AI took too long; try again, or give this step less text.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in Live view' })).toHaveAttribute(
+      'href',
+      '/automations/runs/r0',
+    )
+    expect(screen.getByRole('progressbar', { name: 'Run progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '33',
+    )
+    expect(screen.getByText('Step 2 of 3 · Mira')).toBeInTheDocument()
+    expect(screen.getByText(/Scheduled/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Load more' }))
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(31))
     await user.click(screen.getByRole('button', { name: 'Failed' }))
+    expect(screen.getByRole('button', { name: 'Failed' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1))
     await user.click(screen.getByRole('button', { name: 'Run again: Follow-up' }))
     expect(await screen.findByText('run page')).toBeInTheDocument()
@@ -877,17 +913,33 @@ test('a running run is a Live view: what each step is doing now, then its input,
   })
   open(<RunPage />, '/automations/runs/:runId', '/automations/runs/r4')
 
-  expect(await screen.findByRole('heading', { name: 'Live view' })).toBeInTheDocument()
-  // the running step opens first and says what it is doing, from its last event
+  expect(await screen.findByText('Live view')).toBeInTheDocument()
+  expect(screen.getByText('Step 2 of 3')).toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: 'Run progress' })).toHaveAttribute(
+    'aria-valuenow',
+    '33',
+  )
+  // three columns: the steps, the flow map, and the running step's details (opened first)
+  expect(screen.getByRole('region', { name: 'Steps' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Flow map' })).toBeInTheDocument()
   expect(await screen.findByText('Search the web…')).toBeInTheDocument()
   const panel = screen.getByRole('region', { name: 'Mira' })
   const headings = within(panel)
     .getAllByRole('heading', { level: 4 })
     .map((h) => h.textContent)
-  expect(headings).toEqual(['Input', 'What it did', 'Output'])
+  expect(headings).toEqual(['Input', 'What it is doing', 'Output'])
   expect(panel).toHaveTextContent('Applied to Acme')
   expect(within(panel).getByRole('list', { name: 'What it did' })).toHaveTextContent(
     'Search the web · in progress',
   )
   expect(panel).toHaveTextContent('Nothing to show.') // no output yet
+  // Stop asks first, then cancels the run
+  await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  expect(mocks.POST).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, stop it' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}/cancel', {
+      params: { path: { run_id: 'r4' } },
+    }),
+  )
 })

@@ -7,6 +7,8 @@ export default {
   'letters.empty.title': 'Chưa có thư nào',
   'letters.empty.description': 'Chọn một việc làm ở trên và tạo lá thư đầu tiên.',
   'letters.untitled': 'Thư chưa có tiêu đề',
+  'letters.open': 'Mở trong trình soạn thảo',
+  'letters.preview.empty': 'Chưa có nội dung.',
   'letters.new.title': 'Thư xin việc mới',
   'letters.new.no_jobs': 'Hãy thêm một việc làm trước tại trang {link}.',
   'letters.new.jobs_link': 'Việc làm',
@@ -118,6 +120,7 @@ export default {
   'letters.page.write_first': 'Hãy viết và lưu từng đoạn trước',
   'letters.page.rendering': 'Đang tạo PDF…',
   'letters.page.render': 'Tạo PDF',
+  'letters.page.download_pdf': 'Tải PDF',
   'letters.page.ai_note':
     'Do AI soạn từ hồ sơ của bạn và việc làm. Hãy đọc lại, chỉnh cho đúng ý bạn và kiểm tra từng thông tin trước khi gửi.',
   'letters.page.checking_all': 'Đang kiểm tra chính tả…',

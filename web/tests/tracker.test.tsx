@@ -138,6 +138,13 @@ test('location is part of the form, sent on create and shown on the card', async
   mocks.POST.mockResolvedValue({ data: app })
   renderPage()
   expect(await screen.findByText(/Lyon/)).toBeInTheDocument()
+  // the filter narrows the board by company, role or place
+  const filter = screen.getByLabelText('Filter by company, role or place')
+  await user.type(filter, 'nantes')
+  expect(screen.getByText('No application matches this filter.')).toBeInTheDocument()
+  await user.clear(filter)
+  await user.type(filter, 'lyon')
+  expect(screen.getByRole('button', { name: 'Open Acme — Dev' })).toBeInTheDocument()
   await user.click(screen.getAllByRole('button', { name: 'Track an application' })[0])
   await user.type(screen.getByLabelText('Company'), 'Beta')
   await user.type(screen.getByLabelText('Location'), 'Paris')

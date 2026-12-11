@@ -1,6 +1,4 @@
-import { ChevronRight } from 'lucide-react'
-import { type Dispatch, type SetStateAction, Suspense, lazy, useMemo, useState } from 'react'
-import { cn } from 'cn'
+import { type ReactNode, Suspense, lazy, useId, useMemo, useState } from 'react'
 import { useT } from '@/i18n'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
@@ -20,33 +18,23 @@ type Moods = ReturnType<typeof usePlayback>['moods']
 type Packets = ReturnType<typeof usePlayback>['packets']
 
 function MapToolbar({
-  mapOpen,
-  setMapOpen,
+  headingId,
   view,
   setView,
 }: {
-  mapOpen: boolean
-  setMapOpen: Dispatch<SetStateAction<boolean>>
+  headingId: string
   view: 'canvas' | 'steps'
   setView: (v: 'canvas' | 'steps') => void
 }) {
   const t = useT()
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-expanded={mapOpen}
-        onClick={() => setMapOpen((o) => !o)}
-        className="-ml-1 text-base font-semibold"
+      <h2
+        id={headingId}
+        className="flex-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
       >
-        <ChevronRight
-          data-icon="inline-start"
-          className={cn('transition-transform duration-200', mapOpen && 'rotate-90')}
-        />
         {t('helpers.ui.map')}
-      </Button>
-      <span className="flex-1" />
+      </h2>
       <div role="group" aria-label={t('helpers.view')} className="flex gap-1">
         {(['canvas', 'steps'] as const).map((v) => (
           <Button
@@ -54,10 +42,7 @@ function MapToolbar({
             size="sm"
             variant={view === v ? 'default' : 'outline'}
             aria-pressed={view === v}
-            onClick={() => {
-              setView(v)
-              setMapOpen(true)
-            }}
+            onClick={() => setView(v)}
           >
             {t(`helpers.view.${v}`)}
           </Button>
@@ -67,7 +52,8 @@ function MapToolbar({
   )
 }
 
-/** The flow as a map (canvas or steps) for one run, with the data on a picked link. */
+/** The flow as a map (canvas or steps) for one run, the selected step lit; `children` (the replay)
+ *  sit under it, then the data on a picked link. */
 export function MapSection({
   run,
   graph,
@@ -78,6 +64,7 @@ export function MapSection({
   packets,
   selection,
   onSelect,
+  children,
 }: {
   run: Run
   graph: Graph
@@ -88,10 +75,10 @@ export function MapSection({
   packets: Packets
   selection: Selection
   onSelect: (s: Selection) => void
+  children: ReactNode
 }) {
   const t = useT()
-  const desktop = window.matchMedia?.('(min-width: 1024px)').matches === true
-  const [mapOpen, setMapOpen] = useState(desktop)
+  const headingId = useId()
   const [view, setView] = useState<'canvas' | 'steps'>(() =>
     window.matchMedia?.('(min-width: 1024px)').matches ? 'canvas' : 'steps',
   )
@@ -114,16 +101,19 @@ export function MapSection({
   )
   const common = { graph, specs, titles, avatars, moods, selection, readOnly: true, onSelect }
   return (
-    <section className="space-y-3">
-      <MapToolbar mapOpen={mapOpen} setMapOpen={setMapOpen} view={view} setView={setView} />
-      {mapOpen &&
-        (view === 'steps' ? (
-          <StepsList {...common} />
-        ) : (
-          <Suspense fallback={<ListSkeleton rows={4} />}>
-            <Canvas {...common} packets={packets} statusLabels={statusLabels} />
-          </Suspense>
-        ))}
+    <section
+      aria-labelledby={headingId}
+      className="min-w-0 space-y-3 rounded-2xl border bg-card p-4"
+    >
+      <MapToolbar headingId={headingId} view={view} setView={setView} />
+      {view === 'steps' ? (
+        <StepsList {...common} />
+      ) : (
+        <Suspense fallback={<ListSkeleton rows={4} />}>
+          <Canvas {...common} packets={packets} statusLabels={statusLabels} />
+        </Suspense>
+      )}
+      {children}
       {selection?.kind === 'edge' && (
         <EdgeInspector
           key={selection.id}

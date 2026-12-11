@@ -21,6 +21,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { MAX_FIELDS, MAX_INPUTS, type VersionSpec, freeName } from './graph'
 import { toolText, useTools } from '@/features/tools/api'
 import { ChoiceCard } from './ui'
+import { useToolsStatus } from './api'
+import { ToolHealth } from './AgentToolsPage'
 
 export { Receives, TryPanel } from './TryPanel'
 
@@ -455,6 +457,7 @@ export function ToolPicker({
 }) {
   const t = useT()
   const tools = (useTools().data ?? []).filter((x) => x.chat)
+  const health = useToolsStatus().data?.tools
   if (!tools.length) return null
   const value = spec.tools ?? []
   const full = value.length >= MAX_TOOLS
@@ -467,6 +470,7 @@ export function ToolPicker({
             key={id}
             type="checkbox"
             title={toolText(t, id, 'name')}
+            aside={<ToolHealth health={health?.[id]} compact />}
             checked={value.includes(id)}
             onChange={(on) =>
               on ? !full && set([...value, id]) : set(value.filter((x) => x !== id))

@@ -1,5 +1,5 @@
 import { Check, Circle, Clock, Minus, Sparkles, X } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useId, useMemo, useState } from 'react'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
 import { Spinner } from '@/components/Spinner'
@@ -8,7 +8,7 @@ import { Avatar } from './Avatar'
 import type { AvatarSpec, Mood } from './avatar'
 import type { Graph } from './graph'
 import { seconds, useWide } from './lib'
-import { durationMs, nowDoing, stepInput } from './monitor'
+import { durationMs, firstPick, nowDoing, stepInput } from './monitor'
 import { StepPanel } from './RunStepPanel'
 import { Result } from './ui'
 
@@ -52,6 +52,12 @@ function ResultHero({ run }: { run: Run }) {
 
 type Status = Step['status']
 
+// list | details; the full page adds the map: list | map | details (the map under both when narrower)
+const GRID = '@3xl:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]'
+const GRID_FULL =
+  '@3xl:grid-cols-[minmax(14rem,17rem)_minmax(0,1fr)] @5xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1.3fr)_minmax(18rem,1fr)]'
+const COLUMN_TITLE = 'text-xs font-semibold tracking-wide text-muted-foreground uppercase'
+
 const RAIL: Record<Status, { icon: ReactNode; ring: string }> = {
   done: { icon: <Check className="size-3.5" />, ring: 'bg-success/15 text-success' },
   running: { icon: <Spinner />, ring: 'bg-accent text-accent-foreground' },
@@ -74,6 +80,11 @@ type TraceProps = {
   canResume: boolean
   resuming: boolean
   onResume: () => void
+  /** The full run page: the flow map between the steps and the details (three columns), the
+   *  result above them, and the selected step owned by the page so the map can show it. */
+  map?: ReactNode
+  selected?: string
+  onSelect?: (id: string) => void
 }
 
 /** Where each step sat in time, as fractions of the whole run (the waterfall bars). */
@@ -99,20 +110,6 @@ function useBars(steps: Step[]): Map<string, { left: number; width: number }> {
   }, [steps])
 }
 
-/** What to open first: the failed step, the running one, else the result of a finished run,
- *  else the last real step. */
-function firstPick(rows: string[], steps: Map<string, Step>, graph: Graph, run: Run) {
-  const typeOf = (id: string) => graph.nodes.find((n) => n.id === id)?.type
-  const work = (id: string) => typeOf(id) !== 'input' && typeOf(id) !== 'output'
-  return (
-    rows.find((id) => steps.get(id)?.status === 'failed') ??
-    rows.find((id) => steps.get(id)?.status === 'running') ??
-    (run.status === 'done' ? rows.find((id) => typeOf(id) === 'output') : undefined) ??
-    [...rows].reverse().find((id) => work(id) && steps.get(id)?.status === 'done') ??
-    rows.at(-1)
-  )
-}
-
 /**
  * The run as a trace: the flow top to bottom (status, name, what it is doing now, time, a
  * waterfall bar per step) and the selected step's Input → What it did → Output, or the result
@@ -126,13 +123,17 @@ export function Trace(p: TraceProps) {
   const [chosen, setChosen] = useState<string | null>(null)
   const [open, setOpen] = useState(true)
   const wide = useWide()
-  const selected = chosen && p.steps.has(chosen) ? chosen : firstPick(rows, p.steps, p.graph, p.run)
+  const headingId = useId()
+  const full = p.map !== undefined
+  const selected =
+    p.selected ??
+    (chosen && p.steps.has(chosen) ? chosen : firstPick(rows, p.steps, p.graph, p.run))
   const step = selected ? p.steps.get(selected) : undefined
   const node = p.graph.nodes.find((n) => n.id === selected)
   const nodeOf = (id: string) => p.graph.nodes.find((n) => n.id === id)
   // a finished run opens on its answer, even before its Result step is listed
   const panel =
-    p.run.status === 'done' && (chosen === null || node?.type === 'output') ? (
+    !full && p.run.status === 'done' && (chosen === null || node?.type === 'output') ? (
       <ResultHero run={p.run} />
     ) : (
       selected &&
@@ -157,33 +158,53 @@ export function Trace(p: TraceProps) {
   const pick = (id: string) => {
     setOpen(wide || id !== selected || !open) // on a phone, tapping the open row folds it
     setChosen(id)
+    p.onSelect?.(id)
   }
-  return (
-    <div className="@container">
-      <div className="grid items-start gap-5 @3xl:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]">
-        <ol
-          aria-label={t('helpers.view.steps')}
-          className="rounded-2xl border bg-muted/30 p-2 @3xl:sticky @3xl:top-4"
+  const list = (
+    <ol
+      aria-label={t('helpers.view.steps')}
+      className={cn('rounded-2xl border p-2', full ? 'bg-card' : 'bg-muted/30')}
+    >
+      {rows.map((id, i) => (
+        <TraceRow
+          key={id}
+          step={p.steps.get(id)!}
+          title={p.titles.get(id) ?? ''}
+          doing={nowDoing(p.steps.get(id)!, nodeOf(id), t, p.errText)}
+          avatar={p.avatars.get(id)}
+          mood={p.moods.get(id)}
+          bar={bars.get(id)}
+          last={i === rows.length - 1}
+          selected={id === selected}
+          expanded={wide ? undefined : id === selected && open}
+          onSelect={() => pick(id)}
         >
-          {rows.map((id, i) => (
-            <TraceRow
-              key={id}
-              step={p.steps.get(id)!}
-              title={p.titles.get(id) ?? ''}
-              doing={nowDoing(p.steps.get(id)!, nodeOf(id), t, p.errText)}
-              avatar={p.avatars.get(id)}
-              mood={p.moods.get(id)}
-              bar={bars.get(id)}
-              last={i === rows.length - 1}
-              selected={id === selected}
-              expanded={wide ? undefined : id === selected && open}
-              onSelect={() => pick(id)}
-            >
-              {!wide && id === selected && open && <div className="px-1 pt-1 pb-3">{panel}</div>}
-            </TraceRow>
-          ))}
-        </ol>
-        {wide && panel}
+          {!wide && id === selected && open && <div className="px-1 pt-1 pb-3">{panel}</div>}
+        </TraceRow>
+      ))}
+    </ol>
+  )
+  return (
+    <div className="@container space-y-5">
+      {full && <ResultHero run={p.run} />}
+      <div className={cn('grid items-start gap-5', full ? GRID_FULL : GRID)}>
+        {full ? (
+          <section aria-labelledby={headingId} className="space-y-2 @3xl:sticky @3xl:top-20">
+            <h2 id={headingId} className={COLUMN_TITLE}>
+              {t('helpers.view.steps')}
+            </h2>
+            {list}
+          </section>
+        ) : (
+          <div className="@3xl:sticky @3xl:top-4">{list}</div>
+        )}
+        {full && (
+          <div className="min-w-0 @3xl:order-last @3xl:col-span-2 @5xl:order-none @5xl:col-span-1">
+            {p.map}
+          </div>
+        )}
+        {wide &&
+          (full ? <div className="min-w-0 rounded-2xl border bg-card p-4">{panel}</div> : panel)}
       </div>
     </div>
   )

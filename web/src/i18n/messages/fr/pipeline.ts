@@ -2,7 +2,6 @@ import type { pipeline } from '../pipeline'
 
 export default {
   'pipeline.step.review': 'Faire analyser votre CV',
-  'today.title': 'Accueil',
   'today.reminders': 'À faire',
   'today.ask': 'Demandez à votre assistant',
   'today.ask_hint': 'Une offre, une lettre, la prochaine étape…',
@@ -24,6 +23,18 @@ export default {
   'today.saved': 'Enregistrées',
   'today.applied': 'Postulées',
   'today.interviews': 'Entretiens',
+  'today.greet.morning': 'Bonjour',
+  'today.greet.afternoon': 'Bon après-midi',
+  'today.greet.evening': 'Bonsoir',
+  'today.ask_more':
+    'Il lit votre CV, vos offres et votre suivi, et vous demande avant de modifier quoi que ce soit.',
+  'today.open': 'Ouvrir',
+  'today.inbox_empty': 'Quand un agent ou un flux s’exécute, son résultat arrive ici.',
+  'today.running_empty': 'Aucune exécution en cours. Lancez un flux depuis Studio.',
+  'today.live': 'Suivi en direct : {name}',
+  'today.results': 'Derniers résultats',
+  'today.results_empty':
+    'Rien pour l’instant. Vos lettres, analyses d’adéquation et résultats de flux arriveront ici.',
   'pipeline.applied_toast': 'Marquée comme postulée',
   'pipeline.added_toast': 'Ajoutée à votre suivi',
   'pipeline.view': 'Voir dans le suivi',

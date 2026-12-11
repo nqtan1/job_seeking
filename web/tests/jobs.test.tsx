@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JobsPage } from '@/features/job-search/JobsPage'
 import { renderWithApp } from './utils'
@@ -33,7 +33,7 @@ beforeEach(() => {
   mocks.POST.mockResolvedValue({ data: job, response: { status: 201 } })
 })
 
-const renderPage = () => renderWithApp(<JobsPage />)
+const renderPage = () => renderWithApp(<JobsPage />, { at: '/tools', path: '/tools' })
 
 test('empty inbox; manual entry validates, then adds a manual job', async () => {
   const user = userEvent.setup()
@@ -59,11 +59,15 @@ test('search results can be added by external id; a search error shows message +
   renderPage()
   await user.type(screen.getByLabelText('Keywords'), 'python')
   await user.click(screen.getByRole('button', { name: 'Search' }))
-  expect(await screen.findByText('Dev Python')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Dev Python' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Search results (1)' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   expect(mocks.GET).toHaveBeenCalledWith('/api/v1/jobs/search', {
     params: { query: expect.objectContaining({ query: 'python' }) },
   })
-  await user.click(screen.getByRole('button', { name: 'Add Dev Python' }))
+  await user.click(screen.getByRole('button', { name: 'Save this offer' }))
   await waitFor(() =>
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/jobs', {
       body: { source: 'france_travail', external_id: 'ft1' },
@@ -131,7 +135,6 @@ test('the same text pasted twice says it is already there; a job is deleted afte
     await screen.findByText('Already in your jobs: nothing new was analysed.'),
   ).toBeInTheDocument()
 
-  await user.click(await screen.findByRole('button', { name: /Python Dev/ })) // expand the row
   await user.click(await screen.findByRole('button', { name: 'Delete Python Dev' }))
   expect(mocks.DELETE).not.toHaveBeenCalled()
   expect(screen.getByText(/Your letters and tracked applications stay/)).toBeInTheDocument()
@@ -156,7 +159,6 @@ test('a job missing its company shows a placeholder and a form that PATCHes only
   renderWithApp(<JobsPage />, { at: '/jobs', path: '/jobs' })
 
   expect(await screen.findByText('Company not set')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /Python Dev/ }))
   expect(screen.getByText(/Missing: company \/ address/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Add' }))
   await user.type(screen.getByLabelText('Company'), 'Acme')
@@ -170,27 +172,148 @@ test('a job missing its company shows a placeholder and a form that PATCHes only
   )
 })
 
-test('jobs of one employer share a header with a count; the Today filter empties the list', async () => {
+test('workspace: fit ring and risk only when a fit exists, chips filter, detail and next steps', async () => {
   const user = userEvent.setup()
-  const mk = (id: string, name: string) => ({
+  const mk = (id: string, title: string) => ({
     ...job,
     id,
-    data: { ...job.data, company: { name }, source_meta: { apply_url: null } },
+    data: { ...job.data, title, source_meta: { apply_url: null }, missions: ['Build dashboards.'] },
   })
-  mocks.GET.mockImplementation(async (url: string) =>
-    url === '/api/v1/jobs'
-      ? { data: [mk('a', 'Thales'), mk('b', 'THALES SA'), mk('c', 'Inria')] }
-      : { data: [] },
+  const fit = {
+    id: 'f1',
+    job_id: 'a',
+    score: 82,
+    created_at: '2026-10-05T10:00:00Z',
+    data: {
+      strengths: ['SQL and modelling'],
+      gaps: [],
+      constructive_feedback: 'Mention reporting.',
+    },
+  }
+  mocks.GET.mockImplementation(async (url: string) => ({
+    data:
+      url === '/api/v1/jobs'
+        ? [mk('a', 'Data Analyst'), mk('b', 'BI Analyst')]
+        : url === '/api/v1/fit-analyses'
+          ? [fit]
+          : [],
+  }))
+  mocks.POST.mockResolvedValue({ data: { id: 'app1' } })
+  renderPage()
+
+  expect(await screen.findAllByRole('img', { name: 'Fit 82%' })).toHaveLength(2) // list + detail
+  expect(screen.getAllByText('No red flags').length).toBeGreaterThan(0)
+  const offers = screen.getByRole('list', { name: 'Offers' })
+  expect(within(offers).getByRole('link', { name: 'Check my fit' })).toHaveAttribute(
+    'href',
+    '/jobs/b/fit',
+  ) // no fit: no ring, a link instead
+  const detail = screen.getByRole('article', { name: 'Data Analyst' })
+  expect(within(detail).getByText('SQL and modelling')).toBeInTheDocument()
+  expect(within(detail).getByText('Mention reporting.')).toBeInTheDocument()
+  expect(within(detail).getByRole('link', { name: /Write a cover letter/ })).toHaveAttribute(
+    'href',
+    '/letters?job=a',
   )
-  renderWithApp(<JobsPage />, { at: '/jobs', path: '/jobs' })
+  expect(within(detail).getByRole('link', { name: /Ask the Assistant/ })).toHaveAttribute(
+    'href',
+    '/chat?job=a',
+  )
+  await user.click(within(detail).getByRole('button', { name: /Add to my tracker/ }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/applications', {
+      body: { job_id: 'a', source: 'other', status: 'to_apply' },
+    }),
+  )
 
-  const header = await screen.findByRole('button', { name: /^Thales\s*2/ })
-  expect(header).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByText('3 of 3 jobs')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Fit ≥ 70%' }))
+  expect(screen.queryByText('BI Analyst')).not.toBeInTheDocument()
+  expect(screen.getByText('1 offer')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Fit ≥ 70%' }))
+  await user.click(within(offers).getByRole('button', { name: /BI Analyst/ }))
+  expect(screen.getByRole('article', { name: 'BI Analyst' })).toBeInTheDocument()
+})
 
-  await user.selectOptions(screen.getByLabelText('Added'), 'today')
-  expect(await screen.findByText('No jobs match')).toBeInTheDocument()
-  expect(screen.getByText('0 of 3 jobs')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-  expect(await screen.findByText('3 of 3 jobs')).toBeInTheDocument()
+test('status chips, group by company, saved views and "every morning" carry the search', async () => {
+  const user = userEvent.setup()
+  const mk = (id: string, title: string, company: string) => ({
+    ...job,
+    id,
+    data: { ...job.data, title, company: { name: company }, source_meta: { apply_url: null } },
+  })
+  const me = { helpers_enabled: true, job_views: [] as Record<string, string>[] }
+  mocks.GET.mockImplementation(async (url: string) => ({
+    data:
+      url === '/api/v1/me'
+        ? me
+        : url === '/api/v1/jobs'
+          ? [
+              mk('a', 'Data Analyst', 'Thales SA'),
+              mk('b', 'BI Analyst', 'THALES'),
+              mk('c', 'Dev', 'Beta'),
+            ]
+          : url === '/api/v1/letters'
+            ? [{ id: 'l1', job_id: 'a' }]
+            : url === '/api/v1/applications'
+              ? [{ id: 'p1', job_id: 'b', status: 'interview' }]
+              : url === '/api/v1/jobs/search'
+                ? { meta: {}, results: [{ id: 'ft1', title: 'Hit Dev', company: 'Gamma' }] }
+                : [],
+  }))
+  mocks.PATCH.mockImplementation(
+    async (_u: string, o: { body: { job_views: typeof me.job_views } }) => {
+      me.job_views = o.body.job_views
+      return { data: {} }
+    },
+  )
+  mocks.POST.mockResolvedValue({ data: { id: 'flow1' } })
+  renderPage()
+  const offers = await screen.findByRole('list', { name: 'Offers' })
+  await screen.findByText('BI Analyst')
+
+  await user.click(await screen.findByRole('button', { name: 'Interview (1)' }))
+  expect(within(offers).queryByText('Data Analyst')).not.toBeInTheDocument()
+  expect(within(offers).getByText('BI Analyst')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Interview (1)' }))
+  await user.click(screen.getByRole('button', { name: 'Letter written (1)' }))
+  expect(within(offers).queryByText('BI Analyst')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Letter written (1)' }))
+
+  await user.click(screen.getByRole('button', { name: 'Group by company' }))
+  const thales = screen.getByRole('list', { name: 'THALES' }) // shortest spelling names the group
+  expect(within(thales).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(screen.getByRole('list', { name: 'Beta' })).getByText('Dev')).toBeInTheDocument()
+
+  // save the current search + filters as a view, clear, then apply it back
+  await user.type(screen.getByLabelText('Keywords'), 'python')
+  await user.click(screen.getByRole('button', { name: 'Search' }))
+  await screen.findByRole('heading', { name: 'Hit Dev' })
+  await user.click(screen.getByRole('button', { name: 'Save this view' }))
+  await user.type(screen.getByLabelText('View name, then Enter'), 'Py{Enter}')
+  await waitFor(() =>
+    expect(mocks.PATCH).toHaveBeenCalledWith('/api/v1/me/preferences', {
+      body: { job_views: [{ name: 'Py', query: 'python' }] },
+    }),
+  )
+  await user.click(screen.getByRole('button', { name: /Saved offers/ }))
+  await user.clear(screen.getByLabelText('Keywords'))
+  await user.click(await screen.findByRole('button', { name: 'Py' }))
+  expect(screen.getByLabelText('Keywords')).toHaveValue('python')
+  expect(screen.getByRole('button', { name: /Search results/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Remove view Py' }))
+  await waitFor(() =>
+    expect(mocks.PATCH).toHaveBeenLastCalledWith('/api/v1/me/preferences', {
+      body: { job_views: [] },
+    }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Search every morning' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flows/starters/job-hunter', {
+      body: { query: 'python', where: undefined },
+    }),
+  )
 })

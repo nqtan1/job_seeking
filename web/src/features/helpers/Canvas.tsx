@@ -19,6 +19,8 @@ import {
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { toolText } from '@/features/tools/api'
+import { ToolHealthDot } from './AgentToolsPage'
+import { useToolsStatus } from './api'
 import { Avatar } from './Avatar'
 import { type AvatarSpec, type Mood, PALETTES } from './avatar'
 import {
@@ -84,6 +86,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
   const t = useT()
   const { icon: Icon, cls } = KIND[n.type]
   const p = paletteOf(data.avatar)
+  const health = useToolsStatus().data?.tools // one cached query for every step
   return (
     <div
       style={
@@ -110,7 +113,10 @@ function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
       <div className="mt-1.5 flex items-center gap-2.5">
         {data.avatar && <Avatar spec={data.avatar} mood={data.mood} size={36} />}
         <div className="min-w-0">
-          <p className="truncate text-sm leading-tight font-medium">{data.title}</p>
+          <p className="flex items-center gap-1.5 text-sm leading-tight font-medium">
+            <span className="truncate">{data.title}</span>
+            {n.type === 'tool' && <ToolHealthDot health={health?.[n.tool]} />}
+          </p>
           <p
             className={`mt-0.5 truncate text-xs ${data.mood === 'thinking' ? 'text-primary motion-safe:animate-pulse' : 'text-muted-foreground'}`}
             title={data.statusLabel}

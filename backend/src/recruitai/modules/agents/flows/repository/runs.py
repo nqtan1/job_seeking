@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, bindparam, delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import rows_affected
@@ -360,6 +360,36 @@ async def list_org_runs(
         stmt = stmt.where(FlowRun.id < before_id)
     rows = await session.execute(stmt.order_by(FlowRun.id.desc()).limit(limit))
     return [(r, name) for r, name in rows.all()]
+
+
+# One grouped query for a page of runs: step counts, and the name of the step in progress (its
+# agent's name, else its block id, else its node type) read from the run's version graph.
+_PROGRESS = text("""
+SELECT s.run_id, count(*),
+       count(*) FILTER (WHERE s.status IN ('done', 'skipped')),
+       max(coalesce(a.name, node.n->>'tool', node.n->>'type'))
+         FILTER (WHERE s.status IN ('running', 'waiting'))
+FROM flow_run_steps s
+JOIN flow_runs r ON r.id = s.run_id AND r.org_id = :org
+JOIN flow_versions v ON v.id = r.flow_version_id AND v.org_id = :org
+LEFT JOIN LATERAL (
+  SELECT e AS n FROM jsonb_array_elements(v.graph->'nodes') e
+  WHERE s.status IN ('running', 'waiting') AND e->>'id' = s.node_id::text
+) node ON true
+LEFT JOIN agents a ON a.org_id = :org AND a.id::text = node.n->>'agent_id'
+WHERE s.org_id = :org AND s.run_id IN :ids
+GROUP BY s.run_id
+""").bindparams(bindparam("ids", expanding=True))
+
+
+async def run_progress(
+    session: AsyncSession, *, org_id: UUID, run_ids: list[UUID]
+) -> dict[UUID, tuple[int, int, str | None]]:
+    """run id -> (steps, finished or skipped steps, the step in progress)."""
+    if not run_ids:
+        return {}
+    rows = await session.execute(_PROGRESS, {"org": org_id, "ids": run_ids})
+    return {run: (total, done, current) for run, total, done, current in rows.all()}
 
 
 async def has_waiting_run(session: AsyncSession, *, schedule_id: UUID) -> bool:

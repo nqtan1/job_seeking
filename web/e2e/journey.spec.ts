@@ -55,7 +55,11 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   // Home is also the assistant: its ask box opens a chat and sends the question at once.
   await page.getByRole('textbox', { name: 'Ask your assistant' }).fill('What should I do next?')
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
-  await expect(page.getByRole('main').getByText('What should I do next?')).toBeVisible()
+  await expect(
+    page
+      .getByRole('region', { name: 'Conversation', exact: true })
+      .getByText('What should I do next?'),
+  ).toBeVisible()
   await expect(page.getByText('Votre profil est solide.')).toBeVisible({ timeout: 60_000 })
   await expect(page).not.toHaveURL(/ask=/) // a reload does not send it again
 
@@ -70,15 +74,16 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
 
   // Jobs: paste a description.
   await tool(page, 'Jobs')
+  await page.getByText('Add an offer yourself').click() // opens the paste / upload panel
   await page.getByLabel('Job description text').fill(JD)
   await page.getByRole('button', { name: 'Add job' }).click()
   await expect(page.getByText(/Job added:/)).toBeVisible({ timeout: 120_000 })
 
   // Fit report.
-  await page.locator('button[aria-controls^="job-row-"]').first().click() // open the row
-  await page.getByRole('link', { name: 'Check fit' }).first().click()
+  // the new job is selected: its detail offers the fit check
+  await page.getByRole('article').getByRole('link', { name: 'Check my fit' }).click()
   await page.getByRole('button', { name: 'Analyse my fit' }).click()
-  await expect(page.getByText(/\/100/)).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('img', { name: /^Fit \d+%$/ })).toBeVisible({ timeout: 120_000 })
 
   // Letter: generate, edit a paragraph, run the quality check, export as text.
   await page.getByRole('link', { name: 'Write a cover letter' }).click()
@@ -100,7 +105,11 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   }
 
   // Helpers: an Interview prep helper tried on this job. Run says what is missing, then works.
-  await nav(page, 'Studio').click() // opens on its Agents tab
+  await nav(page, 'Studio').click() // opens on its Overview (ADR 0048)
+  await page
+    .getByRole('navigation', { name: 'Section' })
+    .getByRole('link', { name: 'Agents', exact: true })
+    .click() // Studio opens on Overview (ADR 0048)
   await page.getByRole('button', { name: 'New agent' }).click()
   await page
     .getByRole('button', { name: /Interview prep/ })
@@ -121,7 +130,6 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await page.getByLabel('Status').selectOption('applied')
   await page.getByRole('button', { name: 'Add application' }).click()
   await page.getByLabel('Move Fictiva Logiciels').selectOption('interview')
-  if (narrow(page)) await page.getByRole('tab', { name: /^Interview/ }).click() // one column at a time
   await expect(
     page.getByRole('region', { name: /Interview/ }).getByText('Fictiva Logiciels'),
   ).toBeVisible()

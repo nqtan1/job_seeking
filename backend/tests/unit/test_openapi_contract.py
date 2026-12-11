@@ -4,14 +4,17 @@ by id must document its 404, so the generated client types the error cases."""
 
 from recruitai.main import create_app
 
+# Routes reachable without a Firebase token, each with what protects it instead. Exact paths only:
+# a new public route must be added here on purpose.
 PUBLIC = {
-    "/health",
-    "/ready",
-    "/api/ping",
-    "/api/public/radar-link",
-    "/api/public/email/confirm",
-    "/api/public/email/unsubscribe",
-}  # the link token is the credential
+    "/health": "liveness, no data",
+    "/ready": "readiness, no data",
+    "/api/ping": "warm-up, no data",
+    "/api/public/radar-link": "HMAC-signed e-mailed link, rate-limited",
+    "/api/public/email/confirm": "one-time e-mailed token (hashed), rate-limited",
+    "/api/public/email/unsubscribe": "e-mailed unsubscribe token, rate-limited",
+    "/_dev/storage/{key:path}": "HMAC-signed link; not mounted when ENV=prod",
+}
 
 
 def test_every_authenticated_operation_documents_401_and_id_lookups_document_404():
@@ -53,36 +56,58 @@ def _dependency_calls(dependant) -> set:
     return calls
 
 
-def test_every_api_route_requires_authentication():
-    """A new endpoint cannot ship unauthenticated by accident: each /api/v1 route's dependency
-    tree must reach the Firebase token check (directly or through the org context)."""
+def test_every_route_is_authenticated_or_explicitly_public():
+    """A route cannot ship unguarded by accident, under any prefix: its dependency tree must reach
+    the Firebase token check, or the route is in ``PUBLIC`` (it carries its own credential).
+    Admin routes must reach ``require_admin``, and admin writes ``require_admin_recent``."""
     from fastapi.routing import APIRoute
 
     from recruitai.core.app_check import verify_app_check
     from recruitai.core.auth import (
         get_current_user,
         get_current_user_strict,
+        require_admin,
+        require_admin_recent,
         require_recent_auth,
     )
 
-    app = create_app()
-    unprotected = []
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path.startswith("/api/v1"):
-            calls = _dependency_calls(route.dependant)
-            if (
-                route.path == "/api/v1/demo/run"
-            ):  # public by design (ADR 0047): App Check only
-                assert verify_app_check in calls
-                continue
-            if not (
-                {get_current_user, get_current_user_strict, require_recent_auth} & calls
+    token_checks = {get_current_user, get_current_user_strict, require_recent_auth}
+    routes = [r for r in create_app().routes if isinstance(r, APIRoute)]
+    unprotected, not_admin = [], []
+    for route in routes:
+        calls = _dependency_calls(route.dependant)
+        name = f"{sorted(route.methods)} {route.path}"
+        if route.path.startswith("/api/v1/admin"):
+            writes = route.methods - {"GET", "HEAD"}
+            if require_admin not in calls or (
+                writes and require_admin_recent not in calls
             ):
-                unprotected.append(f"{sorted(route.methods)} {route.path}")
+                not_admin.append(name)  # admin only; writes need a recent sign-in
+        if route.path in PUBLIC:
+            continue
+        # The free try is public by design (ADR 0047): App Check only.
+        if route.path == "/api/v1/demo/run":
+            assert verify_app_check in calls
+            continue
+        if not token_checks & calls:
+            unprotected.append(name)
     assert unprotected == []
-    assert (
-        sum(
-            isinstance(r, APIRoute) and r.path.startswith("/api/v1") for r in app.routes
-        )
-        >= 30  # the loop is not vacuous
-    )
+    assert not_admin == []
+    assert len(routes) >= 100  # the loop is not vacuous
+
+
+def test_deployed_envs_serve_no_api_docs(monkeypatch):
+    """A deployed API's run.app URL is public: no schema, Swagger or ReDoc for strangers.
+    Only ENV=local serves them (``pnpm gen:api`` and CI read a local API)."""
+    from fastapi.testclient import TestClient
+
+    from recruitai import main
+    from recruitai.config import get_settings
+
+    for env in ("dev", "staging", "prod"):
+        # model_copy skips the validators, so no deployed-env secrets are needed.
+        deployed = get_settings().model_copy(update={"env": env})
+        monkeypatch.setattr(main, "Settings", lambda s=deployed: s)
+        client = TestClient(main.create_app())
+        for path in ("/openapi.json", "/docs", "/redoc"):
+            assert client.get(path).status_code == 404, (env, path)

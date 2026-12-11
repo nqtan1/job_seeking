@@ -6,6 +6,7 @@ import { routes } from '@/app/routes'
 const state = vi.hoisted(() => ({ user: undefined as unknown, me: { is_admin: false } as object }))
 vi.mock('@/lib/auth', () => ({ useAuthUser: () => state.user, signOut: vi.fn() }))
 vi.mock('@/features/auth/SessionGuard', () => ({ SessionGuard: () => null }))
+vi.mock('@/app/RunningNow', () => ({ RunningNow: () => null }))
 vi.mock('@/features/coach/ChatPage', () => ({ ChatPage: () => <h1>Coach</h1> }))
 vi.mock('@/features/today/TodayPage', () => ({ TodayPage: () => <h1>Next step</h1> }))
 const recent = vi.hoisted(() => ({ chats: [] as unknown[], letters: [] as unknown[] }))
@@ -89,6 +90,7 @@ test('with helpers on: Activity and Studio join the menu, the coach chat sits in
   open('/automations')
   const tabs = within(await screen.findByRole('navigation', { name: 'Section' }))
   expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual([
+    'Overview',
     'Agents',
     'Flows',
     'Tools',

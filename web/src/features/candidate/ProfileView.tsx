@@ -26,7 +26,7 @@ const when = (a?: string | null, b?: string | null) => [a, b].filter(Boolean).jo
 
 function Block({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <span className="text-primary">{icon}</span>
@@ -119,7 +119,7 @@ function Identity({ p }: { p: Data['personal_info'] }) {
   const links = [p.linkedin, p.github, p.website].filter((l): l is string => !!l)
 
   return (
-    <Card>
+    <Card className="rounded-2xl bg-linear-to-b from-card to-muted/30">
       <CardContent className="flex flex-wrap items-center gap-5">
         <div
           aria-hidden

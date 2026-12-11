@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { useRadarStatus, useRunSearch } from './api'
-import { stopText, when } from './format'
+import { CARD, stopText, when } from './format'
 
 /** The radar at a glance: working or idle, what it did last, when it runs next. */
 export function StatusStrip() {
@@ -18,7 +18,7 @@ export function StatusStrip() {
     <div className="space-y-2">
       <section
         aria-label={t('radar.s.aria')}
-        className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card p-4"
+        className={cn(CARD, 'flex flex-wrap items-center gap-x-6 gap-y-2')}
       >
         <p className="flex items-center gap-2 text-sm font-medium">
           <span
@@ -61,7 +61,7 @@ export function StatusStrip() {
       {interrupted && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-3 text-sm"
         >
           <p>
             <strong>{t('radar.s.interrupted')}</strong>

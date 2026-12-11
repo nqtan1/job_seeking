@@ -15,6 +15,7 @@ from recruitai.core.auth import (
     get_firebase_app,
     is_admin,
     require_admin,
+    require_admin_recent,
     set_account_disabled,
 )
 from recruitai.core.db import get_db
@@ -70,6 +71,7 @@ async def read_me(
         helpers_enabled=settings.helpers_enabled,
         cv_review_enabled=settings.cv_review_enabled,
         results_enabled=settings.results_enabled,
+        flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
         session=SessionPolicyOut(
             idle_minutes=settings.session_idle_minutes,
             idle_minutes_remembered=settings.session_idle_minutes_remembered,
@@ -184,7 +186,7 @@ _BLOCK_ERRORS = problem_responses(Unauthorized, Forbidden, NotFound, ValidationF
 @admin_router.post("/users/{user_id}/block", status_code=204, responses=_BLOCK_ERRORS)
 async def block_user(
     user_id: UUID,
-    admin: Annotated[CurrentUser, Depends(require_admin)],
+    admin: Annotated[CurrentUser, Depends(require_admin_recent)],
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[AsyncSession, Depends(get_db)],
     app: Annotated[firebase_admin.App, Depends(get_firebase_app)],
@@ -196,7 +198,7 @@ async def block_user(
 @admin_router.post("/users/{user_id}/unblock", status_code=204, responses=_BLOCK_ERRORS)
 async def unblock_user(
     user_id: UUID,
-    admin: Annotated[CurrentUser, Depends(require_admin)],
+    admin: Annotated[CurrentUser, Depends(require_admin_recent)],
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[AsyncSession, Depends(get_db)],
     app: Annotated[firebase_admin.App, Depends(get_firebase_app)],
@@ -226,7 +228,7 @@ async def ai_console(
 async def set_ai_override(
     feature: str,
     body: AiOverrideIn,
-    admin: Annotated[CurrentUser, Depends(require_admin)],
+    admin: Annotated[CurrentUser, Depends(require_admin_recent)],
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
@@ -249,7 +251,7 @@ async def set_ai_override(
 )
 async def clear_ai_override(
     feature: str,
-    admin: Annotated[CurrentUser, Depends(require_admin)],
+    admin: Annotated[CurrentUser, Depends(require_admin_recent)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
     """Back to the config.yaml default for this feature. Audited."""

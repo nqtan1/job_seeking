@@ -3,6 +3,8 @@ import { useRef } from 'react'
 import { useT } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { toolText, useTools } from '@/features/tools/api'
+import { ToolHealthDot } from './AgentToolsPage'
+import { useToolsStatus } from './api'
 import { typeKey } from './graph'
 
 /** The one "+ Add" menu: a helper, an action, a condition or a clean-text step. */
@@ -23,6 +25,7 @@ export function AddMenu({
 }) {
   const t = useT()
   const tools = useTools()
+  const health = useToolsStatus().data?.tools
   const ref = useRef<HTMLDetailsElement>(null)
   const item =
     'block w-full rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -66,8 +69,14 @@ export function AddMenu({
         )}
         <p className={head}>{t('helpers.node.tool')}</p>
         {(tools.data ?? []).map(({ id }) => (
-          <button key={id} type="button" className={item} onClick={pick(() => onTool(id))}>
+          <button
+            key={id}
+            type="button"
+            className={`${item} flex items-center justify-between gap-2`}
+            onClick={pick(() => onTool(id))}
+          >
             {toolText(t, id, 'name')}
+            <ToolHealthDot health={health?.[id]} />
           </button>
         ))}
         <button type="button" className={item} onClick={pick(onCondition)}>
