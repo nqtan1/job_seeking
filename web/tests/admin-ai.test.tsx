@@ -5,6 +5,8 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
+const stepup = vi.hoisted(() => ({ ensureRecentAuth: vi.fn().mockResolvedValue(true) }))
+vi.mock('@/lib/stepup', () => stepup) // admin writes ask for a recent sign-in first
 
 const feature = (over: object) => ({
   feature: 'fit',
@@ -52,6 +54,7 @@ test('shows usage per feature and changes the model with one PUT', async () => {
       body: { provider: 'gemini', model: 'gemini-2.5-pro' },
     }),
   )
+  expect(stepup.ensureRecentAuth).toHaveBeenCalled()
 })
 
 test('an overridden feature shows its default and can be reset', async () => {

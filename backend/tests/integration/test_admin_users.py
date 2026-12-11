@@ -90,6 +90,17 @@ async def test_block_refuses_every_request_until_unblocked_and_is_audited(
     assert (
         await client.post(f"/api/v1/admin/users/{victim_id}/block", headers=victim)
     ).status_code == 403
+    # Admin writes need a recent sign-in (step-up), reads do not. A negative max age makes any
+    # sign-in too old, without waiting.
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"admin_emails": [boss_email], "stepup_max_age_seconds": -60}
+    )
+    stale = await client.post(f"/api/v1/admin/users/{victim_id}/block", headers=boss)
+    assert stale.status_code == 401 and stale.json()["recent"] is True
+    assert (await client.get("/api/v1/admin/users", headers=boss)).status_code == 200
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"admin_emails": [boss_email]}
+    )
     assert (
         await client.post(f"/api/v1/admin/users/{victim_id}/block", headers=boss)
     ).status_code == 204
