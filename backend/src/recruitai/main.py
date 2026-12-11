@@ -65,7 +65,15 @@ def create_app() -> FastAPI:
             warming.cancel()
             await close_db()
 
-    app = FastAPI(title="RecruitAI", lifespan=lifespan)
+    # A deployed run.app URL is public: only a local API serves the schema and docs (gen:api, CI).
+    hidden = settings.env != "local"
+    app = FastAPI(
+        title="RecruitAI",
+        lifespan=lifespan,
+        openapi_url=None if hidden else "/openapi.json",
+        docs_url=None if hidden else "/docs",
+        redoc_url=None if hidden else "/redoc",
+    )
     install_error_handlers(app)
     # JSON lists compress ~5-10x; Starlette skips text/event-stream, so the coach SSE stays live.
     app.add_middleware(GZipMiddleware, minimum_size=1000)

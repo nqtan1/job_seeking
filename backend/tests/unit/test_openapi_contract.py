@@ -90,3 +90,19 @@ def test_every_route_is_authenticated_or_explicitly_public():
     assert not_admin == []
     assert len(routes) >= 100  # the loop is not vacuous
 
+
+def test_deployed_envs_serve_no_api_docs(monkeypatch):
+    """A deployed API's run.app URL is public: no schema, Swagger or ReDoc for strangers.
+    Only ENV=local serves them (``pnpm gen:api`` and CI read a local API)."""
+    from fastapi.testclient import TestClient
+
+    from recruitai import main
+    from recruitai.config import get_settings
+
+    for env in ("dev", "staging", "prod"):
+        # model_copy skips the validators, so no deployed-env secrets are needed.
+        deployed = get_settings().model_copy(update={"env": env})
+        monkeypatch.setattr(main, "Settings", lambda s=deployed: s)
+        client = TestClient(main.create_app())
+        for path in ("/openapi.json", "/docs", "/redoc"):
+            assert client.get(path).status_code == 404, (env, path)
