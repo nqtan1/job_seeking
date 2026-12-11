@@ -59,7 +59,7 @@ def _dependency_calls(dependant) -> set:
 def test_every_route_is_authenticated_or_explicitly_public():
     """A route cannot ship unguarded by accident, under any prefix: its dependency tree must reach
     the Firebase token check, or the route is in ``PUBLIC`` (it carries its own credential).
-    Admin routes must also reach ``require_admin``."""
+    Admin routes must reach ``require_admin``, and admin writes ``require_admin_recent``."""
     from fastapi.routing import APIRoute
 
     from recruitai.core.app_check import verify_app_check
@@ -67,6 +67,7 @@ def test_every_route_is_authenticated_or_explicitly_public():
         get_current_user,
         get_current_user_strict,
         require_admin,
+        require_admin_recent,
         require_recent_auth,
     )
 
@@ -76,8 +77,12 @@ def test_every_route_is_authenticated_or_explicitly_public():
     for route in routes:
         calls = _dependency_calls(route.dependant)
         name = f"{sorted(route.methods)} {route.path}"
-        if route.path.startswith("/api/v1/admin") and require_admin not in calls:
-            not_admin.append(name)
+        if route.path.startswith("/api/v1/admin"):
+            writes = route.methods - {"GET", "HEAD"}
+            if require_admin not in calls or (
+                writes and require_admin_recent not in calls
+            ):
+                not_admin.append(name)  # admin only; writes need a recent sign-in
         if route.path in PUBLIC:
             continue
         # The free try is public by design (ADR 0047): App Check only.

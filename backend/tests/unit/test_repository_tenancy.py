@@ -1,28 +1,33 @@
 """Row ownership (no IDOR) is enforced by CI, not by review memory.
 
-Every public function in a file that builds SQL (repositories, and any service that queries
-directly) and looks rows up by an id, token or hash must be scoped to an org: it takes ``org_id``
+Every public function in a file that builds SQL (repositories, and any module that imports a
+SQLAlchemy query builder) and looks rows up by an id, token or hash must be scoped to an org: it takes ``org_id``
 (or ``org_ids``, or an ``OrgContext`` named ``ctx``) and uses it. A new exception needs a reason."""
 
 import ast
-import re
 from pathlib import Path
 
 SRC = Path(__file__).parents[2] / "src" / "recruitai"
 ORG = {"org_id", "org_ids"}
-BUILDS_SQL = re.compile(
-    r"^from sqlalchemy(\.dialects\.postgresql)? import .*\b(select|update|delete|insert)\b",
-    re.MULTILINE,
-)
+SQL_BUILDERS = {"select", "update", "delete", "insert", "text"}
 
-# Whole files that hold no tenant data: why their lookups need no org.
-EXEMPT_FILES = {
-    "modules/identity/service.py": "the users table: one row per person, user id from the token",
-    "ai/overrides.py": "global AI model config, admin routes only",
-}
 # "<file relative to SRC>:<function>": why no org filter is needed.
 EXEMPT = {
     "core/tenancy.py:get_org_context": "it is the membership check that yields the org",
+    "core/tasks.py:mark_done": "worker step: task id from the job it was enqueued with",
+    "core/tasks.py:mark_failed": "worker step: task id from the job it was enqueued with",
+    "ai/usage.py:count_calls_today": "quota count, per user or platform-wide; returns a number",
+    "ai/usage.py:finish_call": "closes the ai_calls row its own start_call opened",
+    "ai/overrides.py:set_override": "global AI model config, admin route only",
+    "ai/overrides.py:clear_override": "global AI model config, admin route only",
+    "modules/identity/service.py:owned_org_ids": "users table: user id from the token or a sweep",
+    "modules/identity/service.py:mark_radar_notice": "users table: user id from the token or a sweep",
+    "modules/identity/service.py:email_of": "users table: user id from the token or a sweep",
+    "modules/identity/service.py:verified_email_of": "users table: user id from the token or a sweep",
+    "modules/identity/service.py:mark_warned": "users table: user id from the token or a sweep",
+    "modules/identity/service.py:user_language": "users table: user id from the token or a sweep",
+    "modules/identity/service.py:set_preferences": "users table: user id from the token",
+    "modules/identity/service.py:set_blocked": "admin route only: target user id from the URL",
     "modules/agents/connections/repository.py:pending_by_hash": "one-time link code is the credential",
     "modules/agents/connections/repository.py:chat_is_linked": "Telegram chat id from the bot update, not a request",
     "modules/agents/connections/repository.py:delete_by_chat": "Telegram chat id from the bot update, not a request",
@@ -31,7 +36,7 @@ EXEMPT = {
     "modules/agents/contacts/repository.py:by_unsubscribe_token": "e-mailed unsubscribe token is the credential",
     "modules/agents/contacts/repository.py:is_suppressed": "global suppression list by e-mail hash",
     "modules/agents/contacts/repository.py:suppress_everywhere": "global suppression list by e-mail hash",
-    "modules/agents/contacts/repository.py:count_invites_today": "scoped by user_id from the token",
+    "modules/agents/contacts/repository.py:count_invites_today": "invite rate limit; returns a number",
     "modules/agents/contacts/repository.py:add_invite": "scoped by user_id from the token",
     "modules/agents/flows/repository/effects.py:release_effect": "run id from a run already loaded under its org",
     "modules/agents/flows/repository/runs.py:has_waiting_run": "worker sweep: schedule row already loaded",
@@ -60,19 +65,29 @@ def _scoped(fn: ast.FunctionDef | ast.AsyncFunctionDef, args: set[str]) -> bool 
     return None
 
 
-def _sql_files() -> list[tuple[str, str]]:
+def _builds_sql(tree: ast.Module) -> bool:
+    """Imports a SQL builder from SQLAlchemy, however the import is written."""
+    return any(
+        isinstance(n, ast.ImportFrom)
+        and (n.module or "").startswith("sqlalchemy")
+        and any(a.name in SQL_BUILDERS for a in n.names)
+        for n in ast.walk(tree)
+    )
+
+
+def _sql_files() -> list[tuple[str, ast.Module]]:
     files = []
     for path in sorted(SRC.rglob("*.py")):
-        rel, text = path.relative_to(SRC).as_posix(), path.read_text()
-        if ("repositor" in rel or BUILDS_SQL.search(text)) and rel not in EXEMPT_FILES:
-            files.append((rel, text))
+        rel, tree = path.relative_to(SRC).as_posix(), ast.parse(path.read_text())
+        if "repositor" in rel or _builds_sql(tree):
+            files.append((rel, tree))
     return files
 
 
 def _findings() -> tuple[list[str], set[str]]:
     bad, seen = [], set()
-    for rel, text in _sql_files():
-        for fn in ast.walk(ast.parse(text)):
+    for rel, tree in _sql_files():
+        for fn in ast.walk(tree):
             if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue
             if fn.name.startswith("_"):
@@ -92,7 +107,6 @@ def test_lookups_by_id_are_scoped_to_an_org():
     bad, seen = _findings()
     assert bad == []
     assert set(EXEMPT) - seen == set()  # stale exemptions go, so the list stays honest
-    assert all((SRC / f).exists() for f in EXEMPT_FILES)
     assert len(seen) >= 10  # the scan is not vacuous
 
 
