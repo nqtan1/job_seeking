@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { ChevronRight, Radar } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { placesLabel } from '@/lib/regions'
+import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -23,7 +25,7 @@ import {
 import { ConsentBanner } from './Consent'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Insights } from './Insights'
-import { CARD, HEAD } from './format'
+import { H_SECTION, PANEL, SUMMARY } from '@/lib/ui'
 import { InProgress, NewMatches, Rejected } from './Matches'
 import { RadarForm } from './RadarForm'
 import { StatusStrip } from './StatusStrip'
@@ -51,7 +53,7 @@ function SearchCard({ search }: { search: Search }) {
       REFRESH_AFTER_RUN.forEach((queryKey) => qc.invalidateQueries({ queryKey }))
   }, [status, qc])
   return (
-    <li className={cn(CARD, 'space-y-2')}>
+    <li className={cn(PANEL, 'space-y-2')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="flex items-center gap-2 font-medium">
@@ -123,7 +125,7 @@ function AiUse() {
   const use = useAiUse()
   if (!use.data) return null
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className="border-t pt-3 text-xs text-muted-foreground">
       {t('radar.ai_use', {
         used: use.data.used,
         quota: use.data.quota,
@@ -133,46 +135,60 @@ function AiUse() {
   )
 }
 
+/** The side panel: how the radar works (open on a first visit), then today's AI use. */
 function HowItWorks({ open }: { open: boolean }) {
   const t = useT()
   return (
-    <details open={open} className={cn(CARD, 'text-sm')}>
-      <summary className="cursor-pointer font-medium">{t('radar.how.title')}</summary>
-      <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-        {([1, 2, 3, 4] as const).map((n) => (
-          <li key={n}>{t(`radar.how.${n}`)}</li>
-        ))}
-      </ol>
-    </details>
+    <aside aria-label={t('radar.how.title')} className={cn(PANEL, 'space-y-3 text-sm')}>
+      <details open={open} className="group">
+        <summary className={SUMMARY}>
+          <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+          {t('radar.how.title')}
+        </summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+          {([1, 2, 3, 4] as const).map((n) => (
+            <li key={n}>{t(`radar.how.${n}`)}</li>
+          ))}
+        </ol>
+      </details>
+      <AiUse />
+    </aside>
   )
 }
 
-/** A one-click first radar from the user's own CV. */
-function Starter() {
+/** No radar yet: one click starts a first radar from the user's own CV. */
+function FirstRadar() {
   const t = useT()
   const profile = useProfile()
   const create = useCreateSearch()
   const title = profile.data?.data.experiences?.[0]?.job_title
-  if (!title) return null
-  const [starterA, starterB] = t('radar.starter', { title: '\u0001' }).split('\u0001')
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-      <p className="text-sm">
-        {starterA}
-        <strong>{title}</strong>
-        {starterB}
-      </p>
-      <Button
-        size="sm"
-        disabled={create.isPending}
-        onClick={() =>
-          create.mutate({ name: title, query: title, min_score: 70, daily_limit: 5, enabled: true })
+    <>
+      <EmptyState
+        icon={Radar}
+        title={t('radar.s.none')}
+        description={title && t('radar.starter', { title })}
+        action={
+          title && (
+            <Button
+              disabled={create.isPending}
+              onClick={() =>
+                create.mutate({
+                  name: title,
+                  query: title,
+                  min_score: 70,
+                  daily_limit: 5,
+                  enabled: true,
+                })
+              }
+            >
+              {t('radar.starter_btn')}
+            </Button>
+          )
         }
-      >
-        {t('radar.starter_btn')}
-      </Button>
+      />
       {create.isError && <ErrorMessage error={create.error} />}
-    </div>
+    </>
   )
 }
 
@@ -182,14 +198,14 @@ export function RadarPage() {
   const count = searches.data?.length ?? 0
   const minScore = searches.data?.[0]?.min_score
   return (
-    <Page title={t('radar.page.title')} description={t('radar.page.description')} wide>
+    <Page title={t('radar.page.title')} description={t('radar.page.description')}>
       <ConsentBanner />
       <StatusStrip />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-8">
           {count > 0 && (
             <section aria-labelledby="matches-h" className="space-y-3">
-              <h2 id="matches-h" className={HEAD}>
+              <h2 id="matches-h" className={H_SECTION}>
                 {t('radar.page.new_matches')}
               </h2>
               <NewMatches />
@@ -202,7 +218,6 @@ export function RadarPage() {
         <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-4">
           {count > 0 && <Insights />}
           <Timeline />
-          <AiUse />
           <HowItWorks open={count === 0 && !searches.isPending} />
         </div>
       </div>
@@ -218,7 +233,7 @@ function Radars({ searches }: { searches: ReturnType<typeof useSearches> }) {
   return (
     <section aria-labelledby="radars-h" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="radars-h" className={HEAD}>
+        <h2 id="radars-h" className={H_SECTION}>
           {t('radar.page.your_radars')}
         </h2>
         {count < MAX_SEARCHES && (
@@ -232,9 +247,9 @@ function Radars({ searches }: { searches: ReturnType<typeof useSearches> }) {
           </Button>
         )}
       </div>
-      {count === 0 && !searches.isPending && <Starter />}
+      {count === 0 && !searches.isPending && !adding && <FirstRadar />}
       {adding && (
-        <div className={cn(CARD, 'space-y-3')}>
+        <div className={cn(PANEL, 'space-y-3')}>
           <h3 className="font-semibold">{t('radar.page.new_radar')}</h3>
           <RadarForm onDone={() => setAdding(false)} />
         </div>

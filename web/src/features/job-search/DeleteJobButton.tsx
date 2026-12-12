@@ -21,7 +21,8 @@ export function DeleteJobButton({
     return (
       <Button
         size="sm"
-        variant="outline"
+        variant="ghost"
+        className="text-destructive hover:text-destructive"
         aria-label={t('jobs.delete_aria', { title })}
         onClick={() => setConfirming(true)}
       >

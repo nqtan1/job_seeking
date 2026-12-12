@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
+import { StatusBadge } from '@/components/StatusBadge'
 import type { Application, Status } from './api'
 import { ApplicationCard } from './ApplicationCard'
 import type { Attention } from './attention'
@@ -24,7 +25,7 @@ export function Board({
   const t = useT()
   const [over, setOver] = useState<Status>()
   return (
-    <div className="space-y-3 md:flex md:space-y-0 md:max-h-[calc(100dvh-14rem)] md:min-h-80 md:gap-3 md:overflow-auto md:pb-2">
+    <div className="space-y-3 md:flex md:max-h-[calc(100dvh-17rem)] md:min-h-80 md:snap-x md:gap-3 md:space-y-0 md:overflow-auto md:pr-12 md:pb-2 md:[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]">
       {COLUMNS.map((status) => {
         const label = t(STATUS_KEY[status])
         const items = apps.filter((a) => a.status === status)
@@ -42,7 +43,7 @@ export function Board({
               onDrop(status, e.dataTransfer.getData('text/plain'))
             }}
             className={cn(
-              'rounded-xl bg-muted/50 transition-colors md:w-72 md:shrink-0',
+              'rounded-xl bg-muted/50 transition-colors md:w-72 md:shrink-0 md:snap-start',
               items.length === 0 && 'hidden md:block',
               over === status && 'bg-accent ring-2 ring-primary/40',
             )}
@@ -50,9 +51,9 @@ export function Board({
             <h2 className="flex items-center gap-2 rounded-t-xl bg-muted px-3 py-2 text-sm font-semibold md:sticky md:top-0 md:z-[1]">
               <span className={cn('size-2 rounded-full', DOT[status])} aria-hidden />
               {label}
-              <span className="rounded-full bg-background px-1.5 text-xs text-muted-foreground">
+              <StatusBadge tone="outline" className="bg-background px-1.5">
                 {items.length}
-              </span>
+              </StatusBadge>
             </h2>
             <ul className="space-y-2 p-2">
               {items.map((a) => (

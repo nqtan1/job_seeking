@@ -61,7 +61,7 @@ function Panes(p: {
           onClear={p.onClear}
         />
       </div>
-      <div className="min-w-0 flex-[1.5_1_28rem] lg:sticky lg:top-20">
+      <div className="min-w-0 flex-[1.5_1_28rem] lg:sticky lg:top-6">
         {p.current && (
           <OfferDetail
             offer={p.current}
@@ -110,9 +110,14 @@ export function JobsPage() {
     <Page
       title={t('nav.search')}
       description={t('jobs.ws_desc')}
-      actions={<EveryMorning params={params} />}
-      wide
+      actions={
+        <>
+          <CareerLinks />
+          <EveryMorning params={params} />
+        </>
+      }
     >
+      {/* Two rows of controls: the search panel, then one toolbar over the offers. */}
       <SearchCard
         key={applied}
         values={params}
@@ -122,49 +127,51 @@ export function JobsPage() {
           setView('found')
           setSel(undefined)
         }}
-      />
-      <AddOffer add={add} onAdded={pick} />
-      <CareerLinks />
-      <SavedViews current={{ params, f }} onApply={applyView} />
-      <div className="flex flex-wrap items-center gap-2">
-        <ListTabs
-          view={view}
-          setView={setView}
-          saved={saved.length}
-          found={params ? found.length : undefined}
-        />
-        <FilterChips offers={base} f={f} setF={setF} />
-        <ListOptions grouped={grouped} setGrouped={setGrouped} sort={sort} setSort={setSort} />
-      </div>
-      <p aria-live="polite" className="text-xs text-muted-foreground">
-        {t('jobs.count', { count: shown.length })}
-      </p>
-      {view === 'found' && search.isError && <ErrorMessage error={search.error} />}
-      {(view === 'saved' ? jobs.isPending : search.isPending) ? (
-        <ListSkeleton />
-      ) : view === 'saved' && jobs.isError ? (
-        <ErrorMessage error={jobs.error} />
-      ) : base.length === 0 ? (
-        view === 'found' && search.isError ? null : view === 'saved' ? (
-          <EmptyState
-            icon={Briefcase}
-            title={t('jobs.empty_title')}
-            description={t('jobs.empty_desc')}
+      >
+        <AddOffer add={add} onAdded={pick} />
+      </SearchCard>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <ListTabs
+            view={view}
+            setView={setView}
+            saved={saved.length}
+            found={params ? found.length : undefined}
           />
+          <FilterChips offers={base} f={f} setF={setF} />
+          <SavedViews current={{ params, f }} onApply={applyView} />
+          <ListOptions grouped={grouped} setGrouped={setGrouped} sort={sort} setSort={setSort} />
+        </div>
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          {t('jobs.count', { count: shown.length })}
+        </p>
+        {view === 'found' && search.isError && <ErrorMessage error={search.error} />}
+        {(view === 'saved' ? jobs.isPending : search.isPending) ? (
+          <ListSkeleton />
+        ) : view === 'saved' && jobs.isError ? (
+          <ErrorMessage error={jobs.error} />
+        ) : base.length === 0 ? (
+          view === 'found' && search.isError ? null : view === 'saved' ? (
+            <EmptyState
+              icon={Briefcase}
+              title={t('jobs.empty_title')}
+              description={t('jobs.empty_desc')}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('jobs.no_offers')}</p>
+          )
         ) : (
-          <p className="text-sm text-muted-foreground">{t('jobs.no_offers')}</p>
-        )
-      ) : (
-        <Panes
-          offers={shown}
-          grouped={grouped}
-          current={current}
-          onSelect={setSel}
-          onClear={filtered ? () => setF({}) : undefined}
-          add={add}
-          onSaved={pick}
-        />
-      )}
+          <Panes
+            offers={shown}
+            grouped={grouped}
+            current={current}
+            onSelect={setSel}
+            onClear={filtered ? () => setF({}) : undefined}
+            add={add}
+            onSaved={pick}
+          />
+        )}
+      </div>
     </Page>
   )
 }

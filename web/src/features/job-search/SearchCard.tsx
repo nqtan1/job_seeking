@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronRight, Search } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Controller, useForm, type UseFormSetValue } from 'react-hook-form'
 import { ContractPicker } from '@/components/ContractPicker'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT } from '@/i18n'
+import { PANEL, SUMMARY } from '@/lib/ui'
+import { cn } from 'cn'
 import { useParseQuery, type SearchParams } from './api'
 
 function SentenceFill({ setValue }: { setValue: UseFormSetValue<SearchParams> }) {
@@ -55,30 +57,46 @@ function SentenceFill({ setValue }: { setValue: UseFormSetValue<SearchParams> })
   )
 }
 
-/** The search card: what and where, then Search; a sentence and contract types are one click
- *  further. Nothing is searched until the user submits. */
+/** A collapsed part of the search panel; open, it takes the whole row. */
+export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="group min-w-0 open:basis-full">
+      <summary className={cn(SUMMARY, 'w-fit text-sm text-muted-foreground hover:text-foreground')}>
+        <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+        {label}
+      </summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
+  )
+}
+
+/** The search panel: what and where, then Search; a sentence and contract types are one click
+ *  further, and so is whatever the page adds (`children`, e.g. "Add an offer yourself").
+ *  Nothing is searched until the user submits. */
 export function SearchCard({
   onSearch,
   busy,
   values,
+  children,
 }: {
   onSearch: (p: SearchParams) => void
   busy: boolean
   /** The search to start from (a saved view remounts the card with its own). */
   values?: SearchParams
+  children?: ReactNode
 }) {
   const t = useT()
   const { register, handleSubmit, control, setValue } = useForm<SearchParams>({
     defaultValues: values,
   })
   return (
-    <form
-      role="search"
-      aria-label={t('jobs.search_title')}
-      className="space-y-3 rounded-xl border bg-card p-3"
-      onSubmit={handleSubmit(onSearch)}
-    >
-      <div className="flex flex-wrap items-start gap-3">
+    <div className={cn(PANEL, 'space-y-4')}>
+      <form
+        role="search"
+        aria-label={t('jobs.search_title')}
+        className="flex flex-wrap items-start gap-3"
+        onSubmit={handleSubmit(onSearch)}
+      >
         <div className="min-w-0 flex-[2_1_16rem] space-y-1">
           <Label htmlFor="q">{t('jobs.keywords')}</Label>
           <div className="relative">
@@ -86,7 +104,7 @@ export function SearchCard({
               className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
-            <Input id="q" className="pl-8" {...register('query')} />
+            <Input id="q" className="h-9.5 pl-8" {...register('query')} />
           </div>
         </div>
         <div className="min-w-0 flex-[1_1_12rem] space-y-1">
@@ -99,15 +117,13 @@ export function SearchCard({
             )}
           />
         </div>
-        <Button type="submit" className="mt-6 w-full sm:w-auto" disabled={busy}>
+        <Button type="submit" className="h-9.5 w-full px-4 sm:mt-6 sm:w-auto" disabled={busy}>
           {busy ? t('jobs.searching') : t('jobs.search')}
         </Button>
-      </div>
-      <details>
-        <summary className="cursor-pointer text-sm text-muted-foreground">
-          {t('jobs.more_options')}
-        </summary>
-        <div className="mt-3 space-y-3">
+      </form>
+      {/* Outside the form element (no nested forms); react-hook-form still reads these fields. */}
+      <div className="flex flex-wrap gap-x-6 gap-y-2 border-t pt-3">
+        <Disclosure label={t('jobs.more_options')}>
           <SentenceFill setValue={setValue} />
           <div className="space-y-1">
             <Label>{t('jobs.contract_types')}</Label>
@@ -122,8 +138,9 @@ export function SearchCard({
               )}
             />
           </div>
-        </div>
-      </details>
-    </form>
+        </Disclosure>
+        {children}
+      </div>
+    </div>
   )
 }

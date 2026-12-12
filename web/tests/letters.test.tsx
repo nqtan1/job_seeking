@@ -36,19 +36,15 @@ beforeEach(() => {
   })
 })
 
-test('editing one paragraph enables only its Save, which PATCHes that paragraph index', async () => {
+test('editing one paragraph shows only its Save, which PATCHes that paragraph index', async () => {
   const user = userEvent.setup()
   mocks.PATCH.mockResolvedValue({
     data: { ...letter, content: { ...letter.content, body: ['P one', 'P two edited'] } },
   })
   renderPage()
-  const save2 = await screen.findByRole('button', { name: 'Save Paragraph 2' })
-  expect(save2).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Save Paragraph 1' })).toBeDisabled()
-
-  await user.type(screen.getByLabelText('Paragraph 2'), ' edited')
-  expect(screen.getByRole('button', { name: 'Save Paragraph 1' })).toBeDisabled()
-  await user.click(save2)
+  await user.type(await screen.findByLabelText('Paragraph 2'), ' edited')
+  expect(screen.queryByRole('button', { name: 'Save Paragraph 1' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Save Paragraph 2' }))
   await waitFor(() =>
     expect(mocks.PATCH).toHaveBeenCalledWith('/api/v1/letters/{letter_id}/blocks/{block}', {
       params: { path: { letter_id: 'l1', block: 'body' } },
@@ -56,7 +52,7 @@ test('editing one paragraph enables only its Save, which PATCHes that paragraph 
     }),
   )
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save Paragraph 2' })).toBeDisabled(),
+    expect(screen.queryByRole('button', { name: 'Save Paragraph 2' })).not.toBeInTheDocument(),
   )
 })
 

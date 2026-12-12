@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { useT } from '@/i18n'
 import { svgToPng } from '@/lib/svg-to-png'
 import {
@@ -73,32 +73,26 @@ export function SignatureCard({ name }: { name?: string | null }) {
 
   const s: Signature | null | undefined = sig.data
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('signature.title')}</CardTitle>
-        <CardDescription>{t('signature.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {pick}
-        <ErrorMessage error={sig.error} />
-        {!s ? (
-          <DropZone busy={busy} send={send} onPick={() => input.current?.click()} />
-        ) : (
-          <SignatureTools
-            s={s}
-            name={name}
-            busy={busy}
-            rotate={rotate}
-            del={del}
-            fine={fine}
-            setFine={setFine}
-            onPick={() => input.current?.click()}
-          />
-        )}
-        {spin}
-        {error}
-      </CardContent>
-    </Card>
+    <Panel title={t('signature.title')} description={t('signature.desc')}>
+      {pick}
+      <ErrorMessage error={sig.error} />
+      {!s ? (
+        <DropZone busy={busy} send={send} onPick={() => input.current?.click()} />
+      ) : (
+        <SignatureTools
+          s={s}
+          name={name}
+          busy={busy}
+          rotate={rotate}
+          del={del}
+          fine={fine}
+          setFine={setFine}
+          onPick={() => input.current?.click()}
+        />
+      )}
+      {spin}
+      {error}
+    </Panel>
   )
 }
 

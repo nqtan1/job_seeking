@@ -1,4 +1,4 @@
-import { Zap } from 'lucide-react'
+import { ArrowDownWideNarrow, Building2, Wrench, Zap } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useMe } from '@/features/settings/api'
@@ -47,26 +47,26 @@ export function EveryMorning({ params }: { params?: SearchParams }) {
   )
 }
 
-/** The career pages this place holds (tracker, CV...), kept one click away. */
+/** The career pages this place holds (tracker, CV...), kept one click away in the header. */
 export function CareerLinks() {
   const t = useT()
   const helpers = !!useMe().data?.helpers_enabled
+  const link = buttonVariants({ variant: 'ghost', size: 'sm' })
   return (
-    <section
-      aria-labelledby="career-h"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm"
-    >
-      <h2 id="career-h" className="font-medium text-muted-foreground">
+    <section aria-labelledby="career-h" className="flex flex-wrap items-center gap-1">
+      <h2 id="career-h" className="sr-only">
         {t('tools.pack.career')}
       </h2>
       {SCREENS.map((s) => (
-        <Link key={s.to} to={s.to} className="text-primary underline-offset-4 hover:underline">
+        <Link key={s.to} to={s.to} className={link}>
+          <s.icon data-icon="inline-start" aria-hidden />
           {t(s.label)}
           <span className="sr-only">: {t(s.desc)}</span>
         </Link>
       ))}
       {helpers && (
-        <Link to="/agent-tools" className="text-primary underline-offset-4 hover:underline">
+        <Link to="/agent-tools" className={link}>
+          <Wrench data-icon="inline-start" aria-hidden />
           {t('jobs.all_tools')}
         </Link>
       )}
@@ -100,6 +100,8 @@ export function ListTabs(p: {
   )
 }
 
+const PRESSED = 'aria-pressed:bg-accent aria-pressed:text-primary'
+
 /** "Group by company" and the sort order, two toggles at the end of the filter row. */
 export function ListOptions(p: {
   grouped: boolean
@@ -113,17 +115,21 @@ export function ListOptions(p: {
       <Button
         size="sm"
         variant="ghost"
+        className={PRESSED}
         aria-pressed={p.grouped}
         onClick={() => p.setGrouped(!p.grouped)}
       >
+        <Building2 data-icon="inline-start" aria-hidden />
         {t('jobs.group_company')}
       </Button>
       <Button
         size="sm"
         variant="ghost"
+        className={PRESSED}
         aria-pressed={p.sort === 'fit'}
         onClick={() => p.setSort(p.sort === 'fit' ? 'new' : 'fit')}
       >
+        <ArrowDownWideNarrow data-icon="inline-start" aria-hidden />
         {p.sort === 'fit' ? t('jobs.newest_first') : t('jobs.best_first')}
       </Button>
     </div>

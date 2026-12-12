@@ -1,11 +1,14 @@
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { useT } from '@/i18n'
 import { askCoachUrl } from '@/features/coach/link'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { PANEL, SUMMARY } from '@/lib/ui'
 import { useChangeStatus, useFunnel, type Application } from './api'
 import { needsAttention } from './attention'
 import { sourceLabel } from './constants'
+import { cn } from 'cn'
 
 /** What works: replies and interviews by source, from the user's own tracker. */
 export function Funnel() {
@@ -13,8 +16,9 @@ export function Funnel() {
   const rows = useFunnel().data?.rows ?? []
   if (rows.length === 0) return null
   return (
-    <details className="group rounded-2xl border bg-card p-4 shadow-xs">
-      <summary className="cursor-pointer rounded text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+    <details className={cn(PANEL, 'group py-3')}>
+      <summary className={cn(SUMMARY, 'text-sm')}>
+        <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
         {t('tracker.funnel.title')}
       </summary>
       <ul aria-label={t('tracker.funnel.aria')} className="mt-2 space-y-1 text-sm">

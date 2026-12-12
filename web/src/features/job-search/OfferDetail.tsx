@@ -1,119 +1,20 @@
-import { Check, FileText, Kanban, MessageSquare, Mic, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { ErrorMessage } from '@/components/ErrorMessage'
+import { Check } from 'lucide-react'
+import { Link } from 'react-router'
 import { FitRing } from '@/components/FitRing'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ApplyLink } from '@/features/pipeline/ApplyLink'
-import { useApply, usePipeline } from '@/features/pipeline/api'
-import { STATUS_KEY } from '@/features/tracker/constants'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
-import { toast } from '@/lib/toast'
+import { PANEL } from '@/lib/ui'
+import { cn } from 'cn'
+import { NextSteps } from '@/features/pipeline/NextSteps'
 import { DeleteJobButton } from './DeleteJobButton'
 import { JobDetailsFix } from './JobDetailsFix'
 import { isStale, postingAgeDays } from './age'
-import type { Job, useAddJob } from './api'
+import type { useAddJob } from './api'
 import { RiskBadge } from './OfferList'
 import { metaLine, type Offer } from './offers'
-
-const TILE =
-  'flex w-full items-center gap-3 rounded-xl border p-3 text-left hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60'
-
-/** One next-step tile: a link, or a button when it does something first. */
-function Tile(p: {
-  icon: LucideIcon
-  title: string
-  sub: string
-  to?: string
-  onClick?: () => void
-  busy?: boolean
-}) {
-  const body: ReactNode = (
-    <>
-      <p.icon className="size-5 shrink-0 text-primary" aria-hidden />
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold">{p.title}</span>
-        <span className="block text-xs text-muted-foreground">{p.sub}</span>
-      </span>
-    </>
-  )
-  return p.to ? (
-    <Link to={p.to} className={TILE}>
-      {body}
-    </Link>
-  ) : (
-    <button type="button" className={TILE} disabled={p.busy} onClick={p.onClick}>
-      {body}
-    </button>
-  )
-}
-
-/** The four next steps, all reusing existing pages: letter, tracker, interview prep, Assistant. */
-function NextSteps({ job }: { job: Job }) {
-  const t = useT()
-  const navigate = useNavigate()
-  const pipeline = usePipeline()
-  const apply = useApply()
-  const letter = pipeline.letters(job.id)[0]
-  const app = pipeline.application(job.id)
-  const track = (then?: (id: string) => void) =>
-    apply.mutate(
-      {
-        jobId: job.id,
-        status: 'to_apply',
-        pdfDocumentId: letter?.pdf_document_id,
-        source: job.source === 'france_travail' ? 'france_travail' : 'other',
-      },
-      {
-        onSuccess: (a) => (then ? then(a.id) : toast(t('pipeline.added_toast'))),
-      },
-    )
-  return (
-    <section aria-label={t('jobs.next_steps')} className="space-y-2">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Tile
-          icon={FileText}
-          title={letter ? t('jobs.act_open_letter') : t('jobs.act_letter')}
-          sub={letter ? t('jobs.act_open_letter_sub') : t('jobs.act_letter_sub')}
-          to={letter ? `/letters/${letter.id}` : `/letters?job=${job.id}`}
-        />
-        {app ? (
-          <Tile
-            icon={Kanban}
-            title={t('pipeline.view')}
-            sub={t(STATUS_KEY[app.status as keyof typeof STATUS_KEY] ?? 'pipeline.view')}
-            to="/tracker"
-          />
-        ) : (
-          <Tile
-            icon={Kanban}
-            title={t('jobs.act_track')}
-            sub={t('jobs.act_track_sub')}
-            busy={apply.isPending}
-            onClick={() => track()}
-          />
-        )}
-        <Tile
-          icon={Mic}
-          title={t('jobs.act_prep')}
-          sub={t('jobs.act_prep_sub')}
-          to={app ? `/tracker/${app.id}/prep` : undefined}
-          busy={apply.isPending}
-          onClick={() => track((id) => navigate(`/tracker/${id}/prep`))}
-        />
-        <Tile
-          icon={MessageSquare}
-          title={t('jobs.act_ask')}
-          sub={t('jobs.act_ask_sub')}
-          to={`/chat?job=${job.id}`}
-        />
-      </div>
-      <ErrorMessage error={apply.error} />
-    </section>
-  )
-}
 
 function FitParts({ offer }: { offer: Offer }) {
   const t = useT()
@@ -209,7 +110,7 @@ export function OfferDetail({
   const age = postingAgeDays(offer.posted)
   const posted = offer.posted ? t('jobs.posted', { when: relTime(offer.posted, locale) }) : ''
   return (
-    <article aria-labelledby="offer-h" className="space-y-5 rounded-xl border bg-card p-5">
+    <article aria-labelledby="offer-h" className={cn(PANEL, 'space-y-5')}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-2">
           <h2 id="offer-h" className="text-xl font-semibold tracking-tight">
@@ -246,11 +147,14 @@ export function OfferDetail({
       {offer.job ? (
         <>
           <NextSteps job={offer.job} />
+          {/* One footer row: the quiet actions first, Delete last on the right. */}
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">
             <ApplyLink jobId={offer.job.id} />
-            <DeleteJobButton id={offer.job.id} title={offer.title} onDeleted={onDeleted} />
+            <JobDetailsFix job={offer.job} />
+            <div className="ml-auto">
+              <DeleteJobButton id={offer.job.id} title={offer.title} onDeleted={onDeleted} />
+            </div>
           </div>
-          <JobDetailsFix job={offer.job} />
         </>
       ) : (
         <SaveHit offer={offer} add={add} onSaved={onSaved} />

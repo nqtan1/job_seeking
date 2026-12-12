@@ -4,34 +4,33 @@ import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { useRadarStatus, useRunSearch } from './api'
-import { CARD, stopText, when } from './format'
+import { stopText, when } from './format'
+import { PANEL } from '@/lib/ui'
 
 /** The radar at a glance: working or idle, what it did last, when it runs next. */
 export function StatusStrip() {
   const { t, locale } = useI18n()
   const status = useRadarStatus(true)
   const retry = useRunSearch()
-  if (!status.data) return null
-  const { running, last_run: last, next_run_at: next, new_matches: matches, searches } = status.data
+  if (!status.data?.searches) return null // no radar yet: the page shows its first-run card
+  const { running, last_run: last, next_run_at: next, new_matches: matches } = status.data
   const interrupted = status.data.interrupted && !running && last
   return (
     <div className="space-y-2">
       <section
         aria-label={t('radar.s.aria')}
-        className={cn(CARD, 'flex flex-wrap items-center gap-x-6 gap-y-2')}
+        className={cn(PANEL, 'flex flex-wrap items-center gap-x-6 gap-y-2')}
       >
         <p className="flex items-center gap-2 text-sm font-medium">
           <span
             className={cn(
               'size-2.5 rounded-full',
-              running ? 'animate-pulse bg-success' : searches ? 'bg-muted-foreground' : 'bg-border',
+              running ? 'animate-pulse bg-success' : 'bg-muted-foreground',
             )}
           />
           {running
             ? t('radar.s.working', { found: last?.found ?? 0, scored: last?.scored ?? 0 })
-            : searches === 0
-              ? t('radar.s.none')
-              : t('radar.s.idle')}
+            : t('radar.s.idle')}
         </p>
         {last && !running && (
           <p className="text-sm text-muted-foreground">
@@ -47,11 +46,7 @@ export function StatusStrip() {
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          {next
-            ? t('radar.s.next', { when: when(next, t, locale) })
-            : searches
-              ? t('radar.s.daily_off')
-              : ''}
+          {next ? t('radar.s.next', { when: when(next, t, locale) }) : t('radar.s.daily_off')}
         </p>
         <p className="ml-auto flex items-center gap-1.5 text-sm font-medium">
           <Radar className="size-4 text-primary" />

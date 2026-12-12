@@ -1,7 +1,8 @@
 import { useI18n } from '@/i18n'
 import { useRuns, useSearches } from './api'
 import { cn } from 'cn'
-import { CARD, stopText, when } from './format'
+import { stopText, when } from './format'
+import { PANEL } from '@/lib/ui'
 
 /** What the radar did, as sentences. */
 export function Timeline() {
@@ -11,7 +12,7 @@ export function Timeline() {
   if (!runs.data || runs.data.length === 0) return null
   const names = new Map((searches.data ?? []).map((s) => [s.id, s.name]))
   return (
-    <section aria-labelledby="timeline-h" className={cn(CARD, 'space-y-2')}>
+    <section aria-labelledby="timeline-h" className={cn(PANEL, 'space-y-2')}>
       <h2 id="timeline-h" className="font-semibold">
         {t('radar.tl.title')}
       </h2>
