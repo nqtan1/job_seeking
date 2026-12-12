@@ -33,6 +33,7 @@ class CurrentUser:
     auth_time: int = 0  # epoch s of the original sign-in; unchanged by silent refresh
     # Epoch s this ID token was minted ("iat"); core/tenancy refuses it after a revoke.
     issued_at: int = 0
+    second_factor: bool = False  # signed in with a second factor (TOTP), ADR 0050
 
 
 def get_firebase_app(
@@ -86,6 +87,7 @@ async def _verify(
         email_verified=bool(claims.get("email_verified")),
         auth_time=int(claims.get("auth_time") or 0),
         issued_at=int(claims.get("iat") or 0),
+        second_factor=bool((claims.get("firebase") or {}).get("sign_in_second_factor")),
     )
     wait = await hit_shared(
         "api", user.firebase_uid, limit=settings.api_rate_limit_per_min
@@ -148,7 +150,10 @@ async def require_recent_auth(
 
 
 def is_admin(user: CurrentUser, settings: Settings) -> bool:
-    """Platform admin = a *verified* email listed in ``ADMIN_EMAILS``. Never from client input."""
+    """Platform admin = a *verified* email listed in ``ADMIN_EMAILS`` (and, when
+    ``admin_mfa_required``, signed in with a second factor). Never from client input."""
+    if settings.admin_mfa_required and not user.second_factor:
+        return False
     return user.email_verified and user.email.lower() in {
         e.lower() for e in settings.admin_emails
     }
