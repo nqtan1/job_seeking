@@ -6,6 +6,8 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { useT } from '@/i18n'
+import { Panel } from '@/components/Panel'
+import { Send } from 'lucide-react'
 import {
   useCheckTelegram,
   useConnections,
@@ -52,22 +54,19 @@ function TelegramCard({ status, available }: { status: string | undefined; avail
   }, [waiting, looking, look])
 
   return (
-    <section
-      aria-labelledby="conn-telegram"
-      className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground shadow-xs"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="conn-telegram" className="text-base font-semibold">
-          Telegram
-        </h2>
-        {status === 'active' ? (
+    <Panel
+      title="Telegram"
+      icon={Send}
+      more={
+        status === 'active' ? (
           <StatusBadge tone="success">{t('helpers.connections.connected')}</StatusBadge>
         ) : waiting ? (
           <StatusBadge tone="warning">{t('helpers.connections.waiting')}</StatusBadge>
         ) : (
-          <StatusBadge>{t('helpers.connections.not_connected')}</StatusBadge>
-        )}
-      </div>
+          <StatusBadge tone="outline">{t('helpers.connections.not_connected')}</StatusBadge>
+        )
+      }
+    >
       {!available ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t('helpers.connections.unavailable')}
@@ -103,6 +102,6 @@ function TelegramCard({ status, available }: { status: string | undefined; avail
         </div>
       )}
       <ErrorMessage error={link.error ?? check.error ?? disconnect.error} />
-    </section>
+    </Panel>
   )
 }

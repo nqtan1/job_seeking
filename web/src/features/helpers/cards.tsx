@@ -1,4 +1,4 @@
-import { Clock, Play, Search } from 'lucide-react'
+import { Clock, Ellipsis, MessageCircle, Play, Search } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { cn } from 'cn'
@@ -22,7 +22,7 @@ import {
 import { Avatar } from './Avatar'
 import type { AvatarSpec } from './avatar'
 import { type Graph, isBlank, orderOf } from './graph'
-import { LIFT } from './lib'
+import { LIFT, PANEL } from '@/lib/ui'
 import { RunDialog } from './RunDialog'
 import { RunStatusBadge } from './ui'
 
@@ -44,6 +44,24 @@ export function SectionHead({
       </h2>
       {children}
     </div>
+  )
+}
+
+/** A card's rarely used actions behind a "…" button (a disclosure, no menu library). */
+export function MoreMenu({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="relative">
+      <summary
+        aria-label={label}
+        title={label}
+        className="grid size-8 cursor-pointer list-none place-items-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11 [&::-webkit-details-marker]:hidden"
+      >
+        <Ellipsis className="size-4" aria-hidden />
+      </summary>
+      <div className="absolute right-0 z-10 mt-1 flex min-w-36 flex-col items-stretch gap-1 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-md">
+        {children}
+      </div>
+    </details>
   )
 }
 
@@ -144,7 +162,7 @@ export function FlowCard({
   const steps = useChain(detail.data?.graph, agents)
   const [running, setRunning] = useState(0) // a fresh dialog (and idempotency key) per opening
   return (
-    <li className={cn('flex flex-col gap-3.5 rounded-2xl border bg-card p-4 shadow-xs', LIFT)}>
+    <li className={cn(PANEL, 'flex flex-col gap-3.5', LIFT)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h3 className="truncate font-semibold">{flow.name}</h3>
@@ -212,13 +230,15 @@ function RunNow({
 }
 
 /** An agent: who it is, what it does, the tools it may use. With `to` the whole card opens it;
- *  `footer` holds its actions instead. */
+ *  `footer` holds its main action, `menu` the rest, `badge` sits beside the name (its version). */
 export function AgentCard({
   name,
   avatar,
   description,
   tools,
   to,
+  badge,
+  menu,
   footer,
 }: {
   name: string
@@ -226,48 +246,64 @@ export function AgentCard({
   description?: string | null
   tools: string[]
   to?: string
+  badge?: ReactNode
+  menu?: ReactNode
   footer?: ReactNode
 }) {
   const t = useT()
+  const uses = t('helpers.studio.uses', {
+    tools: tools.map((id) => toolText(t, id, 'name')).join(', '),
+  })
   return (
-    <li
-      className={cn(
-        'relative flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs',
-        to && LIFT,
-      )}
-    >
+    <li className={cn(PANEL, 'relative flex flex-col gap-3', to && LIFT)}>
       <div className="flex items-start gap-3">
         <Avatar spec={avatar} size={40} />
-        <div className="min-w-0 space-y-1">
-          <h3 className="truncate font-semibold">
-            {to ? (
-              <Link
-                to={to}
-                className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
-              >
-                {name}
-              </Link>
-            ) : (
-              name
-            )}
-          </h3>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="truncate font-semibold">
+              {to ? (
+                <Link
+                  to={to}
+                  className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                >
+                  {name}
+                </Link>
+              ) : (
+                name
+              )}
+            </h3>
+            {badge}
+          </div>
           {description && (
             <p className="line-clamp-2 text-sm text-muted-foreground">{description}</p>
           )}
           {tools.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t('helpers.studio.uses', {
-                tools: tools.map((id) => toolText(t, id, 'name')).join(', '),
-              })}
+            <p className="line-clamp-1 text-xs text-muted-foreground" title={uses}>
+              {uses}
             </p>
           )}
         </div>
+        {menu}
       </div>
+      {/* above the card-wide link of `to` so its buttons stay clickable */}
       {footer && (
-        <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
-          {footer}
-        </div>
+        <div className="relative z-10 mt-auto flex flex-wrap items-center gap-2">{footer}</div>
       )}
     </li>
+  )
+}
+
+/** An agent's main action: chat with it. */
+export function ChatLink({ to, name }: { to: string; name: string }) {
+  const t = useT()
+  return (
+    <Link
+      to={to}
+      aria-label={`${t('helpers.chat')}: ${name}`}
+      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+    >
+      <MessageCircle data-icon="inline-start" />
+      {t('helpers.chat')}
+    </Link>
   )
 }

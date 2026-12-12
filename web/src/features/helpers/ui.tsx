@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/StatusBadge'
 import type { RunSummary } from './api'
 import { Modal } from '@/components/Modal'
+import { PANEL, SUMMARY } from '@/lib/ui'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 
 /** A selectable card that is still a real checkbox or radio (visually hidden, keyboard focus kept). */
@@ -476,17 +477,17 @@ const GUIDE = [
 const GUIDE_SEEN = 'studio-guide-closed'
 
 /** Studio in three steps, on each of its pages: what a tool, an agent and a flow is and how they
- *  build on each other. Open until the user closes it once (remembered on this device). */
+ *  build on each other. Open on the first visit only; then folded (remembered on this device). */
 export function StudioGuide({ here }: { here: (typeof GUIDE)[number]['key'] }) {
   const t = useT()
   const [open] = useState(() => localStorage.getItem(GUIDE_SEEN) !== '1')
+  useEffect(() => localStorage.setItem(GUIDE_SEEN, '1'), [])
   return (
-    <details
-      open={open}
-      onToggle={(e) => localStorage.setItem(GUIDE_SEEN, e.currentTarget.open ? '0' : '1')}
-      className="mb-6 rounded-2xl border bg-card px-4 py-3"
-    >
-      <summary className="cursor-pointer text-sm font-medium">{t('helpers.guide.title')}</summary>
+    <details open={open} className={cn(PANEL, 'group py-3')}>
+      <summary className={cn(SUMMARY, 'w-fit py-1 text-sm')}>
+        <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+        {t('helpers.guide.title')}
+      </summary>
       <ol className="mt-3 grid gap-3 sm:grid-cols-3">
         {GUIDE.map(({ key, to, icon: Icon }, i) => (
           <li
@@ -503,7 +504,10 @@ export function StudioGuide({ here }: { here: (typeof GUIDE)[number]['key'] }) {
                 {key === here ? (
                   t(`nav.${key}`)
                 ) : (
-                  <Link to={to} className="underline underline-offset-2">
+                  <Link
+                    to={to}
+                    className="underline decoration-foreground/25 underline-offset-4 hover:decoration-current"
+                  >
                     {t(`nav.${key}`)}
                   </Link>
                 )}

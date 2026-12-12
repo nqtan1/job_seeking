@@ -270,6 +270,17 @@ export const useStartRun = () =>
 export const isLive = (status: RunSummary['status']) =>
   status === 'queued' || status === 'running' || status === 'waiting'
 
+/** A run as the screen shows it. The worker commits the last step, then ends the run in a second
+ *  transaction: a poll in between says "running" with every step done (the Live view header said
+ *  Running under all-Done steps). Show that run as done; polling reads the raw state, so it goes on
+ *  until the server's own "done" (with its result and end time) arrives. */
+export const settled = (run: Run): Run =>
+  run.status === 'running' &&
+  run.steps.length > 0 &&
+  run.steps.every((s) => s.status === 'done' || s.status === 'skipped')
+    ? { ...run, status: 'done' }
+    : run
+
 /** The run page follows a live run, then stops. */
 export const useRun = (id: string | undefined) =>
   useQuery({
@@ -277,6 +288,7 @@ export const useRun = (id: string | undefined) =>
     enabled: !!id,
     queryFn: async () =>
       unwrap(await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id! } } })),
+    select: settled,
     // While a run is live, look every 1.5 s; once it has ended, stop.
     refetchInterval: (q) => {
       const status = q.state.data?.status

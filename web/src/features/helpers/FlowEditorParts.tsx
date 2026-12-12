@@ -1,4 +1,13 @@
-import { CircleCheck, LayoutGrid, ListOrdered, Lock, Play, Save, Workflow } from 'lucide-react'
+import {
+  CircleCheck,
+  LayoutGrid,
+  ListOrdered,
+  Lock,
+  Pencil,
+  Play,
+  Save,
+  Workflow,
+} from 'lucide-react'
 import { type Dispatch, type SetStateAction, Suspense, lazy, useState } from 'react'
 import { useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -89,6 +98,7 @@ export function RunActions({
 }
 
 /** The flow's name, renamed when the field is left. */
+/** The flow's name is the page title; Rename swaps in a field that saves when it loses focus. */
 export function NameInput({
   detail,
   patch,
@@ -97,19 +107,32 @@ export function NameInput({
   patch: ReturnType<typeof usePatchFlow>
 }) {
   const t = useT()
-  const [name, setName] = useState(detail.name)
+  const [name, setName] = useState<string | null>(null) // null: not renaming
+  if (name === null)
+    return (
+      <Button variant="ghost" size="sm" onClick={() => setName(detail.name)}>
+        <Pencil data-icon="inline-start" />
+        {t('helpers.flow.rename')}
+      </Button>
+    )
+  const done = () => {
+    if (name.trim() && name.trim() !== detail.name)
+      patch.mutate({ id: detail.id, body: { name: name.trim() } })
+    setName(null)
+  }
   return (
     <Input
+      autoFocus
       aria-label={t('helpers.name')}
-      className="h-9 w-full max-w-sm border-transparent bg-transparent px-2 text-xl font-semibold md:text-xl tracking-tight shadow-none hover:border-input focus-visible:bg-background sm:w-72 dark:bg-transparent"
+      className="h-9 w-full max-w-sm sm:w-72"
       maxLength={80}
       value={name}
       onChange={(e) => setName(e.target.value)}
-      onBlur={() =>
-        name.trim() &&
-        name !== detail.name &&
-        patch.mutate({ id: detail.id, body: { name: name.trim() } })
-      }
+      onBlur={done}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') done()
+        if (e.key === 'Escape') setName(null)
+      }}
     />
   )
 }
@@ -244,7 +267,7 @@ export function LayoutButton({
     <Button
       variant="ghost"
       size="sm"
-      className="text-muted-foreground sm:ml-auto"
+      className="text-muted-foreground"
       disabled={disabled}
       onClick={() => {
         setGraph((g) => autoLayout(g))

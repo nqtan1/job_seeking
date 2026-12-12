@@ -12,19 +12,21 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/features/settings/api'
 import { useAgents, useFlows, useDraftFlow, useInstallJobHunter } from './api'
-import { AgentCard, FlowCard, SectionHead } from './cards'
+import { AgentCard, ChatLink, FlowCard, SectionHead } from './cards'
 import { useLastRuns } from './lib'
 import { ReadyMade } from './ReadyMade'
 import { StudioSide } from './StudioSide'
 
 const SHOWN = 6 // cards per grid on the overview; the full lists are one click away
+// cards share the column: one card fills it, more wrap into ~18rem columns
+const FILL = 'grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]'
 
 /** Studio › Overview (ADR 0048): build a flow from a sentence, the flows and agents at a glance,
  *  and whether the tools and accounts they use are ready. */
 export function StudioPage() {
   const t = useT()
   return (
-    <Page title={t('nav.studio')} description={t('helpers.studio.sub')} wide>
+    <Page title={t('nav.studio')} description={t('helpers.studio.sub')}>
       <BuildBox />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-8">
@@ -112,7 +114,7 @@ function FlowsSection() {
           description={t('helpers.studio.flows_empty')}
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className={FILL}>
           {flows.data.slice(0, SHOWN).map((f) => (
             <FlowCard key={f.id} flow={f} run={last.get(f.id)} agents={agents.data} />
           ))}
@@ -148,7 +150,7 @@ function AgentsSection() {
         />
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className={FILL}>
             {agents.data.slice(0, SHOWN).map((a) => (
               <AgentCard
                 key={a.id}
@@ -157,6 +159,7 @@ function AgentsSection() {
                 description={a.description}
                 tools={a.tools}
                 to={`/helpers/${a.id}`}
+                footer={<ChatLink to={`/chat?agent=${a.id}`} name={a.name} />}
               />
             ))}
           </ul>

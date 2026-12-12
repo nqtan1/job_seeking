@@ -55,7 +55,7 @@ type Status = Step['status']
 // list | details; the full page adds the map: list | map | details (the map under both when narrower)
 const GRID = '@3xl:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]'
 const GRID_FULL =
-  '@3xl:grid-cols-[minmax(14rem,17rem)_minmax(0,1fr)] @5xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1.3fr)_minmax(18rem,1fr)]'
+  '@3xl:grid-cols-[minmax(14rem,17rem)_minmax(0,1fr)] @7xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1.3fr)_minmax(18rem,1fr)]'
 const COLUMN_TITLE = 'text-xs font-semibold tracking-wide text-muted-foreground uppercase'
 
 const RAIL: Record<Status, { icon: ReactNode; ring: string }> = {
@@ -199,7 +199,7 @@ export function Trace(p: TraceProps) {
           <div className="@3xl:sticky @3xl:top-4">{list}</div>
         )}
         {full && (
-          <div className="min-w-0 @3xl:order-last @3xl:col-span-2 @5xl:order-none @5xl:col-span-1">
+          <div className="min-w-0 @3xl:order-last @3xl:col-span-2 @7xl:order-none @7xl:col-span-1">
             {p.map}
           </div>
         )}
@@ -240,7 +240,8 @@ function TraceRow({
   const rail = RAIL[s.status]
   return (
     <li className="relative">
-      {!last && (
+      {/* the rail joins the step icons; an open detail (phone) would cut through it */}
+      {!last && !expanded && (
         <span aria-hidden className="absolute top-9 -bottom-1 left-[1.4rem] w-px bg-border" />
       )}
       <button

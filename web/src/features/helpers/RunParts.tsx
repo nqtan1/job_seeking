@@ -7,11 +7,13 @@ import { seconds } from './lib'
 import { ErrorWithHint, RunStatusBadge } from './ui'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { PANEL } from '@/lib/ui'
 import { useElapsed, useErrText } from './playback'
 import type { AvatarSpec, Mood } from './avatar'
 import { type Graph, orderOf } from './graph'
 import { Trace } from './RunTrace'
+import { cn } from 'cn'
 
 /** The last runs of a flow, so a result can be found again after leaving its run page. */
 export function RecentRuns({ flowId }: { flowId: string }) {
@@ -38,17 +40,40 @@ export function RecentRuns({ flowId }: { flowId: string }) {
   )
 }
 
-function LiveHeader({ run, live, elapsed }: { run: Run; live: boolean; elapsed: number }) {
+function LiveHeader({
+  run,
+  live,
+  elapsed,
+  onClose,
+}: {
+  run: Run
+  live: boolean
+  elapsed: number
+  onClose: () => void
+}) {
   const { t, locale } = useI18n()
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="font-semibold tracking-tight">{t('helpers.live.title')}</h2>
-        <RunStatusBadge status={run.status} />
-        {live && <Spinner />}
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {t(live ? 'helpers.live.elapsed' : 'helpers.ui.took', { time: seconds(elapsed) })}
-        </span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold tracking-tight">{t('helpers.live.title')}</h2>
+            <RunStatusBadge status={run.status} />
+            {live && <Spinner />}
+          </div>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {t(live ? 'helpers.live.elapsed' : 'helpers.ui.took', { time: seconds(elapsed) })}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('helpers.live.close')}
+          title={t('helpers.live.close')}
+          onClick={onClose}
+        >
+          <X />
+        </Button>
       </div>
       <div role="status" className="sr-only">
         {t(`helpers.run.status.${run.status}`)}
@@ -70,7 +95,6 @@ function LiveActions({
   rerun,
   resume,
   onFollow,
-  onClose,
 }: {
   run: Run
   live: boolean
@@ -79,14 +103,13 @@ function LiveActions({
   rerun: ReturnType<typeof useRerun>
   resume: ReturnType<typeof useResumeRun>
   onFollow: (runId: string) => void
-  onClose: () => void
 }) {
   const t = useT()
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-1">
       {live && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={cancel.isPending}
           onClick={() => cancel.mutate(run.id)}
@@ -114,15 +137,11 @@ function LiveActions({
       )}
       <Link
         to={`/automations/runs/${run.id}`}
-        className="inline-flex h-7 items-center gap-1 rounded-lg border bg-background px-2.5 text-sm font-medium hover:bg-muted pointer-coarse:h-11"
+        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
       >
-        <ExternalLink className="size-3.5" aria-hidden />
+        <ExternalLink data-icon="inline-start" aria-hidden />
         {t('helpers.live.full')}
       </Link>
-      <Button variant="ghost" size="sm" onClick={onClose}>
-        <X data-icon="inline-start" />
-        {t('helpers.live.close')}
-      </Button>
     </div>
   )
 }
@@ -160,11 +179,8 @@ export function LiveRunPanel({
   )
   const stepFailed = run.steps.some((s) => s.status === 'failed')
   return (
-    <section
-      aria-label={t('helpers.live.title')}
-      className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs"
-    >
-      <LiveHeader run={run} live={live} elapsed={elapsed} />
+    <section aria-label={t('helpers.live.title')} className={cn(PANEL, 'space-y-4')}>
+      <LiveHeader run={run} live={live} elapsed={elapsed} onClose={onClose} />
       <LiveActions
         run={run}
         live={live}
@@ -173,7 +189,6 @@ export function LiveRunPanel({
         rerun={rerun}
         resume={resume}
         onFollow={onFollow}
-        onClose={onClose}
       />
       <ErrorMessage error={cancel.error ?? rerun.error ?? resume.error} />
       {run.status === 'failed' &&

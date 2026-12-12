@@ -7,10 +7,9 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from 'cn'
 import { toolText, useTools } from '@/features/tools/api'
+import { PANEL } from '@/lib/ui'
 import { ToolHealth } from './AgentToolsPage'
 import { useConnections, useContacts, useToolsStatus } from './api'
-
-const PANEL = 'space-y-3 rounded-2xl border bg-card p-4 shadow-xs'
 
 /** Studio overview side panel: are the tools working, and where can flows send. */
 export function StudioSide() {
@@ -29,17 +28,20 @@ function ToolsPanel() {
   const list = (tools.data ?? []).filter((x) => x.mcp)
   const health = status.data?.tools ?? {}
   const ok = list.filter((x) => health[x.id]?.state === 'working').length
+  const down = list.some((x) => health[x.id]?.state === 'unavailable')
+  // a new user has tried nothing: say it once, and list only tools with something to tell
+  const tried = list.filter((x) => (health[x.id]?.state ?? 'untried') !== 'untried')
   return (
-    <section aria-labelledby="tools-h" className={PANEL}>
+    <section aria-labelledby="tools-h" className={cn(PANEL, 'space-y-3')}>
       <div className="flex items-center justify-between gap-2">
         <h2 id="tools-h" className="font-semibold">
-          <Link to="/agent-tools" className="hover:underline">
-            {t('nav.tools')}
-          </Link>
+          {t('nav.tools')}
         </h2>
         {status.data && list.length > 0 && (
-          <StatusBadge tone={ok === list.length ? 'success' : 'warning'}>
-            {t('helpers.studio.tools_ok', { ok, total: list.length })}
+          <StatusBadge tone={down ? 'warning' : ok === list.length ? 'success' : 'outline'}>
+            {tried.length === 0
+              ? t('helpers.tools.health.untried')
+              : t('helpers.studio.tools_ok', { ok, total: list.length })}
           </StatusBadge>
         )}
       </div>
@@ -47,9 +49,13 @@ function ToolsPanel() {
         <ListSkeleton rows={2} />
       ) : tools.error ? (
         <ErrorMessage error={tools.error} />
+      ) : tried.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('helpers.studio.tools_quiet', { total: list.length })}
+        </p>
       ) : (
         <ul className="divide-y">
-          {list.map((x) => (
+          {tried.map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-3 py-2.5">
               <span className="min-w-0 truncate text-sm font-medium">
                 {toolText(t, x.id, 'name')}
@@ -59,6 +65,9 @@ function ToolsPanel() {
           ))}
         </ul>
       )}
+      <Link to="/agent-tools" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
+        {t('helpers.studio.all_tools')}
+      </Link>
     </section>
   )
 }
@@ -70,7 +79,7 @@ function AccountsPanel() {
   const telegram =
     connections.data?.items.find((c) => c.provider === 'telegram')?.status === 'active'
   return (
-    <section aria-labelledby="acc-h" className={PANEL}>
+    <section aria-labelledby="acc-h" className={cn(PANEL, 'space-y-3')}>
       <h2 id="acc-h" className="font-semibold">
         {t('nav.accounts')}
       </h2>

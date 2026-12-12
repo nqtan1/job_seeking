@@ -750,6 +750,13 @@ describe('the live run in the editor', () => {
     )
     expect(panel).toHaveTextContent('Running')
 
+    // every step done but the run not closed yet (the worker ends it in a second commit): the
+    // header must not say Running under all-Done steps, and polling goes on until the real end
+    const allDone = run('r1', 'running').steps.map((s) => ({ ...s, status: 'done' }))
+    current.r1 = run('r1', 'running', { steps: allDone })
+    await waitFor(() => expect(panel).not.toHaveTextContent('Running'), { timeout: 4000 })
+    expect(within(panel).getAllByText('Done').length).toBeGreaterThan(0)
+
     // the run finishes: the answer is shown and can be run again
     current.r1 = run('r1', 'done', {
       result: { text: 'Dear team' },

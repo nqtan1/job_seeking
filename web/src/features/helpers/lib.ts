@@ -80,10 +80,6 @@ export const matches = (query: string, ...texts: (string | null | undefined)[]) 
   return !q || texts.some((x) => x?.toLowerCase().includes(q))
 }
 
-/** Hover lift of a gallery card: moves only transform and shadow, and not at all when motion is reduced. */
-export const LIFT =
-  'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0'
-
 // Imported by every Helpers page: the translations ship with the (lazy) pages, not the entry bundle.
 registerMessages(helpers, steps)
 

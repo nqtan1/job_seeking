@@ -14,10 +14,25 @@ import {
   useInstallJobHunter,
 } from './api'
 import { Avatar } from './Avatar'
-import { LIFT } from './lib'
-import { avatarFromSeed } from './avatar'
+import { LIFT, PANEL } from '@/lib/ui'
+import { PALETTES, avatarFromSeed } from './avatar'
 import { MAX_HELPERS } from './graph'
 import { STARTERS, TEMPLATES, type Template, localized, templateGraph } from './starters'
+
+/** A template's face: one avatar in a tinted chip, the same size for every card. */
+export function AvatarChip({ seed }: { seed: string }) {
+  const av = avatarFromSeed(seed)
+  const c = PALETTES[av.palette % PALETTES.length]?.accent ?? PALETTES[0].accent
+  return (
+    <span
+      aria-hidden
+      className="grid size-10 shrink-0 place-items-center rounded-xl"
+      style={{ background: `color-mix(in oklab, ${c} 14%, transparent)` }}
+    >
+      <Avatar spec={av} size={30} />
+    </span>
+  )
+}
 
 /** The ready-made job hunter: type a search as a sentence and it prepares each new offer. */
 function JobHunterTile({ chip }: { chip: boolean }) {
@@ -28,7 +43,7 @@ function JobHunterTile({ chip }: { chip: boolean }) {
     <Tile
       chip={chip}
       icon={
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Target className="size-5" aria-hidden />
         </span>
       }
@@ -46,7 +61,7 @@ function JobHunterTile({ chip }: { chip: boolean }) {
 }
 
 /** One compact tile: name and one button; `chip` is just the button (Studio overview). */
-function Tile({
+export function Tile({
   chip,
   icon,
   name,
@@ -83,13 +98,14 @@ function Tile({
       </li>
     )
   return (
-    <li className={cn('flex flex-col gap-3 rounded-2xl border bg-card p-4', LIFT)}>
+    <li className={cn(PANEL, 'flex flex-col gap-3 p-4', LIFT)}>
       <div className="flex items-center gap-3">
         {icon}
-        <p className="min-w-0 font-semibold">{name}</p>
+        <p className="min-w-0 leading-snug font-semibold">{name}</p>
       </div>
       <Button
         variant="outline"
+        size="sm"
         className="mt-auto self-start"
         disabled={disabled}
         aria-label={`${t('helpers.use_starter')}: ${name}`}
@@ -187,13 +203,7 @@ export function ReadyMade({ chips = false }: { chips?: boolean }) {
         <Tile
           key={tpl.id}
           chip={chips}
-          icon={
-            <span className="flex -space-x-2" aria-hidden>
-              {tpl.helpers.map((h) => (
-                <Avatar key={h} spec={avatarFromSeed(h)} size={36} />
-              ))}
-            </span>
-          }
+          icon={<AvatarChip seed={tpl.helpers[0]} />}
           name={t(tpl.name)}
           busy={busy === tpl.id}
           busyLabel={t('app.loading')}
