@@ -102,7 +102,9 @@ def create_app() -> FastAPI:
     app.include_router(radar_public_router)
     app.include_router(tasks_router)
 
-    if settings.env != "prod":
+    if (
+        settings.storage_backend == "local"
+    ):  # only ENV=local may use it (Settings validator)
         app.include_router(local_storage_router)
 
     @app.get("/health")
