@@ -1,4 +1,4 @@
-"""Dev-only signed-download route for ``LocalStorage``; not mounted when ``ENV=prod``.
+"""Dev-only signed-download route for ``LocalStorage``; mounted only with local storage (``ENV=local``).
 
 Resolves storage via ``Depends`` so test overrides reach it.
 """

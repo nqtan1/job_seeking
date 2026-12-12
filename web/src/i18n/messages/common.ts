@@ -95,7 +95,7 @@ export const common = {
   'ui.fit_aria': 'Fit {value}%',
   'ui.progress_hint': '{seconds} s · this can take up to a minute',
   'auth.email_invalid': 'Enter a valid email address.',
-  'auth.password_min': 'At least 8 characters.',
+  'auth.password_min': 'At least 10 characters.',
   'auth.err.credentials': 'Wrong email or password.',
   'auth.err.cancelled': 'Sign-in cancelled.',
   'auth.err.popup': 'The sign-in popup was blocked. Allow popups for this site and retry.',
@@ -181,7 +181,7 @@ export const common = {
   'auth.password_required': 'Enter your password.',
   'auth.password_confirm': 'Confirm password',
   'auth.password_match': 'The two passwords are not the same.',
-  'auth.err.weak': 'That password is too easy to guess. Use at least 8 characters.',
+  'auth.err.weak': 'That password is too easy to guess. Use at least 10 characters.',
   'auth.err.too_many': 'Too many attempts. Wait a few minutes and try again.',
   'auth.err.disabled': 'This account has been disabled. Contact support.',
   'auth.err.other_method':

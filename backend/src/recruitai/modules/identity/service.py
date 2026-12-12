@@ -259,6 +259,12 @@ async def platform_stats(db: AsyncSession) -> dict[str, Any]:
     ).all()
     by_status = await applications.count_by_status(db)
     ai = await usage.usage_since(db, since=d30)
+    unverified_ai = await db.scalar(
+        select(func.count())
+        .select_from(usage.AiCall)
+        .join(User, User.id == usage.AiCall.user_id)
+        .where(usage.AiCall.created_at >= d30, ~User.email_verified, _PEOPLE)
+    )
     return {
         "users": dict(
             zip(
@@ -285,6 +291,7 @@ async def platform_stats(db: AsyncSession) -> dict[str, Any]:
             }
             for f, c, e, i, o in ai
         ],
+        "ai_calls_unverified_30d": int(unverified_ai or 0),
     }
 
 
@@ -321,6 +328,14 @@ async def set_blocked(
         )
     )
     await db.commit()
+    logger.info(
+        "admin_action",
+        extra={
+            "action": "block" if blocked else "unblock",
+            "admin_id": str(admin_id) if admin_id else None,
+            "target_id": str(target.id),
+        },
+    )
     return target
 
 

@@ -16,6 +16,7 @@ resource "google_project_service" "api" {
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "identitytoolkit.googleapis.com",
+    "apikeys.googleapis.com", # identity.tf manages the browser key
     "monitoring.googleapis.com",
     "recaptchaenterprise.googleapis.com",
     "secretmanager.googleapis.com",

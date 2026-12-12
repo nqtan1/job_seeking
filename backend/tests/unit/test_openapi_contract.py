@@ -13,7 +13,11 @@ PUBLIC = {
     "/api/public/radar-link": "HMAC-signed e-mailed link, rate-limited",
     "/api/public/email/confirm": "one-time e-mailed token (hashed), rate-limited",
     "/api/public/email/unsubscribe": "e-mailed unsubscribe token, rate-limited",
-    "/_dev/storage/{key:path}": "HMAC-signed link; not mounted when ENV=prod",
+    "/_dev/storage/{key:path}": "HMAC-signed link; mounted only with local storage (ENV=local)",
+}
+# Routes that check the token but skip the org context (so also its blocked-user check).
+TOKEN_ONLY = {
+    "/api/v1/me/sessions/revoke": "acts only on the caller's own Firebase sessions",
 }
 
 
@@ -61,6 +65,7 @@ def test_every_route_is_authenticated_or_explicitly_public():
     the Firebase token check, or the route is in ``PUBLIC`` (it carries its own credential).
     Admin routes must reach ``require_admin``, and admin writes ``require_admin_recent``."""
     from fastapi.routing import APIRoute
+    from starlette.routing import Route
 
     from recruitai.core.app_check import verify_app_check
     from recruitai.core.auth import (
@@ -70,9 +75,19 @@ def test_every_route_is_authenticated_or_explicitly_public():
         require_admin_recent,
         require_recent_auth,
     )
+    from recruitai.core.tenancy import get_org_context
 
     token_checks = {get_current_user, get_current_user_strict, require_recent_auth}
-    routes = [r for r in create_app().routes if isinstance(r, APIRoute)]
+    app_routes = create_app().routes
+    # Anything that is not an APIRoute escapes this walk: only FastAPI's own docs may be one.
+    others = {
+        getattr(r, "path", repr(r)) for r in app_routes if not isinstance(r, APIRoute)
+    }
+    assert all(
+        isinstance(r, APIRoute | Route) for r in app_routes
+    )  # no mounted sub-app
+    assert others <= {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+    routes = [r for r in app_routes if isinstance(r, APIRoute)]
     unprotected, not_admin = [], []
     for route in routes:
         calls = _dependency_calls(route.dependant)
@@ -91,6 +106,10 @@ def test_every_route_is_authenticated_or_explicitly_public():
             continue
         if not token_checks & calls:
             unprotected.append(name)
+        elif {get_org_context, require_admin}.isdisjoint(
+            calls
+        ) and route.path not in TOKEN_ONLY:
+            unprotected.append(f"{name} (token only: add to TOKEN_ONLY with a reason)")
     assert unprotected == []
     assert not_admin == []
     assert len(routes) >= 100  # the loop is not vacuous

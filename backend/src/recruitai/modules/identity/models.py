@@ -57,6 +57,10 @@ class User(Base):
     radar_notice_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set by an admin: every request of a blocked user is refused (core/tenancy.py).
     blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "Sign out of all devices": ID tokens minted before it are refused (core/tenancy.py, ADR 0049).
+    sessions_revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     # Daily digest of follow-ups and interviews (identity/service.send_application_reminders).
     email_reminders: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=true()

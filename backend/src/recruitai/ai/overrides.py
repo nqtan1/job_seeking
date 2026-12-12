@@ -121,6 +121,18 @@ def _validate(settings: Settings, feature: str, provider: str, model: str) -> No
         raise ValidationFailed("That provider and model are not allowed here.")
 
 
+def _log_action(action: str, feature: str, admin_user_id: uuid.UUID | None) -> None:
+    """Alerting reads this (infra/monitoring.tf); the audit rows stay the record."""
+    logger.info(
+        "admin_action",
+        extra={
+            "action": action,
+            "admin_id": str(admin_user_id) if admin_user_id else None,
+            "feature": feature,
+        },
+    )
+
+
 async def set_override(
     db: AsyncSession,
     settings: Settings,
@@ -163,6 +175,7 @@ async def set_override(
     )
     await db.commit()
     invalidate()
+    _log_action("ai_override_set", feature, admin_user_id)
 
 
 async def clear_override(
@@ -187,6 +200,7 @@ async def clear_override(
     await db.execute(delete(AiSetting).where(AiSetting.feature == feature))
     await db.commit()
     invalidate()
+    _log_action("ai_override_clear", feature, admin_user_id)
 
 
 async def recent_changes(db: AsyncSession, *, limit: int = 20) -> list[AiSettingChange]:

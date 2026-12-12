@@ -47,8 +47,10 @@ async def test_only_an_allowlisted_verified_email_can_list_users(
 
 
 async def test_stats_are_aggregates_for_admins_only(
-    client: httpx.AsyncClient, app, emulator_token
+    client: httpx.AsyncClient, app, emulator_token, db_session
 ):
+    from recruitai.ai.usage import AiCall
+
     tag = uuid.uuid4().hex[:8]
     boss_email = f"boss-{tag}@example.test"
     app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
@@ -59,16 +61,32 @@ async def test_stats_are_aggregates_for_admins_only(
         "Authorization": f"Bearer {emulator_token(f'uid-n-{tag}', f'n-{tag}@example.test')}"
     }
 
-    await client.get("/api/v1/me", headers=other)  # provisions one user to count
+    before = (await client.get("/api/v1/admin/stats", headers=boss)).json()
+    # one AI call by an unverified account counts, one by the verified admin does not
+    for who in (other, boss):
+        me = (await client.get("/api/v1/me", headers=who)).json()
+        db_session.add(
+            AiCall(
+                org_id=uuid.UUID(me["active_org_id"]),
+                user_id=uuid.UUID(me["user"]["id"]),
+                feature="fit",
+                model="m",
+                prompt_version="fit@1",
+                latency_ms=1,
+                status="ok",
+            )
+        )
+    await db_session.flush()
     assert (await client.get("/api/v1/admin/stats", headers=other)).status_code == 403
     body = (await client.get("/api/v1/admin/stats", headers=boss)).json()
+    assert body["ai_calls_unverified_30d"] == before["ai_calls_unverified_30d"] + 1
     assert body["users"]["total"] >= 1 and body["users"]["new_7d"] >= 1
     assert set(body["content"]) == {"profiles", "jobs", "letters", "applications"}
     assert isinstance(body["applications_by_status"], dict)
 
 
 async def test_block_refuses_every_request_until_unblocked_and_is_audited(
-    client: httpx.AsyncClient, app, emulator_token, db_session
+    client: httpx.AsyncClient, app, emulator_token, db_session, caplog
 ):
     from sqlalchemy import select
 
@@ -101,9 +119,16 @@ async def test_block_refuses_every_request_until_unblocked_and_is_audited(
     app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
         update={"admin_emails": [boss_email]}
     )
-    assert (
-        await client.post(f"/api/v1/admin/users/{victim_id}/block", headers=boss)
-    ).status_code == 204
+    await client.get("/api/v1/me", headers=boss)  # the admin's own row, for admin_id
+    caplog.clear()
+    with caplog.at_level("INFO", logger="recruitai.modules.identity.service"):
+        assert (
+            await client.post(f"/api/v1/admin/users/{victim_id}/block", headers=boss)
+        ).status_code == 204
+    # alerting reads this event: ids only, never an email
+    (event,) = [r for r in caplog.records if r.getMessage() == "admin_action"]
+    assert (event.action, event.target_id) == ("block", victim_id) and event.admin_id
+    assert "@" not in str(vars(event))
     # The token the user already holds stops working at once.
     assert (await client.get("/api/v1/me", headers=victim)).status_code == 403
     assert (await client.get(f"/api/v1/admin/users?q=v-{tag}", headers=boss)).json()[

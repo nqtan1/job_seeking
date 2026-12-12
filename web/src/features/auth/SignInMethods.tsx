@@ -11,9 +11,8 @@ import {
   resendVerification,
   sendPasswordReset,
   signInMethods,
+  MIN_PASSWORD,
 } from '@/lib/auth'
-
-const MIN_PASSWORD = 8
 
 /** Settings card: the ways this account can sign in. A Google account can get a password (and
  *  the other way round) without becoming a second account. */

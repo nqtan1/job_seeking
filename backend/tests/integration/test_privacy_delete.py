@@ -434,3 +434,43 @@ async def test_a_revoked_token_is_refused_and_nothing_is_deleted(
     assert (
         await real_client.delete("/api/v1/me")
     ).status_code == 401  # no token at all
+
+
+async def test_sign_out_everywhere_refuses_older_tokens_on_every_route(
+    real_client: httpx.AsyncClient, db_engine: AsyncEngine, accounts
+):
+    """ADR 0049: a token minted before the revoke is refused at once, not after up to 1 h.
+    ``iat`` has 1 s granularity, so the boundary is set in the DB around the token's own iat."""
+    ada, app = accounts["ada"], firebase_admin.get_app()
+    assert (await real_client.get("/api/v1/me", headers=_auth(ada))).status_code == 200
+    assert (
+        await real_client.post("/api/v1/me/sessions/revoke", headers=_auth(ada))
+    ).status_code == 204
+
+    async def revoked_at(epoch: int) -> bool:
+        """Move the revoke time; returns whether the route had set it (not in the future)."""
+        async with db_engine.begin() as conn:
+            return (
+                await conn.execute(
+                    text(
+                        "UPDATE users u SET sessions_revoked_at = to_timestamp(:t)"
+                        " FROM users old WHERE old.id = u.id AND u.firebase_uid = :u"
+                        " RETURNING old.sessions_revoked_at <= now()"
+                    ),
+                    {"t": epoch, "u": ada["uid"]},
+                )
+            ).scalar_one()
+
+    iat = firebase_auth.verify_id_token(ada["token"], app=app)["iat"]
+    assert await revoked_at(
+        iat + 1
+    )  # minted before the revoke: refused on a normal route
+    resp = await real_client.get("/api/v1/me", headers=_auth(ada))
+    assert (resp.status_code, resp.json()["code"]) == (401, "reauth_required")
+
+    fresh = mint_emulator_token(ada["uid"], ada["email"])  # signing in again
+    await revoked_at(firebase_auth.verify_id_token(fresh, app=app)["iat"])
+    resp = await real_client.get(
+        "/api/v1/me", headers={"Authorization": f"Bearer {fresh}"}
+    )
+    assert resp.status_code == 200  # minted in the revoke's second or later: accepted

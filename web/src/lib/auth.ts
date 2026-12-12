@@ -161,6 +161,7 @@ const ERRORS: Record<string, Key> = {
   'auth/wrong-password': 'auth.err.credentials',
   'auth/email-already-in-use': 'auth.err.exists',
   'auth/weak-password': 'auth.err.weak',
+  'auth/password-does-not-meet-requirements': 'auth.err.weak',
   'auth/invalid-email': 'auth.email_invalid',
   'auth/too-many-requests': 'auth.err.too_many',
   'auth/user-disabled': 'auth.err.disabled',
@@ -174,6 +175,9 @@ const ERRORS: Record<string, Key> = {
   'auth/requires-recent-login': 'auth.err.reauth',
   'auth/user-token-expired': 'auth.err.reauth',
 }
+
+/** New passwords only (older accounts may be shorter); the server policy says the same (infra/identity.tf). */
+export const MIN_PASSWORD = 10
 
 /** Never show raw SDK text: map the error code or fall back to a generic message. */
 export const authErrorKey = (e: unknown): Key =>
