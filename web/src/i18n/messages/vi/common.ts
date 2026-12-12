@@ -98,7 +98,7 @@ export default {
   'ui.fit_aria': 'Mức phù hợp {value}%',
   'ui.progress_hint': '{seconds} giây · có thể mất tới một phút',
   'auth.email_invalid': 'Nhập địa chỉ email hợp lệ.',
-  'auth.password_min': 'Tối thiểu 8 ký tự.',
+  'auth.password_min': 'Tối thiểu 10 ký tự.',
   'auth.err.credentials': 'Email hoặc mật khẩu không đúng.',
   'auth.err.cancelled': 'Đã hủy đăng nhập.',
   'auth.err.popup':
@@ -187,7 +187,7 @@ export default {
   'auth.password_required': 'Nhập mật khẩu của bạn.',
   'auth.password_confirm': 'Xác nhận mật khẩu',
   'auth.password_match': 'Hai mật khẩu không giống nhau.',
-  'auth.err.weak': 'Mật khẩu này quá dễ đoán. Dùng ít nhất 8 ký tự.',
+  'auth.err.weak': 'Mật khẩu này quá dễ đoán. Dùng ít nhất 10 ký tự.',
   'auth.err.too_many': 'Quá nhiều lần thử. Chờ vài phút rồi thử lại.',
   'auth.err.disabled': 'Tài khoản này đã bị vô hiệu hóa. Hãy liên hệ hỗ trợ.',
   'auth.err.other_method':

@@ -19,12 +19,11 @@ import {
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
+  MIN_PASSWORD,
 } from '@/lib/auth'
 
 type Mode = 'signin' | 'signup' | 'reset'
 type Values = { email: string; password: string; confirm: string }
-
-const MIN_PASSWORD = 8 // new passwords only: older accounts may have a shorter one (the SDK allows 6)
 
 const REASONS: Record<string, Key> = {
   idle: 'auth.reason.idle',
