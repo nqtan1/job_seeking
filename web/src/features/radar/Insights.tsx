@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import { useT, type Key } from '@/i18n'
 import { cn } from 'cn'
 import { useInsights } from './api'
-import { CARD } from './format'
+import { PANEL } from '@/lib/ui'
 
 const STEPS: [keyof NonNullable<ReturnType<typeof useInsights>['data']>['funnel'], Key][] = [
   ['scored', 'radar.i.scored'],
@@ -19,7 +19,10 @@ export function Insights() {
   const data = insights.data
   if (!data || data.funnel.scored === 0) return null
   return (
-    <section aria-label={t('radar.i.title', { days: data.days })} className={cn(CARD, 'space-y-3')}>
+    <section
+      aria-label={t('radar.i.title', { days: data.days })}
+      className={cn(PANEL, 'space-y-3')}
+    >
       <h2 className="font-semibold">{t('radar.i.title', { days: data.days })}</h2>
       <ol className="flex flex-wrap items-center gap-2 text-sm">
         {STEPS.map(([key, label], i) => (

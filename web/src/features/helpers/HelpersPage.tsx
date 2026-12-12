@@ -1,5 +1,5 @@
 import '@/features/helpers/lib'
-import { MessageCircle, Pencil, Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { cn } from 'cn'
@@ -10,14 +10,15 @@ import { Modal } from '@/components/Modal'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useTools } from '@/features/tools/api'
 import { useAgents, useArchiveAgent, useCreateAgent } from './api'
-import { Avatar } from './Avatar'
 import { StudioGuide } from './ui'
-import { AgentCard, SearchBox, SectionHead } from './cards'
-import { LIFT, SEARCH_FROM, matches } from './lib'
-import { PALETTES, avatarFromSeed } from './avatar'
+import { AgentCard, ChatLink, MoreMenu, SearchBox, SectionHead } from './cards'
+import { SEARCH_FROM, matches } from './lib'
+import { avatarFromSeed } from './avatar'
+import { AvatarChip, Tile } from './ReadyMade'
 import type { VersionSpec } from './graph'
 import { BLANK_SPEC, PICKS, STARTERS, type Pick, localized, pickSpec } from './starters'
 
@@ -31,7 +32,7 @@ export function HelpersPage() {
       title={t('nav.agents')}
       description={t('helpers.sub.agents')}
       actions={
-        <Button size="sm" onClick={() => setPicking(true)}>
+        <Button onClick={() => setPicking(true)}>
           <Plus data-icon="inline-start" />
           {t('helpers.new')}
         </Button>
@@ -43,34 +44,8 @@ export function HelpersPage() {
   )
 }
 
-function Tint({ palette, children }: { palette: number; children: React.ReactNode }) {
-  const c = PALETTES[palette % PALETTES.length]?.accent ?? PALETTES[0].accent
-  return (
-    <span
-      className="grid shrink-0 place-items-center rounded-2xl p-1.5"
-      style={{ background: `color-mix(in oklab, ${c} 14%, transparent)` }}
-    >
-      {children}
-    </span>
-  )
-}
-
 const COACH = avatarFromSeed('coach')
 const COACH_TOOLS = ['profile_read', 'job_lookup', 'fit_read', 'web_search'] // backend DEFAULT_TOOLS
-
-function ChatLink({ to, name }: { to: string; name: string }) {
-  const t = useT()
-  return (
-    <Link
-      to={to}
-      aria-label={`${t('helpers.chat')}: ${name}`}
-      className={buttonVariants({ variant: 'outline', size: 'sm' })}
-    >
-      <MessageCircle data-icon="inline-start" />
-      {t('helpers.chat')}
-    </Link>
-  )
-}
 
 function PickModal({
   open,
@@ -119,31 +94,33 @@ function AgentItem({ a, archive }: { a: Agent; archive: ReturnType<typeof useArc
       avatar={a.avatar}
       description={a.description}
       tools={a.tools}
-      footer={
-        <>
-          <ChatLink to={`/chat?agent=${a.id}`} name={a.name} />
+      badge={
+        <StatusBadge tone="outline" className="tabular-nums">
+          v{a.current_version}
+        </StatusBadge>
+      }
+      menu={
+        <MoreMenu label={t('helpers.flow.more', { name: a.name })}>
           <Link
             to={`/helpers/${a.id}`}
             aria-label={`${t('helpers.edit')}: ${a.name}`}
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-start')}
           >
             <Pencil data-icon="inline-start" />
             {t('helpers.edit')}
           </Link>
-          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 font-medium tabular-nums">
-            v{a.current_version}
-          </span>
           <ConfirmButton
             variant="ghost"
-            className="text-muted-foreground"
+            className="justify-start"
             label={t('helpers.archive')}
             confirmLabel={t('helpers.archive_confirm')}
             cancelLabel={t('helpers.cancel')}
             pending={archive.isPending}
             onConfirm={(reset) => archive.mutate(a.id, { onSettled: reset })}
           />
-        </>
+        </MoreMenu>
       }
+      footer={<ChatLink to={`/chat?agent=${a.id}`} name={a.name} />}
     />
   )
 }
@@ -159,30 +136,19 @@ function Starters({
   return (
     <section aria-labelledby="starters-h" className="space-y-3">
       <SectionHead id="starters-h" title={t('helpers.starters')} />
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {STARTERS.map((s) => {
-          const av = avatarFromSeed(s.id)
-          return (
-            <li
-              key={s.id}
-              className={cn('flex items-center gap-3 rounded-2xl border bg-card p-3', LIFT)}
-            >
-              <Tint palette={av.palette}>
-                <Avatar spec={av} size={36} />
-              </Tint>
-              <p className="min-w-0 flex-1 truncate text-sm font-medium">{t(s.name)}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`${t('helpers.use_starter')}: ${t(s.name)}`}
-                disabled={pending}
-                onClick={() => start(t(s.name), '', localized(s.spec, s.inputLabels, t))}
-              >
-                {t('helpers.use_starter')}
-              </Button>
-            </li>
-          )
-        })}
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {STARTERS.map((s) => (
+          <Tile
+            key={s.id}
+            chip={false}
+            icon={<AvatarChip seed={s.id} />}
+            name={t(s.name)}
+            busy={false}
+            busyLabel=""
+            disabled={pending}
+            onUse={() => start(t(s.name), '', localized(s.spec, s.inputLabels, t))}
+          />
+        ))}
       </ul>
     </section>
   )

@@ -11,7 +11,8 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { useJobs } from '@/features/job-search/api'
 import { jobLabel } from '@/features/job-search/label'
 import { LANG_NAMES, useI18n } from '@/i18n'
-import { when } from '@/lib/time'
+import { relTime, when } from '@/lib/time'
+import { PANEL } from '@/lib/ui'
 import { useLetters, type Letter } from './api'
 import { editorBlocks } from './blocks'
 import { DeleteLetterButton } from './DeleteLetterButton'
@@ -21,6 +22,7 @@ import { NewLetter } from './NewLetter'
 function LetterCard(p: { letter: Letter; job?: string; on: boolean; onPick: () => void }) {
   const { t, locale } = useI18n()
   const l = p.letter
+  const tone = t(`letters.tone.${l.tone}`)
   return (
     <li>
       <button
@@ -28,17 +30,25 @@ function LetterCard(p: { letter: Letter; job?: string; on: boolean; onPick: () =
         aria-pressed={p.on}
         onClick={p.onPick}
         className={cn(
-          'flex h-full w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-          p.on && 'border-primary ring-1 ring-primary',
+          'flex h-full w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-panel hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+          p.on && 'ring-2 ring-primary/40',
         )}
       >
-        <span className="flex items-center justify-between gap-2">
+        <span className="flex items-start justify-between gap-2">
           <span className="flex flex-wrap gap-1.5">
-            <StatusBadge tone="info">{LANG_NAMES[l.language]}</StatusBadge>
-            <StatusBadge>{t(`letters.tone.${l.tone}`)}</StatusBadge>
+            <StatusBadge tone="outline">{LANG_NAMES[l.language]}</StatusBadge>
+            <StatusBadge tone="outline">
+              {tone.charAt(0).toLocaleUpperCase(locale) + tone.slice(1)}
+            </StatusBadge>
             {l.pdf_document_id && <StatusBadge tone="success">PDF</StatusBadge>}
           </span>
-          <span className="text-xs text-muted-foreground">{when(l.updated_at, locale)}</span>
+          <time
+            dateTime={l.updated_at}
+            title={when(l.updated_at, locale)}
+            className="shrink-0 text-xs text-muted-foreground"
+          >
+            {relTime(l.updated_at, locale)}
+          </time>
         </span>
         <span className="font-semibold leading-snug">
           {l.content.subject || t('letters.untitled')}
@@ -56,10 +66,7 @@ function Preview({ letter }: { letter: Letter }) {
     .filter((b) => b.block !== 'subject' && b.text.trim())
     .map((b) => b.text)
   return (
-    <article
-      aria-labelledby="letter-pv-h"
-      className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs"
-    >
+    <article aria-labelledby="letter-pv-h" className={cn(PANEL, 'space-y-4')}>
       <h2 id="letter-pv-h" className="text-lg font-semibold tracking-tight">
         {letter.content.subject || t('letters.untitled')}
       </h2>
@@ -70,7 +77,7 @@ function Preview({ letter }: { letter: Letter }) {
           <p className="text-muted-foreground">{t('letters.preview.empty')}</p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Link to={`/letters/${letter.id}`} className={buttonVariants({ size: 'sm' })}>
           {t('letters.open')}
         </Link>
@@ -98,9 +105,8 @@ export function LettersPage() {
     <Page
       title={t('letters.title')}
       description={t('letters.description')}
-      wide
       actions={
-        <Button size="sm" aria-expanded={showForm} onClick={() => setAdding(!showForm)}>
+        <Button aria-expanded={showForm} onClick={() => setAdding(!showForm)}>
           <Plus /> {t('letters.new.title')}
         </Button>
       }
@@ -116,13 +122,13 @@ export function LettersPage() {
         />
       )}
       {picked && (
-        <div className="flex flex-wrap items-start gap-5">
-          <section aria-labelledby="letters-h" className="min-w-0 flex-[3_1_26rem] space-y-3">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(18rem,24rem)_1fr]">
+          <section aria-labelledby="letters-h" className="min-w-0 space-y-3">
             <h2 id="letters-h" className="text-base font-semibold">
               {t('letters.your_letters')}{' '}
               <span className="font-normal text-muted-foreground">· {list.length}</span>
             </h2>
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               {list.map((l) => (
                 <LetterCard
                   key={l.id}
@@ -139,7 +145,7 @@ export function LettersPage() {
               ))}
             </ul>
           </section>
-          <div className="min-w-0 flex-[2_1_20rem] lg:sticky lg:top-20">
+          <div className="min-w-0 lg:sticky lg:top-6">
             <Preview letter={picked} />
           </div>
         </div>

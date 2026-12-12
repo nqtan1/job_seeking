@@ -1,6 +1,5 @@
-import { FileUp, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -70,14 +69,7 @@ export function ProfilePage() {
       }
     >
       {!data ? (
-        <div className="mx-auto max-w-xl space-y-6 pt-6">
-          <EmptyState
-            icon={FileUp}
-            title={t('candidate.p.empty_title')}
-            description={t('candidate.p.empty_desc')}
-          />
-          {upload}
-        </div>
+        <div className="mx-auto max-w-xl pt-2">{upload}</div>
       ) : editing ? (
         <div className="mx-auto max-w-3xl">
           <ProfileForm

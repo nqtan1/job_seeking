@@ -185,3 +185,13 @@ jobs:
         run: |
           url=$(gcloud run services describe recruitai-api --project "$PROJECT" --region "$REGION" --format='value(status.url)')
           curl -fsS --retry 5 --retry-delay 5 "$url/health"
+
+      # Dev only: every non-public route must refuse a caller without a token (R10).
+      - if: github.ref == 'refs/heads/main' && needs.gate.outputs.project == 'dev-recruitai'
+        uses: ./.github/actions/setup-backend
+      - name: No-login sweep (dev)
+        if: github.ref == 'refs/heads/main' && needs.gate.outputs.project == 'dev-recruitai'
+        working-directory: backend
+        run: |
+          url=$(gcloud run services describe recruitai-api --project "$PROJECT" --region "$REGION" --format='value(status.url)')
+          uv run python scripts/auth_sweep.py "$url"

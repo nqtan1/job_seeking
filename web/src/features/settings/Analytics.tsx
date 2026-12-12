@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { useT } from '@/i18n'
 import { analyticsAvailable, getConsent, setConsent, type Consent } from '@/lib/analytics'
 
@@ -41,25 +41,19 @@ export function AnalyticsCard() {
   const [on, setOn] = useState(() => getConsent() === 'yes')
   if (!analyticsAvailable()) return null
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('analytics.label')}</CardTitle>
-        <CardDescription>{t('analytics.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-          <input
-            type="checkbox"
-            className="pointer-coarse:size-5"
-            checked={on}
-            onChange={(e) => {
-              setConsent(e.target.checked ? 'yes' : 'no')
-              setOn(e.target.checked)
-            }}
-          />
-          {t('analytics.share')}
-        </label>
-      </CardContent>
-    </Card>
+    <Panel title={t('analytics.label')} description={t('analytics.desc')}>
+      <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          className="pointer-coarse:size-5"
+          checked={on}
+          onChange={(e) => {
+            setConsent(e.target.checked ? 'yes' : 'no')
+            setOn(e.target.checked)
+          }}
+        />
+        {t('analytics.share')}
+      </label>
+    </Panel>
   )
 }

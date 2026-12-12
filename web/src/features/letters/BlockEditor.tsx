@@ -148,7 +148,8 @@ export function BlockEditor({
       {checkError !== undefined && checkError !== null && <ErrorMessage error={checkError} />}
       <BlockActions
         label={block.label}
-        canSave={dirty && !saving}
+        dirty={dirty}
+        saving={saving}
         onSave={onSave}
         onCheck={onCheck}
         checking={checking}
@@ -260,14 +261,17 @@ function SuggestionBox({
 
 function BlockActions({
   label,
-  canSave,
+  dirty,
+  saving,
   onSave,
   onCheck,
   checking,
   canCheck,
 }: {
   label: string
-  canSave: boolean
+  /** Save shows only for an edited paragraph (a disabled one on every paragraph looks broken). */
+  dirty: boolean
+  saving: boolean
   onSave: () => void
   onCheck?: () => void
   checking: boolean
@@ -276,19 +280,21 @@ function BlockActions({
   const t = useT()
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={!canSave}
-        aria-label={t('letters.editor.save_aria', { label })}
-        onClick={onSave}
-      >
-        {t('letters.editor.save')}
-      </Button>
-      {onCheck && (
+      {dirty && (
         <Button
           size="sm"
-          variant="outline"
+          disabled={saving}
+          aria-label={t('letters.editor.save_aria', { label })}
+          onClick={onSave}
+        >
+          {t('letters.editor.save')}
+        </Button>
+      )}
+      {onCheck && (
+        <Button
+          size="xs"
+          variant="ghost"
+          className="text-muted-foreground"
           disabled={!canCheck}
           aria-busy={checking}
           aria-label={t('letters.editor.check_aria', { label })}

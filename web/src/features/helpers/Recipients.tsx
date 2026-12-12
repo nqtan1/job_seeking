@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Mail, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT } from '@/i18n'
+import { Panel } from '@/components/Panel'
 import { useAddContact, useContacts, useRemoveContact } from './api'
 
 /** Who the user's automations may email: themselves, plus people who confirmed. */
@@ -17,23 +18,19 @@ export function ContactsTab() {
   const contacts = useContacts()
   const remove = useRemoveContact()
   return (
-    <section
-      aria-labelledby="contacts-h"
-      className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground shadow-xs"
-    >
-      <h2 id="contacts-h" className="text-base font-semibold">
-        {t('helpers.contacts.title')}
-      </h2>
+    <Panel title={t('helpers.contacts.title')} icon={Mail}>
       <AddContact />
       <ErrorMessage error={remove.error} />
       {contacts.isPending ? (
         <ListSkeleton />
       ) : contacts.error ? (
         <ErrorMessage error={contacts.error} />
+      ) : contacts.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('helpers.contacts.empty')}</p>
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <ul className="divide-y">
           {contacts.data.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <span className="min-w-0 break-all text-sm font-medium">{c.email}</span>
               <span className="flex items-center gap-2">
                 <StatusBadge tone={c.status === 'confirmed' ? 'success' : 'warning'}>
@@ -58,12 +55,9 @@ export function ContactsTab() {
               </span>
             </li>
           ))}
-          {contacts.data.length === 0 && (
-            <li className="p-4 text-sm text-muted-foreground">{t('helpers.contacts.empty')}</li>
-          )}
         </ul>
       )}
-    </section>
+    </Panel>
   )
 }
 

@@ -8,9 +8,11 @@ import {
   Sparkles,
   UserCheck,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
+import { StatusBadge } from '@/components/StatusBadge'
 import { useT } from '@/i18n'
 import type { Profile } from './api'
 
@@ -24,17 +26,11 @@ const initials = (name: string) =>
 
 const when = (a?: string | null, b?: string | null) => [a, b].filter(Boolean).join(' – ') || null
 
-function Block({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+function Block(props: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <Card className="rounded-2xl">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <span className="text-primary">{icon}</span>
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <Panel icon={props.icon} title={props.title}>
+      {props.children}
+    </Panel>
   )
 }
 
@@ -49,21 +45,19 @@ export function ProfileView({ profile }: { profile: Profile }) {
       <Identity p={p} />
 
       {summary && (
-        <Block icon={<Sparkles className="size-4" />} title={t('candidate.h.about')}>
+        <Block icon={Sparkles} title={t('candidate.h.about')}>
           <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed">{summary}</p>
         </Block>
       )}
 
       {skills.length > 0 && (
-        <Block icon={<Wrench className="size-4" />} title={t('candidate.h.skills')}>
+        <Block icon={Wrench} title={t('candidate.h.skills')}>
           <ul className="flex flex-wrap gap-2">
             {skills.map((s) => (
-              <li
-                key={s.name}
-                className="rounded-full border bg-muted/50 px-3 py-1 text-sm"
-                title={s.category ?? undefined}
-              >
-                {s.name}
+              <li key={s.name} title={s.category ?? undefined}>
+                <StatusBadge tone="outline" className="px-3 py-1 text-sm text-foreground">
+                  {s.name}
+                </StatusBadge>
               </li>
             ))}
           </ul>
@@ -71,7 +65,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
       )}
 
       {experiences.length > 0 && (
-        <Block icon={<Briefcase className="size-4" />} title={t('candidate.h.experience')}>
+        <Block icon={Briefcase} title={t('candidate.h.experience')}>
           <ol className="space-y-5 border-l pl-5">
             {experiences.map((e, i) => (
               <li key={i} className="relative space-y-1">
@@ -92,7 +86,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
       )}
 
       {formations.length > 0 && (
-        <Block icon={<GraduationCap className="size-4" />} title={t('candidate.h.education')}>
+        <Block icon={GraduationCap} title={t('candidate.h.education')}>
           <ul className="space-y-4">
             {formations.map((f, i) => (
               <li key={i} className="space-y-0.5">
@@ -119,40 +113,38 @@ function Identity({ p }: { p: Data['personal_info'] }) {
   const links = [p.linkedin, p.github, p.website].filter((l): l is string => !!l)
 
   return (
-    <Card className="rounded-2xl bg-linear-to-b from-card to-muted/30">
-      <CardContent className="flex flex-wrap items-center gap-5">
-        <div
-          aria-hidden
-          className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
-        >
-          {initials(p.name)}
-        </div>
-        <div className="min-w-0 flex-1 space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight">{p.name}</h2>
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-            {contact.map((c) => (
-              <li key={c.text} className="flex items-center gap-1.5">
-                {c.icon}
-                {c.text}
-              </li>
-            ))}
-            {links.map((l) => (
-              <li key={l} className="flex items-center gap-1.5">
-                <Globe className="size-4" />
-                <a
-                  href={/^https?:/.test(l) ? l : `https://${l}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="hover:text-foreground hover:underline"
-                >
-                  {l.replace(/^https?:\/\/(www\.)?/, '')}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="flex flex-wrap items-center gap-4 pb-2">
+      <div
+        aria-hidden
+        className="grid size-14 shrink-0 place-items-center rounded-full bg-accent text-lg font-semibold text-primary"
+      >
+        {initials(p.name)}
+      </div>
+      <div className="min-w-0 flex-1 space-y-1">
+        <h2 className="text-2xl font-semibold tracking-tight">{p.name}</h2>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          {contact.map((c) => (
+            <li key={c.text} className="flex items-center gap-1.5">
+              {c.icon}
+              {c.text}
+            </li>
+          ))}
+          {links.map((l) => (
+            <li key={l} className="flex items-center gap-1.5">
+              <Globe className="size-4" />
+              <a
+                href={/^https?:/.test(l) ? l : `https://${l}`}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="hover:text-foreground hover:underline"
+              >
+                {l.replace(/^https?:\/\/(www\.)?/, '')}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   )
 }
 
@@ -160,10 +152,10 @@ function References({ references }: { references: NonNullable<Data['references']
   const t = useT()
   if (references.length === 0) return null
   return (
-    <Block icon={<UserCheck className="size-4" />} title={t('candidate.h.references')}>
+    <Block icon={UserCheck} title={t('candidate.h.references')}>
       <ul className="grid gap-4 sm:grid-cols-2">
         {references.map((r, i) => (
-          <li key={i} className="space-y-0.5 rounded-lg border bg-muted/30 p-3">
+          <li key={i} className="space-y-0.5 rounded-xl bg-muted/50 p-3">
             <p className="font-medium">{r.name}</p>
             <p className="text-sm text-muted-foreground">
               {[r.title, r.company].filter(Boolean).join(' · ')}

@@ -8,13 +8,8 @@ type Place = Node & { icon: LucideIcon }
 
 /** The places of the app. `screens` are pages reached from a place (it stays the active one
  *  there); `tabs` are shown as a tab row; `label` is a message key. */
-// Home is the assistant: its chat keeps /chat.
-const HOME: Place = {
-  to: '/',
-  label: 'nav.today',
-  icon: House,
-  screens: [{ to: '/chat', label: 'nav.coach' }],
-}
+// /chat belongs to no place: the sidebar's "Ask the Assistant" row is the active one there.
+const HOME: Place = { to: '/', label: 'nav.today', icon: House }
 const SEARCH: Place = { to: '/tools', label: 'nav.search', icon: Search, screens: SCREENS }
 const STUDIO: Place = {
   to: '/studio',
@@ -31,7 +26,7 @@ const STUDIO: Place = {
 const RESULTS: Place = { to: '/results', label: 'nav.results', icon: FolderOpen }
 const ACTIVITY: Place = { to: '/activity', label: 'nav.activity', icon: History }
 
-const under = (path: string, to: string) =>
+export const under = (path: string, to: string) =>
   to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`)
 
 /** Is `path` inside this place (itself, one of its tabs, or one of its screens)? A run page lives

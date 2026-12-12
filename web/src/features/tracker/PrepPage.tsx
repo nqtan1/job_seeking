@@ -10,8 +10,9 @@ import { StepProgress } from '@/components/StepProgress'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { askCoachUrl } from '@/features/coach/link'
 import { useJob, useLatestFit } from '@/features/fit/api'
-import { Points } from '@/features/fit/NextSteps'
+import { Points } from '@/features/fit/Points'
 import { useI18n, useT } from '@/i18n'
+import { PANEL } from '@/lib/ui'
 import { cn } from 'cn'
 import { type Application, useApplicationDocuments, useApplications, useInterviewPrep } from './api'
 import { practicePrompt } from './attention'
@@ -25,7 +26,7 @@ const Bullets = ({ items }: { items: string[] }) => (
   </ul>
 )
 
-const CARD = 'space-y-2 rounded-2xl border bg-card p-4 shadow-xs'
+const CARD = cn(PANEL, 'space-y-2')
 
 const Section = (p: { title: string; className?: string; children: ReactNode }) => (
   <section className={cn(CARD, p.className)}>
@@ -137,10 +138,7 @@ function Hero({ app }: { app: Application }) {
   const { t, locale } = useI18n()
   const fit = useLatestFit(app.job_id ?? '')
   return (
-    <section
-      aria-labelledby="prep-h"
-      className="flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-5 shadow-xs"
-    >
+    <section aria-labelledby="prep-h" className={cn(PANEL, 'flex flex-wrap items-center gap-5')}>
       {fit.data && <FitRing value={fit.data.score} size={64} />}
       <div className="min-w-0 flex-1 space-y-1.5">
         <h2 id="prep-h" className="text-xl font-semibold tracking-tight">

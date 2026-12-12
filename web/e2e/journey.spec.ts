@@ -92,7 +92,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await expect(paragraph).toBeVisible({ timeout: 120_000 })
   await paragraph.fill('Un paragraphe modifié.')
   await page.getByRole('button', { name: 'Save Paragraph 1' }).click()
-  await expect(page.getByRole('button', { name: 'Save Paragraph 1' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Save Paragraph 1' })).toBeHidden()
   await page.getByRole('button', { name: 'Run check' }).click()
   await expect(page.getByText(/words \(target/)).toBeVisible({ timeout: 60_000 })
   const textDownload = page.waitForEvent('download')

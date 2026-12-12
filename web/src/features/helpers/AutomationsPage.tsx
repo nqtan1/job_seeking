@@ -1,5 +1,5 @@
 import '@/features/helpers/lib'
-import { Ellipsis, Plus, Workflow } from 'lucide-react'
+import { Plus, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useI18n, useT } from '@/i18n'
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAgents, useArchiveFlow, useCreateFlow, useFlows } from './api'
-import { FlowCard, SearchBox, SectionHead } from './cards'
+import { FlowCard, MoreMenu, SearchBox, SectionHead } from './cards'
 import { SEARCH_FROM, matches, useLastRuns } from './lib'
 import { ReadyMade } from './ReadyMade'
 import { StudioGuide } from './ui'
@@ -57,24 +57,16 @@ type FlowItem = NonNullable<ReturnType<typeof useFlows>['data']>[number]
 function FlowMenu({ f, archive }: { f: FlowItem; archive: ReturnType<typeof useArchiveFlow> }) {
   const t = useT()
   return (
-    <details className="relative">
-      <summary
-        aria-label={t('helpers.flow.more', { name: f.name })}
-        className="grid size-8 cursor-pointer list-none place-items-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11 [&::-webkit-details-marker]:hidden"
-      >
-        <Ellipsis className="size-4" aria-hidden />
-      </summary>
-      <div className="absolute right-0 z-10 mt-1 flex gap-1 rounded-xl border bg-popover p-2 shadow-md">
-        <ConfirmButton
-          variant="ghost"
-          label={t('helpers.archive')}
-          confirmLabel={t('helpers.archive_confirm')}
-          cancelLabel={t('helpers.cancel')}
-          pending={archive.isPending}
-          onConfirm={(reset) => archive.mutate(f.id, { onSettled: reset })}
-        />
-      </div>
-    </details>
+    <MoreMenu label={t('helpers.flow.more', { name: f.name })}>
+      <ConfirmButton
+        variant="ghost"
+        label={t('helpers.archive')}
+        confirmLabel={t('helpers.archive_confirm')}
+        cancelLabel={t('helpers.cancel')}
+        pending={archive.isPending}
+        onConfirm={(reset) => archive.mutate(f.id, { onSettled: reset })}
+      />
+    </MoreMenu>
   )
 }
 

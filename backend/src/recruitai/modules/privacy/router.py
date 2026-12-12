@@ -25,7 +25,7 @@ from recruitai.core.errors import (
 )
 from recruitai.core.ratelimit import limit_sensitive
 from recruitai.core.storage import Storage, get_storage_dependency
-from recruitai.core.tenancy import OrgContext, get_org_context
+from recruitai.core.tenancy import OrgContext, get_org_context, revoke_sessions
 from recruitai.modules.privacy import service
 
 logger = logging.getLogger(__name__)
@@ -102,9 +102,12 @@ async def delete_my_account(
 async def sign_out_everywhere(
     current_user: Annotated[CurrentUser, Depends(require_recent_auth)],
     app: Annotated[firebase_admin.App, Depends(get_firebase_app)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
-    """Revoke every refresh token of the account. An issued ID token lives up to 1 h; sensitive
-    endpoints refuse it at once."""
+    """Revoke every refresh token of the account, and refuse at once every ID token already
+    issued, this device's included (ADR 0049): each device must sign in again."""
+    # DB first: old tokens are refused at once even if the Firebase call then fails.
+    await revoke_sessions(db, current_user.firebase_uid)
     try:
         await run_in_threadpool(
             firebase_auth.revoke_refresh_tokens, current_user.firebase_uid, app=app

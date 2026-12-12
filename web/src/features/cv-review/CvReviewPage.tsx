@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { History as HistoryIcon, ScanSearch } from 'lucide-react'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { EmptyState } from '@/components/EmptyState'
+import { FileDrop } from '@/components/FileDrop'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StepProgress } from '@/components/StepProgress'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Panel } from '@/features/today/Panels'
+import { Panel } from '@/components/Panel'
 import { useI18n, type Key } from '@/i18n'
+import { relTime } from '@/lib/time'
 import { cn } from 'cn'
 import { uploadDocument } from '@/lib/api/documents'
 import {
@@ -53,7 +55,8 @@ function Start() {
       setDoc,
       list.map((d) => [
         d.document_id,
-        `${new Date(d.created_at).toLocaleDateString(locale)} · ${Math.max(1, Math.round(d.size / 1024))} KB`,
+        // The API keeps no file name: the type and upload date name the file instead.
+        `${d.mime.includes('pdf') ? 'PDF' : d.mime.includes('word') ? 'DOCX' : t('cvr.cv')} · ${new Date(d.created_at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}`,
       ]),
     ],
     [
@@ -73,56 +76,56 @@ function Start() {
   ]
 
   return (
-    <Card className="rounded-2xl bg-linear-to-b from-card to-muted/30">
-      <CardHeader>
-        <CardTitle>{t('cvr.promo.title')}</CardTitle>
-        <CardDescription>{t('cvr.promo.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {picks.map(([id, label, value, onChange, options]) => (
-            <div key={id} className="space-y-1">
-              <Label htmlFor={id}>{label}</Label>
-              <NativeSelect
-                id={id}
-                className="w-full"
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-              >
-                {options.map(([v, text]) => (
-                  <NativeSelectOption key={v} value={v}>
-                    {text}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-          ))}
-        </div>
-        {!docs.isPending && list.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t('cvr.no_cv')}</p>
-        )}
-        <div className="space-y-1">
-          <Label htmlFor="cvr-upload">{t('cvr.upload')}</Label>
-          <Input
-            id="cvr-upload"
-            type="file"
-            accept=".pdf,.docx"
-            onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])}
-          />
-        </div>
-        <Button
-          disabled={!documentId}
-          loading={running}
-          onClick={() => run({ document_id: documentId, track, level })}
-        >
-          {t('cvr.start')}
-        </Button>
-        {running && (
-          <StepProgress steps={[t('cvr.step_read'), t('cvr.step_check'), t('cvr.step_write')]} />
-        )}
-        <ErrorMessage error={docs.error ?? upload.error ?? error} />
-      </CardContent>
-    </Card>
+    <Panel
+      tone="soft"
+      icon={ScanSearch}
+      title={t('cvr.promo.title')}
+      description={t('cvr.promo.desc')}
+      className="shadow-panel"
+    >
+      <div className="grid gap-3 sm:grid-cols-3">
+        {picks.map(([id, label, value, onChange, options]) => (
+          <div key={id} className="space-y-1">
+            <Label htmlFor={id}>{label}</Label>
+            <NativeSelect
+              id={id}
+              className="w-full"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+            >
+              {options.map(([v, text]) => (
+                <NativeSelectOption key={v} value={v}>
+                  {text}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        ))}
+      </div>
+      {!docs.isPending && list.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('cvr.no_cv')}</p>
+      )}
+      <FileDrop
+        id="cvr-upload"
+        label={t('cvr.upload')}
+        prompt={t('cvr.drop')}
+        hint={t('cvr.formats')}
+        accept=".pdf,.docx"
+        disabled={upload.isPending}
+        onFiles={([f]) => upload.mutate(f)}
+      />
+      <Button
+        disabled={!documentId}
+        loading={running}
+        onClick={() => run({ document_id: documentId, track, level })}
+      >
+        {t('cvr.start')}
+      </Button>
+      {running && (
+        <StepProgress steps={[t('cvr.step_read'), t('cvr.step_check'), t('cvr.step_write')]} />
+      )}
+      <ErrorMessage error={docs.error ?? upload.error ?? error} />
+    </Panel>
   )
 }
 
@@ -144,11 +147,16 @@ function History() {
       {list.isPending ? (
         <ListSkeleton rows={2} />
       ) : list.data?.length === 0 ? (
-        <p className="px-2 py-3 text-sm text-muted-foreground">{t('cvr.history_empty')}</p>
+        <EmptyState
+          compact
+          icon={HistoryIcon}
+          title={t('cvr.history_empty')}
+          description={t('cvr.history_desc')}
+        />
       ) : (
         <ul className="divide-y">
           {list.data?.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 px-2 py-2.5 text-sm">
+            <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
               <span
                 className={cn(
                   'grid h-9 min-w-11 place-items-center rounded-full px-2 font-semibold tabular-nums',
@@ -159,7 +167,9 @@ function History() {
               </span>
               <span className="min-w-0 flex-1 text-muted-foreground">
                 {t(`cvr.track.${r.track}` as Key)} · {t(`cvr.level.${r.level}` as Key)} ·{' '}
-                {new Date(r.created_at).toLocaleDateString(locale)}
+                <time dateTime={r.created_at} title={new Date(r.created_at).toLocaleString(locale)}>
+                  {relTime(r.created_at, locale)}
+                </time>
               </span>
               <Link
                 to={`/cv-review/${r.id}`}

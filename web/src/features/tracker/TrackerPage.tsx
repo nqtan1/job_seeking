@@ -1,4 +1,4 @@
-import { Kanban, Plus, Search } from 'lucide-react'
+import { ClipboardList, Kanban, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useT } from '@/i18n'
@@ -8,7 +8,7 @@ import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { useApplications, useChangeStatus, type Status } from './api'
 import { ApplicationDrawer } from './ApplicationDrawer'
 import { ApplicationForm } from './ApplicationForm'
@@ -68,24 +68,24 @@ export function TrackerPage() {
       wide
       actions={
         <>
-          <Link to="/tracker/proof" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+          <Link
+            to="/tracker/proof"
+            title={t('tracker.proof.description')}
+            className={buttonVariants({ variant: 'ghost' })}
+          >
+            <ClipboardList data-icon="inline-start" aria-hidden />
             {t('tracker.proof_link')}
           </Link>
-          <Button size="sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <Button aria-expanded={adding} onClick={() => setAdding(!adding)}>
             <Plus /> {t('tracker.track')}
           </Button>
         </>
       }
     >
       {adding && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('tracker.track')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ApplicationForm onDone={() => setAdding(false)} />
-          </CardContent>
-        </Card>
+        <Panel title={t('tracker.track')}>
+          <ApplicationForm onDone={() => setAdding(false)} />
+        </Panel>
       )}
       {apps.data && <AttentionPanel apps={apps.data} />}
       <Funnel />

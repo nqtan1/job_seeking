@@ -19,7 +19,8 @@ import { type Tool, toolText, useTools } from '@/features/tools/api'
 import { cn } from 'cn'
 import { useToolsStatus, useTryTool } from './api'
 import { SearchBox } from './cards'
-import { LIFT, SEARCH_FROM, matches } from './lib'
+import { SEARCH_FROM, matches } from './lib'
+import { LIFT, PANEL } from '@/lib/ui'
 import { OutputList } from './EdgeInspector'
 import { MAX_INPUT_CHARS } from './graph'
 import { toolFields } from './samples'
@@ -134,14 +135,16 @@ function Facts({ tool }: { tool: Tool }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {tool.effect === 'read' ? (
-        <StatusBadge>{t('helpers.tools.reads')}</StatusBadge>
+        <StatusBadge tone="outline">{t('helpers.tools.reads')}</StatusBadge>
       ) : (
         <StatusBadge tone="warning">{t('helpers.tools.writes')}</StatusBadge>
       )}
-      {tool.ai_uses > 0 && <StatusBadge tone="info">{t('helpers.tools.uses_ai')}</StatusBadge>}
-      {tool.needs_job && <StatusBadge>{t('helpers.tools.needs_job')}</StatusBadge>}
+      {tool.ai_uses > 0 && <StatusBadge tone="outline">{t('helpers.tools.uses_ai')}</StatusBadge>}
+      {tool.needs_job && <StatusBadge tone="outline">{t('helpers.tools.needs_job')}</StatusBadge>}
       {tool.daily_cap !== null && (
-        <StatusBadge>{t('helpers.tools.cap', { count: tool.daily_cap })}</StatusBadge>
+        <StatusBadge tone="outline">
+          {t('helpers.tools.cap', { count: tool.daily_cap })}
+        </StatusBadge>
       )}
     </div>
   )
@@ -164,8 +167,8 @@ function ToolCard({
   // only a running service can be missing a tool (an older image than the api)
   const missing = served != null && !served.includes(tool.id)
   return (
-    <li className={cn('flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs', LIFT)}>
-      <div className="flex items-start justify-between gap-2">
+    <li className={cn(PANEL, 'flex flex-col gap-3', LIFT)}>
+      <div className="space-y-1.5">
         <h2 className="leading-tight font-semibold">{name}</h2>
         {missing ? (
           <StatusBadge tone="danger">
@@ -357,33 +360,36 @@ export function ToolHealthDot({ health }: { health: Health | undefined }) {
   )
 }
 
-/** Is this tool working (ADR 0043 tool health): a badge, a plain reason and when it last worked
- *  or failed. The reason code is for admins only; `compact` (Studio overview) drops the reason. */
+/** Is this tool working (ADR 0043 tool health): a badge, when it last worked or failed, and why
+ *  it is down. "Not tried yet" says nothing worth a badge, so it shows nothing; the reason code is
+ *  for admins only. `compact` (Studio overview) is one line: the badge, right-aligned. */
 export function ToolHealth({ health, compact }: { health: Health | undefined; compact?: boolean }) {
   const t = useT()
   const { locale } = useI18n()
   const admin = useMe().data?.is_admin
-  if (!health) return null
-  const why = health.reason ?? (health.state === 'unavailable' ? 'failing' : health.state)
+  if (!health || health.state === 'untried') return null
+  const why = health.reason ?? (health.state === 'unavailable' ? 'failing' : null)
+  const times = (['last_ok', 'last_fail'] as const).flatMap((k) => {
+    const at = health[k]
+    return at ? [{ k, at }] : []
+  })
   return (
-    <div className="flex flex-col items-end gap-1 text-right">
+    <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', compact && 'justify-end')}>
       <StatusBadge tone={TONE[health.state]}>
         {t(`helpers.tools.health.${health.state}`)}
       </StatusBadge>
-      {!compact && (
-        <p className="text-xs text-muted-foreground">
+      {!compact && why && health.state === 'unavailable' && (
+        <span className="text-xs text-muted-foreground">
           {t(`helpers.tools.why.${why}`)}
           {admin && health.reason && <code className="ml-1">({health.reason})</code>}
-        </p>
+        </span>
       )}
-      {(['last_ok', 'last_fail'] as const).map(
-        (k) =>
-          health[k] && (
-            <p key={k} className="text-xs text-muted-foreground">
-              {t(`helpers.tools.${k}`, { when: relTime(health[k], locale) })}
-            </p>
-          ),
-      )}
+      {!compact &&
+        times.map(({ k, at }) => (
+          <span key={k} className="text-xs text-muted-foreground">
+            {t(`helpers.tools.${k}`, { when: relTime(at, locale) })}
+          </span>
+        ))}
     </div>
   )
 }

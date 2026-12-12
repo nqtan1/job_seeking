@@ -1,4 +1,4 @@
-import { Menu } from 'lucide-react'
+import { Menu, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router'
 import { Toaster } from '@/components/Toaster'
@@ -46,7 +46,7 @@ export function AppLayout() {
       <SessionGuard />
       <aside
         className={cn(
-          'hidden shrink-0 border-r bg-card text-sidebar-foreground transition-[width] duration-200 md:block',
+          'hidden shrink-0 border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:block',
           collapsed ? 'w-14' : 'w-64',
         )}
       >
@@ -58,15 +58,15 @@ export function AppLayout() {
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} />
           <aside
             onClick={(e) => (e.target as HTMLElement).closest('a') && setDrawer(false)}
-            className="relative h-full w-72 max-w-[85vw] border-r bg-card text-sidebar-foreground shadow-xl"
+            className="relative h-full w-72 max-w-[85vw] border-r bg-sidebar text-sidebar-foreground shadow-xl"
           >
             <Sidebar collapsed={false} />
           </aside>
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3 md:hidden">
+      <div className="group/shell flex min-w-0 flex-1 flex-col">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3 md:hidden">
           <button
             aria-label={t('nav.open_menu')}
             onClick={() => setDrawer(true)}
@@ -74,7 +74,9 @@ export function AppLayout() {
           >
             <Menu className="size-5" />
           </button>
-          <span className="font-semibold">RecruitAI</span>
+          <span className="flex items-center gap-2 text-base font-semibold">
+            <Sparkles aria-hidden className="size-5 text-primary" /> RecruitAI
+          </span>
         </div>
         <ColdStartNotice />
         {/* `relative`: screen-reader-only and other absolutely placed bits stay inside this scroll area, or

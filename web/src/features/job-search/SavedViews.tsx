@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { BookmarkPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -67,11 +67,10 @@ export function SavedViews({ current, onApply }: { current: View; onApply: (v: V
   }
   return (
     <div role="group" aria-label={t('jobs.views')} className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs text-muted-foreground">{t('jobs.views')}</span>
       {views.map((v) => (
         <span key={v.name} className="inline-flex items-center">
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             className="rounded-l-full rounded-r-none aria-pressed:border-primary aria-pressed:text-primary"
             aria-pressed={sameAs(v, now)}
@@ -80,9 +79,9 @@ export function SavedViews({ current, onApply }: { current: View; onApply: (v: V
             {v.name}
           </Button>
           <Button
-            size="icon-xs"
+            size="icon-sm"
             variant="outline"
-            className="rounded-l-none rounded-r-full"
+            className="-ml-px rounded-l-none rounded-r-full"
             aria-label={t('jobs.remove_view', { name: v.name })}
             onClick={() => setViews.mutate(views.filter((x) => x.name !== v.name))}
           >
@@ -94,7 +93,7 @@ export function SavedViews({ current, onApply }: { current: View; onApply: (v: V
         <Input
           autoFocus
           maxLength={60}
-          className="h-7 w-44 text-xs"
+          className="h-8 w-44 text-sm"
           aria-label={t('jobs.view_name')}
           placeholder={t('jobs.view_name')}
           onBlur={() => setNaming(false)}
@@ -106,11 +105,12 @@ export function SavedViews({ current, onApply }: { current: View; onApply: (v: V
         />
       ) : (
         <Button
-          size="xs"
+          size="sm"
           variant="ghost"
           disabled={views.length >= MAX_VIEWS}
           onClick={() => setNaming(true)}
         >
+          <BookmarkPlus data-icon="inline-start" aria-hidden />
           {t('jobs.save_view')}
         </Button>
       )}

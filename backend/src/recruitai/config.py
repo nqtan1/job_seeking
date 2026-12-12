@@ -160,6 +160,9 @@ class Settings(BaseSettings):
     # Platform admins: verified emails, e.g. ADMIN_EMAILS='["me@example.com"]'. Everyone else who
     # signs up is a normal user with a personal org (core/auth.py ``is_admin``).
     admin_emails: list[str] = []
+    # Admins must also have signed in with a second factor (TOTP). Off until TOTP MFA is enabled
+    # in Identity Platform (ADR 0050).
+    admin_mfa_required: bool = False
 
     # Job-focused coach (ADR 0023, docs/design/coach-job-focus.md). Off = one plain model call
     # per message, no tools. The turn deadline stays under Firebase Hosting's 60 s rewrite limit.

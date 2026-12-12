@@ -125,9 +125,8 @@ function LetterEditor({ letterId }: { letterId: string }) {
       back={back}
       wide
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <>
           <Button
-            size="sm"
             loading={rendering}
             disabled={incomplete}
             title={incomplete ? t('letters.page.write_first') : undefined}
@@ -140,16 +139,13 @@ function LetterEditor({ letterId }: { letterId: string }) {
               href={pdf.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonVariants({ size: 'sm', variant: 'outline' })}
+              className={buttonVariants({ variant: 'outline' })}
             >
               <Download /> {t('letters.page.download_pdf')}
             </a>
           )}
-          <DeleteLetterButton id={letterId} onDeleted={() => navigate('/letters')} />
-          {letter.data.job_id && (
-            <ApplyActions jobId={letter.data.job_id} pdfDocumentId={letter.data.pdf_document_id} />
-          )}
-        </div>
+          <DeleteLetterButton id={letterId} quiet onDeleted={() => navigate('/letters')} />
+        </>
       }
     >
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
@@ -165,6 +161,10 @@ function LetterEditor({ letterId }: { letterId: string }) {
           <ExportButtons letterId={letterId} />
           {rendering && <StepProgress steps={[t('letters.page.typesetting')]} />}
           <PreviewPane pdf={pdf} render={render} renderFailed={renderFailed} />
+          {/* After the PDF: track the application (kept out of the header, which has one primary). */}
+          {letter.data.job_id && (
+            <ApplyActions jobId={letter.data.job_id} pdfDocumentId={letter.data.pdf_document_id} />
+          )}
           <QualityPanel letterId={letterId} />
           <VersionsPanel letterId={letterId} onRestored={() => setDrafts({})} />
         </div>
@@ -221,24 +221,27 @@ function EditColumn({
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">{t('letters.page.ai_note')}</p>
-      <CheckToolbar
-        spell={spell}
-        checkingAll={spell.isPending && checking.length > 1}
-        checkable={checkable.length}
-        checkedCount={checkable.filter((b) => issuesOf(b) !== undefined).length}
-        issueCount={blocks.flatMap((b) => issuesOf(b) ?? []).length}
-        unsaved={unsaved.length}
-        saving={edit.isPending}
-        onCheckAll={() => check(blocks.map((b) => b.key))}
-        onApplyAll={() =>
-          blocks.forEach((b) => {
-            const issues = issuesOf(b)
-            if (issues?.length) accept(b, applyAll(textOf(b), issues), [])
-          })
-        }
-        onSaveAll={() => saveAll(unsaved, drafts, setDrafts, edit)}
-      />
+      {/* "Check every fact" and the spelling check: one quiet review box above the letter. */}
+      <div className="space-y-3 rounded-xl bg-muted/50 p-3">
+        <p className="text-sm text-muted-foreground">{t('letters.page.ai_note')}</p>
+        <CheckToolbar
+          spell={spell}
+          checkingAll={spell.isPending && checking.length > 1}
+          checkable={checkable.length}
+          checkedCount={checkable.filter((b) => issuesOf(b) !== undefined).length}
+          issueCount={blocks.flatMap((b) => issuesOf(b) ?? []).length}
+          unsaved={unsaved.length}
+          saving={edit.isPending}
+          onCheckAll={() => check(blocks.map((b) => b.key))}
+          onApplyAll={() =>
+            blocks.forEach((b) => {
+              const issues = issuesOf(b)
+              if (issues?.length) accept(b, applyAll(textOf(b), issues), [])
+            })
+          }
+          onSaveAll={() => saveAll(unsaved, drafts, setDrafts, edit)}
+        />
+      </div>
       {spell.isError && errorKeys.length > 1 && <ErrorMessage error={spell.error} />}
       <RecipientPanel key={JSON.stringify(letter.content.recipient)} letter={letter} />
       <SignaturePanel letter={letter} />

@@ -17,6 +17,16 @@ resource "google_logging_metric" "task_failed" {
   }
 }
 
+# Every admin block/unblock or AI model change (ADR 0019 audit rows stay the record).
+resource "google_logging_metric" "admin_action" {
+  name   = "recruitai_admin_action"
+  filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"recruitai-api\" AND jsonPayload.message=\"admin_action\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
 locals {
   run_api = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"recruitai-api\""
   alerts = {
@@ -67,6 +77,16 @@ locals {
         denominator = null
         aligner     = "ALIGN_SUM"
         threshold   = 5
+        duration    = "0s"
+      }
+    }
+    admin_action = {
+      name = "Admin action (block, unblock, AI model change)"
+      cond = {
+        filter      = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.admin_action.name}\" AND resource.type=\"cloud_run_revision\""
+        denominator = null
+        aligner     = "ALIGN_SUM"
+        threshold   = 0
         duration    = "0s"
       }
     }

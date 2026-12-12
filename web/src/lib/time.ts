@@ -6,10 +6,14 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60],
 ]
 
-/** "3 hours ago", in the interface language. Falls back to "now" under a minute. */
-export function relTime(iso: string, locale: string, now = Date.now()): string {
+/** "3 hours ago", in the interface language. Falls back to "now" under a minute. `short` gives
+ *  "3 hr. ago", for compact rows where a long time would eat the title. */
+export function relTime(iso: string, locale: string, now = Date.now(), short = false): string {
   const secs = Math.round((new Date(iso).getTime() - now) / 1000)
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const rtf = new Intl.RelativeTimeFormat(locale, {
+    numeric: 'auto',
+    style: short ? 'narrow' : 'long',
+  })
   for (const [unit, size] of UNITS) {
     if (Math.abs(secs) >= size) return rtf.format(Math.round(secs / size), unit)
   }

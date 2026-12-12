@@ -41,7 +41,7 @@ export const settings = {
   'settings.export.download': 'Download your export (ZIP)',
   'settings.sessions.title': 'Sign out of all devices',
   'settings.sessions.desc':
-    'Ends every session of your account, including this one. Other devices are signed out within an hour at most.',
+    'Ends every session of your account, including this one. Other devices are signed out at once.',
   'settings.sessions.button': 'Sign out everywhere',
   'settings.delete.title': 'Delete your account',
   'settings.delete.desc':

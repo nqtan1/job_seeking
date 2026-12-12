@@ -15,3 +15,5 @@ deploy_run        = false # set true after secrets have values and images are pu
 api_min_instances = 0 # 1 = no cold start (prod: 1)
 sql_availability  = "ZONAL" # REGIONAL in prod (ADR 0041)
 sentry_dsn        = ""      # backend Sentry DSN (ADR 0040); empty = off
+browser_api_key_id   = "<uid>" # gcloud services api-keys list (Browser key, auto created by Firebase)
+auth_allow_localhost = true

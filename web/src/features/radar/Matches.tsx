@@ -1,4 +1,4 @@
-import { Radar } from 'lucide-react'
+import { ChevronRight, Radar } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
@@ -10,7 +10,8 @@ import { useI18n, useT } from '@/i18n'
 import { ApplyActions } from '@/features/pipeline/ApplyActions'
 import { useDecide, useKeepAnyway, useMarkSeen, useResults, type Result } from './api'
 import { cn } from 'cn'
-import { CARD, HEAD, foundOn } from './format'
+import { foundOn } from './format'
+import { H_SECTION, PANEL, SUMMARY } from '@/lib/ui'
 
 const tone = (score: number) => (score >= 80 ? 'success' : score >= 65 ? 'warning' : 'neutral')
 
@@ -65,7 +66,7 @@ export function NewMatches() {
   return (
     <ul className="space-y-3">
       {results.data.map((r) => (
-        <li key={r.id} className={cn(CARD, 'space-y-3')}>
+        <li key={r.id} className={cn(PANEL, 'space-y-3')}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate font-medium">{r.title ?? t('radar.m.job')}</p>
@@ -124,7 +125,7 @@ export function InProgress() {
   if (!results.data || results.data.length === 0) return null
   return (
     <section aria-labelledby="following-h" className="space-y-3">
-      <h2 id="following-h" className={HEAD}>
+      <h2 id="following-h" className={H_SECTION}>
         {t('radar.m.following')}
       </h2>
       <ul className="space-y-2">
@@ -165,8 +166,9 @@ export function Rejected({ minScore }: { minScore: number | undefined }) {
   const navigate = useNavigate()
   if (!results.data || results.data.length === 0) return null
   return (
-    <details className={CARD}>
-      <summary className="cursor-pointer text-sm font-medium">
+    <details className={cn(PANEL, 'group')}>
+      <summary className={cn(SUMMARY, 'text-sm')}>
+        <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
         {t('radar.m.rejected', { count: results.data.length })}
       </summary>
       <p className="mt-2 text-xs text-muted-foreground">

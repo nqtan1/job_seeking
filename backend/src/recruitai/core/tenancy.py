@@ -5,6 +5,7 @@ personal org, owner membership) is one transaction using ``INSERT ... ON CONFLIC
 so concurrent first requests serialize on the row lock and share one org.
 """
 
+import logging
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -19,11 +20,13 @@ from sqlalchemy.sql import func
 
 from recruitai.core.auth import CurrentUser, get_current_user
 from recruitai.core.db import get_db
-from recruitai.core.errors import Forbidden, NotFound
+from recruitai.core.errors import Forbidden, NotFound, ReauthRequired
 from recruitai.core.ids import new_id
 from recruitai.core.language import Language
 from recruitai.core.logging import bind_context
 from recruitai.modules.identity.models import Membership, Organization, User
+
+logger = logging.getLogger(__name__)
 
 LAST_ACTIVE_MIN_INTERVAL_S = 3600
 
@@ -94,10 +97,41 @@ async def _touch_last_active(session: AsyncSession, user_id: UUID) -> None:
     )
 
 
-async def _is_blocked(session: AsyncSession, user_id: UUID) -> bool:
-    return (
-        await session.execute(select(User.blocked_at).where(User.id == user_id))
-    ).scalar_one() is not None
+def _refuse(
+    blocked_at: datetime | None,
+    sessions_revoked_at: datetime | None,
+    current: CurrentUser,
+) -> None:
+    """A blocked account, or a token minted before "sign out of all devices" (ADR 0049).
+    ``iat`` has 1 s granularity, like Firebase's own ``check_revoked``: compare whole seconds."""
+    if blocked_at is not None:
+        raise Forbidden("This account has been blocked.")
+    if sessions_revoked_at is not None and current.issued_at < int(
+        sessions_revoked_at.timestamp()
+    ):
+        logger.info("reauth_required", extra={"reason": "revoked"})
+        raise ReauthRequired(recent=False)
+
+
+async def _check_existing(
+    session: AsyncSession, user_id: UUID, current: CurrentUser
+) -> None:
+    row = (
+        await session.execute(
+            select(User.blocked_at, User.sessions_revoked_at).where(User.id == user_id)
+        )
+    ).one()
+    _refuse(row.blocked_at, row.sessions_revoked_at, current)
+
+
+async def revoke_sessions(session: AsyncSession, firebase_uid: str) -> None:
+    """Refuse every ID token minted until now (privacy "sign out of all devices")."""
+    await session.execute(
+        update(User)
+        .where(User.firebase_uid == firebase_uid)
+        .values(sessions_revoked_at=func.now())
+    )
+    await session.commit()
 
 
 async def _personal_org_id(session: AsyncSession, user_id: UUID) -> UUID:
@@ -139,11 +173,14 @@ async def _member_org(
     return org_id, role
 
 
-_UserRow = Row[UUID, str, datetime | None, datetime | None, str, bool, UUID]
+_UserRow = Row[
+    UUID, str, datetime | None, datetime | None, datetime | None, str, bool, UUID
+]
 
 
 async def _lookup(session: AsyncSession, firebase_uid: str) -> _UserRow | None:
-    """The hot path's single read: the user, whether it is blocked, and its personal org."""
+    """The hot path's single read: the user, whether it is blocked or signed out everywhere,
+    and its personal org."""
     personal = (
         select(Organization.id)
         .join(Membership, Membership.org_id == Organization.id)
@@ -157,6 +194,7 @@ async def _lookup(session: AsyncSession, firebase_uid: str) -> _UserRow | None:
                 User.id,
                 User.email,
                 User.blocked_at,
+                User.sessions_revoked_at,
                 User.last_active_at,
                 User.language,
                 User.email_verified,
@@ -190,8 +228,7 @@ async def get_org_context(
     row = await _lookup(db, current_user.firebase_uid)
     if row is not None:
         # Hot path (every request after the first login): one SELECT, no write.
-        if row.blocked_at is not None:
-            raise Forbidden("This account has been blocked.")
+        _refuse(row.blocked_at, row.sessions_revoked_at, current_user)
         user_id = row.id
         if _needs_write(row, current_user):
             await db.execute(
@@ -218,8 +255,8 @@ async def get_org_context(
         )
 
     user_id, inserted = await _provision_user(db, current_user)
-    if not inserted and await _is_blocked(db, user_id):
-        raise Forbidden("This account has been blocked.")
+    if not inserted:  # created by a concurrent first request since our lookup
+        await _check_existing(db, user_id, current_user)
 
     if inserted:
         # The one request (among any concurrent first-timers) that created the user row:

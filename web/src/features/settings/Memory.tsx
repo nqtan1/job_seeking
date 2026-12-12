@@ -5,7 +5,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT } from '@/i18n'
@@ -140,19 +140,18 @@ export function MemoryCard() {
   const facts: FactIn[] = memory.data?.facts ?? []
   const put = (next: FactIn[]) => save.mutateAsync(next)
   return (
-    <Card id="memory">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {t('settings.memory.title')}
-          {memory.isSuccess && (
-            <StatusBadge>
+    <div id="memory" className="scroll-mt-24">
+      <Panel
+        title={t('settings.memory.title')}
+        description={t('settings.memory.desc')}
+        more={
+          memory.isSuccess && (
+            <StatusBadge tone="outline" className="tabular-nums">
               {facts.length}/{MAX_FACTS}
             </StatusBadge>
-          )}
-        </CardTitle>
-        <CardDescription>{t('settings.memory.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+          )
+        }
+      >
         {memory.isPending && <ListSkeleton rows={2} />}
         {memory.isError && <ErrorMessage error={memory.error} />}
         {memory.isSuccess && facts.length === 0 && (
@@ -174,7 +173,7 @@ export function MemoryCard() {
           disabled={!memory.isSuccess || save.isPending || facts.length >= MAX_FACTS}
           onAdd={(text) => put([...facts, { text }])}
         />
-      </CardContent>
-    </Card>
+      </Panel>
+    </div>
   )
 }

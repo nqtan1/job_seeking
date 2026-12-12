@@ -267,6 +267,7 @@ function Inner(p: CanvasProps) {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onInit={fit}
+        proOptions={{ hideAttribution: true }} // MIT licence: the attribution is optional
         minZoom={0.5}
         maxZoom={1.5}
         nodesConnectable={!readOnly}

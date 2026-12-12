@@ -2,6 +2,12 @@ import type { pipeline } from '../pipeline'
 
 export default {
   'pipeline.step.review': 'Đánh giá CV của bạn',
+  'today.first.title': 'Bắt đầu với CV của bạn',
+  'today.first.desc':
+    'Thêm một lần: Trợ lý dùng nó để tìm việc phù hợp với bạn, đánh giá mức độ phù hợp và viết thư xin việc.',
+  'today.inbox_none': 'Chưa có tin nhắn nào',
+  'today.results_none': 'Chưa có kết quả nào',
+  'today.open_studio': 'Mở Studio',
   'today.reminders': 'Cần bạn xử lý',
   'today.ask': 'Hỏi trợ lý của bạn',
   'today.ask_hint': 'Hỏi về một việc làm, một lá thư hay bước tiếp theo…',

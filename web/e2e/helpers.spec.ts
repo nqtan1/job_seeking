@@ -18,14 +18,18 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
   await places(page).getByRole('link', { name: 'Studio' }).click()
+  // sign-up lands on /helpers, which has the Section menu too: wait for Overview (ADR 0048) to
+  // replace it, else the Agents click races it and "Use" hits a page that is about to unmount
+  await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible()
   await page
     .getByRole('navigation', { name: 'Section' })
     .getByRole('link', { name: 'Agents', exact: true })
-    .click() // Studio opens on Overview (ADR 0048)
+    .click()
 
   // A helper from a template opens in the editor with its own id and character.
+  // (the exact name: Overview also says "No agent yet" and has its own "Use: Job hunter" chip)
   await expect(page.getByText('No agent yet')).toBeVisible()
-  await page.getByRole('button', { name: /^Use:/ }).first().click()
+  await page.getByRole('button', { name: 'Use: Follow-up writer' }).click()
   await expect(page.getByLabel('Instructions')).toContainText('follow-up')
   await page.locator('summary', { hasText: 'Advanced' }).click() // the rarely used settings
   await expect(page.getByText(/^ID: /)).toBeVisible()

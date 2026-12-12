@@ -33,6 +33,8 @@ export default {
   'admin.stat.letters': 'Lettres',
   'admin.stat.applications': 'Candidatures',
   'admin.stat.new30': 'Nouveaux (30 jours)',
+  'admin.stat.ai_unverified': 'Appels IA des comptes non vérifiés (30 jours)',
+  'admin.stat.ai_unverified_share': '{pct} de tous les appels IA',
   'admin.signups_aria': 'Inscriptions par jour',
   'admin.signups': 'Inscriptions, 30 derniers jours',
   'admin.no_signups': 'Aucune inscription pour l’instant.',

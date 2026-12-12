@@ -16,7 +16,7 @@ test('cv review: upload a PDF, run the review, a comment highlights its passage 
   await page
     .getByLabel('Upload a CV (PDF or DOCX)')
     .setInputFiles(path.join(FIXTURES, 'cv_sample.pdf'))
-  await expect(page.getByLabel('Your CV')).not.toHaveValue('') // the upload is picked
+  await expect(page.getByLabel('Your CV', { exact: true })).not.toHaveValue('') // the upload is picked
   await page.getByRole('button', { name: 'Review my CV' }).click()
   await expect(page).toHaveURL(/\/cv-review\/[0-9a-f-]{36}/, { timeout: 60_000 })
 

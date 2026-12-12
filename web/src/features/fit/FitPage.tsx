@@ -1,5 +1,5 @@
 import { Target } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -13,20 +13,27 @@ import { Label } from '@/components/ui/label'
 import { DeleteJobButton } from '@/features/job-search/DeleteJobButton'
 import { ApplyActions } from '@/features/pipeline/ApplyActions'
 import { useT } from '@/i18n'
+import { PANEL } from '@/lib/ui'
 import { JobDescription } from './JobDescription'
-import { NextSteps, Points } from './NextSteps'
+import { NextSteps } from '@/features/pipeline/NextSteps'
+import { Points } from './Points'
 import { useJob, useLatestFit, useRunFit, type CompanyType, type Fit } from './api'
+import { cn } from 'cn'
 
 const VERDICTS = ['go', 'maybe', 'no_go']
-const CARD = 'rounded-2xl border bg-card p-5 shadow-xs'
 
 /** The verdict up top (ring, match, summary), then the points as cards. */
-function Report({ fit }: { fit: Fit }) {
+function Report({ fit, bar }: { fit: Fit; bar: ReactNode }) {
   const t = useT()
   const d = fit.data
+  // The advice card fills the row when it would otherwise sit alone in it.
+  const points = [d.strengths, d.gaps, d.key_missing_requirements].filter((p) => p.length)
   return (
     <>
-      <section aria-labelledby="verdict-h" className={`${CARD} flex flex-wrap items-center gap-5`}>
+      <section
+        aria-labelledby="verdict-h"
+        className={cn(PANEL, 'flex flex-wrap items-center gap-5')}
+      >
         <FitRing value={fit.score} size={88} />
         <div className="min-w-0 flex-1 space-y-1">
           <h2 id="verdict-h" className="text-xl font-semibold tracking-tight">
@@ -37,13 +44,14 @@ function Report({ fit }: { fit: Fit }) {
           {d.summary && <p className="text-sm text-muted-foreground">{d.summary}</p>}
           <p className="text-xs text-muted-foreground">{t('fit.disclaimer')}</p>
         </div>
+        {bar}
       </section>
       <div className="grid items-start gap-4 md:grid-cols-2">
         <Points title={t('fit.strengths')} items={d.strengths} tone="success" />
         <Points title={t('fit.gaps')} items={d.gaps} tone="warning" />
         <Points title={t('fit.missing_reqs')} items={d.key_missing_requirements} tone="danger" />
         {d.constructive_feedback && (
-          <section className="space-y-2 rounded-2xl border bg-card p-4 shadow-xs">
+          <section className={cn(PANEL, 'space-y-2', points.length % 2 === 0 && 'md:col-span-2')}>
             <h3 className="font-semibold">{t('jobs.close_gap')}</h3>
             <p className="text-sm text-muted-foreground">{d.constructive_feedback}</p>
           </section>
@@ -53,10 +61,15 @@ function Report({ fit }: { fit: Fit }) {
   )
 }
 
-/** Company type + run / re-run, in one row. */
-function RunBar(p: { run: ReturnType<typeof useRunFit>; hasFit: boolean }) {
+/** Company type + run / re-run, in one row (in the verdict card once there is one). */
+function RunBar(p: {
+  run: ReturnType<typeof useRunFit>
+  hasFit: boolean
+  type: CompanyType
+  setType: (t: CompanyType) => void
+}) {
   const t = useT()
-  const [type, setType] = useState<CompanyType>('corporate')
+  const { type, setType } = p
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
@@ -90,6 +103,8 @@ export function FitPage() {
   const job = useJob(jobId)
   const latest = useLatestFit(jobId)
   const run = useRunFit(jobId)
+  // one choice for both bars: the one before the first fit and the one in the report after it
+  const [type, setType] = useState<CompanyType>('corporate')
   const navigate = useNavigate()
   const back = { to: '/jobs', label: t('fit.back') }
 
@@ -112,17 +127,21 @@ export function FitPage() {
       back={back}
       actions={fit && <ApplyActions jobId={jobId} jobSource={job.data.source} />}
     >
-      <RunBar run={run} hasFit={!!fit} />
       {run.isPending && <StepProgress steps={steps} />}
       {run.isError && <ErrorMessage error={run.error} />}
       {fit ? (
-        <Report fit={fit} />
+        <Report fit={fit} bar={<RunBar run={run} hasFit type={type} setType={setType} />} />
       ) : (
-        <EmptyState icon={Target} title={t('fit.empty_title')} description={t('fit.empty_desc')} />
+        <EmptyState
+          icon={Target}
+          title={t('fit.empty_title')}
+          description={t('fit.empty_desc')}
+          action={<RunBar run={run} hasFit={false} type={type} setType={setType} />}
+        />
       )}
-      <NextSteps jobId={jobId} source={job.data.source} />
+      <NextSteps job={job.data} track={false} />
       <JobDescription job={job.data} />
-      <section className={`${CARD} space-y-3`}>
+      <section className={cn(PANEL, 'space-y-3')}>
         <h2 className="font-semibold">{t('fit.delete_title')}</h2>
         <p className="text-sm text-muted-foreground">{t('fit.delete_desc')}</p>
         <DeleteJobButton

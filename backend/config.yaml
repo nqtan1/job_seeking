@@ -19,6 +19,8 @@ demo_daily_cap: 200
 results_enabled: true
 # Draft a flow from a sentence (ADR 0048): one AI call, saved as a draft, never run or scheduled.
 flow_draft_enabled: true
+# Admins need a second factor: turned on once TOTP MFA is enabled in Identity Platform (ADR 0050).
+admin_mfa_required: false
 
 agents:
   cv_extract: {provider: gemini, model: gemini-3.5-flash-lite}

@@ -1,14 +1,12 @@
 import { FileCheck2, FileUp, PenLine } from 'lucide-react'
-import { useRef } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ProgressBar } from '@/components/ProgressBar'
 import { StepProgress } from '@/components/StepProgress'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Panel } from '@/features/today/Panels'
+import { FileDrop } from '@/components/FileDrop'
+import { Panel } from '@/components/Panel'
 import { useI18n, useT, type Key } from '@/i18n'
 import { relTime } from '@/lib/time'
 import type { Profile, useExtractProfile } from './api'
@@ -25,36 +23,33 @@ export function UploadCard({
 }) {
   const t = useT()
   const steps = [t('candidate.p.step1'), t('candidate.p.step2'), t('candidate.p.step3')]
-  const file = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File>()
   return (
-    <Card className="rounded-2xl">
-      <CardHeader>
-        <CardTitle>{hasProfile ? t('candidate.p.replace') : t('candidate.p.start')}</CardTitle>
-        <CardDescription>{t('candidate.p.upload_hint')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Label htmlFor="cv">{t('candidate.p.cv_file')}</Label>
-        <Input
-          id="cv"
-          type="file"
-          accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
-          ref={file}
-          disabled={extract.isPending}
-        />
-        {extract.isError && <ErrorMessage error={extract.error} />}
-        {extract.isPending && <StepProgress steps={steps} />}
-        <Button
-          loading={extract.isPending}
-          onClick={() => {
-            const f = file.current?.files?.[0]
-            if (f) extract.mutate(f, { onSuccess: onExtracted })
-          }}
-        >
-          {!extract.isPending && <FileUp />}
-          {extract.isPending ? t('candidate.p.extracting') : t('candidate.p.extract')}
-        </Button>
-      </CardContent>
-    </Card>
+    <Panel
+      title={hasProfile ? t('candidate.p.replace') : t('candidate.p.start')}
+      description={t('candidate.p.upload_hint')}
+      icon={FileUp}
+    >
+      <FileDrop
+        id="cv"
+        label={t('candidate.p.cv_file')}
+        prompt={t('candidate.p.drop')}
+        hint={t('candidate.p.formats')}
+        accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
+        disabled={extract.isPending}
+        onFiles={([f]) => setFile(f)}
+      />
+      {extract.isError && <ErrorMessage error={extract.error} />}
+      {extract.isPending && <StepProgress steps={steps} />}
+      <Button
+        loading={extract.isPending}
+        disabled={!file}
+        onClick={() => file && extract.mutate(file, { onSuccess: onExtracted })}
+      >
+        {!extract.isPending && <FileUp />}
+        {extract.isPending ? t('candidate.p.extracting') : t('candidate.p.extract')}
+      </Button>
+    </Panel>
   )
 }
 
@@ -65,8 +60,8 @@ export function CvCard(props: { profile: Profile; replacing: boolean; onReplace:
   const Icon = fromFile ? FileCheck2 : PenLine
   return (
     <Panel title={t('candidate.p.cv_card')}>
-      <div className="flex items-center gap-3 px-2">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
           <Icon className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 text-sm">
@@ -78,7 +73,7 @@ export function CvCard(props: { profile: Profile; replacing: boolean; onReplace:
           </p>
         </div>
       </div>
-      <div className="px-2 pt-1">
+      <div className="pt-1">
         <Button variant="outline" aria-expanded={props.replacing} onClick={props.onReplace}>
           <FileUp />
           {t('candidate.p.update_cv')}
@@ -104,8 +99,8 @@ export function Completeness({ profile, onEdit }: { profile: Profile; onEdit: ()
   const pct = (100 * (parts.length - missing.length)) / parts.length
   return (
     <Panel title={t('candidate.p.completeness')}>
-      <div className="space-y-2 px-2">
-        <p className="text-2xl font-semibold tabular-nums">{Math.round(pct)}%</p>
+      <div className="space-y-2">
+        <p className="text-3xl font-semibold tracking-tight tabular-nums">{Math.round(pct)}%</p>
         <ProgressBar label={t('candidate.p.completeness')} value={pct} />
         {missing.length > 0 && (
           <>
@@ -126,7 +121,7 @@ export function CvReviewPromo() {
   const t = useT()
   return (
     <Panel title={t('cvr.promo.title')}>
-      <div className="space-y-3 px-2">
+      <div className="space-y-3">
         <p className="text-sm text-muted-foreground">{t('cvr.promo.desc')}</p>
         <Link to="/cv-review" className={buttonVariants({ size: 'sm' })}>
           {t('cvr.promo.cta')}

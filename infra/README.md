@@ -20,6 +20,20 @@ terraform plan  -var-file=envs/dev.tfvars
 terraform apply -var-file=envs/dev.tfvars    # dev only; prod = envs/prod.* once that project exists
 ```
 
+## Sign-in settings and the browser key (`identity.tf`, ADR 0050)
+Both objects exist already (Firebase made them): `import {}` blocks adopt them, so a plan must show
+`import` + in-place `update`, never create/destroy. First time per env:
+1. `gcloud services enable apikeys.googleapis.com --project <project>` (the key import reads it).
+2. Set `browser_api_key_id` in `envs/<env>.tfvars` (`gcloud services api-keys list`), `auth_allow_localhost = true` on dev only.
+3. `./deploy.sh plan <env>`, check the two imports, then apply (dev with the owner's OK; prod by hand).
+The password policy and enumeration protection are a PATCH by `terraform_data.auth_policies` (the provider
+has no field), run on apply with your `gcloud` login. Plan output shows the auth hash config: don't paste it publicly.
+TOTP (`totp_mfa`) needs the Identity Platform upgrade first. CD runs `backend/scripts/auth_sweep.py` against the
+dev API after each deploy: every non-public route must refuse a caller without a token, `/openapi.json` 404. It is a smoke
+test (it accepts 403/404/405/422 too: App Check or body validation can answer first); the real
+guard is `backend/tests/unit/test_openapi_contract.py`. If the site gets a custom domain, add it to
+`hosting_domains` in `identity.tf`, or the plan drops it from sign-in.
+
 ## Secrets (values are never in Terraform)
 `gcloud secrets versions add recruitai-<name> --data-file=- --project <project>`
 

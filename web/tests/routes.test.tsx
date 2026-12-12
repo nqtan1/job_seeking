@@ -71,7 +71,7 @@ test('signed in: index is Home, the menu switches places, career pages sit in Jo
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
 })
 
-test('with helpers on: Activity and Studio join the menu, the coach chat sits in Home, Studio holds Agents, Flows, Tools and Accounts', async () => {
+test('with helpers on: Activity and Studio join the menu, the chat marks the Ask row, Studio holds Agents, Flows, Tools and Accounts', async () => {
   state.user = { email: 'a@b.co' }
   state.me = { is_admin: false, helpers_enabled: true, results_enabled: true }
   const { unmount } = open('/chat')
@@ -84,7 +84,12 @@ test('with helpers on: Activity and Studio join the menu, the coach chat sits in
     'Activity',
     'Studio',
   ])
-  expect(main.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  // The chat is no place of the menu: the sidebar's Ask row is the current one.
+  expect(main.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+  expect(screen.getByRole('link', { name: 'Ask the Assistant' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   unmount()
 
   open('/automations')
@@ -125,7 +130,7 @@ test('after sign-in the user returns to the page they asked for', async () => {
   expect(await screen.findByRole('heading', { name: 'Tracker' })).toBeInTheDocument()
 })
 
-test('sidebar recent: grouped by day, merged by time, employer chip when known', async () => {
+test('sidebar recent: grouped by day, merged by time, employer when known', async () => {
   state.user = { email: 'a@b.co' }
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
   recent.chats = [{ id: 'c1', title: 'Prep', job_id: 'j1', updated_at: ago(0) }]

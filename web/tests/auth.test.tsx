@@ -86,7 +86,7 @@ test('sign-in form validates input, then maps SDK errors to a safe message', asy
 test('?mode=signup opens sign-up; a failed verification mail still succeeds; passwords match', async () => {
   fb.createUser.mockResolvedValue({ user: { uid: 'u' } })
   fb.sendVerification.mockRejectedValue(new Error('mail down'))
-  await expect(signUpWithEmail('a@b.co', 'password1')).resolves.toBeDefined()
+  await expect(signUpWithEmail('a@b.co', 'password12')).resolves.toBeDefined()
 
   const user = userEvent.setup()
   render(
@@ -96,17 +96,17 @@ test('?mode=signup opens sign-up; a failed verification mail still succeeds; pas
   ) // the public page's "Sign up free" opens the create-account form
   expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
   await user.type(screen.getByLabelText('Email'), '  Ada@B.co ')
-  await user.type(screen.getByLabelText('Password'), 'password1')
-  await user.type(screen.getByLabelText('Confirm password'), 'password2')
+  await user.type(screen.getByLabelText('Password'), 'password12')
+  await user.type(screen.getByLabelText('Confirm password'), 'password22')
   await user.click(screen.getByRole('button', { name: 'Sign up' }))
   expect(await screen.findByText('The two passwords are not the same.')).toBeInTheDocument()
   expect(fb.createUser).toHaveBeenCalledTimes(1) // only the direct call above
 
   await user.clear(screen.getByLabelText('Confirm password'))
-  await user.type(screen.getByLabelText('Confirm password'), 'password1')
+  await user.type(screen.getByLabelText('Confirm password'), 'password12')
   await user.click(screen.getByRole('button', { name: 'Sign up' }))
   await waitFor(() => expect(fb.createUser).toHaveBeenCalledTimes(2))
-  expect(fb.createUser.mock.calls[1].slice(1)).toEqual(['ada@b.co', 'password1']) // trimmed, lower-case
+  expect(fb.createUser.mock.calls[1].slice(1)).toEqual(['ada@b.co', 'password12']) // trimmed, lower-case
 })
 
 test('an older short password can still sign in; a reset gives the same answer for any address', async () => {
@@ -140,13 +140,13 @@ test('a Google account gets a password: a stale sign-in is renewed once, then it
   fb.link
     .mockRejectedValueOnce({ code: 'auth/requires-recent-login' })
     .mockResolvedValueOnce(undefined)
-  await addPassword('password1')
+  await addPassword('password12')
   expect(fb.reauthPopup).toHaveBeenCalledTimes(1)
   expect(fb.link).toHaveBeenCalledTimes(2)
 
   const user = userEvent.setup()
   render(<SignInMethods />)
-  await user.type(screen.getByLabelText('New password'), 'password1')
+  await user.type(screen.getByLabelText('New password'), 'password12')
   await user.type(screen.getByLabelText('Confirm password'), 'different1')
   await user.click(screen.getByRole('button', { name: 'Add a password' }))
   expect(await screen.findByText('The two passwords are not the same.')).toBeInTheDocument()

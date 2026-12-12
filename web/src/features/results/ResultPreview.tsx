@@ -1,4 +1,12 @@
-import { Bookmark, FileCheck, FileText, Gauge, Zap, type LucideIcon } from 'lucide-react'
+import {
+  ArrowRight,
+  Bookmark,
+  FileCheck,
+  FileText,
+  Gauge,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -6,7 +14,10 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { buttonVariants } from '@/components/ui/button'
 import { useLetter, usePdfPreview } from '@/features/letters/api'
 import { useI18n, useT } from '@/i18n'
-import { when } from '@/lib/time'
+import { relTime, when } from '@/lib/time'
+import { PANEL } from '@/lib/ui'
+import { cn } from 'cn'
+import { subtitleOf } from './readable'
 import { type Kind, type ResultItem, useNote } from './api'
 
 const KIND: Record<
@@ -26,7 +37,7 @@ export function KindPill({ kind }: { kind: Kind }) {
   const k = KIND[kind]
   return (
     <StatusBadge tone={k.tone}>
-      <k.icon className="mr-1 inline size-3" aria-hidden />
+      <k.icon className="mr-1 size-3" aria-hidden />
       {t(`results.kind.${kind}`)}
     </StatusBadge>
   )
@@ -38,7 +49,7 @@ export function KindIcon({ kind }: { kind: Kind }) {
   return <Icon className="size-4 shrink-0" aria-hidden />
 }
 
-const BOX = 'rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed'
+const BOX = 'rounded-xl bg-muted/50 p-4 text-sm leading-relaxed'
 
 /** A kept note in full (notes have no page of their own). */
 function NoteBody({ id }: { id: string }) {
@@ -93,14 +104,28 @@ function LetterBody({ id }: { id: string }) {
   )
 }
 
+/** "2 hours ago", the full date on hover. */
+export function Ago({ iso, locale }: { iso: string; locale: string }) {
+  return (
+    <time
+      dateTime={iso}
+      title={when(iso, locale)}
+      className="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
+    >
+      {relTime(iso, locale)}
+    </time>
+  )
+}
+
 /** The selected result: its type, date, title, then a preview that fits its kind. */
 export function ResultPreview({ item }: { item: ResultItem }) {
   const { t, locale } = useI18n()
+  const sub = subtitleOf(item, t)
   return (
-    <aside aria-labelledby="pv-h" className="space-y-4 rounded-xl border bg-card p-5">
+    <aside aria-labelledby="pv-h" className={cn(PANEL, 'space-y-4')}>
       <div className="flex items-center justify-between gap-2">
         <KindPill kind={item.kind} />
-        <span className="text-xs text-muted-foreground">{when(item.created_at, locale)}</span>
+        <Ago iso={item.created_at} locale={locale} />
       </div>
       <h2 id="pv-h" className="text-lg font-semibold">
         {item.title || '—'}
@@ -111,10 +136,11 @@ export function ResultPreview({ item }: { item: ResultItem }) {
         <NoteBody id={item.id} />
       ) : (
         <>
-          {item.subtitle && <p className={BOX}>{item.subtitle}</p>}
+          {sub && <p className={cn(BOX, 'whitespace-pre-wrap')}>{sub}</p>}
           {item.link && (
-            <Link to={item.link} className={buttonVariants()}>
+            <Link to={item.link} className={buttonVariants({ variant: 'outline' })}>
               {t('results.open')}
+              <ArrowRight data-icon="inline-end" aria-hidden />
             </Link>
           )}
         </>

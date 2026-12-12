@@ -88,7 +88,7 @@ function Editor({ detail }: { detail: FlowDetail }) {
 
   return (
     <Page
-      title={t('helpers.flow.title')}
+      title={detail.name}
       back={{ to: '/automations', label: t('helpers.back_flows') }}
       wide
       actions={
@@ -363,7 +363,6 @@ function Toolbar({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <NameInput detail={detail} patch={patch} />
       <ViewToggle view={view} setView={setView} />
       <StepAdder
         disabled={locked}
@@ -374,7 +373,12 @@ function Toolbar({
         setRefused={setRefused}
         setAdding={setAdding}
       />
-      {view === 'canvas' && <LayoutButton disabled={locked} setGraph={setGraph} setFit={setFit} />}
+      <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
+        {view === 'canvas' && (
+          <LayoutButton disabled={locked} setGraph={setGraph} setFit={setFit} />
+        )}
+        <NameInput detail={detail} patch={patch} />
+      </div>
     </div>
   )
 }

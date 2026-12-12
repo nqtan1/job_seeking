@@ -24,7 +24,8 @@ export function JobDetailsFix({ job }: { job: Job }) {
   })
   const p = `job-${job.id}-`
   return (
-    <div className="space-y-2">
+    // In a flex row (the offer's footer): the open form takes the whole row.
+    <div className={open ? 'basis-full space-y-2' : 'contents'}>
       {!open && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {missing.length > 0 && (
@@ -33,7 +34,7 @@ export function JobDetailsFix({ job }: { job: Job }) {
               {t('jobs.missing', { list: missing.map((m) => t(`jobs.missing_${m}`)).join(' / ') })}
             </span>
           )}
-          <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
             {missing.length > 0 ? (
               t('jobs.add')
             ) : (

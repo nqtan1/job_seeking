@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useMe } from '@/features/settings/api'
 import { useI18n, useT } from '@/i18n'
 import { ensureRecentAuth } from '@/lib/stepup'
+import { PANEL } from '@/lib/ui'
+import { cn } from 'cn'
 import {
   useConsent,
   useGrantConsent,
@@ -106,9 +108,12 @@ export function ConsentBanner() {
   )
   if (state === 'granted' && !held) return null
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <section
+      aria-labelledby="consent-h"
+      className={cn(PANEL, 'flex flex-wrap items-center gap-x-6 gap-y-3')}
+    >
+      <div className="min-w-0 flex-[1_1_16rem] space-y-1">
+        <h2 id="consent-h" className="flex items-center gap-2 font-semibold">
           {t('radar.c.banner_title')}
           <StatusBadge tone="warning">
             {state === 'granted'
@@ -117,27 +122,25 @@ export function ConsentBanner() {
                 ? t('radar.c.badge_needs')
                 : t('radar.c.badge_off')}
           </StatusBadge>
-        </CardTitle>
-        <CardDescription>
+        </h2>
+        <p className="text-sm text-muted-foreground">
           {state === 'granted'
             ? t('radar.c.desc_granted')
             : state === 'needs_reconsent'
               ? t('radar.c.desc_needs')
               : t('radar.c.desc_off')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {state === 'granted' ? (
-          <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
-            {t('radar.c.resume')}
-          </Button>
-        ) : (
-          <Button onClick={() => setOpen(true)}>{t('radar.c.review')}</Button>
-        )}
-        {resume.isError && <ErrorMessage error={resume.error} />}
-        <ConsentDialog open={open} onClose={() => setOpen(false)} />
-      </CardContent>
-    </Card>
+        </p>
+      </div>
+      {state === 'granted' ? (
+        <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
+          {t('radar.c.resume')}
+        </Button>
+      ) : (
+        <Button onClick={() => setOpen(true)}>{t('radar.c.review')}</Button>
+      )}
+      {resume.isError && <ErrorMessage error={resume.error} />}
+      <ConsentDialog open={open} onClose={() => setOpen(false)} />
+    </section>
   )
 }
 

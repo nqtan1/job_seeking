@@ -30,6 +30,8 @@ export const admin = {
   'admin.stat.letters': 'Letters',
   'admin.stat.applications': 'Applications',
   'admin.stat.new30': 'New (30 days)',
+  'admin.stat.ai_unverified': 'AI calls by unverified accounts (30 days)',
+  'admin.stat.ai_unverified_share': '{pct} of all AI calls',
   'admin.signups_aria': 'Sign-ups per day',
   'admin.signups': 'Sign-ups, last 30 days',
   'admin.no_signups': 'No sign-ups yet.',

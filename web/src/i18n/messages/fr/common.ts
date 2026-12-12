@@ -47,6 +47,7 @@ export default {
   'nav.accounts': 'Comptes',
   'nav.overview': 'Vue d’ensemble',
   'nav.activity': 'Activité',
+  'nav.activity_desc': 'Chaque exécution de vos flux : en cours, terminées, et celles à vérifier.',
   'nav.tracker': 'Suivi',
   'nav.admin': 'Admin',
   'nav.main': 'Principal',
@@ -100,7 +101,7 @@ export default {
   'ui.fit_aria': 'Adéquation {value} %',
   'ui.progress_hint': '{seconds} s · cela peut prendre jusqu’à une minute',
   'auth.email_invalid': 'Saisissez une adresse e-mail valide.',
-  'auth.password_min': 'Au moins 8 caractères.',
+  'auth.password_min': 'Au moins 10 caractères.',
   'auth.err.credentials': 'E-mail ou mot de passe incorrect.',
   'auth.err.cancelled': 'Connexion annulée.',
   'auth.err.popup':
@@ -193,7 +194,7 @@ export default {
   'auth.password_required': 'Saisissez votre mot de passe.',
   'auth.password_confirm': 'Confirmer le mot de passe',
   'auth.password_match': 'Les deux mots de passe ne sont pas identiques.',
-  'auth.err.weak': 'Ce mot de passe est trop facile à deviner. Utilisez au moins 8 caractères.',
+  'auth.err.weak': 'Ce mot de passe est trop facile à deviner. Utilisez au moins 10 caractères.',
   'auth.err.too_many': 'Trop de tentatives. Patientez quelques minutes puis réessayez.',
   'auth.err.disabled': 'Ce compte a été désactivé. Contactez le support.',
   'auth.err.other_method':

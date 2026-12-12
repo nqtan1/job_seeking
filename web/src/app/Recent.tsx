@@ -9,27 +9,8 @@ import { cn } from 'cn'
 const active = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors',
-    isActive ? 'bg-accent font-medium text-primary' : 'hover:bg-accent/60',
+    isActive ? 'bg-accent font-medium text-primary' : 'text-foreground/80 hover:bg-accent/60',
   )
-
-const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
-
-/** Same employer, same hue. The text mixes with currentColor so it stays readable in dark mode. */
-function CompanyChip({ name }: { name: string }) {
-  let h = 0
-  for (const ch of norm(name)) h = (h * 31 + ch.charCodeAt(0)) % 360
-  return (
-    <span
-      className="max-w-24 shrink-0 truncate rounded px-1.5 text-[10px] leading-4"
-      style={{
-        background: `hsl(${h} 70% 50% / 0.15)`,
-        color: `color-mix(in oklab, hsl(${h} 70% 50%) 60%, currentColor)`,
-      }}
-    >
-      {name}
-    </span>
-  )
-}
 
 type Item = { key: string; to: string; label: string; at: number; company?: string; chat: boolean }
 const DAYS = ['day_today', 'day_yesterday', 'day_week', 'day_earlier'] as const
@@ -78,18 +59,20 @@ export function Recent() {
         if (group.length === 0) return null
         return (
           <section key={d} aria-label={t(`nav.${d}`)}>
-            <p className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+            <p className="px-2 pt-4 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {t(`nav.${d}`)}
             </p>
             {group.map((it) => (
               <NavLink key={it.key} to={it.to} className={active}>
                 {it.chat ? (
-                  <MessageSquare className="size-4 shrink-0 opacity-60" />
+                  <MessageSquare className="size-4 shrink-0 opacity-50" />
                 ) : (
-                  <FileText className="size-4 shrink-0 opacity-60" />
+                  <FileText className="size-4 shrink-0 opacity-50" />
                 )}
-                <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.company && <CompanyChip name={it.company} />}
+                <span className="min-w-0 flex-1 truncate">
+                  {it.label}
+                  {it.company && <span className="text-muted-foreground"> – {it.company}</span>}
+                </span>
               </NavLink>
             ))}
           </section>

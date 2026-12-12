@@ -102,8 +102,8 @@ function OfferItem({ o, selected, onSelect, fromRadar }: ItemProps & { o: Offer 
   return (
     <li
       className={cn(
-        'flex items-center gap-3 rounded-xl border bg-card p-3',
-        o.key === selected && 'border-primary ring-1 ring-primary',
+        'flex items-center gap-3 rounded-xl border bg-card p-3 shadow-panel',
+        o.key === selected && 'ring-2 ring-primary/40',
       )}
     >
       {o.fit && <FitRing value={o.fit.score} />}

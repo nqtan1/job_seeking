@@ -1,5 +1,11 @@
 export const pipeline = {
   'pipeline.step.review': 'Review your CV',
+  'today.first.title': 'Start with your CV',
+  'today.first.desc':
+    'Add it once: the Assistant uses it to find jobs that fit you, check your fit and write your letters.',
+  'today.inbox_none': 'No messages yet',
+  'today.results_none': 'No results yet',
+  'today.open_studio': 'Open Studio',
   'today.reminders': 'Needs you',
   'today.ask': 'Ask your assistant',
   'today.ask_hint': 'Ask about a job, a letter or your next step…',

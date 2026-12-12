@@ -1,10 +1,11 @@
-import { FolderOpen, Layers, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { FolderOpen, Layers, Search, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router'
 import { cn } from 'cn'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
+import { Modal } from '@/components/Modal'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,9 +14,9 @@ import { useMe } from '@/features/settings/api'
 import { registerMessages, useI18n } from '@/i18n'
 import { results } from '@/i18n/messages/results'
 import { track } from '@/lib/analytics'
-import { when } from '@/lib/time'
 import { type Folder, type ResultItem, type Selection, useFolders, useResults } from './api'
-import { KindIcon, KindPill, ResultPreview } from './ResultPreview'
+import { Ago, KindIcon, KindPill, ResultPreview } from './ResultPreview'
+import { subtitleOf } from './readable'
 
 registerMessages(results) // with this lazy chunk, before the page renders
 
@@ -57,7 +58,7 @@ function Folders(props: {
   const { t } = useI18n()
   const { tree, current, onPick, label } = props
   return (
-    <div className="w-full min-w-0 space-y-2 md:flex-[0_1_15rem] md:rounded-xl md:border md:bg-card md:p-2">
+    <div className="min-w-0 space-y-2 md:rounded-2xl md:border md:bg-card md:p-2 md:shadow-panel">
       <NativeSelect
         className="w-full md:hidden"
         aria-label={label}
@@ -90,7 +91,9 @@ function Folders(props: {
                   ) : (
                     <KindIcon kind={e.sel.kind} />
                   )}
-                  <span className="truncate">{e.label}</span>
+                  <span className="truncate" title={e.label}>
+                    {e.label}
+                  </span>
                 </span>
                 {e.count !== undefined && (
                   <span className="text-xs text-muted-foreground">{e.count}</span>
@@ -107,7 +110,8 @@ function Folders(props: {
 
 /** One result as a card: type pill, date, title, a short preview. */
 function Card({ item, on, onPick }: { item: ResultItem; on: boolean; onPick: () => void }) {
-  const { locale } = useI18n()
+  const { t, locale } = useI18n()
+  const sub = subtitleOf(item, t)
   return (
     <li>
       <button
@@ -115,18 +119,16 @@ function Card({ item, on, onPick }: { item: ResultItem; on: boolean; onPick: () 
         aria-pressed={on}
         onClick={onPick}
         className={cn(
-          'flex h-full w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-          on && 'border-primary ring-1 ring-primary',
+          'flex h-full w-full flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-panel hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+          on && 'ring-2 ring-primary/40',
         )}
       >
         <span className="flex items-center justify-between gap-2">
           <KindPill kind={item.kind} />
-          <span className="text-xs text-muted-foreground">{when(item.created_at, locale)}</span>
+          <Ago iso={item.created_at} locale={locale} />
         </span>
-        <span className="font-semibold leading-snug">{item.title || '—'}</span>
-        {item.subtitle && (
-          <span className="line-clamp-3 text-sm text-muted-foreground">{item.subtitle}</span>
-        )}
+        <span className="line-clamp-2 leading-snug font-semibold">{item.title || '—'}</span>
+        {sub && <span className="line-clamp-3 text-sm text-muted-foreground">{sub}</span>}
       </button>
     </li>
   )
@@ -135,6 +137,7 @@ function Card({ item, on, onPick }: { item: ResultItem; on: boolean; onPick: () 
 /** The cards of the current folder, newest or oldest first (the loaded pages), and Show more. */
 function Cards(props: {
   heading: string
+  sort: ReactNode
   list: ReturnType<typeof useResults>
   shown: ResultItem[]
   current?: ResultItem
@@ -143,10 +146,13 @@ function Cards(props: {
   const { t } = useI18n()
   const { heading, list, shown, current, onPick } = props
   return (
-    <section aria-labelledby="cards-h" className="min-w-0 flex-[3_1_26rem] space-y-3">
-      <h2 id="cards-h" className="text-base font-semibold">
-        {heading} <span className="font-normal text-muted-foreground">· {shown.length}</span>
-      </h2>
+    <section aria-labelledby="cards-h" className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="cards-h" className="text-base font-semibold">
+          {heading} <span className="font-normal text-muted-foreground">· {shown.length}</span>
+        </h2>
+        {props.sort}
+      </div>
       {list.isPending ? (
         <ListSkeleton />
       ) : list.error ? (
@@ -154,7 +160,7 @@ function Cards(props: {
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('results.no_match')}</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-3">
           {shown.map((i) => (
             <Card key={keyOf(i)} item={i} on={i === current} onPick={() => onPick(i)} />
           ))}
@@ -221,6 +227,51 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
   )
 }
 
+/** The preview: the third column from xl, else a side panel over the page while `dialog`. */
+function Preview({
+  item,
+  dialog,
+  onClose,
+}: {
+  item: ResultItem | undefined
+  dialog: boolean
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  return (
+    <>
+      {!dialog && (
+        <div className="hidden min-w-0 xl:sticky xl:top-6 xl:block">
+          {item ? (
+            <ResultPreview item={item} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('results.pick')}</p>
+          )}
+        </div>
+      )}
+      <Modal
+        side
+        open={dialog && !!item}
+        label={item?.title || t('results.title')}
+        onClose={onClose}
+      >
+        <div className="space-y-3 p-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto flex"
+            aria-label={t('results.close')}
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+          {item && <ResultPreview item={item} />}
+        </div>
+      </Modal>
+    </>
+  )
+}
+
 export function ResultsPage() {
   const { t } = useI18n()
   const me = useMe()
@@ -231,6 +282,8 @@ export function ResultsPage() {
   const q = useDebounced(query)
   const [sort, setSort] = useState<'new' | 'old'>('new')
   const [sel, setSel] = useState<string>()
+  // From xl the preview is a third column; below, a card opens it in a side panel.
+  const [dialog, setDialog] = useState(false)
   const tree = entries(folders.data ?? [], t)
   const current = tree.find((e) => e.key === key) ?? tree[0]
   const list = useResults(current.sel, q)
@@ -242,14 +295,13 @@ export function ResultsPage() {
   const picked = shown.find((i) => keyOf(i) === sel) ?? shown[0]
   const pick = (i: ResultItem) => {
     setSel(keyOf(i))
-    document.getElementById('pv-h')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    if (!(window.matchMedia?.('(min-width: 80rem)').matches ?? true)) setDialog(true)
   }
 
   return (
     <Page
       title={t('results.title')}
       description={t('results.lead')}
-      wide
       actions={total > 0 && <SearchBox value={query} onChange={setQuery} />}
     >
       {folders.isPending ? (
@@ -268,7 +320,8 @@ export function ResultsPage() {
           }
         />
       ) : (
-        <div className="flex flex-wrap items-start gap-5">
+        // Folders | cards | preview from xl; below, the preview opens over the page (no copy of a card).
+        <div className="grid items-start gap-5 md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
           <Folders
             tree={tree}
             current={current.key}
@@ -278,8 +331,9 @@ export function ResultsPage() {
             }}
             label={t('results.folders')}
           />
-          <div className="flex min-w-0 flex-[999_1_40rem] flex-wrap items-start gap-5">
-            <div className="flex w-full justify-end">
+          <Cards
+            heading={current.label}
+            sort={
               <NativeSelect
                 size="sm"
                 aria-label={t('results.sort')}
@@ -289,22 +343,13 @@ export function ResultsPage() {
                 <option value="new">{t('results.sort.new')}</option>
                 <option value="old">{t('results.sort.old')}</option>
               </NativeSelect>
-            </div>
-            <Cards
-              heading={current.label}
-              list={list}
-              shown={shown}
-              current={picked}
-              onPick={pick}
-            />
-            <div className="min-w-0 flex-[2_1_20rem] lg:sticky lg:top-20">
-              {picked ? (
-                <ResultPreview item={picked} />
-              ) : (
-                <p className="text-sm text-muted-foreground">{t('results.pick')}</p>
-              )}
-            </div>
-          </div>
+            }
+            list={list}
+            shown={shown}
+            current={picked}
+            onPick={pick}
+          />
+          <Preview item={picked} dialog={dialog} onClose={() => setDialog(false)} />
         </div>
       )}
     </Page>

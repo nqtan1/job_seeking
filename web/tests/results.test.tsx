@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { KeepButton } from '@/features/results/KeepButton'
 import { ResultsPage } from '@/features/results/ResultsPage'
+import { subtitleOf } from '@/features/results/readable'
 import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
@@ -23,7 +24,11 @@ const folders = [
 ]
 
 test('results: folders, cards, a preview per kind, a server search and a flow subfolder in the URL', async () => {
-  const run = item('flow_runs', 'r1', 'Morning digest', '/automations/runs/r1')
+  // a run's result arrives as the start of its JSON, clipped by the API: shown as words
+  const run = {
+    ...item('flow_runs', 'r1', 'Morning digest', '/automations/runs/r1'),
+    subtitle: '{"message": "Three new offers.", "items": [{"ti',
+  }
   const letter = {
     id: 'l1',
     job_id: 'j1',
@@ -62,6 +67,7 @@ test('results: folders, cards, a preview per kind, a server search and a flow su
   expect(
     await screen.findByRole('heading', { level: 2, name: 'Morning digest' }),
   ).toBeInTheDocument()
+  expect(within(preview()).getByText('Three new offers.')).toBeInTheDocument()
   expect(within(preview()).getByRole('link', { name: 'Open' })).toHaveAttribute(
     'href',
     '/automations/runs/r1',
@@ -159,4 +165,16 @@ test('keep: a failed save says why', async () => {
   await user.click(screen.getByRole('button', { name: 'Keep' }))
   expect(await screen.findByText('Notes are full.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Keep' })).toBeEnabled()
+})
+
+test("results: a run result reads as words, a note stays the user's own text", () => {
+  const t = ((k: string) => k) as Parameters<typeof subtitleOf>[1]
+  const it = (kind: string, subtitle: string) =>
+    ({ kind, subtitle }) as Parameters<typeof subtitleOf>[0]
+  expect(subtitleOf(it('flow_runs', '{"message": "Three offers found", "n'), t)).toBe(
+    'Three offers found',
+  )
+  expect(subtitleOf(it('notes', '[Interview] call Bob on Monday'), t)).toBe(
+    '[Interview] call Bob on Monday',
+  )
 })

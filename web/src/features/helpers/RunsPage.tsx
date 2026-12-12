@@ -1,7 +1,8 @@
-import { Play } from 'lucide-react'
+import { History, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { type Key, useI18n } from '@/i18n'
+import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { ProgressBar } from '@/components/ProgressBar'
@@ -11,9 +12,11 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Label } from '@/components/ui/label'
 import { type RunListItem, type RunSummary, isLive, useAllRuns, useFlows, useRerun } from './api'
 import { relTime, when } from '@/lib/time'
+import { PANEL } from '@/lib/ui'
 import { seconds } from './lib'
 import { useErrText } from './playback'
 import { ErrorWithHint, RunStatusBadge } from './ui'
+import { cn } from 'cn'
 
 const FILTERS = ['all', 'running', 'waiting', 'done', 'failed', 'cancelled'] as const
 type Filter = (typeof FILTERS)[number]
@@ -69,7 +72,8 @@ function RunState({ run }: { run: RunListItem }) {
   )
 }
 
-function RunCard({ run }: { run: RunListItem }) {
+/** One run as a row of the list: name and when, its status, Run again; under it, what it is at. */
+function RunRow({ run }: { run: RunListItem }) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const again = useRerun()
@@ -77,45 +81,43 @@ function RunCard({ run }: { run: RunListItem }) {
     ? new Date(run.finished_at).getTime() - new Date(run.created_at).getTime()
     : null
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h3 className="truncate font-semibold">
-            <Link
-              to={`/automations/runs/${run.id}`}
-              aria-label={t('helpers.pages.runs.open', { name: run.flow_name })}
-              className="rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {run.flow_name}
-            </Link>
-          </h3>
-          <p className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground tabular-nums">
-            <time dateTime={run.created_at} title={new Date(run.created_at).toLocaleString(locale)}>
-              {relTime(run.created_at, locale)}
-            </time>
-            {took !== null && (
-              <span>· {t('helpers.ui.took', { time: seconds(Math.max(took, 0)) })}</span>
-            )}
-            {run.trigger !== 'manual' && <span>· {t(TRIGGER[run.trigger])}</span>}
-          </p>
-        </div>
-        <RunStatusBadge status={run.status} />
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+      <div className="min-w-0 flex-1 basis-48 space-y-0.5">
+        <h3 className="truncate font-medium">
+          <Link
+            to={`/automations/runs/${run.id}`}
+            aria-label={t('helpers.pages.runs.open', { name: run.flow_name })}
+            className="rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {run.flow_name}
+          </Link>
+        </h3>
+        <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground tabular-nums">
+          <time dateTime={run.created_at} title={new Date(run.created_at).toLocaleString(locale)}>
+            {relTime(run.created_at, locale)}
+          </time>
+          {took !== null && (
+            <span>· {t('helpers.ui.took', { time: seconds(Math.max(took, 0)) })}</span>
+          )}
+          {run.trigger !== 'manual' && <span>· {t(TRIGGER[run.trigger])}</span>}
+        </p>
       </div>
-      <RunState run={run} />
-      <ErrorMessage error={again.error} />
-      <div className="flex justify-end border-t pt-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={again.isPending || isLive(run.status)}
-          aria-label={`${t('helpers.live.again')}: ${run.flow_name}`}
-          onClick={() =>
-            again.mutate(run.id, { onSuccess: (r) => navigate(`/automations/runs/${r.id}`) })
-          }
-        >
-          {again.isPending ? <Spinner /> : <Play data-icon="inline-start" />}
-          {t('helpers.live.again')}
-        </Button>
+      <RunStatusBadge status={run.status} />
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={again.isPending || isLive(run.status)}
+        aria-label={`${t('helpers.live.again')}: ${run.flow_name}`}
+        onClick={() =>
+          again.mutate(run.id, { onSuccess: (r) => navigate(`/automations/runs/${r.id}`) })
+        }
+      >
+        {again.isPending ? <Spinner /> : <Play data-icon="inline-start" />}
+        {t('helpers.live.again')}
+      </Button>
+      <div className="basis-full space-y-2 empty:hidden">
+        <RunState run={run} />
+        <ErrorMessage error={again.error} />
       </div>
     </li>
   )
@@ -134,11 +136,11 @@ export function RunsTab() {
   const rows = runs.data?.pages.flat() ?? []
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div
           role="group"
           aria-label={t('helpers.pages.runs.list')}
-          className="flex flex-wrap gap-2"
+          className="flex max-w-full flex-wrap gap-0.5 rounded-xl bg-muted p-0.5"
         >
           {FILTERS.map((f) => (
             <button
@@ -146,14 +148,14 @@ export function RunsTab() {
               type="button"
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
-              className="h-8 rounded-full border bg-background px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:h-11"
+              className="h-8 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm pointer-coarse:h-11"
             >
               {f === 'all' ? t('helpers.pages.runs.all') : t(`helpers.run.status.${f}`)}
             </button>
           ))}
         </div>
-        <div className="ml-auto space-y-1">
-          <Label htmlFor="runs-flow" className="sr-only">
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <Label htmlFor="runs-flow" className="text-muted-foreground">
             {t('helpers.pages.runs.flow')}
           </Label>
           <NativeSelect id="runs-flow" value={flowId} onChange={(e) => setFlowId(e.target.value)}>
@@ -171,21 +173,24 @@ export function RunsTab() {
       ) : runs.error ? (
         <ErrorMessage error={runs.error} />
       ) : rows.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-3 py-6 text-sm text-muted-foreground">
-          {t(
+        <EmptyState
+          icon={History}
+          title={t(
             filter === 'all' && !flowId
               ? 'helpers.pages.runs.empty'
               : 'helpers.pages.runs.empty_filtered',
           )}
-          <Link to="/automations" className={buttonVariants({ variant: 'outline' })}>
-            {t('helpers.pages.runs.go')}
-          </Link>
-        </div>
+          action={
+            <Link to="/automations" className={buttonVariants({ variant: 'outline' })}>
+              {t('helpers.pages.runs.go')}
+            </Link>
+          }
+        />
       ) : (
         <>
-          <ul aria-label={t('helpers.pages.runs.list')} className="grid gap-3 lg:grid-cols-2">
+          <ul aria-label={t('helpers.pages.runs.list')} className={cn(PANEL, 'divide-y p-0')}>
             {rows.map((r) => (
-              <RunCard key={r.id} run={r} />
+              <RunRow key={r.id} run={r} />
             ))}
           </ul>
           {runs.hasNextPage && (

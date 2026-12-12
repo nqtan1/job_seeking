@@ -94,3 +94,20 @@ variable "sql_availability" {
     error_message = "sql_availability must be ZONAL or REGIONAL."
   }
 }
+
+variable "browser_api_key_id" {
+  type        = string
+  description = "Id (uid) of the browser API key Firebase auto-created: `gcloud services api-keys list`. Imported by identity.tf, never recreated."
+}
+
+variable "auth_allow_localhost" {
+  type        = bool
+  default     = false
+  description = "Let localhost sign in and use the browser key (dev only: a local web against the real project)."
+}
+
+variable "totp_mfa" {
+  type        = bool
+  default     = false
+  description = "Offer TOTP as an opt-in second factor. Needs the project upgraded to Firebase Auth with Identity Platform first (ADR 0050)."
+}

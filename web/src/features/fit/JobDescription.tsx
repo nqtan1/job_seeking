@@ -59,7 +59,7 @@ export function JobDescription({ job }: { job: Job }) {
         {facts.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {facts.map((f) => (
-              <StatusBadge key={f} tone="info">
+              <StatusBadge key={f} tone="outline">
                 {f}
               </StatusBadge>
             ))}
@@ -70,8 +70,8 @@ export function JobDescription({ job }: { job: Job }) {
             <p className="text-sm font-medium">{t('fit.skills')}</p>
             <ul className="flex flex-wrap gap-1.5">
               {skills.map((s) => (
-                <li key={s} className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
-                  {s}
+                <li key={s}>
+                  <StatusBadge tone="outline">{s}</StatusBadge>
                 </li>
               ))}
             </ul>

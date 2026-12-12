@@ -31,6 +31,8 @@ function Overview() {
   if (stats.isPending) return <ListSkeleton rows={2} />
   if (stats.isError) return <ErrorMessage error={stats.error} />
   const { users, content, applications_by_status: byStatus, ai_last_30d: ai } = stats.data
+  const aiTotal = ai.reduce((sum, a) => sum + a.calls, 0)
+  const unverified = stats.data.ai_calls_unverified_30d
   const peak = Math.max(1, ...stats.data.signups_by_day.map((d) => d.count))
   return (
     <div className="space-y-6">
@@ -50,6 +52,13 @@ function Overview() {
         <Stat label={t('admin.stat.letters')} value={content.letters} />
         <Stat label={t('admin.stat.applications')} value={content.applications} />
         <Stat label={t('admin.stat.new30')} value={users.new_30d} />
+        <Stat
+          label={t('admin.stat.ai_unverified')}
+          value={unverified}
+          hint={t('admin.stat.ai_unverified_share', {
+            pct: (aiTotal ? unverified / aiTotal : 0).toLocaleString(locale, { style: 'percent' }),
+          })}
+        />
       </div>
       <section aria-label={t('admin.signups_aria')}>
         <h2 className="mb-2 text-sm font-semibold">{t('admin.signups')}</h2>

@@ -44,7 +44,7 @@ export default {
   'settings.export.download': 'Télécharger votre export (ZIP)',
   'settings.sessions.title': 'Se déconnecter de tous les appareils',
   'settings.sessions.desc':
-    'Met fin à toutes les sessions de votre compte, y compris celle-ci. Les autres appareils sont déconnectés en une heure au plus.',
+    'Met fin à toutes les sessions de votre compte, y compris celle-ci. Les autres appareils sont déconnectés immédiatement.',
   'settings.sessions.button': 'Se déconnecter partout',
   'settings.delete.title': 'Supprimer votre compte',
   'settings.delete.desc':
