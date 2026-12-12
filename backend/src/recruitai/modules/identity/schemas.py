@@ -100,6 +100,7 @@ class AdminStats(BaseModel):
     content: ContentCounts
     applications_by_status: dict[str, int]
     ai_last_30d: list[AiUsage]
+    ai_calls_unverified_30d: int
 
 
 class PreferencesIn(BaseModel):

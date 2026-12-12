@@ -33,6 +33,8 @@ export default {
   'admin.stat.letters': 'Thư',
   'admin.stat.applications': 'Đơn ứng tuyển',
   'admin.stat.new30': 'Mới (30 ngày)',
+  'admin.stat.ai_unverified': 'Lượt gọi AI của tài khoản chưa xác minh (30 ngày)',
+  'admin.stat.ai_unverified_share': '{pct} tổng số lượt gọi AI',
   'admin.signups_aria': 'Đăng ký theo ngày',
   'admin.signups': 'Đăng ký, 30 ngày qua',
   'admin.no_signups': 'Chưa có đăng ký nào.',

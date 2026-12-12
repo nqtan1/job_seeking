@@ -2244,6 +2244,8 @@ export interface components {
             };
             /** Ai Last 30D */
             ai_last_30d: components["schemas"]["AiUsage"][];
+            /** Ai Calls Unverified 30D */
+            ai_calls_unverified_30d: number;
         };
         /** AdminUserList */
         AdminUserList: {
