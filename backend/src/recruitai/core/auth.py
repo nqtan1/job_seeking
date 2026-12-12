@@ -31,6 +31,8 @@ class CurrentUser:
     email: str
     email_verified: bool = False
     auth_time: int = 0  # epoch s of the original sign-in; unchanged by silent refresh
+    # Epoch s this ID token was minted ("iat"); core/tenancy refuses it after a revoke.
+    issued_at: int = 0
 
 
 def get_firebase_app(
@@ -83,6 +85,7 @@ async def _verify(
         email=email,
         email_verified=bool(claims.get("email_verified")),
         auth_time=int(claims.get("auth_time") or 0),
+        issued_at=int(claims.get("iat") or 0),
     )
     wait = await hit_shared(
         "api", user.firebase_uid, limit=settings.api_rate_limit_per_min

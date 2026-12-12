@@ -43,7 +43,7 @@ export default {
   'settings.export.download': 'Tải bản xuất của bạn (ZIP)',
   'settings.sessions.title': 'Đăng xuất khỏi mọi thiết bị',
   'settings.sessions.desc':
-    'Kết thúc mọi phiên của tài khoản, kể cả phiên này. Các thiết bị khác sẽ bị đăng xuất trong tối đa một giờ.',
+    'Kết thúc mọi phiên của tài khoản, kể cả phiên này. Các thiết bị khác bị đăng xuất ngay lập tức.',
   'settings.sessions.button': 'Đăng xuất ở mọi nơi',
   'settings.delete.title': 'Xóa tài khoản của bạn',
   'settings.delete.desc':

@@ -1191,8 +1191,8 @@ export interface paths {
         put?: never;
         /**
          * Sign Out Everywhere
-         * @description Revoke every refresh token of the account. An issued ID token lives up to 1 h; sensitive
-         *     endpoints refuse it at once.
+         * @description Revoke every refresh token of the account, and refuse at once every ID token already
+         *     issued, this device's included (ADR 0049): each device must sign in again.
          */
         post: operations["sign_out_everywhere_api_v1_me_sessions_revoke_post"];
         delete?: never;
