@@ -1,4 +1,4 @@
-import { RefreshCw, UserRound } from 'lucide-react'
+import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
@@ -14,7 +14,7 @@ import { Activity, Sources } from './Activity'
 import { ActionCard, ActionCards, InboxRow } from './ActionCard'
 import { stepsFromMeta, type Context } from './activity'
 import { ChatList } from './ChatList'
-import { Bubble, ChatHome, Composer, DeleteChatButton } from './ChatParts'
+import { AnswerTools, Bubble, ChatHome, Composer, DeleteChatButton } from './ChatParts'
 import { useAskOnce, useChatTurn, type Pending } from './turn'
 
 /** The assistant chat: the chats | the open one. `/chat` starts a chat; `/chat/:conversationId`
@@ -113,8 +113,9 @@ function ChatHeader({
   const navigate = useNavigate()
   const agent = useAgent(agentId ?? undefined)
   return (
-    <header className="flex min-h-14 shrink-0 items-center gap-3 border-b bg-background/85 px-4 py-2 backdrop-blur sm:px-6">
-      <h1 className="flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight">
+    // The `Page` header's scale (big title, no toolbar bar); the chat keeps its own full-height layout.
+    <header className="flex shrink-0 items-center gap-3 px-4 pt-6 pb-2 sm:px-6 sm:pt-8">
+      <h1 className="flex min-w-0 items-center gap-2 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
         {agent.data && <Avatar spec={agent.data.avatar} size={28} />}
         <span className="truncate">
           {agentId ? (agent.data?.name ?? t('coach.agent')) : t('coach.title')}
@@ -172,15 +173,15 @@ function Transcript({
                 suggestionsHtml={m.meta.search_suggestions_html}
               />
             )}
-            {i === shown.length - 1 && m.role === 'assistant' && !pending && lastUser && (
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => regenerate(lastUser)}
-              >
-                <RefreshCw className="size-3" aria-hidden />
-                {t('coach.regenerate')}
-              </button>
+            {m.role === 'assistant' && (
+              <AnswerTools
+                text={m.content}
+                onRegenerate={
+                  i === shown.length - 1 && !pending && lastUser
+                    ? () => regenerate(lastUser)
+                    : undefined
+                }
+              />
             )}
           </div>
         ),
@@ -195,11 +196,7 @@ function Transcript({
             citations={pending.citations}
             notices={pending.notices}
           />
-          {pending.assistant && (
-            <Bubble role="assistant" streaming>
-              {pending.assistant}
-            </Bubble>
-          )}
+          {pending.assistant && <Bubble role="assistant">{pending.assistant}</Bubble>}
           {pending.proposals.map((c) => (
             <ActionCard key={c.action_id} card={c} />
           ))}

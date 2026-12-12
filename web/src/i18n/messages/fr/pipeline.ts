@@ -2,6 +2,12 @@ import type { pipeline } from '../pipeline'
 
 export default {
   'pipeline.step.review': 'Faire analyser votre CV',
+  'today.first.title': 'Commencez par votre CV',
+  'today.first.desc':
+    'Ajoutez-le une fois : l’Assistant s’en sert pour trouver des offres qui vous correspondent, évaluer votre adéquation et rédiger vos lettres.',
+  'today.inbox_none': 'Aucun message pour l’instant',
+  'today.results_none': 'Aucun résultat pour l’instant',
+  'today.open_studio': 'Ouvrir Studio',
   'today.reminders': 'À faire',
   'today.ask': 'Demandez à votre assistant',
   'today.ask_hint': 'Une offre, une lettre, la prochaine étape…',

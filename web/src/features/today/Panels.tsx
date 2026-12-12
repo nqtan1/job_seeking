@@ -1,55 +1,48 @@
-import { FileText, MessageSquare, Play, ScanSearch } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import {
+  ArrowRight,
+  FileText,
+  FolderOpen,
+  Inbox as InboxIcon,
+  MessageSquare,
+  Play,
+  ScanSearch,
+} from 'lucide-react'
 import { Link } from 'react-router'
+import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { Panel } from '@/components/Panel'
 import { ProgressBar } from '@/components/ProgressBar'
 import { ListSkeleton } from '@/components/Skeleton'
+import { buttonVariants } from '@/components/ui/button'
 import { INBOX_KIND, appPath } from '@/features/coach/actions'
 import { useResults } from '@/features/results/api'
 import { KindIcon } from '@/features/results/ResultPreview'
 import { useI18n, useT } from '@/i18n'
-import { relTime } from '@/lib/time'
+import { relTime, when } from '@/lib/time'
 import { cn } from 'cn'
 import { type useInbox, type useToday, useRunningNow } from './steps'
 
 const KIND = { chat: MessageSquare, letter: FileText, review: ScanSearch }
-const ROW = 'flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm hover:bg-accent'
+const ROW = '-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm hover:bg-muted'
 const MORE = 'text-sm font-medium text-primary hover:underline'
 
-/** A Home card: a titled panel, an optional "see all" link in its corner. */
-export function Panel(props: { title: string; more?: ReactNode; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="space-y-2 rounded-2xl border bg-card p-4 shadow-xs">
-      <div className="flex items-center justify-between gap-2 px-2">
-        <h2 id={id} className="font-semibold">
-          {props.title}
-        </h2>
-        {props.more}
-      </div>
-      {props.children}
-    </section>
-  )
-}
-
-/** An empty panel says what will land here and, when there is one, where to start. */
-const Empty = ({ text, to, cta }: { text: string; to?: string; cta?: string }) => (
-  <p className="px-2 py-3 text-sm text-muted-foreground">
-    {text}{' '}
-    {to && (
-      <Link to={to} className={MORE}>
-        {cta}
-      </Link>
-    )}
-  </p>
+/** An empty panel's "start here" link: a quiet button, so the panel keeps one primary at most. */
+const Cta = ({ to, children }: { to: string; children: string }) => (
+  <Link to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+    {children}
+  </Link>
 )
 
-/** A row's time, the same style everywhere on Home ("3 hours ago"). */
+/** A row's time, the same short style everywhere on Home ("3 hr. ago"), the full date on hover. */
 function Ago({ iso, now }: { iso: string; now: number }) {
   const { locale } = useI18n()
   return (
-    <time dateTime={iso} className="shrink-0 text-xs text-muted-foreground">
-      {relTime(iso, locale, now)}
+    <time
+      dateTime={iso}
+      title={when(iso, locale)}
+      className="shrink-0 text-xs text-muted-foreground"
+    >
+      {relTime(iso, locale, now, true)}
     </time>
   )
 }
@@ -72,10 +65,12 @@ export function Inbox(props: { inbox: ReturnType<typeof useInbox>; now: number; 
       }
     >
       {!all || inbox.items.length === 0 ? (
-        <Empty
-          text={t('today.inbox_empty')}
-          to={props.studio ? '/studio' : undefined}
-          cta={t('nav.studio')}
+        <EmptyState
+          compact
+          icon={InboxIcon}
+          title={t('today.inbox_none')}
+          description={t('today.inbox_empty')}
+          action={props.studio && <Cta to="/studio">{t('today.open_studio')}</Cta>}
         />
       ) : (
         <ul>
@@ -147,7 +142,12 @@ export function RunningNow() {
       ) : runs.error ? (
         <ErrorMessage error={runs.error} />
       ) : runs.data.length === 0 ? (
-        <Empty text={t('today.running_empty')} to="/studio" cta={t('nav.studio')} />
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">{t('today.running_empty')}</p>
+          <Link to="/studio" className={cn(MORE, 'inline-flex items-center gap-1')}>
+            {t('today.open_studio')} <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
       ) : (
         <ul className="space-y-1">
           {runs.data.map((r) => (
@@ -198,7 +198,13 @@ export function LatestResults({ now }: { now: number }) {
       ) : res.error ? (
         <ErrorMessage error={res.error} />
       ) : items.length === 0 ? (
-        <Empty text={t('today.results_empty')} to="/tools" cta={t('nav.search')} />
+        <EmptyState
+          compact
+          icon={FolderOpen}
+          title={t('today.results_none')}
+          description={t('today.results_empty')}
+          action={<Cta to="/tools">{t('nav.search')}</Cta>}
+        />
       ) : (
         <ul>
           {items.map((i) => (

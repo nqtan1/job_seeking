@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   FileText,
+  RefreshCw,
   SendHorizontal,
   Sparkles,
   Square,
@@ -14,9 +15,11 @@ import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { Button } from '@/components/ui/button'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
+import { LIFT, PANEL_SOFT } from '@/lib/ui'
 import { cn } from 'cn'
 import { useDeleteConversation } from './api'
 import { MAX_MESSAGE } from './link'
@@ -32,54 +35,54 @@ const LINKS = [
   { icon: Briefcase, key: 'jobs', to: '/jobs' },
   { icon: FileText, key: 'letters', to: '/letters' },
 ] as const
-const card =
-  'flex items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm shadow-xs transition-colors hover:bg-accent'
+const card = cn(
+  'flex items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm shadow-panel hover:border-primary/40',
+  LIFT,
+)
 
-function CopyButton({ text }: { text: string }) {
+/** Under an answer: Copy, and Regenerate on the last one; one quiet row. */
+export function AnswerTools({ text, onRegenerate }: { text: string; onRegenerate?: () => void }) {
   const t = useT()
   const [done, setDone] = useState(false)
   return (
-    <button
-      type="button"
-      aria-label={t('coach.copy_aria')}
-      className="mt-1 inline-flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-foreground"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setDone(true)
-          setTimeout(() => setDone(false), 1500)
-        })
-      }}
-    >
-      {done ? <Check className="size-3" /> : <Copy className="size-3" />}
-      {done ? t('coach.copied') : t('coach.copy')}
-    </button>
+    <div className="flex gap-1 text-muted-foreground">
+      <Button
+        size="xs"
+        variant="ghost"
+        aria-label={t('coach.copy_aria')}
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).then(() => {
+            setDone(true)
+            setTimeout(() => setDone(false), 1500)
+          })
+        }}
+      >
+        {done ? <Check /> : <Copy />}
+        {done ? t('coach.copied') : t('coach.copy')}
+      </Button>
+      {onRegenerate && (
+        <Button size="xs" variant="ghost" onClick={onRegenerate}>
+          <RefreshCw />
+          {t('coach.regenerate')}
+        </Button>
+      )}
+    </div>
   )
 }
 
-export function Bubble({
-  role,
-  children,
-  streaming,
-}: {
-  role: 'user' | 'assistant'
-  children: string
-  streaming?: boolean
-}) {
+export function Bubble({ role, children }: { role: 'user' | 'assistant'; children: string }) {
   const user = role === 'user'
   return (
     <div className={cn('flex', user && 'justify-end')}>
-      <div className={cn('max-w-[85%]', user && 'flex flex-col items-end')}>
-        <div
-          className={cn(
-            'rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
-            user
-              ? 'rounded-br-md bg-primary text-primary-foreground whitespace-pre-wrap'
-              : 'rounded-bl-md border bg-card shadow-xs',
-          )}
-        >
-          {user ? children : <Markdown>{children}</Markdown>}
-        </div>
-        {!user && !streaming && <CopyButton text={children} />}
+      <div
+        className={cn(
+          'max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed',
+          user
+            ? 'rounded-br-md bg-primary text-primary-foreground whitespace-pre-wrap'
+            : 'border bg-card shadow-panel',
+        )}
+      >
+        {user ? children : <Markdown>{children}</Markdown>}
       </div>
     </div>
   )
@@ -89,9 +92,9 @@ export function Bubble({
 export function ChatHome({ send }: { send: (content: string) => Promise<void> }) {
   const t = useT()
   return (
-    <section className="space-y-5 rounded-2xl border bg-linear-to-b from-card to-muted/30 p-5 sm:mt-6 sm:p-8">
+    <section className={cn(PANEL_SOFT, 'space-y-5 shadow-panel sm:mt-6 sm:p-8')}>
       <div className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-primary">
           <Sparkles className="size-5" aria-hidden />
         </span>
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t('coach.home')}</h2>
@@ -156,22 +159,25 @@ function JobFocus({ jobId, focus, onChange, disabled }: Focus) {
         <span className="hidden text-muted-foreground sm:inline">{t('coach.focus.none')}</span>
       )}
       {list.length > 0 && (
-        <select
+        <NativeSelect
+          size="sm"
           aria-label={t('coach.focus.select_aria')}
           value=""
           disabled={disabled}
           onChange={(e) => e.target.value && onChange(e.target.value)}
-          className="max-w-full rounded-full border bg-background px-2 py-1 text-xs"
+          className="max-w-64 min-w-0 [&_select]:rounded-full [&_select]:bg-background [&_select]:text-xs"
         >
-          <option value="">{jobId ? t('coach.focus.switch') : t('coach.focus.choose')}</option>
+          <NativeSelectOption value="">
+            {jobId ? t('coach.focus.switch') : t('coach.focus.choose')}
+          </NativeSelectOption>
           {list
             .filter((j) => j.id !== jobId)
             .map((j) => (
-              <option key={j.id} value={j.id}>
+              <NativeSelectOption key={j.id} value={j.id}>
                 {j.data.title} · {companyOf(j)}
-              </option>
+              </NativeSelectOption>
             ))}
-        </select>
+        </NativeSelect>
       )}
     </div>
   )
@@ -200,7 +206,7 @@ export function Composer(props: {
   }
   return (
     <form onSubmit={submit} className="shrink-0 bg-background px-4 pt-2 pb-4">
-      <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-2 shadow-sm focus-within:ring-3 focus-within:ring-ring/40">
+      <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-2 shadow-panel focus-within:ring-3 focus-within:ring-ring/40">
         <textarea
           aria-label={t('coach.message_aria')}
           aria-describedby="coach-hint"

@@ -1,7 +1,18 @@
-import { ArrowRight, Bell, Check, SendHorizontal, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Bell,
+  Bookmark,
+  CalendarCheck,
+  Check,
+  FileUp,
+  Send,
+  SendHorizontal,
+  X,
+} from 'lucide-react'
 import { lazy, Suspense, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Page } from '@/components/Page'
+import { Panel, Stat } from '@/components/Panel'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,8 +21,9 @@ import { RESULT_KEY } from '@/features/landing/lib'
 import { useMe } from '@/features/settings/api'
 import { registerMessages, useI18n, useT } from '@/i18n'
 import { results } from '@/i18n/messages/results'
+import { PANEL_SOFT } from '@/lib/ui'
 import { cn } from 'cn'
-import { Inbox, LatestResults, Panel, Recent, RunningNow } from './Panels'
+import { Inbox, LatestResults, Recent, RunningNow } from './Panels'
 import { useInbox, useToday } from './steps'
 
 registerMessages(results) // Latest results names its kinds; with this lazy chunk
@@ -70,7 +82,7 @@ export function TodayPage() {
   }).format(now)
 
   return (
-    <Page title={today.name ? `${hello}, ${today.name}` : hello} description={date} wide>
+    <Page title={today.name ? `${hello}, ${today.name}` : hello} description={date}>
       {demoResult() && (
         <Suspense fallback={null}>
           <SaveDemo />
@@ -80,11 +92,25 @@ export function TodayPage() {
         <ListSkeleton rows={4} />
       ) : (
         <>
-          {today.profile && <Ask />}
-          <Stats stats={today.stats} />
+          {today.profile ? (
+            <>
+              <Ask />
+              <Stats stats={today.stats} />
+            </>
+          ) : (
+            <FirstRun />
+          )}
           <div className="flex flex-wrap items-start gap-6">
             <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-6">
-              <NeedsYou open={open} close={close} todo={today.todo} steps={today.steps} />
+              {/* A new user's next step is the hero above; here only reminders. */}
+              {(today.profile || open.length > 0) && (
+                <NeedsYou
+                  open={open}
+                  close={close}
+                  todo={today.profile ? today.todo : undefined}
+                  steps={today.steps}
+                />
+              )}
               <Inbox inbox={inbox} now={now} studio={!!me?.helpers_enabled} />
               <Recent recent={today.recent} now={now} />
             </div>
@@ -110,13 +136,13 @@ function Ask() {
   return (
     <form
       aria-label={t('today.ask')}
-      className="space-y-3 rounded-2xl border bg-linear-to-b from-card to-muted/30 p-5"
+      className={cn(PANEL_SOFT, 'space-y-3 shadow-panel')}
       onSubmit={(e) => {
         e.preventDefault()
         if (text.trim()) navigate(`/chat?ask=${encodeURIComponent(text.trim())}`)
       }}
     >
-      <label htmlFor={id} className="block font-semibold">
+      <label htmlFor={id} className="block text-lg font-semibold tracking-tight">
         {t('today.ask')}
       </label>
       <div className="flex flex-wrap gap-2">
@@ -141,22 +167,44 @@ function Ask() {
   )
 }
 
+const STAT_ICONS = [Bookmark, Send, CalendarCheck]
+
 function Stats({ stats }: { stats: Today['stats'] }) {
   const t = useT()
   return (
-    <ul className="grid grid-cols-3 gap-3">
-      {stats.map((s) => (
+    <ul className="grid grid-cols-3 gap-3 sm:gap-4">
+      {stats.map((s, i) => (
         <li key={s.label}>
-          <Link
-            to={s.to}
-            className="block rounded-2xl border bg-card p-4 shadow-xs transition-colors hover:bg-accent"
-          >
-            <span className="block text-2xl font-semibold tabular-nums sm:text-3xl">{s.value}</span>
-            <span className="text-sm text-muted-foreground">{t(s.label)}</span>
-          </Link>
+          <Stat value={s.value} label={t(s.label)} icon={STAT_ICONS[i]} to={s.to} />
         </li>
       ))}
     </ul>
+  )
+}
+
+/** No profile yet: one clear first step instead of three zero counters. */
+function FirstRun() {
+  const t = useT()
+  return (
+    <section
+      aria-labelledby="first-run"
+      className={cn(PANEL_SOFT, 'flex flex-col items-start gap-4 shadow-panel sm:p-8')}
+    >
+      <span className="grid size-11 place-items-center rounded-xl bg-accent text-primary">
+        <FileUp className="size-5" aria-hidden />
+      </span>
+      <div className="space-y-1">
+        <h2 id="first-run" className="text-xl font-semibold tracking-tight sm:text-2xl">
+          {t('today.first.title')}
+        </h2>
+        <p className="max-w-xl text-sm text-muted-foreground sm:text-base">
+          {t('today.first.desc')}
+        </p>
+      </div>
+      <Link to="/profile" className={buttonVariants({ size: 'lg' })}>
+        {t('pipeline.step.cv')} <ArrowRight />
+      </Link>
+    </section>
   )
 }
 
@@ -177,7 +225,7 @@ function NeedsYou(props: {
           {open.map((r) => (
             <li
               key={r.key}
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 pl-4"
+              className="flex flex-wrap items-center gap-3 rounded-xl bg-primary/5 p-3 pl-4"
             >
               <Bell className="size-4 shrink-0 text-primary" aria-hidden />
               <span id={`r-${r.key}`} className="min-w-0 flex-1 font-medium">
@@ -215,7 +263,7 @@ function NextStep({ todo, steps }: { todo: NonNullable<Today['todo']>; steps: To
   const t = useT()
   const done = steps.filter((s) => s.done).length
   return (
-    <section aria-label={t('today.next')} className="space-y-3 rounded-xl border bg-background p-4">
+    <section aria-label={t('today.next')} className="space-y-3 rounded-xl bg-muted/50 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground">

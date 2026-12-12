@@ -5,7 +5,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { buttonVariants } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { relTime } from '@/lib/time'
+import { relTime, when } from '@/lib/time'
 import { cn } from 'cn'
 import { useChats } from './api'
 
@@ -19,8 +19,8 @@ export function ChatList() {
       aria-label={t('coach.chats')}
       className="hidden w-72 shrink-0 flex-col border-r bg-muted/20 lg:flex"
     >
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4">
-        <h2 className="font-semibold">{t('coach.chats')}</h2>
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-6 pb-2 sm:pt-8">
+        <h2 className="text-sm font-semibold">{t('coach.chats')}</h2>
         <Link to="/chat" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
           <Plus /> {t('nav.new_chat')}
         </Link>
@@ -51,8 +51,12 @@ export function ChatList() {
                     <MessageSquare className="size-4 shrink-0 opacity-60" aria-hidden />
                   )}
                   <span className="min-w-0 flex-1 truncate">{c.title ?? t('nav.new_chat')}</span>
-                  <time dateTime={c.updated_at} className="shrink-0 text-xs text-muted-foreground">
-                    {relTime(c.updated_at, locale, now)}
+                  <time
+                    dateTime={c.updated_at}
+                    title={when(c.updated_at, locale)}
+                    className="shrink-0 text-xs text-muted-foreground"
+                  >
+                    {relTime(c.updated_at, locale, now, true)}
                   </time>
                 </NavLink>
               </li>
