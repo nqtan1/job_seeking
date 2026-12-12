@@ -43,6 +43,8 @@ export const common = {
   'nav.accounts': 'Accounts',
   'nav.overview': 'Overview',
   'nav.activity': 'Activity',
+  'nav.activity_desc':
+    'Every run of your flows: what is running, what finished, and what needs a look.',
   'nav.tracker': 'Tracker',
   'nav.admin': 'Admin',
   'nav.main': 'Main',

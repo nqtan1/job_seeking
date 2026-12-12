@@ -4,8 +4,9 @@ import { useT } from '@/i18n'
 
 /** Every run, promoted from the Flows page's history tab (which keeps working). */
 export function ActivityPage() {
+  const t = useT()
   return (
-    <Page title={useT()('nav.activity')}>
+    <Page title={t('nav.activity')} description={t('nav.activity_desc')}>
       <RunsTab />
     </Page>
   )

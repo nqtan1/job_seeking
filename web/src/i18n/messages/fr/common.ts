@@ -47,6 +47,7 @@ export default {
   'nav.accounts': 'Comptes',
   'nav.overview': 'Vue d’ensemble',
   'nav.activity': 'Activité',
+  'nav.activity_desc': 'Chaque exécution de vos flux : en cours, terminées, et celles à vérifier.',
   'nav.tracker': 'Suivi',
   'nav.admin': 'Admin',
   'nav.main': 'Principal',

@@ -46,6 +46,8 @@ export default {
   'nav.accounts': 'Tài khoản',
   'nav.overview': 'Tổng quan',
   'nav.activity': 'Hoạt động',
+  'nav.activity_desc':
+    'Mọi lần chạy của các quy trình: đang chạy, đã xong và những lần cần xem lại.',
   'nav.tracker': 'Theo dõi',
   'nav.admin': 'Quản trị',
   'nav.main': 'Chính',

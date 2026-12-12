@@ -1,8 +1,9 @@
 import { ChevronsUpDown, CreditCard, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { LanguageSelect } from '@/components/LanguageSelect'
 import { useT, type Key } from '@/i18n'
-import { useMe } from '@/features/settings/api'
+import { useMe, useSetLanguage } from '@/features/settings/api'
 import { signOut, useAuthUser } from '@/lib/auth'
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn } from 'cn'
@@ -23,6 +24,7 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
   const isAdmin = useMe().data?.is_admin
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useTheme()
+  const setLanguage = useSetLanguage()
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -80,6 +82,10 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
                 <Icon className="size-4" />
               </button>
             ))}
+          </div>
+          {/* Same switch as Settings › Language: saved to the account. */}
+          <div role="group" aria-label={t('lang.label')}>
+            <LanguageSelect id="menu-language" onChange={(l) => setLanguage.mutate(l)} />
           </div>
           <button role="menuitem" className={item} onClick={() => signOut()}>
             <LogOut className="size-4" /> {t('app.sign_out')}

@@ -1,13 +1,12 @@
-import { LayoutDashboard, MessageSquare, PanelLeft } from 'lucide-react'
+import { LayoutDashboard, MessageSquare, PanelLeft, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { LanguageSelect } from '@/components/LanguageSelect'
 import { useT } from '@/i18n'
 import { RadarBadge } from '@/features/radar/RadarBadge'
-import { useMe, useSetLanguage } from '@/features/settings/api'
+import { useMe } from '@/features/settings/api'
 import { cn } from 'cn'
 import { AccountMenu } from './AccountMenu'
-import { inPlace, navFor } from './nav'
+import { inPlace, navFor, under } from './nav'
 import { Recent } from './Recent'
 import { RunningNow } from './RunningNow'
 
@@ -27,19 +26,17 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?
   const t = useT()
   const me = useMe().data
   const isAdmin = me?.is_admin
-  const setLanguage = useSetLanguage()
   const { pathname } = useLocation()
   const places = navFor(me)
   return (
     <div className={cn('flex h-full flex-col gap-1', collapsed ? 'p-2' : 'px-3.5 pt-5 pb-2')}>
       <div className="flex items-center justify-between gap-2 px-1 pb-3">
-        <Link to="/" className="flex items-center gap-2.5 text-base font-bold">
-          <span
-            aria-hidden
-            className="grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-primary text-[15px] text-primary-foreground"
-          >
-            R
-          </span>
+        {/* The landing's brand: same mark, same name. */}
+        <Link
+          to="/"
+          className={cn('flex items-center gap-2 text-base font-semibold', collapsed && 'p-1.5')}
+        >
+          <Sparkles aria-hidden className="size-5 shrink-0 text-primary" />
           <Label collapsed={collapsed}>RecruitAI</Label>
         </Link>
         {onToggle && (
@@ -79,24 +76,21 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?
         </nav>
       )}
       <RunningNow collapsed={collapsed} />
-      {/* Always takes the free height, so the account row stays at the very bottom. */}
+      {/* Always takes the free height, so the Ask and account rows stay at the very bottom. */}
       <div className="min-h-0 flex-1 overflow-y-auto">{!collapsed && <Recent />}</div>
       <Link
         to="/chat"
         title={t('nav.ask_assistant')}
+        aria-current={under(pathname, '/chat') ? 'page' : undefined}
         className={cn(
-          'mb-1 flex items-center gap-2.5 rounded-xl border p-3 text-sm font-semibold hover:bg-accent/60',
+          'mb-1 flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-sm font-medium shadow-panel hover:bg-accent/60',
+          under(pathname, '/chat') && 'border-primary/40 bg-accent text-primary',
           collapsed && 'justify-center p-2',
         )}
       >
         <MessageSquare className="size-[18px] shrink-0" />
         <Label collapsed={collapsed}>{t('nav.ask_assistant')}</Label>
       </Link>
-      {!collapsed && (
-        <div className="px-1 pb-1">
-          <LanguageSelect id="sidebar-language" onChange={(l) => setLanguage.mutate(l)} />
-        </div>
-      )}
       <AccountMenu collapsed={collapsed} />
     </div>
   )
