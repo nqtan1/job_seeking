@@ -13,6 +13,7 @@ import {
   signInMethods,
   MIN_PASSWORD,
 } from '@/lib/auth'
+import { ensureRecentAuth } from '@/lib/stepup'
 
 /** Settings card: the ways this account can sign in. A Google account can get a password (and
  *  the other way round) without becoming a second account. */
@@ -139,7 +140,10 @@ function AddPasswordForm({
           return setError(invalid)
         }
         void run(async () => {
-          await addPassword(password)
+          // through the "confirm it is you" dialog: it also asks a two-step account for its code
+          await addPassword(password, async () => {
+            if (!(await ensureRecentAuth(0))) throw { code: 'auth/requires-recent-login' }
+          })
           setPassword('')
           setConfirm('')
         }, 'auth.methods.password_added')

@@ -221,4 +221,22 @@ export default {
     'Đã thêm mật khẩu. Bây giờ bạn có thể đăng nhập bằng email và mật khẩu.',
   'auth.err.reauth': 'Vui lòng đăng nhập lại rồi thử lại.',
   'auth.methods.reset_sent': 'Đã gửi liên kết. Hãy kiểm tra hộp thư và thư rác.',
+  'auth.totp.title': 'Xác thực hai bước',
+  'auth.totp.desc':
+    'Mỗi lần đăng nhập sẽ hỏi thêm mã 6 chữ số từ ứng dụng xác thực trên điện thoại (Google Authenticator, Microsoft Authenticator, 1Password...).',
+  'auth.totp.app': 'Ứng dụng xác thực',
+  'auth.totp.start': 'Bật xác thực hai bước',
+  'auth.totp.step_key':
+    'Thêm khóa này vào ứng dụng xác thực, hoặc mở liên kết trên điện thoại. Sau đó nhập mã mà ứng dụng hiển thị.',
+  'auth.totp.open_app': 'Mở trong ứng dụng xác thực',
+  'auth.totp.code': 'Mã 6 chữ số',
+  'auth.totp.turn_on': 'Bật',
+  'auth.totp.added': 'Đã bật xác thực hai bước. Hãy giữ ứng dụng: bạn cần nó mỗi lần đăng nhập.',
+  'auth.totp.remove': 'Tắt xác thực hai bước',
+  'auth.totp.remove_confirm': 'Có, tắt đi',
+  'auth.totp.removed': 'Đã tắt xác thực hai bước.',
+  'auth.totp.prompt': 'Mở ứng dụng xác thực và nhập mã 6 chữ số của RecruitAI.',
+  'auth.totp.verify': 'Xác minh',
+  'auth.err.code': 'Mã chưa đúng. Hãy nhập mã mới nhất và kiểm tra giờ trên điện thoại.',
+  'auth.err.verify_email': 'Hãy xác nhận địa chỉ email trước (xem Cài đặt), rồi thử lại.',
 } satisfies Record<keyof typeof common, string>

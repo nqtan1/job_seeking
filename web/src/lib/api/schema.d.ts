@@ -4420,6 +4420,11 @@ export interface components {
              * @default false
              */
             flow_draft_enabled: boolean;
+            /**
+             * Totp Enabled
+             * @default false
+             */
+            totp_enabled: boolean;
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**

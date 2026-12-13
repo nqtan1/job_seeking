@@ -28,7 +28,13 @@ Both objects exist already (Firebase made them): `import {}` blocks adopt them, 
 3. `./deploy.sh plan <env>`, check the two imports, then apply (dev with the owner's OK; prod by hand).
 The password policy and enumeration protection are a PATCH by `terraform_data.auth_policies` (the provider
 has no field), run on apply with your `gcloud` login. Plan output shows the auth hash config: don't paste it publicly.
-TOTP (`totp_mfa`) needs the Identity Platform upgrade first. CD runs `backend/scripts/auth_sweep.py` against the
+TOTP (`totp_mfa`) needs the Identity Platform upgrade first; then set the API's `TOTP_ENABLED=true` (Settings shows
+"Two-step sign-in"), and only once every admin has enrolled, `ADMIN_MFA_REQUIRED=true`. Lost phone (no backup codes):
+after checking it is the owner, clear the account's factors (the Python Admin SDK cannot; try it once on dev first):
+`curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: <project>"
+-H "Content-Type: application/json" -d '{"localId":"<firebase uid>","mfa":{"enrollments":[]}}'
+https://identitytoolkit.googleapis.com/v1/projects/<project>/accounts:update`. They sign in again and re-enrol.
+CD runs `backend/scripts/auth_sweep.py` against the
 dev API after each deploy: every non-public route must refuse a caller without a token, `/openapi.json` 404. It is a smoke
 test (it accepts 403/404/405/422 too: App Check or body validation can answer first); the real
 guard is `backend/tests/unit/test_openapi_contract.py`. If the site gets a custom domain, add it to

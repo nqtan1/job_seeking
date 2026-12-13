@@ -47,6 +47,7 @@ class MeResponse(BaseModel):
     cv_review_enabled: bool = False
     results_enabled: bool = False
     flow_draft_enabled: bool = False
+    totp_enabled: bool = False
     session: SessionPolicyOut
 
 

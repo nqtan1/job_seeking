@@ -3,7 +3,7 @@ import { CircleAlert, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useForm, type FieldError } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router'
-import { getAdditionalUserInfo } from 'firebase/auth'
+import { getAdditionalUserInfo, type MultiFactorResolver } from 'firebase/auth'
 import { z } from 'zod'
 import { LanguageSelect } from '@/components/LanguageSelect'
 import { useT, type Key } from '@/i18n'
@@ -13,13 +13,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { track } from '@/lib/analytics'
 import { clearEndReason, peekEndReason } from '@/lib/session'
+import { TotpCodeForm } from '@/features/auth/TwoStep'
 import {
+  answerTotp,
   authErrorKey,
   sendPasswordReset,
   signInWithEmail,
   signInWithGoogle,
   signUpWithEmail,
   MIN_PASSWORD,
+  totpChallenge,
 } from '@/lib/auth'
 
 type Mode = 'signin' | 'signup' | 'reset'
@@ -82,8 +85,14 @@ export function SignIn() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <EmailForm f={f} />
-            {mode !== 'reset' && <GoogleButton busy={busy} run={run} remember={remember} />}
+            {f.challenge ? (
+              <CodeStep f={f} challenge={f.challenge} />
+            ) : (
+              <>
+                <EmailForm f={f} />
+                {mode !== 'reset' && <GoogleButton busy={busy} run={run} remember={remember} />}
+              </>
+            )}
             <Button
               variant="link"
               className="w-full"
@@ -135,6 +144,7 @@ function useSignInForm() {
   )
   const [error, setError] = useState<Key>()
   const [sent, setSent] = useState(false)
+  const [challenge, setChallenge] = useState<MultiFactorResolver | null>(null) // code step
   const [busy, setBusy] = useState(false) // one request at a time: the form, Google, a reset
   const running = useRef(false) // set at once; `busy` only after the next render (Enter twice)
 
@@ -152,6 +162,7 @@ function useSignInForm() {
 
   const go = (next: Mode) => {
     setMode(next)
+    setChallenge(null)
     setError(undefined)
     setSent(false)
     resetField('password')
@@ -167,7 +178,9 @@ function useSignInForm() {
     try {
       await fn()
     } catch (e) {
-      setError(authErrorKey(e))
+      const next = totpChallenge(e)
+      if (next) setChallenge(next)
+      else setError(authErrorKey(e))
     } finally {
       running.current = false
       setBusy(false)
@@ -205,7 +218,31 @@ function useSignInForm() {
     go,
     run,
     onSubmit,
+    challenge,
   }
+}
+
+/** The account has two-step sign-in: the password or Google worked, now the app's code. */
+function CodeStep({
+  f,
+  challenge,
+}: {
+  f: ReturnType<typeof useSignInForm>
+  challenge: MultiFactorResolver
+}) {
+  const t = useT()
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">{t('auth.totp.prompt')}</p>
+      <TotpCodeForm
+        busy={f.busy}
+        error={f.error ? t(f.error) : undefined}
+        submitLabel={t('auth.totp.verify')}
+        onSubmit={(code) => f.run(() => answerTotp(challenge, code))}
+        onCancel={() => f.go(f.mode)}
+      />
+    </div>
+  )
 }
 
 function BrandPanel() {
