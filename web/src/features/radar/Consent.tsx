@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Modal } from '@/components/Modal'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { useMe } from '@/features/settings/api'
 import { useI18n, useT } from '@/i18n'
 import { ensureRecentAuth } from '@/lib/stepup'
@@ -152,12 +152,8 @@ export function ConsentSettings() {
   const [open, setOpen] = useState(false)
   const c = consent.data
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('radar.c.set_title')}</CardTitle>
-        <CardDescription>{t('radar.c.set_desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Panel title={t('radar.c.set_title')} description={t('radar.c.set_desc')}>
+      <div className="space-y-3">
         {consent.isError && <ErrorMessage error={consent.error} />}
         {c && (
           <>
@@ -193,7 +189,7 @@ export function ConsentSettings() {
           </>
         )}
         <ConsentDialog open={open} onClose={() => setOpen(false)} />
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }

@@ -1,6 +1,6 @@
 import { useReducer, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT, type Key } from '@/i18n'
@@ -46,12 +46,8 @@ export function SignInMethods() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('auth.methods.title')}</CardTitle>
-        <CardDescription>{t('auth.methods.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Panel title={t('auth.methods.title')} description={t('auth.methods.desc')}>
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <span>
             Google{' '}
@@ -98,8 +94,8 @@ export function SignInMethods() {
         <p id="methods-status" role="alert" className="text-sm text-destructive empty:hidden">
           {error ? t(error) : ''}
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
 

@@ -5,12 +5,11 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Modal } from '@/components/Modal'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { useAiUse } from '@/features/radar/api'
 import { type FlowDetail, useStartRun } from './api'
-import { type Graph, MAX_INPUT_CHARS, type Specs, aiCalls, toolOf } from './graph'
+import { type Graph, type Specs, aiCalls, toolOf } from './graph'
 import { JobSelect } from './ui'
+import { InputFields } from './Schedules'
 
 /** Inputs, a job when a helper needs one, and the price before it starts: "up to N of your M". */
 export function RunDialog({
@@ -76,18 +75,7 @@ export function RunDialog({
         }}
       >
         <h2 className="text-lg font-semibold tracking-tight">{flow.name}</h2>
-        {fields.map((f) => (
-          <div key={f.name} className="space-y-1.5">
-            <Label htmlFor={`run-${f.name}`}>{f.label}</Label>
-            <Textarea
-              id={`run-${f.name}`}
-              rows={3}
-              maxLength={MAX_INPUT_CHARS}
-              value={values[f.name] ?? ''}
-              onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
-            />
-          </div>
-        ))}
+        <InputFields fields={fields} values={values} setValues={setValues} idPrefix="run" />
         {needsJob && <JobSelect id="run-job" value={jobId} onChange={setJobId} />}
         <p
           className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${tooMany ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'bg-muted/50 text-muted-foreground'}`}

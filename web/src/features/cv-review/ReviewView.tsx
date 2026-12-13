@@ -6,7 +6,7 @@ import { Modal } from '@/components/Modal'
 import { ScoreRing } from '@/components/ScoreRing'
 import { StepProgress } from '@/components/StepProgress'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { useT } from '@/i18n'
 import { downloadBlob } from '@/lib/download'
 import { cn } from 'cn'
@@ -88,8 +88,8 @@ export function ReviewView({ review }: { review: Review }) {
   return (
     <ViewCtx value={view}>
       <Leave block={dirty && !evaluating} />
-      <Card className="rounded-2xl bg-linear-to-b from-card to-muted/30">
-        <CardContent className="space-y-4">
+      <Panel tone="soft">
+        <div className="space-y-4">
           <ScoreHeader
             review={review}
             score={fresh?.score ?? review.score}
@@ -120,8 +120,8 @@ export function ReviewView({ review }: { review: Review }) {
             </ul>
           </section>
           <SummaryLists summary={summary} />
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       <Tabs tab={tab} setTab={setTab} />
 

@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { StatusBadge } from '@/components/StatusBadge'
 import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { useT } from '@/i18n'
 import type { components } from '@/lib/api/schema'
 
@@ -39,23 +39,22 @@ export function JobDescription({ job }: { job: Job }) {
   const skills = [...new Set([...d.profile.technical_skills, ...d.tech_stack])]
   const url = originalUrl(job)
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center justify-between gap-2">
-          {t('fit.job_description')}
-          {url && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              <ExternalLink className="size-3.5" /> {t('fit.view_original')}
-            </a>
-          )}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Panel
+      title={t('fit.job_description')}
+      more={
+        url && (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            <ExternalLink className="size-3.5" /> {t('fit.view_original')}
+          </a>
+        )
+      }
+    >
+      <div className="space-y-4">
         {facts.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {facts.map((f) => (
@@ -93,7 +92,7 @@ export function JobDescription({ job }: { job: Job }) {
             {url ? t('fit.open_original') : ''}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }

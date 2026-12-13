@@ -1,7 +1,7 @@
 import { useId, useReducer, useState } from 'react'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT, type Key } from '@/i18n'
@@ -99,12 +99,8 @@ export function TwoStepCard({ maxAgeSeconds }: { maxAgeSeconds: number }) {
   const on = hasTotp()
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('auth.totp.title')}</CardTitle>
-        <CardDescription>{t('auth.totp.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Panel title={t('auth.totp.title')} description={t('auth.totp.desc')}>
+      <div className="space-y-4">
         <p>
           {t('auth.totp.app')}{' '}
           <span className="text-sm text-muted-foreground">
@@ -165,7 +161,7 @@ export function TwoStepCard({ maxAgeSeconds }: { maxAgeSeconds: number }) {
         <p role="alert" className="text-sm text-destructive empty:hidden">
           {error ? t(error) : ''}
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
