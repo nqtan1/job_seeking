@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, places, signUp } from './support.ts'
+import { expectNoA11yViolations, go, signUp } from './support.ts'
 
 test('job search: the workspace searches offers, keeps the career pages near, and a tool page opens', async ({
   page,
 }) => {
   await signUp(page, 'tools')
-  await places(page).getByRole('link', { name: 'Job search', exact: true }).click()
+  await go(page, 'Jobs') // the Jobs row opens the job search workspace (ADR 0051)
   await expect(page.getByRole('heading', { level: 1, name: 'Job search' })).toBeVisible()
   await expect(page.getByRole('search', { name: 'Search France Travail' })).toBeVisible()
   await expect(page.getByText('No jobs yet')).toBeVisible() // a new user: nothing saved yet

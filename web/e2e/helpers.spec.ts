@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoA11yViolations, narrow, places } from './support.ts'
+import { expectNoA11yViolations, go, narrow, places, tab } from './support.ts'
 
 // the one "+ Add" menu of the flow editor (a disclosure, so not a button)
 const addMenu = (page: Page) => page.locator('summary', { hasText: /^\s*Add\s*$/ })
@@ -17,14 +17,11 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
   await page.getByLabel('Confirm password').fill('password123')
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
-  await places(page).getByRole('link', { name: 'Studio' }).click()
-  // sign-up lands on /helpers, which has the Section menu too: wait for Overview (ADR 0048) to
-  // replace it, else the Agents click races it and "Use" hits a page that is about to unmount
+  // sign-up lands on /helpers: its tab row opens the Studio Overview (ADR 0048); wait for it,
+  // else the Agents click races it and "Use" hits a page that is about to unmount
+  await tab(page, 'Overview')
   await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible()
-  await page
-    .getByRole('navigation', { name: 'Section' })
-    .getByRole('link', { name: 'Agents', exact: true })
-    .click()
+  await go(page, 'Agents') // the menu row (ADR 0051)
 
   // A helper from a template opens in the editor with its own id and character.
   // (the exact name: Overview also says "No agent yet" and has its own "Use: Job hunter" chip)

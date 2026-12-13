@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { inPlace, navFor, tabsFor } from '@/app/nav'
 import { routes } from '@/app/routes'
 
 const state = vi.hoisted(() => ({ user: undefined as unknown, me: { is_admin: false } as object }))
@@ -12,6 +13,14 @@ vi.mock('@/features/today/TodayPage', () => ({ TodayPage: () => <h1>Next step</h
 const recent = vi.hoisted(() => ({ chats: [] as unknown[], letters: [] as unknown[] }))
 vi.mock('@/features/coach/api', () => ({ useChats: () => ({ data: recent.chats }) }))
 vi.mock('@/features/letters/api', () => ({ useLetters: () => ({ data: recent.letters }) }))
+vi.mock('@/features/tracker/api', () => ({
+  useApplications: () => ({
+    data: [
+      { status: 'applied', applied_at: '2020-01-01T00:00:00Z' },
+      { status: 'applied', applied_at: new Date().toISOString() },
+    ],
+  }),
+}))
 vi.mock('@/features/job-search/api', () => ({
   useJobs: () => ({ data: [{ id: 'j1', data: { company: { name: 'Café Acme' } } }] }),
 }))
@@ -29,7 +38,6 @@ vi.mock('@/features/tracker/TrackerPage', () => ({ TrackerPage: () => <h1>Tracke
 vi.mock('@/features/letters/LettersPage', () => ({ LettersPage: () => <h1>Letters</h1> }))
 vi.mock('@/features/letters/LetterPage', () => ({ LetterPage: () => <h1>Letter</h1> }))
 vi.mock('@/features/fit/FitPage', () => ({ FitPage: () => <h1>Fit</h1> }))
-vi.mock('@/features/tools/ToolsPage', () => ({ ToolsPage: () => <h1>Tools</h1> }))
 vi.mock('@/features/helpers/AutomationsPage', () => ({ AutomationsPage: () => <h1>Flows</h1> }))
 
 const open = (path: string) =>
@@ -46,65 +54,118 @@ test('protected routes: loading while unresolved, redirect when signed out', asy
   expect(await screen.findByText('Sign in page')).toBeInTheDocument()
 })
 
-test('signed in: index is Home, the menu switches places, career pages sit in Job search with their tabs, /signin bounces home', async () => {
+const links = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .map((a) => a.textContent)
+
+test('signed in: index is Home, the menu lists the Job search group, Jobs opens /jobs, CV has no tab row without review, /signin bounces home', async () => {
   state.user = { email: 'a@b.co' }
   const { unmount } = open('/')
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Section' })).not.toBeInTheDocument()
-  const main = within(screen.getByRole('navigation', { name: 'Main' }))
-  expect(main.getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Job search']) // helpers off
-  main.getByRole('link', { name: 'Job search' }).click()
-  expect(await screen.findByRole('heading', { name: 'Tools' })).toBeInTheDocument()
+  const main = screen.getByRole('navigation', { name: 'Main' })
+  expect(links(main)).toEqual([
+    'Ask the Assistant',
+    'Home',
+    'Jobs',
+    'Applications1',
+    'CV',
+    'Letters',
+  ]) // helpers off
+  expect(links(within(main).getByRole('group', { name: 'Job search' }))).toHaveLength(4)
+  // the follow-up badge counts the application sent more than a week ago
+  expect(within(main).getByRole('img', { name: '1 to follow up' })).toBeInTheDocument()
+  expect(within(main).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  within(main).getByRole('link', { name: 'Jobs' }).click()
+  expect(await screen.findByRole('heading', { name: 'Jobs' })).toBeInTheDocument()
+  expect(links(screen.getByRole('navigation', { name: 'Section' }))).toEqual(['Saved', 'Radar'])
   unmount()
 
   open('/profile')
   expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument()
-  const tabs = within(screen.getByRole('navigation', { name: 'Section' }))
-  expect(tabs.queryByRole('link', { name: 'Review' })).not.toBeInTheDocument() // flag off in this account
-  tabs.getByRole('link', { name: 'Letters' }).click()
-  expect(await screen.findByRole('heading', { name: 'Letters' })).toBeInTheDocument()
-  const nav = within(screen.getByRole('navigation', { name: 'Main' }))
-  expect(nav.getByRole('link', { name: 'Job search' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.queryByRole('navigation', { name: 'Section' })).not.toBeInTheDocument() // review off
+  const cv = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+    name: 'CV',
+  })
+  expect(cv).toHaveAttribute('aria-current', 'page')
   unmount()
 
   open('/signin')
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
 })
 
-test('with helpers on: Activity and Studio join the menu, the chat marks the Ask row, Studio holds Agents, Flows, Tools and Accounts', async () => {
+test('exactly one menu row is current on every page of the table (the chat lights the Ask row)', () => {
+  expect(tabsFor({}, '/jobs')?.map((t) => t.to)).toEqual(['/jobs', '/radar'])
+  expect(tabsFor({}, '/automations/runs/r1')).toBeUndefined()
+  const rows = navFor({ helpers_enabled: true, results_enabled: true })
+  const table: [string, string | undefined][] = [
+    ['/', 'nav.today'],
+    ['/jobs/j1/fit', 'nav.jobs'],
+    ['/radar', 'nav.jobs'],
+    ['/tracker/proof', 'nav.applications'],
+    ['/cv-review/r1', 'nav.cv'],
+    ['/letters/l1', 'nav.letters'],
+    ['/results', 'nav.results'],
+    ['/studio', 'nav.agents'],
+    ['/agent-tools', 'nav.agents'],
+    ['/accounts', 'nav.agents'],
+    ['/tools/fit', 'nav.agents'],
+    ['/helpers/a1', 'nav.agents'],
+    ['/automations/f1', 'nav.flows'],
+    ['/automations/runs/r1', 'nav.activity'],
+    ['/activity', 'nav.activity'],
+    ['/chat/c1', undefined],
+  ]
+  for (const [path, label] of table)
+    expect([path, rows.filter((r) => inPlace(r, path)).map((r) => r.label)]).toEqual([
+      path,
+      label ? [label] : [],
+    ])
+})
+
+test('with helpers on: Results and the Automate group join the menu, the chat marks the Ask row, Flows keeps the Studio tabs', async () => {
   state.user = { email: 'a@b.co' }
   state.me = { is_admin: false, helpers_enabled: true, results_enabled: true }
   const { unmount } = open('/chat')
   expect(await screen.findByRole('heading', { name: 'Coach' })).toBeInTheDocument()
-  const main = within(screen.getByRole('navigation', { name: 'Main' }))
-  expect(main.getAllByRole('link').map((a) => a.textContent)).toEqual([
-    'Home',
-    'Job search',
-    'Results',
-    'Activity',
-    'Studio',
-  ])
-  // The chat is no place of the menu: the sidebar's Ask row is the current one.
-  expect(main.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
-  expect(screen.getByRole('link', { name: 'Ask the Assistant' })).toHaveAttribute(
+  const main = screen.getByRole('navigation', { name: 'Main' })
+  expect(links(main).slice(6)).toEqual(['Results', 'Agents', 'Flows', 'Activity'])
+  expect(links(within(main).getByRole('group', { name: 'Automate' }))).toHaveLength(3)
+  expect(main.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
+  expect(within(main).getByRole('link', { name: 'Ask the Assistant' })).toHaveAttribute(
     'aria-current',
     'page',
   )
   unmount()
 
   open('/automations')
-  const tabs = within(await screen.findByRole('navigation', { name: 'Section' }))
-  expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual([
-    'Overview',
-    'Agents',
-    'Flows',
-    'Tools',
-    'Accounts',
-  ])
+  const tabs = await screen.findByRole('navigation', { name: 'Section' })
+  expect(links(tabs)).toEqual(['Overview', 'Agents', 'Flows', 'Tools', 'Accounts'])
   expect(
-    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Studio' }),
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Flows' }),
   ).toHaveAttribute('aria-current', 'page')
   state.me = { is_admin: false }
+})
+
+test('phone bar: four places and Menu, which opens the drawer; Escape and a link close it, focus back on Menu', async () => {
+  state.user = { email: 'a@b.co' }
+  open('/')
+  const bar = await screen.findByRole('navigation', { name: 'Places' })
+  expect(links(bar)).toEqual(['Home', 'Jobs', 'Chat', 'Applications'])
+  const menu = within(bar).getByRole('button', { name: 'Menu' })
+  await userEvent.click(menu)
+  expect(menu).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(2) // desktop + drawer
+  await userEvent.keyboard('{Escape}')
+  expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1)
+  expect(menu).toHaveFocus()
+  await userEvent.click(menu)
+  const drawer = screen.getAllByRole('navigation', { name: 'Main' })[1]
+  await userEvent.click(within(drawer).getByRole('link', { name: 'Letters' }))
+  expect(await screen.findByRole('heading', { name: 'Letters' })).toBeInTheDocument()
+  expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1)
+  expect(menu).toHaveFocus()
 })
 
 test('account menu: shows the email, opens settings, signs out', async () => {
@@ -130,19 +191,23 @@ test('after sign-in the user returns to the page they asked for', async () => {
   expect(await screen.findByRole('heading', { name: 'Tracker' })).toBeInTheDocument()
 })
 
-test('sidebar recent: grouped by day, merged by time, employer when known', async () => {
+test('sidebar chats: grouped by day, employer when known, letters stay out', async () => {
   state.user = { email: 'a@b.co' }
   const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
-  recent.chats = [{ id: 'c1', title: 'Prep', job_id: 'j1', updated_at: ago(0) }]
+  recent.chats = [
+    { id: 'c1', title: 'Prep', job_id: 'j1', updated_at: ago(0) },
+    { id: 'c2', title: 'Old chat', job_id: null, updated_at: ago(30) },
+  ]
   recent.letters = [
     { id: 'l1', job_id: null, content: { subject: 'Old letter' }, updated_at: ago(30) },
   ]
   open('/')
-  const nav = await screen.findByRole('navigation', { name: 'Recent' })
+  const nav = await screen.findByRole('navigation', { name: 'Chats' })
   const heads = Array.from(nav.querySelectorAll('p')).map((p) => p.textContent)
   expect(heads).toEqual(['Today', 'Earlier'])
-  expect(screen.getByRole('link', { name: /Prep/ })).toHaveTextContent('Café Acme')
-  expect(screen.getByRole('link', { name: 'Old letter' })).toBeInTheDocument()
+  expect(within(nav).getByRole('link', { name: /Prep/ })).toHaveTextContent('Café Acme')
+  expect(within(nav).getByRole('link', { name: 'Old chat' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Old letter' })).not.toBeInTheDocument()
   recent.chats = []
   recent.letters = []
 })

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { expectNoA11yViolations, places } from './support.ts'
+import { expectNoA11yViolations, places, radar } from './support.ts'
 
 // Needs the isolated stack: backend/tests/e2e_stack.sh up. Session policy (ADR 0024).
 const SHOTS = process.env.E2E_SHOTS
@@ -48,12 +48,7 @@ test('consent, withdrawal, step-up before export, and the idle sign-out', async 
   await signUp(page, false)
 
   // Consent: unticked, disabled until ticked, then radars are on.
-  await places(page).getByRole('link', { name: 'Job search' }).click()
-  await page.getByRole('region', { name: 'Career' }).getByRole('link', { name: /^Jobs/ }).click()
-  await page
-    .getByRole('navigation', { name: 'Section' })
-    .getByRole('link', { name: 'Radar' })
-    .click()
+  await radar(page)
   await page.getByRole('button', { name: 'Review and enable' }).click()
   const enable = page.getByRole('button', { name: 'Enable background radars' })
   await expect(page.getByRole('checkbox', { name: /I agree/ })).not.toBeChecked()
