@@ -1,9 +1,15 @@
+import { History } from 'lucide-react'
+import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
+import { Panel } from '@/components/Panel'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { useI18n, type Key } from '@/i18n'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { relTime, when } from '@/lib/time'
+import { PANEL } from '@/lib/ui'
+import { cn } from 'cn'
 import { AdminTabs } from './AdminTabs'
 import { useAiConsole, useResetAiModel, useSetAiModel } from './api'
 
@@ -29,7 +35,7 @@ export function AdminAiPage() {
     ([provider, models]) => models.map((model) => ({ provider, model })),
   )
   return (
-    <Page title={t('admin.title')} description={t('admin.ai.description')} wide>
+    <Page title={t('admin.title')} description={t('admin.ai.description')}>
       <AdminTabs />
       {console_.isPending && <ListSkeleton rows={4} />}
       {console_.isError && <ErrorMessage error={console_.error} />}
@@ -38,18 +44,25 @@ export function AdminAiPage() {
       )}
       {console_.data && (
         <>
-          <div className="overflow-x-auto rounded-xl border">
+          {/* Phone: the table scrolls sideways under a sticky feature column. */}
+          <div className={cn(PANEL, 'overflow-x-auto p-0')}>
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                <tr>
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr className="border-b">
                   {COLS.map((h, i) => (
-                    <th key={i} className="p-3 font-medium">
+                    <th
+                      key={i}
+                      className={cn(
+                        'p-3 font-medium whitespace-nowrap',
+                        i === 0 && 'sticky left-0 bg-card',
+                      )}
+                    >
                       {h && t(h)}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y">
                 {console_.data.features.map((f) => (
                   <FeatureRow
                     key={f.feature}
@@ -86,9 +99,9 @@ function FeatureRow({
   const num = (n: number) => n.toLocaleString(locale)
   const value = `${f.provider}/${f.model}`
   return (
-    <tr className="border-t">
-      <td className="p-3 font-medium">{f.feature}</td>
-      <td className="p-3">
+    <tr>
+      <td className="sticky left-0 bg-card p-3 font-medium">{f.feature}</td>
+      <td className="min-w-56 p-3">
         <NativeSelect
           aria-label={t('admin.ai.model_for', { feature: f.feature })}
           value={value}
@@ -113,7 +126,7 @@ function FeatureRow({
           </p>
         )}
       </td>
-      <td className="p-3">{f.prompt_version ?? '—'}</td>
+      <td className="p-3 whitespace-nowrap text-muted-foreground">{f.prompt_version ?? '—'}</td>
       <td className="p-3 tabular-nums">{num(f.calls)}</td>
       <td className="p-3 tabular-nums">{num(f.errors)}</td>
       <td className="p-3 tabular-nums">{num(f.avg_latency_ms)}</td>
@@ -138,26 +151,33 @@ function FeatureRow({
 
 function ChangesList({ changes }: { changes: Console['changes'] }) {
   const { t, locale } = useI18n()
+  const name = (v: string | null) => v ?? t('admin.ai.default')
   return (
-    <section aria-label={t('admin.ai.changes')} className="space-y-1">
-      <h2 className="text-sm font-semibold text-muted-foreground">{t('admin.ai.changes')}</h2>
-      {changes.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('admin.ai.no_changes')}</p>
+    <Panel title={t('admin.ai.changes')}>
+      {changes.length === 0 ? (
+        <EmptyState compact icon={History} title={t('admin.ai.no_changes')} />
+      ) : (
+        <ul className="divide-y text-sm">
+          {changes.map((c) => (
+            <li
+              key={`${c.feature}-${c.at}`}
+              className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2"
+            >
+              <span className="min-w-0 break-words">
+                <span className="font-medium">{c.feature}</span>: {name(c.old_value)} →{' '}
+                {name(c.new_value)}
+              </span>
+              <time
+                dateTime={c.at}
+                title={when(c.at, locale)}
+                className="text-muted-foreground whitespace-nowrap"
+              >
+                {relTime(c.at, locale)}
+              </time>
+            </li>
+          ))}
+        </ul>
       )}
-      <ul className="space-y-1 text-sm">
-        {changes.map((c) => (
-          <li
-            key={`${c.feature}-${c.at}`}
-            className="flex flex-wrap justify-between gap-2 border-b py-1"
-          >
-            <span>
-              {c.feature}: {c.old_value ?? t('admin.ai.default')} →{' '}
-              {c.new_value ?? t('admin.ai.default')}
-            </span>
-            <span className="text-muted-foreground">{new Date(c.at).toLocaleString(locale)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </Panel>
   )
 }

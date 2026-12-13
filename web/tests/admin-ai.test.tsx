@@ -1,9 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AdminAiPage } from '@/features/admin/AdminAiPage'
+import { AdminUsersPage } from '@/features/admin/AdminUsersPage'
 import { renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 const stepup = vi.hoisted(() => ({ ensureRecentAuth: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/lib/stepup', () => stepup) // admin writes ask for a recent sign-in first
@@ -73,4 +74,48 @@ test('an overridden feature shows its default and can be reset', async () => {
       params: { path: { feature: 'fit' } },
     }),
   )
+})
+
+test('users: counts, then block an account in two clicks after a recent sign-in', async () => {
+  const user = userEvent.setup()
+  const users = { total: 1, new_7d: 1, new_30d: 1, active_7d: 1, active_30d: 1 }
+  const content = { profiles: 1, jobs: 2, letters: 3, applications: 4 }
+  mocks.GET.mockImplementation(async (path: string) => ({
+    data: path.endsWith('/stats')
+      ? {
+          users,
+          content,
+          signups_by_day: [],
+          applications_by_status: { applied: 4 },
+          ai_last_30d: [],
+          ai_calls_unverified_30d: 0,
+        }
+      : {
+          total: 1,
+          items: [
+            {
+              id: 'u1',
+              email: 'ada@example.test',
+              display_name: 'Ada',
+              created_at: new Date().toISOString(),
+              last_active_at: null,
+              blocked: false,
+            },
+          ],
+        },
+  }))
+  mocks.POST.mockResolvedValue({ data: undefined })
+  renderWithApp(<AdminUsersPage />, { at: '/admin', path: '/admin' })
+
+  expect(await screen.findByText('ada@example.test')).toBeInTheDocument()
+  expect(screen.getByText('Letters')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Block ada@example.test' }))
+  await user.click(screen.getByRole('button', { name: 'Confirm block ada@example.test' }))
+
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/admin/users/{user_id}/block', {
+      params: { path: { user_id: 'u1' } },
+    }),
+  )
+  expect(stepup.ensureRecentAuth).toHaveBeenCalled()
 })

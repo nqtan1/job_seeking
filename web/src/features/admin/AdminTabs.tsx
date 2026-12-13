@@ -11,7 +11,7 @@ const TABS = [
 export function AdminTabs() {
   const t = useT()
   return (
-    <nav aria-label={t('admin.tabs_aria')} className="flex gap-1 border-b">
+    <nav aria-label={t('admin.tabs_aria')} className="flex gap-1 overflow-x-auto border-b">
       {TABS.map((l) => (
         <NavLink
           key={l.to}
@@ -19,8 +19,10 @@ export function AdminTabs() {
           end={l.end}
           className={({ isActive }) =>
             cn(
-              '-mb-px border-b-2 px-3 py-1.5 text-sm',
-              isActive ? 'border-primary font-medium' : 'border-transparent text-muted-foreground',
+              '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors',
+              isActive
+                ? 'border-primary font-medium'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
             )
           }
         >
