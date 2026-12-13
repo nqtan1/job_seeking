@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { SignIn } from '@/features/auth/SignIn'
 import { SignInMethods } from '@/features/auth/SignInMethods'
+import { TwoStepCard } from '@/features/auth/TwoStep'
 import { addPassword, getAuthHeaders, signUpWithEmail } from '@/lib/auth'
 
 const fb = vi.hoisted(() => ({
@@ -13,7 +14,12 @@ const fb = vi.hoisted(() => ({
   createUser: vi.fn(),
   sendVerification: vi.fn(),
   signIn: vi.fn(),
+  resolver: vi.fn(),
+  generateSecret: vi.fn(),
+  mf: {} as Record<string, unknown>,
 }))
+
+vi.mock('@/lib/stepup', () => ({ ensureRecentAuth: vi.fn().mockResolvedValue(true) }))
 
 vi.mock('@/lib/firebase', () => ({
   auth: {
@@ -41,6 +47,14 @@ vi.mock('firebase/auth', () => ({
   signInWithPopup: vi.fn(),
   signOut: vi.fn(),
   onAuthStateChanged: vi.fn(),
+  TotpMultiFactorGenerator: {
+    FACTOR_ID: 'totp',
+    assertionForSignIn: (uid: string, code: string) => ({ uid, code }),
+    assertionForEnrollment: (secret: unknown, code: string) => ({ secret, code }),
+    generateSecret: fb.generateSecret,
+  },
+  getMultiFactorResolver: fb.resolver,
+  multiFactor: () => fb.mf,
 }))
 
 beforeEach(() => {
@@ -150,4 +164,61 @@ test('a Google account gets a password: a stale sign-in is renewed once, then it
   await user.type(screen.getByLabelText('Confirm password'), 'different1')
   await user.click(screen.getByRole('button', { name: 'Add a password' }))
   expect(await screen.findByText('The two passwords are not the same.')).toBeInTheDocument()
+})
+
+test('a two-step account asks for the app code after the password; a wrong code says so', async () => {
+  const resolveSignIn = vi
+    .fn()
+    .mockRejectedValueOnce({ code: 'auth/invalid-verification-code' })
+    .mockResolvedValueOnce({})
+  fb.resolver.mockReturnValue({ hints: [{ factorId: 'totp', uid: 'f1' }], resolveSignIn })
+  fb.signIn.mockRejectedValue({ code: 'auth/multi-factor-auth-required' })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <SignIn />
+    </MemoryRouter>,
+  )
+  await user.type(screen.getByLabelText('Email'), 'a@b.co')
+  await user.type(screen.getByLabelText('Password'), 'password12')
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  const code = await screen.findByLabelText('6-digit code')
+  await user.type(code, '12a345') // digits only, six of them
+  expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
+  await user.type(code, '6')
+  await user.click(screen.getByRole('button', { name: 'Verify' }))
+  expect(await screen.findByText(/That code is not right/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Verify' }))
+  await waitFor(() => expect(resolveSignIn).toHaveBeenLastCalledWith({ uid: 'f1', code: '123456' }))
+})
+
+test('two-step sign-in: set up with the key and a code, then turn off', async () => {
+  const factors: { factorId: string }[] = []
+  const enroll = vi.fn(async () => void factors.push({ factorId: 'totp' }))
+  const unenroll = vi.fn(async () => {
+    factors.pop()
+    throw { code: 'auth/user-token-expired' } // removed, then Firebase ends this session: still "off"
+  })
+  fb.mf = { enrolledFactors: factors, getSession: async () => 'session', enroll, unenroll }
+  fb.currentUser = { email: 'a@b.co', getIdToken: vi.fn() }
+  const secret = { secretKey: 'KEY123', generateQrCodeUrl: () => 'otpauth://totp/x' }
+  fb.generateSecret.mockResolvedValue(secret)
+  const user = userEvent.setup()
+  render(<TwoStepCard maxAgeSeconds={300} />)
+
+  await user.click(screen.getByRole('button', { name: 'Set up two-step sign-in' }))
+  expect(await screen.findByText('KEY123')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Open in my authenticator app' })).toHaveAttribute(
+    'href',
+    'otpauth://totp/x',
+  )
+  await user.type(screen.getByLabelText('6-digit code'), '123456')
+  await user.click(screen.getByRole('button', { name: 'Turn on' }))
+  expect(await screen.findByText(/Two-step sign-in is on/)).toBeInTheDocument()
+  expect(enroll).toHaveBeenCalledWith({ secret, code: '123456' }, 'Authenticator app')
+
+  await user.click(screen.getByRole('button', { name: 'Turn off two-step sign-in' }))
+  await user.click(screen.getByRole('button', { name: 'Yes, turn it off' }))
+  expect(await screen.findByText('Two-step sign-in is off.')).toBeInTheDocument()
+  expect(unenroll).toHaveBeenCalledWith({ factorId: 'totp' })
 })

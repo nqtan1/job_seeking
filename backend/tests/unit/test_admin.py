@@ -1,6 +1,8 @@
 """core/auth.py is_admin: verified email on the allowlist, case-insensitive, plus a second
 factor when admin_mfa_required; nobody else."""
 
+import pytest
+
 from recruitai.config import Settings
 from recruitai.core.auth import CurrentUser, is_admin
 
@@ -28,3 +30,6 @@ def test_admin_needs_a_second_factor_only_when_required():
     assert is_admin(plain, off)
     assert not is_admin(plain, on)
     assert is_admin(mfa, on)
+    # Requiring it before anyone can enrol would lock every admin out: refused at start-up.
+    with pytest.raises(ValueError, match="TOTP_ENABLED"):
+        Settings.model_construct(admin_mfa_required=True)._admin_mfa_needs_totp()

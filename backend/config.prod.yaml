@@ -22,7 +22,9 @@ demo_daily_cap: 200
 results_enabled: false
 # Draft a flow from a sentence (ADR 0048): off until the owner has tried it on dev.
 flow_draft_enabled: false
-# Admins need a second factor: turned on once TOTP MFA is enabled in Identity Platform (ADR 0050).
+# Two-step sign-in in Settings: on once TOTP MFA is enabled in Identity Platform (ADR 0050).
+totp_enabled: false
+# Admins need a second factor: on only after totp_enabled and every admin has enrolled.
 admin_mfa_required: false
 
 agents:

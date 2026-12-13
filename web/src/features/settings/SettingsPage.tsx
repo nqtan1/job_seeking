@@ -14,6 +14,7 @@ import { useI18n, useT } from '@/i18n'
 import { useTask } from '@/lib/api/tasks'
 import { signOut } from '@/lib/auth'
 import { SignInMethods } from '@/features/auth/SignInMethods'
+import { TwoStepCard } from '@/features/auth/TwoStep'
 import { ConsentSettings } from '@/features/radar/Consent'
 import { AnalyticsCard } from './Analytics'
 import { MemoryCard } from './Memory'
@@ -247,6 +248,7 @@ function AccountCard() {
 export function SettingsPage() {
   const t = useT()
   const setLanguage = useSetLanguage()
+  const me = useMe().data
   return (
     <Page title={t('settings.title')} description={t('settings.description')}>
       <div className="space-y-10">
@@ -257,6 +259,7 @@ export function SettingsPage() {
             {setLanguage.isError && <ErrorMessage error={setLanguage.error} />}
           </Panel>
           <SignInMethods />
+          {me?.totp_enabled && <TwoStepCard maxAgeSeconds={me.session.stepup_max_age_seconds} />}
           <SessionsCard />
         </Group>
         <Group id="set-assistant" title={t('settings.sec.assistant')}>

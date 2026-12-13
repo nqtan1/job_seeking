@@ -227,4 +227,26 @@ export default {
     'Mot de passe ajouté. Vous pouvez maintenant vous connecter avec votre e-mail et votre mot de passe.',
   'auth.err.reauth': 'Veuillez vous reconnecter, puis réessayer.',
   'auth.methods.reset_sent': 'Lien envoyé. Consultez votre boîte de réception et vos spams.',
+  'auth.totp.title': 'Connexion en deux étapes',
+  'auth.totp.desc':
+    "Chaque connexion demande aussi un code à 6 chiffres d'une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator, 1Password...).",
+  'auth.totp.app': "Application d'authentification",
+  'auth.totp.start': 'Activer la connexion en deux étapes',
+  'auth.totp.step_key':
+    "Ajoutez cette clé dans votre application d'authentification, ou ouvrez le lien sur votre téléphone. Puis saisissez le code affiché.",
+  'auth.totp.open_app': "Ouvrir dans mon application d'authentification",
+  'auth.totp.code': 'Code à 6 chiffres',
+  'auth.totp.turn_on': 'Activer',
+  'auth.totp.added':
+    "La connexion en deux étapes est activée. Gardez l'application : elle est demandée à chaque connexion.",
+  'auth.totp.remove': 'Désactiver la connexion en deux étapes',
+  'auth.totp.remove_confirm': 'Oui, désactiver',
+  'auth.totp.removed': 'La connexion en deux étapes est désactivée.',
+  'auth.totp.prompt':
+    "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres de RecruitAI.",
+  'auth.totp.verify': 'Vérifier',
+  'auth.err.code':
+    "Ce code n'est pas bon. Saisissez le code le plus récent et vérifiez l'heure de votre téléphone.",
+  'auth.err.verify_email':
+    "Confirmez d'abord votre adresse e-mail (voir Paramètres), puis réessayez.",
 } satisfies Record<keyof typeof common, string>

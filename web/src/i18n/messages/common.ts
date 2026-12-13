@@ -216,4 +216,23 @@ export const common = {
     'Password added. You can now sign in with your email and password.',
   'auth.err.reauth': 'Please sign in again, then retry.',
   'auth.methods.reset_sent': 'Reset link sent. Check your inbox and spam folder.',
+  'auth.totp.title': 'Two-step sign-in',
+  'auth.totp.desc':
+    'Each sign-in also asks for a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password...).',
+  'auth.totp.app': 'Authenticator app',
+  'auth.totp.start': 'Set up two-step sign-in',
+  'auth.totp.step_key':
+    'Add this key in your authenticator app, or open the link on your phone. Then type the code the app shows.',
+  'auth.totp.open_app': 'Open in my authenticator app',
+  'auth.totp.code': '6-digit code',
+  'auth.totp.turn_on': 'Turn on',
+  'auth.totp.added': 'Two-step sign-in is on. Keep the app: you need it each time you sign in.',
+  'auth.totp.remove': 'Turn off two-step sign-in',
+  'auth.totp.remove_confirm': 'Yes, turn it off',
+  'auth.totp.removed': 'Two-step sign-in is off.',
+  'auth.totp.prompt': 'Open your authenticator app and type the 6-digit code for RecruitAI.',
+  'auth.totp.verify': 'Verify',
+  'auth.err.code':
+    'That code is not right. Type the newest code, and check the time on your phone.',
+  'auth.err.verify_email': 'Confirm your email address first (see Settings), then try again.',
 } as const
