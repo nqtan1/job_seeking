@@ -819,7 +819,8 @@ async def test_due_schedules_start_once_per_slot_and_stop_when_they_should(
             db_session,
             org_id=org,
             schedule_id=sid,
-            values={"next_run_at": datetime.now(UTC) - timedelta(minutes=minutes_ago)},
+            # from `now`, like `slot` below: the run key is whole seconds, a fresh clock could cross one
+            values={"next_run_at": now - timedelta(minutes=minutes_ago)},
         )
         await db_session.commit()
 
