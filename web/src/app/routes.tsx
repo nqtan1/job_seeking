@@ -1,4 +1,4 @@
-import { type RouteObject } from 'react-router'
+import { redirect, type RouteObject } from 'react-router'
 import { ErrorScreen } from '@/components/ErrorScreen'
 import { tNow } from '@/i18n'
 import { AppLayout } from './AppLayout'
@@ -65,9 +65,8 @@ const pages: RouteObject[] = [
               import('@/features/helpers/HelpersPage').then((m) => ({ Component: m.HelpersPage })),
           },
           {
-            path: '/tools',
-            lazy: () =>
-              import('@/features/tools/ToolsPage').then((m) => ({ Component: m.ToolsPage })),
+            path: '/tools', // the old Job search URL (ADR 0051): Jobs, with its tab row
+            loader: () => redirect('/jobs'),
           },
           {
             path: '/tools/:id',

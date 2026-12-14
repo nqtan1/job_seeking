@@ -1,9 +1,10 @@
+import { Menu } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { RadarBadge } from '@/features/radar/RadarBadge'
 import { useMe } from '@/features/settings/api'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
-import { inPlace, navFor, tabsFor } from './nav'
+import { inPlace, PHONE, tabsFor } from './nav'
 
 /** The screens of the current page, as a tab row above it (nothing for a one-screen page). */
 export function PlaceTabs() {
@@ -38,32 +39,39 @@ export function PlaceTabs() {
   )
 }
 
-/** Phone only: the places one thumb away (the drawer keeps the rest). */
-export function BottomTabs() {
+/** Phone only: four places one thumb away, and Menu, which opens the drawer with the full sidebar. */
+export function BottomTabs({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
   const t = useT()
   const { pathname } = useLocation()
+  const item = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px]'
   return (
     <nav
       aria-label={t('nav.places')}
       className="flex shrink-0 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {navFor(useMe().data).map((p) => {
+      {PHONE.map((p) => {
         const on = inPlace(p, pathname)
         return (
           <Link
             key={p.to}
             to={p.to}
             aria-current={on ? 'page' : undefined}
-            className={cn(
-              'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px]',
-              on ? 'font-medium text-primary' : 'text-muted-foreground',
-            )}
+            className={cn(item, on ? 'font-medium text-primary' : 'text-muted-foreground')}
           >
             <p.icon className="size-5" />
             {t(p.label)}
           </Link>
         )
       })}
+      <button
+        type="button"
+        aria-expanded={menuOpen}
+        onClick={onMenu}
+        className={cn(item, 'text-muted-foreground')}
+      >
+        <Menu className="size-5" />
+        {t('nav.menu')}
+      </button>
     </nav>
   )
 }

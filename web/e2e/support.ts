@@ -8,8 +8,46 @@ export const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/f
 /** The phone layout (below Tailwind `md`): the places are a bottom tab bar, the sidebar a drawer. */
 export const narrow = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768
 
-/** The place menu on screen: the sidebar ("Main") on a desktop, the bottom tabs ("Places") on a phone. */
-export const places = (page: Page) => page.getByRole('navigation', { name: /^(Main|Places)$/ })
+/** The menu on screen once signed in: the sidebar ("Main") on a desktop, the bottom bar ("Places") on a phone. */
+export const places = (page: Page) =>
+  page.getByRole('navigation', { name: narrow(page) ? 'Places' : 'Main', exact: true })
+
+/** The phone bar's links (ADR 0051); every other row is in the drawer. */
+const PHONE_BAR = ['Home', 'Jobs', 'Chat', 'Applications']
+
+/** A link whose name starts with `name` (a badge such as "2 new matches" adds to the name). */
+const named = (name: string) => new RegExp(`^${name}(\\s|$)`)
+
+/** Phone: open the drawer (the full sidebar: "Main", "Chats", the account menu). Desktop: nothing to do. */
+export async function openMenu(page: Page) {
+  if (narrow(page)) await places(page).getByRole('button', { name: 'Menu', exact: true }).click()
+}
+
+/** Open a menu row by its label: the sidebar on a desktop; the bottom bar on a phone, else Menu → drawer. */
+export async function go(page: Page, name: string) {
+  if (narrow(page) && PHONE_BAR.includes(name))
+    return places(page)
+      .getByRole('link', { name: named(name) })
+      .click()
+  await openMenu(page)
+  await page
+    .getByRole('navigation', { name: 'Main', exact: true })
+    .getByRole('link', { name: named(name) })
+    .click()
+}
+
+/** A tab of the page's tab row (nav "Section"); its name may carry a badge too. */
+export const tab = (page: Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Section' })
+    .getByRole('link', { name: named(name) })
+    .click()
+
+/** The radar: the Jobs row, then its Radar tab. */
+export async function radar(page: Page) {
+  await go(page, 'Jobs')
+  await tab(page, 'Radar')
+}
 
 export async function signUp(page: Page, prefix: string) {
   await page.goto('/signin') // '/' is the public page for visitors
@@ -21,18 +59,9 @@ export async function signUp(page: Page, prefix: string) {
   await expect(places(page)).toBeVisible()
 }
 
-/** Job search, then a career card (its name starts the link text). */
-export async function career(page: Page, card: string) {
-  await places(page).getByRole('link', { name: 'Job search', exact: true }).click()
-  await page
-    .getByRole('region', { name: 'Career' })
-    .getByRole('link', { name: new RegExp(`^${card}`) })
-    .click()
-}
-
 /** The canned profile from the CV fixture, saved (the chat needs one). */
 export async function saveProfileFromCv(page: Page) {
-  await career(page, 'CV')
+  await go(page, 'CV')
   await page.getByLabel('CV file').setInputFiles(path.join(FIXTURES, 'cv_sample.pdf'))
   await page.getByRole('button', { name: 'Extract profile' }).click()
   await expect(page.getByLabel('Name', { exact: true })).not.toHaveValue('', { timeout: 120_000 })

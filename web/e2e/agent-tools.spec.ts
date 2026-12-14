@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, places, signUp } from './support.ts'
+import { expectNoA11yViolations, go, signUp, tab } from './support.ts'
 
 test('Studio › Tools: try an agent tool for real in the side panel', async ({ page }) => {
   await signUp(page, 'tools')
-  await places(page).getByRole('link', { name: 'Studio', exact: true }).click()
-  await page
-    .getByRole('navigation', { name: 'Section' })
-    .getByRole('link', { name: 'Tools', exact: true })
-    .click()
+  await go(page, 'Agents') // the Agents row opens Studio, with its tab row (ADR 0051)
+  await tab(page, 'Tools')
   await expect(page.getByRole('status').getByText('Ready', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Try Save a note' }).click()

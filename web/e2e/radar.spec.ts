@@ -1,25 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { expectNoA11yViolations, places } from './support.ts'
+import { expectNoA11yViolations, go as menu, radar, places, tab } from './support.ts'
 
 // Needs the isolated stack with the scripted worker: backend/tests/e2e_stack.sh up
 // (fit scores come out as 86, 38, 74 for the three offers; the minimum fit is 70).
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
 const SHOTS = process.env.E2E_SHOTS
 
-/** Open a career screen through the menu: Job search, its card, then its tab when the page has several. */
-const CARD: Record<string, string> = { Profile: 'CV', Radar: 'Jobs', Tracker: 'Applications' }
+/** Open a career screen through the menu: its row, then its tab when the page has several. */
+const ROW: Record<string, string> = { Profile: 'CV', Tracker: 'Applications' }
 const go = async (page: Page, name: string) => {
-  await places(page).getByRole('link', { name: 'Job search' }).click()
-  await page
-    .getByRole('region', { name: 'Career' })
-    .getByRole('link', { name: new RegExp(`^${CARD[name] ?? name}`) })
-    .click()
-  if (name === 'Profile' || name === 'Radar')
-    await page
-      .getByRole('navigation', { name: 'Section' })
-      .getByRole('link', { name: new RegExp(`^${name}`) })
-      .click()
+  if (name === 'Radar') return radar(page)
+  await menu(page, ROW[name] ?? name)
+  if (name === 'Profile') await tab(page, name)
 }
 
 const shot = async (page: Page, name: string) => {

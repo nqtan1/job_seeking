@@ -1,17 +1,14 @@
 import { expect, test } from '@playwright/test'
 import path from 'node:path'
-import { FIXTURES, career, expectNoA11yViolations, narrow, signUp } from './support.ts'
+import { FIXTURES, expectNoA11yViolations, go, narrow, signUp, tab } from './support.ts'
 
 // The scripted worker comments every CV line, quoting its first words (backend/tests/e2e_worker.py).
 test('cv review: upload a PDF, run the review, a comment highlights its passage on the PDF', async ({
   page,
 }) => {
   await signUp(page, 'cvr')
-  await career(page, 'CV')
-  await page
-    .getByRole('navigation', { name: 'Section' })
-    .getByRole('link', { name: 'Review' })
-    .click()
+  await go(page, 'CV')
+  await tab(page, 'Review')
 
   await page
     .getByLabel('Upload a CV (PDF or DOCX)')

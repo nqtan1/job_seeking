@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, places } from './support.ts'
+import { expectNoA11yViolations, go as menu, radar, tab } from './support.ts'
 
 // Needs the isolated stack (backend/tests/e2e_stack.sh up). The scripted worker's "AI" is off while
 // backend/.e2e-run/fail-ai exists, which this test creates and removes.
@@ -9,19 +9,12 @@ const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures
 const AI_OFF = path.resolve(import.meta.dirname, '../../backend/.e2e-run/fail-ai')
 const SHOTS = process.env.E2E_SHOTS
 
-/** Open a career screen through the menu: Job search, its card, then its tab when the page has several. */
-const CARD: Record<string, string> = { Profile: 'CV', Radar: 'Jobs', Tracker: 'Applications' }
+/** Open a career screen through the menu: its row, then its tab when the page has several. */
+const ROW: Record<string, string> = { Profile: 'CV', Tracker: 'Applications' }
 const go = async (page: Page, name: string) => {
-  await places(page).getByRole('link', { name: 'Job search' }).click()
-  await page
-    .getByRole('region', { name: 'Career' })
-    .getByRole('link', { name: new RegExp(`^${CARD[name] ?? name}`) })
-    .click()
-  if (name === 'Profile' || name === 'Radar')
-    await page
-      .getByRole('navigation', { name: 'Section' })
-      .getByRole('link', { name: new RegExp(`^${name}`) })
-      .click()
+  if (name === 'Radar') return radar(page)
+  await menu(page, ROW[name] ?? name)
+  if (name === 'Profile') await tab(page, name)
 }
 
 test.afterEach(() => fs.rmSync(AI_OFF, { force: true }))
