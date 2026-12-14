@@ -2,13 +2,13 @@
 as ``letters:render_pdf`` (3 attempts, then a safe ``error_code``)."""
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import procrastinate
 from procrastinate import JobContext
 
-from recruitai.core.tasks import mark_done, mark_failed
+from recruitai.core.tasks import fail_stale, mark_done, mark_failed
 from recruitai.modules.privacy import service
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,16 @@ async def sweep_job_search_cache(timestamp: int) -> None:
 
     async with session_factory() as session:
         await service.sweep_job_search_cache(session, now=datetime.now(UTC))
+
+
+@blueprint.periodic(cron="50 * * * *")
+@blueprint.task(name="sweep_stale_tasks")
+async def sweep_stale_tasks(timestamp: int) -> None:
+    from recruitai.worker import session_factory
+
+    # A letter takes minutes at worst; one still queued after an hour will never finish.
+    async with session_factory() as session:
+        await fail_stale(session, before=datetime.now(UTC) - timedelta(hours=1))
 
 
 @blueprint.periodic(cron="20 * * * *")

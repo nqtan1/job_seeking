@@ -30,9 +30,10 @@ from recruitai.modules.candidates.schemas import (
 )
 from recruitai.modules.jobs.router import get_job_provider
 from recruitai.modules.jobs.schemas import JobPosition
-from recruitai.modules.letters.schemas import BlockText, LetterDraft
+from recruitai.modules.letters.schemas import BlockText
 from recruitai.modules.matching.schemas import FitCheck
 from recruitai.modules.radar.router import get_provider as get_radar_provider
+from tests.e2e_canned import LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider as RadarProvider
 from tests.fixtures.jobs import FakeJobProvider
 
@@ -88,16 +89,7 @@ CANNED: dict[str, Any] = {
             "constructive_feedback": "Mention your FastAPI services.",
         }
     ),
-    "LetterDraft": LetterDraft(
-        subject="Candidature Développeur Python Backend",
-        salutation="Madame, Monsieur,",
-        opening="Je vous écris pour candidater au poste de développeur Python.",
-        body=[
-            "Chez Acme Corp, j'ai construit des services FastAPI.",
-            "Je souhaite rejoindre Fictiva Logiciels.",
-        ],
-        closing="Veuillez agréer mes salutations distinguées.",
-    ),
+    "LetterDraft": LETTER_DRAFT,
     "BlockText": BlockText(text="Un texte réécrit."),
     "TextResult": TextResult(text="A canned helper answer."),
 }

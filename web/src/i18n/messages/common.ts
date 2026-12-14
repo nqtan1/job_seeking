@@ -24,6 +24,8 @@ export const common = {
   'err.email_not_verified':
     'Confirm your email address first: we sent you a link. You can resend it from Settings.',
   'err.documents_limit': 'You have reached today’s upload limit. Please try again tomorrow.',
+  'err.task_timeout': 'This took too long and was stopped. Please try again.',
+  'err.letter_failed': 'The letter could not be written. Please try again.',
   'nav.profile': 'Profile',
   'nav.today': 'Home',
   'nav.applications': 'Applications',

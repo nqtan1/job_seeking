@@ -432,7 +432,11 @@ export interface paths {
         /** List Letters */
         get: operations["list_letters_api_v1_letters_get"];
         put?: never;
-        /** Create Letter */
+        /**
+         * Create Letter
+         * @description Queue the letter (fit analysis + writing run in the worker); poll ``status_url`` until
+         *     ``done``: its ``result_ref`` is the new letter's id.
+         */
         post: operations["create_letter_api_v1_letters_post"];
         delete?: never;
         options?: never;
@@ -8074,12 +8078,12 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LetterOut"];
+                    "application/json": components["schemas"]["RenderAccepted"];
                 };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
@@ -8109,8 +8113,8 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A service we depend on is temporarily unavailable. Please try again. */
-            503: {
+            /** @description Daily AI usage limit reached. Please try again tomorrow. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

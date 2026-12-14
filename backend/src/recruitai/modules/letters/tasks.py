@@ -11,19 +11,21 @@ import re
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import procrastinate
 from procrastinate import JobContext
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.core.errors import ValidationFailed
+from recruitai.core.errors import AppError, ValidationFailed
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import mark_done, mark_failed
 from recruitai.modules.documents import service as documents
 from recruitai.modules.documents.signature_spec import fit_mm
 from recruitai.modules.letters import repository
-from recruitai.modules.letters.schemas import LetterContent
+from recruitai.modules.letters.schemas import LetterContent, LetterIn
 from recruitai.modules.letters.templates import SIGNATURE_FILENAME, render_tex
 
 logger = logging.getLogger(__name__)
@@ -235,3 +237,48 @@ async def render_pdf(
         await mark_render_failed(session, org_id=org, letter_id=letter)
         await session.commit()
         await mark_failed(session, run_id, error_code=code)
+
+
+@blueprint.task(name="generate", pass_context=True)  # paid model calls: never retried
+async def generate(
+    context: JobContext,
+    task_run_id: str,
+    org_id: str,
+    user_id: str,
+    letter: dict[str, Any]
+    | None = None,  # dropped from the job args once the job is final
+) -> None:
+    """``POST /letters`` in the worker: fit analysis (if none yet) + the letter. The gateway
+    commits around each model call, so no transaction is held while the model runs."""
+    from recruitai.ai.dependencies import build_llm_gateway
+    from recruitai.ai.overrides import effective_settings
+    from recruitai.config import get_settings
+    from recruitai.modules.letters import service
+    from recruitai.worker import session_factory  # the worker owns the resources
+
+    run_id, org, user = UUID(task_run_id), UUID(org_id), UUID(user_id)
+    async with session_factory() as session:
+        try:
+            body = LetterIn.model_validate(letter)
+            llm = build_llm_gateway(
+                await effective_settings(get_settings(), session),
+                session,
+                org_id=org,
+                user_id=user,
+            )
+            row = await service.generate(session, llm, org_id=org, **dict(body))
+            code = None
+        except Exception as exc:  # noqa: BLE001  (anything becomes a safe code below)
+            await session.rollback()
+            code = exc.code if isinstance(exc, AppError) else "letter_failed"
+            # The type only: a message could contain letter text (never logged).
+            logger.error("generate failed", extra={"error_type": type(exc).__name__, "task_run_id": task_run_id})  # fmt: skip
+        # the candidate's answers sit in the job args only while the job runs (privacy)
+        await session.execute(
+            text("UPDATE procrastinate_jobs SET args = args - 'letter' WHERE id = :id"),
+            {"id": context.job.id},
+        )
+        if code is None:
+            await mark_done(session, run_id, result_ref=str(row.id))
+        else:
+            await mark_failed(session, run_id, error_code=code)

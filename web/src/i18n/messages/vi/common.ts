@@ -27,6 +27,8 @@ export default {
   'err.email_not_verified':
     'Hãy xác nhận địa chỉ email trước: chúng tôi đã gửi cho bạn một liên kết. Bạn có thể gửi lại từ Cài đặt.',
   'err.documents_limit': 'Bạn đã đạt giới hạn tải lên trong ngày. Vui lòng thử lại vào ngày mai.',
+  'err.task_timeout': 'Việc này mất quá nhiều thời gian và đã bị dừng. Vui lòng thử lại.',
+  'err.letter_failed': 'Không thể viết thư. Vui lòng thử lại.',
   'nav.profile': 'Hồ sơ',
   'nav.today': 'Trang chủ',
   'nav.applications': 'Ứng tuyển',

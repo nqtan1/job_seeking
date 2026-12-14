@@ -29,6 +29,7 @@ async def test_render_request_poll_and_download(
     fake_storage: LocalStorage,
     users,
     monkeypatch,
+    new_letter,
 ):
     ada, bob = users["ada"], users["bob"]
 
@@ -42,9 +43,7 @@ async def test_render_request_poll_and_download(
     job_id = await _add_job(real_client, fake_llm, ada)
     fake_llm.queue(PROMPT_VERSION, DRAFT)
     fake_llm.queue(FIT_VERSION, FIT)
-    letter = (
-        await real_client.post("/api/v1/letters", headers=ada, json={"job_id": job_id})
-    ).json()
+    letter = await new_letter(real_client, ada, {"job_id": job_id}, committed=True)
     base = f"/api/v1/letters/{letter['id']}"
     assert letter["render_status"] == "none" and letter["pdf_document_id"] is None
 

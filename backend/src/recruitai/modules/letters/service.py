@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai import usage
 from recruitai.ai.gateway import LLMGateway, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts.letters import (
     ASSIST_PROMPT_VERSION,
@@ -23,6 +24,7 @@ from recruitai.ai.prompts.letters import (
     get_system_prompt,
 )
 from recruitai.ai.text import compact_json
+from recruitai.config import get_settings
 from recruitai.core.db import count_rows
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
 from recruitai.core.export import rows_as_dicts
@@ -49,6 +51,7 @@ from recruitai.modules.letters.schemas import (
     LetterDraft,
     LetterIdeas,
     LetterIdeasDraft,
+    LetterIn,
     Mode,
     MotivationQuestion,
     MotivationQuestions,
@@ -184,6 +187,30 @@ async def motivation_questions(
             "The AI provider returned an unusable response.", code="ai_response_invalid"
         )
     return questions
+
+
+async def request_generate(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, letter: LetterIn
+) -> UUID:
+    """Check what is cheap to check (job, profile, today's quota), then enqueue the generation
+    (model calls: worker only) in ONE transaction (ADR 0017). Returns the task id."""
+    await _profile_and_job(db, org_id=org_id, job_id=letter.job_id)
+    await usage.check_quota(
+        db, user_id=user_id, quota=get_settings().ai_daily_quota_per_user
+    )
+    task_run_id = await enqueue(
+        db,
+        task=GENERATE_TASK,
+        org_id=org_id,
+        kind="letters.generate",
+        task_kwargs={
+            "org_id": str(org_id),
+            "user_id": str(user_id),
+            "letter": letter.model_dump(mode="json"),
+        },
+    )
+    await db.commit()
+    return task_run_id
 
 
 async def generate(
@@ -563,6 +590,7 @@ async def restore_version(
     return letter
 
 
+GENERATE_TASK = "letters:generate"  # registered by the worker (worker.py)
 RENDER_TASK = (
     "letters:render_pdf"  # registered by the worker (worker.py, namespace "letters")
 )
