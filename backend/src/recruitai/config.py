@@ -119,6 +119,8 @@ class Settings(BaseSettings):
     # All users together, per UTC day. The real stop for account farming: many fresh accounts at
     # 50 calls each cannot spend more than this. Refused calls say "daily limit reached".
     ai_daily_quota_global: int = 5000
+    # Uploaded files (CV, job description, attachment) one org may add per 24 h (documents/service.py).
+    documents_max_per_day: int = Field(50, ge=1)
     # Every authenticated request, per user and per minute and per instance: bounds a script that
     # hammers cheap routes (reads, writes) that have no limit of their own.
     api_rate_limit_per_min: int = 300

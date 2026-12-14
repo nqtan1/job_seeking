@@ -23,6 +23,7 @@ export const common = {
   'err.link_invalid': 'This link is invalid or has expired.',
   'err.email_not_verified':
     'Confirm your email address first: we sent you a link. You can resend it from Settings.',
+  'err.documents_limit': 'You have reached today’s upload limit. Please try again tomorrow.',
   'nav.profile': 'Profile',
   'nav.today': 'Home',
   'nav.applications': 'Applications',
