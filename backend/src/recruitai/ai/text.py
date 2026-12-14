@@ -10,6 +10,17 @@ def fence(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
 
 
+JOB_CHARS = 12_000  # an ad's free text beyond this is padding
+
+
+def job_block(data: dict[str, Any]) -> str:
+    """A job ad for a prompt: written by a stranger, so fenced, and its free text bounded."""
+    body = data.get("job_description_text")
+    if isinstance(body, str):
+        data = {**data, "job_description_text": body[:JOB_CHARS]}
+    return fence(compact_json(data))[: 2 * JOB_CHARS]
+
+
 def compact_json(data: Any) -> str:
     """Compact, unicode-preserving JSON for putting profile/job/letter data in a prompt
     (indent and escaped accents would only cost tokens)."""

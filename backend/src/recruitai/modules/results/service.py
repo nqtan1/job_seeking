@@ -1,7 +1,7 @@
 """Results library (ADR 0046): read-only aggregation of what other modules made for the user.
 
 No table of its own and nothing copied, so nothing to export or delete here: privacy export and
-deletion already cover every source. Sources are reached only through their ``service.py``; a
+deletion already cover every source (a run's rating and note are columns of the run). Sources are reached only through their ``service.py``; a
 source whose feature flag is off is left out. No FastAPI imports."""
 
 from collections.abc import Awaitable, Callable
@@ -9,10 +9,12 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import Settings
+from recruitai.core.errors import NotFound
+from recruitai.modules.agents.flows import feedback as run_feedback
 from recruitai.modules.agents.flows import runs as flows
 from recruitai.modules.cvreview import service as cvreview
 from recruitai.modules.jobs import service as jobs
@@ -45,6 +47,15 @@ class ResultItem(BaseModel):
     subtitle: str
     created_at: datetime
     link: str | None  # the web page that opens it; None for a note (shown in place)
+    rating: run_feedback.Rating | None = None  # only for flow_runs (ADR 0052)
+    feedback: str | None = None
+
+
+class FeedbackIn(BaseModel):
+    """Both fields are required, so an empty body never clears by accident."""
+
+    rating: run_feedback.Rating | None
+    note: str | None = Field(max_length=run_feedback.NOTE_MAX)
 
 
 Load = Callable[
@@ -72,6 +83,7 @@ async def _runs(
     rows = await flows.result_summaries(
         db, org_id=org_id, flow_id=flow_id, before=before, limit=n
     )
+    rated = await run_feedback.for_runs(db, org_id=org_id, run_ids=[r[0] for r in rows])
     return [
         ResultItem(
             kind="flow_runs",
@@ -80,6 +92,8 @@ async def _runs(
             subtitle=s or "",
             created_at=c,
             link=f"/automations/runs/{i}",
+            rating=rated.get(i, (None, None))[0],
+            feedback=rated.get(i, (None, None))[1],
         )
         for i, t, s, c in rows
     ]
@@ -244,3 +258,17 @@ async def items(
         )
     ]
     return sorted(merged, key=lambda r: r.created_at, reverse=True)
+
+
+async def set_feedback(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    org_id: UUID,
+    run_id: UUID,
+    data: FeedbackIn,
+) -> None:
+    if "flow_runs" not in _kinds(settings) or not await run_feedback.set_feedback(
+        db, org_id=org_id, run_id=run_id, rating=data.rating, note=data.note
+    ):
+        raise NotFound("Not found.")

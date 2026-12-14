@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import type { settings } from '../settings'
 
 export default {
@@ -52,7 +53,7 @@ export default {
   'settings.delete.deleting': 'Đang xóa…',
   'settings.delete.button': 'Xóa tài khoản của tôi',
   'analytics.label': 'Thống kê sử dụng',
-  'analytics.ask': 'Giúp chúng tôi cải thiện RecruitAI bằng thống kê sử dụng ẩn danh?',
+  'analytics.ask': `Giúp chúng tôi cải thiện ${APP_NAME} bằng thống kê sử dụng ẩn danh?`,
   'analytics.more': 'Tìm hiểu thêm',
   'analytics.accept': 'Đồng ý',
   'analytics.decline': 'Không, cảm ơn',

@@ -67,24 +67,31 @@ function argValue(t: T, locale: string, name: string, value: string) {
   return value
 }
 
-/** Every value the action runs with, in full (the summary may be short). The schedule line
- *  already says a job hunter's hour and fit. */
-function Details({ card }: { card: ActionCardData }) {
+/** A collapsible list of named values, as plain text. `kind` picks the translated label. */
+function Values({
+  title,
+  kind,
+  values,
+  open,
+}: {
+  title: string
+  kind: 'arg' | 'out'
+  values: [string, string][]
+  open?: boolean
+}) {
   const { t, locale } = useI18n()
-  const hidden = card.tool === 'set_up_job_hunter' ? ['hour', 'min_fit'] : []
-  const shown = Object.entries(card.args).filter(([k]) => !k.endsWith('_id') && !hidden.includes(k))
-  if (shown.length === 0) return null
+  if (values.length === 0) return null
   const label = (k: string) => {
-    const key = `coach.action.arg.${k}`
+    const key = `coach.action.${kind}.${k}`
     if (has(key)) return t(key as Key)
     const words = k.replace(/_/g, ' ')
     return words.charAt(0).toUpperCase() + words.slice(1)
   }
   return (
-    <details className="text-muted-foreground">
-      <summary className="cursor-pointer text-xs select-none">{t('coach.action.details')}</summary>
+    <details className="text-muted-foreground" open={open}>
+      <summary className="cursor-pointer text-xs select-none">{title}</summary>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-        {shown.map(([k, v]) => (
+        {values.map(([k, v]) => (
           <div key={k} className="contents">
             <dt>{label(k)}</dt>
             <dd className="min-w-0 break-words whitespace-pre-wrap text-foreground">
@@ -94,6 +101,29 @@ function Details({ card }: { card: ActionCardData }) {
         ))}
       </dl>
     </details>
+  )
+}
+
+/** Every value the action runs with, in full (the summary may be short; the schedule line already
+ *  says a job hunter's hour and fit), then what it gave back. Ids are only used for links, and
+ *  `status` is a machine code the badge already says. */
+function Details({ card }: { card: ActionCardData }) {
+  const { t } = useI18n()
+  const hidden = card.tool === 'set_up_job_hunter' ? ['hour', 'min_fit'] : []
+  const shown = (values: Record<string, string>, skip: string[]) =>
+    Object.entries(values).filter(([k]) => !k.endsWith('_id') && !skip.includes(k))
+  return (
+    <>
+      <Values title={t('coach.action.details')} kind="arg" values={shown(card.args, hidden)} />
+      {card.status === 'done' && (
+        <Values
+          title={t('coach.action.result')}
+          kind="out"
+          values={shown(card.result ?? {}, ['status'])}
+          open
+        />
+      )}
+    </>
   )
 }
 

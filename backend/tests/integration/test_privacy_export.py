@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.core.storage import LocalStorage
+from recruitai.modules.agents.flows.models import Flow, FlowRun, FlowVersion
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents.models import Document
 from recruitai.modules.privacy import service
@@ -45,6 +46,18 @@ async def test_the_zip_has_every_module_and_the_original_files(
 ):
     a = await seed_org(db_session, "alpha", llm=fake_llm, storage=fake_storage)
     await candidates.add_fact(db_session, org_id=a.org_id, text="memory-alpha")
+    flow = Flow(org_id=a.org_id, name="F", current_version=1)
+    db_session.add(flow)
+    await db_session.flush()
+    version = FlowVersion(
+        org_id=a.org_id, flow_id=flow.id, version=1, graph={}, schema_version=1
+    )
+    db_session.add(version)
+    await db_session.flush()
+    run = FlowRun(org_id=a.org_id, flow_id=flow.id, flow_version_id=version.id)
+    run.inputs, run.rating, run.feedback = {}, -1, "feedback-alpha"
+    db_session.add(run)
+    await db_session.flush()
 
     archive = await _export_zip(db_session, fake_storage, a)
 
@@ -65,6 +78,8 @@ async def test_the_zip_has_every_module_and_the_original_files(
     )
     assert read("notes.json")[0]["title"] == "note-alpha"
     assert read("memory.json")[0]["facts"][0]["text"] == "memory-alpha"
+    rated = read("flow_runs.json")[0]
+    assert (rated["rating"], rated["feedback"]) == (-1, "feedback-alpha")
     assert len(read("letter_versions.json")) == 2  # generated + the edit
     assert read("letters.json")[0]["content"]["opening"] == "edited-alpha"
     assert read("applications.json")[0]["notes"] == "notes-alpha"

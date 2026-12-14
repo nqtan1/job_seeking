@@ -1,5 +1,5 @@
-"""A tool step of a flow run (ADR 0031-0037): an action block, a fan-out, or a wait that parks the
-run. Failures are raised as ``AppError`` codes; the engine records them."""
+"""A tool step of a flow run (ADR 0031-0037): an action block, a fan-out, or a wait or review that
+parks the run. Failures are raised as ``AppError`` codes; the engine records them."""
 
 import json
 import logging
@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
 from recruitai.config import get_settings
+from recruitai.core import inbox
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError
 from recruitai.modules.agents.blocks import tools
@@ -24,15 +25,21 @@ logger = logging.getLogger(__name__)
 
 
 async def park(
-    db: AsyncSession, run: FlowRun, step: FlowRunStep, node: g.ToolNode, value: str
+    db: AsyncSession,
+    run: FlowRun,
+    step: FlowRunStep,
+    node: g.ToolNode,
+    values: dict[str, str],
 ) -> None:
-    """Sleep without a worker or a transaction: the step and the run say "waiting until", and a
-    job scheduled for that moment wakes the run (all in one commit). Returning means the run
-    stopped here (parked, or a cancel landed first)."""
+    """Stop without a worker or a transaction: the step and the run say "waiting", all in one
+    commit. A wait step also schedules the job that wakes the run; a review step has no
+    ``wake_at``, so only a decision wakes it (ADR 0052), and the user is told. Returning means
+    the run stopped here (parked, or a cancel landed first)."""
     # Lazy on purpose: engine imports this module.
     from recruitai.modules.agents.flows.engine import enqueue_run
 
     org_id, run_id, user_id = run.org_id, run.id, run.user_id
+    flow_id = run.flow_id
     if user_id is None:
         raise ToolFailed()
     await flow_repo.lock_org_runs(db, org_id=org_id)
@@ -41,14 +48,20 @@ async def park(
         >= flow_repo.MAX_WAITING_RUNS_PER_ORG
     ):
         raise AppError(code="too_many_waiting")
-    assert node.minutes is not None  # validated with the node
-    wake_at = datetime.now(UTC) + timedelta(minutes=node.minutes)
+    output = {"value": values.get("value", "")}
+    wake_at = None
+    if node.tool == "review":
+        output |= {"instructions": values.get("instructions", ""), "kind": "review"}
+    else:
+        assert node.minutes is not None  # validated with the node
+        wake_at = datetime.now(UTC) + timedelta(minutes=node.minutes)
+        output["wake_at"] = wake_at.isoformat()
     await flow_repo.set_step(
         db,
         org_id=org_id,
         step_id=step.id,
         status="waiting",
-        output={"value": value, "wake_at": wake_at.isoformat()},
+        output=output,
         started_at=func.now(),
     )
     if not await flow_repo.set_run(
@@ -61,9 +74,21 @@ async def park(
     ):
         await db.rollback()  # a cancel landed first: leave no waiting step behind
         return
-    await enqueue_run(
-        db, org_id=org_id, user_id=user_id, run_id=run_id, schedule_at=wake_at
-    )
+    if wake_at is None:
+        flow = await flow_repo.get_flow(db, org_id=org_id, flow_id=flow_id)
+        assert flow is not None  # the run's own flow
+        await inbox.post(
+            db,
+            org_id=org_id,
+            user_id=user_id,
+            kind="review_needed",
+            params={"flow_name": flow.name, "run_id": str(run_id)},
+            link=f"/automations/runs/{run_id}",
+        )
+    else:
+        await enqueue_run(
+            db, org_id=org_id, user_id=user_id, run_id=run_id, schedule_at=wake_at
+        )
     await db.commit()
 
 

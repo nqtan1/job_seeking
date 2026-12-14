@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 export const settings = {
   'settings.title': 'Settings',
   'settings.description': 'Your account, your data.',
@@ -50,7 +51,7 @@ export const settings = {
   'settings.delete.deleting': 'Deleting…',
   'settings.delete.button': 'Delete my account',
   'analytics.label': 'Usage statistics',
-  'analytics.ask': 'Help us improve RecruitAI with anonymous usage statistics?',
+  'analytics.ask': `Help us improve ${APP_NAME} with anonymous usage statistics?`,
   'analytics.more': 'Learn more',
   'analytics.accept': 'Accept',
   'analytics.decline': 'No thanks',

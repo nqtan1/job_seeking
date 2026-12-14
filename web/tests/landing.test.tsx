@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { routes } from '@/app/routes'
+import { APP_NAME } from '@/lib/brand'
+import html from '../index.html?raw'
+import manifest from '../public/manifest.webmanifest?raw'
 import { HeroDemo } from '@/features/landing/HeroDemo'
 import { TryDemo } from '@/features/landing/TryDemo'
 import { registerMessages } from '@/i18n'
@@ -23,7 +26,9 @@ const open = (path: string, status = { enabled: true, results: true }) => {
 
 test('a visitor at / sees the public page; deep links still go to sign-in', async () => {
   const off = open('/', { enabled: false, results: false })
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('personal assistant')
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
+    'You review and decide',
+  )
   // the free try and the Results pitch are off: neither is promised
   expect(screen.queryByRole('link', { name: 'Try it free' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Try it free' })).not.toBeInTheDocument()
@@ -48,6 +53,11 @@ test('a visitor at / sees the public page; deep links still go to sign-in', asyn
 
   open('/jobs')
   expect(await screen.findByText('Sign in page')).toBeInTheDocument()
+})
+
+test('the files that cannot import the app name repeat it', () => {
+  expect(html).toContain(`<title>${APP_NAME}</title>`)
+  expect(JSON.parse(manifest)).toMatchObject({ name: APP_NAME, short_name: APP_NAME })
 })
 
 registerMessages(landing)

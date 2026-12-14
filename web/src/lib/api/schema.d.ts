@@ -876,6 +876,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/results/{run_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Feedback
+         * @description Rate a flow run's result (ADR 0052); both null clears. The flow's AI steps read the
+         *     last rated notes on their next run.
+         */
+        put: operations["put_feedback_api_v1_results__run_id__feedback_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coach/conversations": {
         parameters: {
             query?: never;
@@ -904,7 +925,7 @@ export interface paths {
         /**
          * Get Assistant
          * @description The user's Assistant conversation, where run results and reminders land (created on first
-         *     call; needs a profile). Read its messages with ``GET .../conversations/{id}/messages``.
+         *     call). Chatting in it needs a profile (422 without one). Read its messages with ``GET .../conversations/{id}/messages``.
          */
         get: operations["get_assistant_api_v1_coach_assistant_get"];
         put?: never;
@@ -1591,6 +1612,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/flow-runs/{run_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Run
+         * @description Approve (optionally with edited text) or reject what a run is waiting on. 409 when the run
+         *     is not waiting for a review at ``node_id``, or it was already decided. A reject with a note is
+         *     also recorded as the run's feedback (rating -1).
+         */
+        post: operations["review_run_api_v1_flow_runs__run_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/flow-runs/{run_id}/cancel": {
         parameters: {
             query?: never;
@@ -2239,7 +2282,7 @@ export interface components {
         };
         /**
          * ActionOutcome
-         * @description ``done``: ``result`` holds the ids the run produced (``run_id``, ``flow_id``...), if any.
+         * @description ``done``: ``result`` holds the tool's outputs as clipped text (``run_id``, ``score``...), if any.
          *     ``failed``: ``code`` says why (``tool_off``, ``cap_reached``, ``memory_full``, ``no_job``,
          *     ``tool_failed``...).
          */
@@ -3118,9 +3161,9 @@ export interface components {
             id: string;
             /**
              * Candidate Id
-             * Format: uuid
+             * @description Null when the user had no CV yet
              */
-            candidate_id: string;
+            candidate_id: string | null;
             /** Job Id */
             job_id: string | null;
             /** Agent Id */
@@ -3493,6 +3536,16 @@ export interface components {
             text: string;
             /** Created At */
             created_at?: string | null;
+        };
+        /**
+         * FeedbackIn
+         * @description Both fields are required, so an empty body never clears by accident.
+         */
+        FeedbackIn: {
+            /** Rating */
+            rating: (-1 | 1) | null;
+            /** Note */
+            note: string | null;
         };
         /**
          * FileJobIn
@@ -3978,7 +4031,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "run_done" | "run_failed" | "reminder";
+            kind: "run_done" | "run_failed" | "reminder" | "review_needed";
             /**
              * Link
              * @description An app path, e.g. /automations/runs/{id}.
@@ -5346,6 +5399,10 @@ export interface components {
             created_at: string;
             /** Link */
             link: string | null;
+            /** Rating */
+            rating?: (-1 | 1) | null;
+            /** Feedback */
+            feedback?: string | null;
         };
         /** ReviewData */
         ReviewData: {
@@ -5367,6 +5424,28 @@ export interface components {
             truncated: boolean;
             /** Grounding Rate */
             grounding_rate: number;
+        };
+        /**
+         * ReviewIn
+         * @description The decision on a run waiting at a review step. ``value`` replaces the reviewed text on
+         *     ``approve`` (null keeps it) and is ignored on ``reject``. ``node_id`` is the review step the
+         *     person was looking at, so a stale page never decides one they have not seen.
+         */
+        ReviewIn: {
+            /**
+             * Node Id
+             * Format: uuid
+             */
+            node_id: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /** Value */
+            value?: string | null;
+            /** Note */
+            note?: string | null;
         };
         /** RotateIn */
         RotateIn: {
@@ -5438,6 +5517,12 @@ export interface components {
             /** Flow Name */
             flow_name: string;
             /**
+             * Awaiting Review
+             * @description Waiting for the user's decision on a review step
+             * @default false
+             */
+            awaiting_review: boolean;
+            /**
              * Done Steps
              * @default 0
              */
@@ -5503,6 +5588,10 @@ export interface components {
             result: {
                 [key: string]: unknown;
             } | null;
+            /** Rating */
+            rating: (-1 | 1) | null;
+            /** Feedback */
+            feedback: string | null;
             /** Started At */
             started_at: string | null;
             /** Steps */
@@ -9639,6 +9728,60 @@ export interface operations {
             };
         };
     };
+    put_feedback_api_v1_results__run_id__feedback_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_conversations_api_v1_coach_conversations_get: {
         parameters: {
             query?: {
@@ -9767,13 +9910,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The request could not be processed because some values are invalid. */
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -12454,6 +12597,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_run_api_v1_flow_runs__run_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

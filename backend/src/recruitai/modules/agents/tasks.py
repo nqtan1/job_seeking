@@ -23,9 +23,10 @@ async def _unstick(
     from recruitai.modules.agents.flows import repository as repo
 
     await session.rollback()
-    await repo.fail_active_run(
+    if await repo.fail_active_run(
         session, org_id=UUID(org_id), run_id=UUID(run_id), code=code
-    )
+    ):
+        await engine.report(session, org_id=UUID(org_id), run_id=UUID(run_id))
     await session.commit()
 
 

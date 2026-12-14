@@ -16,7 +16,7 @@ import type { Key } from '@/i18n'
 
 type Flags =
   { helpers_enabled?: boolean; cv_review_enabled?: boolean; results_enabled?: boolean } | undefined
-/** A menu row: `on` says whether `path` belongs to it (ADR 0051 table); rows sharing a `group`
+/** A menu row: `on` says whether `path` belongs to it (ADR 0051 table, order ADR 0053); rows sharing a `group`
  *  sit together under its heading. */
 type Item = {
   to: string
@@ -91,9 +91,9 @@ const inGroup = (group: Key, items: Item[]) => items.map((i) => ({ ...i, group }
 /** The sidebar's rows under the Ask button, for this account (feature flags come from `/me`). */
 export const navFor = (me: Flags): Item[] => [
   HOME,
+  ...(me?.helpers_enabled ? inGroup('nav.automate', [AGENTS, FLOWS, ACTIVITY]) : []),
   ...inGroup('nav.search', [JOBS, APPLICATIONS, CV, LETTERS]),
   ...(me?.results_enabled ? [RESULTS] : []),
-  ...(me?.helpers_enabled ? inGroup('nav.automate', [AGENTS, FLOWS, ACTIVITY]) : []),
 ]
 
 /** The phone bar, before its Menu button. */

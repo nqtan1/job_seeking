@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import type { settings } from '../settings'
 
 export default {
@@ -53,8 +54,7 @@ export default {
   'settings.delete.deleting': 'Suppression…',
   'settings.delete.button': 'Supprimer mon compte',
   'analytics.label': 'Statistiques d’utilisation',
-  'analytics.ask':
-    'Nous aider à améliorer RecruitAI avec des statistiques d’utilisation anonymes ?',
+  'analytics.ask': `Nous aider à améliorer ${APP_NAME} avec des statistiques d’utilisation anonymes ?`,
   'analytics.more': 'En savoir plus',
   'analytics.accept': 'Accepter',
   'analytics.decline': 'Non merci',

@@ -3,6 +3,7 @@ The API (main.py) and the worker (worker.py) import this module; a new pack is o
 
 from recruitai.modules.agents.blocks import catalogue  # noqa: F401  web, messages, core
 from recruitai.modules.agents.flows import chat_tools as _flows  # noqa: F401  agents
+from recruitai.modules.agents.flows import feedback as _feedback  # noqa: F401  lessons
 from recruitai.modules.applications import tools as _applications  # noqa: F401  career
 from recruitai.modules.candidates import tools as _candidates  # noqa: F401  career
 from recruitai.modules.coach import inbox as _inbox  # noqa: F401  the core.inbox sink

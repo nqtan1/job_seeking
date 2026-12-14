@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import { LayoutDashboard, PanelLeft, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
@@ -93,7 +94,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?
           className={cn('flex items-center gap-2 text-base font-semibold', collapsed && 'p-1.5')}
         >
           <Sparkles aria-hidden className="size-5 shrink-0 text-primary" />
-          <Label collapsed={collapsed}>RecruitAI</Label>
+          <Label collapsed={collapsed}>{APP_NAME}</Label>
         </Link>
         {onToggle && (
           <button

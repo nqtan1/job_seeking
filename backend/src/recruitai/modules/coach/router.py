@@ -156,14 +156,14 @@ async def create_conversation(
 @router.get(
     "/assistant",
     response_model=ConversationOut,
-    responses=problem_responses(Unauthorized, ValidationFailed),
+    responses=problem_responses(Unauthorized),
 )
 async def get_assistant(
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ConversationOut:
     """The user's Assistant conversation, where run results and reminders land (created on first
-    call; needs a profile). Read its messages with ``GET .../conversations/{id}/messages``."""
+    call). Chatting in it needs a profile (422 without one). Read its messages with ``GET .../conversations/{id}/messages``."""
     conversation = await service.assistant_conversation(db, org_id=ctx.org_id)
     return await _conversation_out(db, conversation)
 

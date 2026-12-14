@@ -29,24 +29,24 @@ NO_ARGS: dict[str, Any] = {"type": "object", "properties": {}}
 
 GET_JOB = ToolSpec(
     "get_job",
-    "Read the full job posting the candidate is discussing (requirements, missions, company, "
+    "Read the full job posting under discussion (requirements, missions, company, "
     "description). Use it when the context says the job was truncated or you need a detail.",
     NO_ARGS,
 )
 GET_PROFILE = ToolSpec(
     "get_profile",
-    "Read the candidate's profile: experience, education, skills, summary (no contact details).",
+    "Read the user's CV profile: experience, education, skills, summary (no contact details).",
     NO_ARGS,
 )
 GET_FIT = ToolSpec(
     "get_fit_analysis",
-    "Read the latest fit analysis of the candidate against this job (strengths, gaps, missing requirements).",
+    "Read the latest fit analysis of the user against this job (strengths, gaps, missing requirements).",
     NO_ARGS,
 )
 WEB_RESEARCH = ToolSpec(
     "web_research",
-    "Search the web for public facts about the company, the market or the role. Never put the "
-    "candidate's name, email, phone, address or any personal data in the query.",
+    "Search the web for public facts (a company, a market, a technology, any topic). Never put "
+    "the user's name, email, phone, address or any personal data in the query.",
     {
         "type": "object",
         "properties": {
@@ -54,7 +54,10 @@ WEB_RESEARCH = ToolSpec(
                 "type": "string",
                 "description": "What to look up, max 200 characters.",
             },
-            "purpose": {"type": "string", "enum": ["company", "market", "role"]},
+            "purpose": {
+                "type": "string",
+                "enum": ["company", "market", "role", "other"],
+            },
         },
         "required": ["query", "purpose"],
     },
@@ -70,7 +73,7 @@ RESEARCH_SYSTEM = (
 
 class WebResearchArgs(BaseModel):
     query: str = Field(max_length=guard.MAX_QUERY_CHARS)
-    purpose: Literal["company", "market", "role"]
+    purpose: Literal["company", "market", "role", "other"]
 
 
 # registry id -> the coach's own spec of it
@@ -114,7 +117,7 @@ def _spec(t: registry.Tool) -> ToolSpec:
     )
     return ToolSpec(
         t.id,
-        f"The {t.id} tool. Gives back: {', '.join(t.outputs)}.{confirm}",
+        f"{t.description} Gives back: {', '.join(t.outputs)}.{confirm}",
         {
             "type": "object",
             "properties": {n: {"type": "string"} for n, _ in names},
@@ -166,7 +169,7 @@ class ToolContext:
     org_id: UUID
     user_id: UUID | None
     job_id: UUID | None
-    # the full stored profile (identity included, for the query guard)
+    # the full stored profile (identity included, for the query guard); empty: no CV
     profile: dict[str, Any]
     feature: str
     conversation_id: UUID
@@ -194,6 +197,9 @@ async def run(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolRun:
     label = label_for(name, args)
     id = _IDS.get(name, name)
     if id == "profile_read":
+        if not ctx.profile:
+            hint = "No CV yet: the user can add one on the Profile page."
+            return ToolRun({"error": "not_found", "hint": hint}, label, ok=False)
         text, _ = context.json_block(
             context.identity_free(ctx.profile), context.TOOL_RESULT_CHARS
         )

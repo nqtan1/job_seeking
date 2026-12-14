@@ -78,11 +78,19 @@ function LiveHeader({
       <div role="status" className="sr-only">
         {t(`helpers.run.status.${run.status}`)}
       </div>
-      {run.status === 'waiting' && (
-        <p className="text-sm text-muted-foreground">
-          {t('helpers.run.waiting_until', { time: when(run.wake_at, locale) })}
-        </p>
-      )}
+      {run.status === 'waiting' &&
+        (run.wake_at ? (
+          <p className="text-sm text-muted-foreground">
+            {t('helpers.run.waiting_until', { time: when(run.wake_at, locale) })}
+          </p>
+        ) : (
+          <p className="text-sm">
+            {t('helpers.review.waiting')}{' '}
+            <Link to={`/automations/runs/${run.id}`} className="font-medium text-primary underline">
+              {t('helpers.review.open')}
+            </Link>
+          </p>
+        ))}
     </>
   )
 }
@@ -204,7 +212,10 @@ export function LiveRunPanel({
           <p className="text-sm text-muted-foreground">{t('helpers.rerr.generic')}</p>
         ))}
       {run.status === 'cancelled' && (
-        <p className="text-sm text-muted-foreground">{t('helpers.rerr.cancelled')}</p>
+        <p className="text-sm text-muted-foreground">{errText(run.error_code ?? 'cancelled')}</p>
+      )}
+      {run.status === 'done' && run.result?.decision === 'rejected' && (
+        <p className="text-sm text-muted-foreground">{t('helpers.review.rejected')}</p>
       )}
       {started.size === 0 && live && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">

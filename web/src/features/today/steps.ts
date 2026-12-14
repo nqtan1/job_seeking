@@ -104,7 +104,7 @@ type InboxItem = Pick<components['schemas']['InboxMeta'], 'kind' | 'link'> & {
 export function useInbox() {
   const assistant = useQuery({
     queryKey: ['assistant'],
-    retry: false, // 422 until the user has a CV: the inbox then stays empty, not an error
+    retry: false, // a failure leaves the inbox empty, not an error page
     queryFn: async () => unwrap(await api.GET('/api/v1/coach/assistant')),
   })
   const id = assistant.data?.id
@@ -133,6 +133,20 @@ export function useInbox() {
   )
   return { id, items: items.slice(-5).reverse() }
 }
+
+/** Runs stopped until the user decides (ADR 0052), for "Needs you".
+ *  ponytail: among the 50 newest waiting runs; the backend has no review filter. */
+export const useWaitingReviews = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['helper-runs', 'reviews'],
+    enabled,
+    refetchInterval: 30_000,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/flow-runs', { params: { query: { status: 'waiting', limit: 50 } } }),
+      ),
+    select: (runs) => runs.filter((r) => r.awaiting_review),
+  })
 
 /** Live runs, the same query (key and request) as the sidebar's Running now, so they share the cache. */
 export const useRunningNow = () =>

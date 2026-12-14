@@ -44,7 +44,16 @@ function RunState({ run }: { run: RunListItem }) {
       </div>
     )
   if (run.status === 'cancelled')
-    return <p className="text-sm text-muted-foreground">{t('helpers.rerr.cancelled')}</p>
+    return <p className="text-sm text-muted-foreground">{errText(run.error_code ?? 'cancelled')}</p>
+  if (run.status === 'waiting' && run.awaiting_review)
+    return (
+      <Link
+        to={`/automations/runs/${run.id}`}
+        className="inline-block text-sm font-medium text-primary hover:underline"
+      >
+        {t('helpers.review.open')}
+      </Link>
+    )
   if (run.status === 'waiting')
     return (
       <p className="text-sm text-muted-foreground">

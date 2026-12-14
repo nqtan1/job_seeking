@@ -23,7 +23,7 @@ from recruitai.ai.prompts.letters import (
     get_spellcheck_system_prompt,
     get_system_prompt,
 )
-from recruitai.ai.text import compact_json
+from recruitai.ai.text import compact_json, job_block
 from recruitai.config import get_settings
 from recruitai.core.db import count_rows
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
@@ -173,7 +173,7 @@ async def motivation_questions(
         parts=[
             TextPart(
                 "Prepare the questions.\n\n"
-                + _CONTEXT.format(profile=compact_json(profile), job=compact_json(job))
+                + _CONTEXT.format(profile=compact_json(profile), job=job_block(job))
                 + "\n\n<fit_strengths>\n"
                 + compact_json(fit.data.get("strengths", []))
                 + "\n</fit_strengths>"
@@ -252,7 +252,7 @@ async def generate(
         highlights="\n".join(f"- {h}" for h in highlights or []) or "(none chosen)",
         motivation=_motivation_for_prompt(answers or [], motivation) or "(none given)",
     )
-    context = _CONTEXT.format(profile=compact_json(profile), job=compact_json(job))
+    context = _CONTEXT.format(profile=compact_json(profile), job=job_block(job))
     ideas: LetterIdeas | None = None
     if mode == "own_words":
         draft, ideas = await _skeleton_with_ideas(
@@ -541,7 +541,7 @@ async def regenerate_block(
         ),
         parts=[
             TextPart(
-                _CONTEXT.format(profile=compact_json(profile), job=compact_json(job))
+                _CONTEXT.format(profile=compact_json(profile), job=job_block(job))
                 + f"\n\n<current_letter>\n{compact_json(letter.content)}\n</current_letter>"
             )
         ],

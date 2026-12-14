@@ -41,8 +41,9 @@ class Conversation(Base):
     org_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
     )
-    candidate_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False
+    # null: the Assistant inbox of a user with no CV (ADR 0053)
+    candidate_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("candidate_profiles.id", ondelete="CASCADE")
     )
     job_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("job_postings.id", ondelete="SET NULL")

@@ -238,3 +238,53 @@ export function templateGraph(
     })),
   }
 }
+
+/** "Research report" (ADR 0052): tool steps only, no agent. Start → research → your review →
+ *  Result. The check notes of the research are what the review asks you to look at. */
+export function researchGraph(t: Translate): Graph {
+  const [start, research, review, end] = Array.from({ length: 4 }, newId)
+  const at = (x: number) => ({ x, y: 0 })
+  const link = (from: string, to: string, map: Record<string, string>) => ({
+    id: newId(),
+    from: { node: from, port: 'out' as const },
+    to,
+    map: Object.entries(map).map(([input, value]) => ({ input, value })),
+  })
+  const field = (name: string, label: Key, required = false) => ({
+    name,
+    label: t(label),
+    required,
+  })
+  return {
+    schema_version: 1,
+    nodes: [
+      {
+        type: 'input',
+        id: start,
+        position: at(0),
+        fields: [
+          field('question', 'helpers.pages.tpl.research.question', true),
+          field('focus', 'helpers.pages.tpl.research.focus'),
+          field('language', 'helpers.pages.tpl.research.language'),
+        ],
+      },
+      { type: 'tool', id: research, position: at(340), tool: 'research_report', fixed: {} },
+      { type: 'tool', id: review, position: at(680), tool: 'review', fixed: {} },
+      {
+        type: 'output',
+        id: end,
+        position: at(1020),
+        fields: [field('report', 'helpers.pages.tpl.research.report', true)],
+      },
+    ],
+    edges: [
+      link(start, research, {
+        question: '{{question}}',
+        focus: '{{focus}}',
+        language: '{{language}}',
+      }),
+      link(research, review, { value: '{{report}}', instructions: '{{notes}}' }),
+      link(review, end, { report: '{{value}}' }),
+    ],
+  }
+}

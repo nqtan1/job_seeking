@@ -139,7 +139,8 @@ test('with helpers on: Results and the Automate group join the menu, the chat ma
   const { unmount } = open('/chat')
   expect(await screen.findByRole('heading', { name: 'Coach' })).toBeInTheDocument()
   const main = screen.getByRole('navigation', { name: 'Main' })
-  expect(links(main).slice(6)).toEqual(['Results', 'Agents', 'Flows', 'Activity'])
+  expect(links(main).slice(2, 6)).toEqual(['Agents', 'Flows', 'Activity', 'Jobs'])
+  expect(links(main).at(-1)).toBe('Results')
   expect(links(within(main).getByRole('group', { name: 'Automate' }))).toHaveLength(3)
   expect(main.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
   expect(within(main).getByRole('link', { name: 'Ask the Assistant' })).toHaveAttribute(

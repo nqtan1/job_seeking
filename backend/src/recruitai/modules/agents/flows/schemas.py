@@ -124,6 +124,17 @@ class RunIn(Strict):
         return self
 
 
+class ReviewIn(Strict):
+    """The decision on a run waiting at a review step. ``value`` replaces the reviewed text on
+    ``approve`` (null keeps it) and is ignored on ``reject``. ``node_id`` is the review step the
+    person was looking at, so a stale page never decides one they have not seen."""
+
+    node_id: UUID
+    decision: Literal["approve", "reject"]
+    value: str | None = Field(None, max_length=MAX_INPUT_CHARS)
+    note: str | None = Field(None, max_length=500)
+
+
 class StepOut(BaseModel):
     node_id: UUID
     position: int
@@ -163,6 +174,8 @@ class RunOut(RunSummary):
     inputs: dict[str, Any]
     job_id: UUID | None
     result: dict[str, Any] | None
+    rating: Literal[-1, 1] | None
+    feedback: str | None
     started_at: datetime | None
     steps: list[StepOut]
     handoffs: list[HandoffOut]
@@ -172,6 +185,9 @@ class RunListItem(RunSummary):
     """One row of the "all runs" page, with its progress ("Step 3 of 5 · Red-flag checker")."""
 
     flow_name: str
+    awaiting_review: bool = Field(
+        False, description="Waiting for the user's decision on a review step"
+    )
     done_steps: int = 0
     total_steps: int = 0
     current_step: str | None = Field(

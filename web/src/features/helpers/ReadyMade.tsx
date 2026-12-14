@@ -1,4 +1,4 @@
-import { Sparkles, Target } from 'lucide-react'
+import { Search, Sparkles, Target } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { cn } from 'cn'
@@ -17,7 +17,14 @@ import { Avatar } from './Avatar'
 import { LIFT, PANEL } from '@/lib/ui'
 import { PALETTES, avatarFromSeed } from './avatar'
 import { MAX_HELPERS } from './graph'
-import { STARTERS, TEMPLATES, type Template, localized, templateGraph } from './starters'
+import {
+  STARTERS,
+  TEMPLATES,
+  type Template,
+  localized,
+  researchGraph,
+  templateGraph,
+} from './starters'
 
 /** A template's face: one avatar in a tinted chip, the same size for every card. */
 export function AvatarChip({ seed }: { seed: string }) {
@@ -56,6 +63,36 @@ function JobHunterTile({ chip }: { chip: boolean }) {
       }
     >
       <ErrorMessage error={install.error} />
+    </Tile>
+  )
+}
+
+/** Research a question, review the report, keep what you approved: no agent to create. */
+function ResearchTile({ chip }: { chip: boolean }) {
+  const t = useT()
+  const navigate = useNavigate()
+  const create = useCreateFlow()
+  const name = t('helpers.pages.tpl.research.name')
+  return (
+    <Tile
+      chip={chip}
+      icon={
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Search className="size-5" aria-hidden />
+        </span>
+      }
+      name={name}
+      busy={create.isPending}
+      busyLabel={t('app.loading')}
+      disabled={create.isPending}
+      onUse={() =>
+        create.mutate(
+          { name, description: '', graph: researchGraph(t), note: '' },
+          { onSuccess: (f) => navigate(`/automations/${f.id}`) },
+        )
+      }
+    >
+      <ErrorMessage error={create.error} />
     </Tile>
   )
 }
@@ -198,6 +235,7 @@ export function ReadyMade({ chips = false }: { chips?: boolean }) {
   const { busy, error, build } = useBuildTemplate()
   const tiles = (
     <>
+      <ResearchTile chip={chips} />
       <JobHunterTile chip={chips} />
       {TEMPLATES.map((tpl) => (
         <Tile

@@ -3,6 +3,12 @@ import { defineMessages } from '../define'
 // Results library (ADR 0046): loaded with its lazy chunk, never in the first bundle.
 export const results = defineMessages({
   en: {
+    'results.rate': 'Was this useful?',
+    'results.rate.up': 'Good result',
+    'results.rate.down': 'Bad result',
+    'results.rate.note': 'Note for the next run (optional)',
+    'results.rate.save': 'Save note',
+    'results.rate.saved': 'Saved',
     'results.title': 'Results',
     'results.lead': 'What you keep: results of your agents, flows and tools.',
     'results.keep': 'Keep',
@@ -43,6 +49,12 @@ export const results = defineMessages({
     'results.more_paragraphs_other': '+ {count} paragraphs',
   },
   fr: {
+    'results.rate': 'Ce résultat est-il utile ?',
+    'results.rate.up': 'Bon résultat',
+    'results.rate.down': 'Mauvais résultat',
+    'results.rate.note': 'Remarque pour la prochaine exécution (facultatif)',
+    'results.rate.save': 'Enregistrer la remarque',
+    'results.rate.saved': 'Enregistré',
     'results.title': 'Résultats',
     'results.lead': 'Ce que vous gardez : les résultats de vos agents, flux et outils.',
     'results.keep': 'Garder',
@@ -85,6 +97,12 @@ export const results = defineMessages({
     'results.more_paragraphs_other': '+ {count} paragraphes',
   },
   vi: {
+    'results.rate': 'Kết quả này có hữu ích không?',
+    'results.rate.up': 'Kết quả tốt',
+    'results.rate.down': 'Kết quả chưa tốt',
+    'results.rate.note': 'Ghi chú cho lần chạy sau (không bắt buộc)',
+    'results.rate.save': 'Lưu ghi chú',
+    'results.rate.saved': 'Đã lưu',
     'results.title': 'Kết quả',
     'results.lead': 'Những gì bạn giữ lại: kết quả từ agent, quy trình và công cụ của bạn.',
     'results.keep': 'Giữ lại',

@@ -15,6 +15,7 @@ import { track } from '@/lib/analytics'
 import { replayFrames, useElapsed, useErrText, usePlayback } from './playback'
 import {
   type Run,
+  isConflict,
   isLive,
   useAgents,
   useCancelRun,
@@ -22,6 +23,7 @@ import {
   useFlowVersions,
   useRerun,
   useResumeRun,
+  useReviewRun,
   useRun,
   useSpecs,
   useToolTable,
@@ -31,7 +33,10 @@ import { type Graph, orderOf } from './graph'
 import { when } from '@/lib/time'
 import { seconds, useLabels } from './lib'
 import { durationMs, firstPick } from './monitor'
+import { waitingReview } from './report'
+import { ReviewPanel } from './ReviewPanel'
 import { MapSection } from './RunMap'
+import { RunOutcome } from './RunOutcome'
 import { Trace } from './RunTrace'
 import { Details, ErrorWithHint, RunStatusBadge } from './ui'
 import type { Selection } from './Canvas'
@@ -172,7 +177,7 @@ function RunActions({ run, live, stepFailed, name, resume, cancel }: HeaderProps
           {t('helpers.live.again')}
         </Button>
       )}
-      {run.status === 'done' && run.result && (
+      {run.status === 'done' && run.result && run.result.decision !== 'rejected' && (
         <KeepButton
           result={run.result as Record<string, unknown>}
           at={run.created_at}
@@ -230,8 +235,13 @@ function RunHeader(p: HeaderProps) {
       </div>
       {run.status === 'waiting' && (
         <p className="text-sm text-muted-foreground">
-          {t('helpers.run.waiting_until', { time: when(run.wake_at, locale) })}
+          {run.wake_at
+            ? t('helpers.run.waiting_until', { time: when(run.wake_at, locale) })
+            : t('helpers.review.waiting')}
         </p>
+      )}
+      {run.status === 'cancelled' && run.error_code && (
+        <p className="text-sm text-muted-foreground">{errText(run.error_code)}</p>
       )}
     </div>
   )
@@ -290,6 +300,26 @@ function ReplayControls({
   )
 }
 
+/** The decision a run is waiting for. A refused one (409) reloads the run and says why here,
+ *  since the panel it came from may be gone by then. */
+function ReviewArea({ run }: { run: Run }) {
+  const t = useT()
+  const review = useReviewRun()
+  const step = waitingReview(run)
+  return (
+    <>
+      {review.error && isConflict(review.error) ? (
+        <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+          {t('helpers.review.conflict')}
+        </p>
+      ) : (
+        <ErrorMessage error={review.error} />
+      )}
+      {step && <ReviewPanel key={step.node_id} run={run} step={step} review={review} />}
+    </>
+  )
+}
+
 function View({ run, name }: { run: Run; name: string | undefined }) {
   const versions = useFlowVersions(run.flow_id)
   const graph: Graph | undefined = versions.data?.find((v) => v.id === run.flow_version_id)?.graph
@@ -325,6 +355,8 @@ function View({ run, name }: { run: Run; name: string | undefined }) {
         resume={resume}
         cancel={cancel}
       />
+      <ReviewArea run={run} />
+      <RunOutcome run={run} graph={graph} />
       {!graph ? (
         <ListSkeleton rows={3} />
       ) : (

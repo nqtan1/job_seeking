@@ -82,3 +82,15 @@ async def test_delete_prefix_deletes_every_matching_blob():
     bucket.list_blobs.assert_called_once_with(prefix="orgs/x/")
     blob_a.delete.assert_called_once()
     blob_b.delete.assert_called_once()
+
+
+async def test_deleting_a_missing_object_succeeds_like_the_local_backend():
+    bucket, blob = _bucket_with_blob()
+    blob.delete.side_effect = GcsNotFound("gone")
+    bucket.list_blobs.return_value = [blob, blob]
+    storage = GCSStorage(bucket)
+
+    await storage.delete("orgs/x/export/y")
+    await storage.delete_prefix("orgs/x/")
+
+    assert blob.delete.call_count == 3

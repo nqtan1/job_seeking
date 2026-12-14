@@ -54,9 +54,10 @@ vi.mock('@/features/coach/api', () => ({
   ),
 }))
 
-test('without a profile the coach asks for the CV first', () => {
+test('without a CV the chat still works, with a hint to add one', () => {
   mocks.profile = { data: null, isPending: false }
   renderWithApp(<ChatPage />, { at: '/', path: '/' })
+  expect(screen.getByRole('textbox', { name: /message/i })).toBeEnabled()
   expect(screen.getByRole('link', { name: 'Upload your CV' })).toHaveAttribute('href', '/profile')
 })
 
@@ -158,12 +159,19 @@ test('after a reload the cards come back from meta.actions with their stored sta
         actions: [
           card('a1', 'pending', 'set_up_job_hunter', { query: 'data engineer', hour: '7' }),
           card('a2', 'failed', 'run_routine', { name: 'Morning' }),
+          {
+            ...card('a3', 'done', 'fit_check'),
+            result: { score: '72', gaps: '- Kubernetes', analysis_id: 'x1' },
+          },
         ],
       },
     },
   ]
   renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
-  const [hunter, run] = screen.getAllByRole('region', { name: /^Suggested action/ })
+  const [hunter, run, fit] = screen.getAllByRole('region', { name: /^Suggested action/ })
+  // what a confirmed action gave back stays on its card; ids are not shown
+  expect(fit).toHaveTextContent('Score72Gaps- Kubernetes')
+  expect(fit).not.toHaveTextContent('x1')
   expect(hunter).toHaveTextContent('Every day at 07:00 · fit ≥ 60/100')
   expect(hunter).toHaveTextContent('Searchdata engineer') // the details list, hour left to the line above
   expect(within(hunter).getByRole('button', { name: 'Confirm' })).toBeInTheDocument()

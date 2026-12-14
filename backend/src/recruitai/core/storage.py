@@ -12,10 +12,11 @@ import hmac
 import logging
 import shutil
 import time
+from contextlib import suppress
 from datetime import timedelta
 from functools import lru_cache, partial
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import quote
 from uuid import UUID
 
@@ -178,15 +179,21 @@ class GCSStorage:
         return await run_sync(sign)
 
     async def delete(self, key: str) -> None:
-        blob = self._bucket.blob(key)  # type: ignore[attr-defined]
-        await run_sync(blob.delete)
+        await self._delete_blob(self._bucket.blob(key))  # type: ignore[attr-defined]
+
+    async def _delete_blob(self, blob: Any) -> None:
+        """Already gone is done, as with ``LocalStorage``."""
+        from google.api_core.exceptions import NotFound as GcsNotFound
+
+        with suppress(GcsNotFound):
+            await run_sync(blob.delete)
 
     async def delete_prefix(self, prefix: str) -> None:
         blobs = await run_sync(
             partial(lambda: list(self._bucket.list_blobs(prefix=prefix)))  # type: ignore[attr-defined]
         )
         for blob in blobs:
-            await run_sync(blob.delete)
+            await self._delete_blob(blob)
 
 
 def get_storage(settings: Settings) -> Storage:

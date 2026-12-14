@@ -38,6 +38,15 @@ export const steps = defineMessages({
     'helpers.tool.send_email.short': 'Email',
     'helpers.tool.send_email.about':
       'Sends an email. It goes only to contacts who confirmed (add your own address too to get mail yourself), and always has an unsubscribe link.',
+    'helpers.tool.research_report.name': 'Research report',
+    'helpers.tool.research_report.short': 'Web research',
+    'helpers.tool.research_report.about':
+      'Searches the web, reads several pages and writes a report that cites its sources. Uses up to 5 AI uses.',
+    'helpers.tool.review.name': 'Your review',
+    'helpers.tool.review.short': 'You decide',
+    'helpers.tool.review.about':
+      'Stops the flow until you approve, correct or reject the text. Cancelled after 14 days without a decision.',
+    'helpers.rerr.review_expired': 'Nobody reviewed it within 14 days, so the run was cancelled.',
     'helpers.tool.wait.name': 'Wait',
     'helpers.tool.wait.short': 'Pause',
     'helpers.tool.wait.about': 'Pauses the flow without using anything, then continues later.',
@@ -175,6 +184,15 @@ export const steps = defineMessages({
     'helpers.tool.send_email.short': 'E-mail',
     'helpers.tool.send_email.about':
       'Envoie un e-mail. Il part uniquement vers des contacts qui ont confirmé (ajoutez aussi votre adresse pour en recevoir), et contient toujours un lien de désinscription.',
+    'helpers.tool.research_report.name': 'Rapport de recherche',
+    'helpers.tool.research_report.short': 'Recherche web',
+    'helpers.tool.research_report.about':
+      'Cherche sur le web, lit plusieurs pages et rédige un rapport qui cite ses sources. Utilise jusqu’à 5 utilisations d’IA.',
+    'helpers.tool.review.name': 'Votre relecture',
+    'helpers.tool.review.short': 'Vous décidez',
+    'helpers.tool.review.about':
+      'Arrête le flux jusqu’à ce que vous approuviez, corrigiez ou rejetiez le texte. Annulé après 14 jours sans décision.',
+    'helpers.rerr.review_expired': 'Personne ne l’a relu en 14 jours : l’exécution a été annulée.',
     'helpers.tool.wait.name': 'Attendre',
     'helpers.tool.wait.short': 'Pause',
     'helpers.tool.wait.about':
@@ -326,6 +344,15 @@ export const steps = defineMessages({
     'helpers.tool.send_email.short': 'Email',
     'helpers.tool.send_email.about':
       'Gửi một email. Email chỉ đến những liên hệ đã xác nhận (hãy thêm cả địa chỉ của bạn để tự nhận), và luôn có liên kết hủy đăng ký.',
+    'helpers.tool.research_report.name': 'Báo cáo nghiên cứu',
+    'helpers.tool.research_report.short': 'Tìm hiểu trên web',
+    'helpers.tool.research_report.about':
+      'Tìm trên web, đọc nhiều trang rồi viết báo cáo có trích dẫn nguồn. Dùng tối đa 5 lượt AI.',
+    'helpers.tool.review.name': 'Bạn duyệt',
+    'helpers.tool.review.short': 'Bạn quyết định',
+    'helpers.tool.review.about':
+      'Dừng quy trình cho đến khi bạn duyệt, sửa hoặc từ chối văn bản. Bị hủy sau 14 ngày không có quyết định.',
+    'helpers.rerr.review_expired': 'Quá 14 ngày không ai duyệt nên lần chạy đã bị hủy.',
     'helpers.tool.wait.name': 'Chờ',
     'helpers.tool.wait.short': 'Tạm dừng',
     'helpers.tool.wait.about': 'Tạm dừng quy trình mà không tốn gì, rồi tiếp tục sau.',

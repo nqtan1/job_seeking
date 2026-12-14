@@ -59,3 +59,16 @@ export const useNote = (id: string) =>
     queryFn: async () =>
       unwrap(await api.GET('/api/v1/notes/{note_id}', { params: { path: { note_id: id } } })),
   })
+
+/** Rate a flow run's result; both null clears it (ADR 0052). */
+export const useSetFeedback = () =>
+  useInvalidating(
+    async (v: { runId: string; body: S['FeedbackIn'] }) =>
+      void unwrap(
+        await api.PUT('/api/v1/results/{run_id}/feedback', {
+          params: { path: { run_id: v.runId } },
+          body: v.body,
+        }),
+      ),
+    [RESULTS, ['helper-run']],
+  )
