@@ -92,7 +92,7 @@ test('radar: the user sees it work, understands the matches and follows one to t
   // The user is looking at the matches, so the "new" badge in the menu and the tab goes away
   // (the badge showing up for unseen matches is covered by tests/radar-badge.test.tsx).
   await expect(places(page).getByLabel(/new matches/)).toHaveCount(0)
-  await expect(page).toHaveTitle('RecruitAI')
+  await expect(page).toHaveTitle('Assistant')
   await shot(page, '3-results')
 
   // Keep the best one: it goes on to the letter, and the radar keeps following it.

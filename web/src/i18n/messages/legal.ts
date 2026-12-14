@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import { defineMessages } from '../define'
 
 // Legal notice, terms and the links between the legal pages: loaded with the pages that show them.
@@ -17,7 +18,7 @@ export const legal = defineMessages({
     'legal.intro':
       'Information required by French law (Act no. 2004-575 of 21 June 2004, LCEN, article 6-III).',
     'legal.h_publisher': 'Publisher',
-    'legal.publisher': 'RecruitAI is published by a private individual.',
+    'legal.publisher': `${APP_NAME} is published by a private individual.`,
     'legal.director': 'Director of publication:',
     'legal.h_host': 'Host',
     'legal.host':
@@ -25,8 +26,7 @@ export const legal = defineMessages({
     'legal.h_more': 'See also',
     'terms.title': 'Terms of use',
     'terms.h_service': 'The service',
-    'terms.service':
-      'RecruitAI is a job-search assistant with AI features. It is free and in beta: features and limits may change.',
+    'terms.service': `${APP_NAME} is a job-search service with AI features. It is free and in beta: features and limits may change.`,
     'terms.h_account': 'Your account',
     'terms.account':
       'An account is for one person and needs an e-mail address that is yours and correct. We may suspend an account that abuses the service.',
@@ -54,8 +54,7 @@ export const legal = defineMessages({
     'terms.law':
       'These terms are governed by French law. As a consumer, you keep the right to bring a claim before the courts of your place of residence.',
     'privacy.h_who': 'Who is responsible',
-    'privacy.who':
-      'The data controller is the publisher of RecruitAI, a private individual (see the legal notice).',
+    'privacy.who': `The data controller is the publisher of ${APP_NAME}, a private individual (see the legal notice).`,
     'privacy.brevo':
       'Brevo (Sendinblue SAS, France, EU) sends our e-mails: account and contact confirmations, flow e-mails and job radar e-mails. It therefore receives the recipient’s e-mail address and the message.',
   },
@@ -74,7 +73,7 @@ export const legal = defineMessages({
     'legal.intro':
       'Informations prévues par l’article 6-III de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique (LCEN).',
     'legal.h_publisher': 'Éditeur',
-    'legal.publisher': 'RecruitAI est édité par une personne physique.',
+    'legal.publisher': `${APP_NAME} est édité par une personne physique.`,
     'legal.director': 'Directeur de la publication :',
     'legal.h_host': 'Hébergeur',
     'legal.host':
@@ -82,8 +81,7 @@ export const legal = defineMessages({
     'legal.h_more': 'Voir aussi',
     'terms.title': 'Conditions générales d’utilisation',
     'terms.h_service': 'Le service',
-    'terms.service':
-      'RecruitAI est un assistant de recherche d’emploi doté de fonctionnalités d’IA. Il est gratuit et en version bêta : ses fonctionnalités et ses limites peuvent évoluer.',
+    'terms.service': `${APP_NAME} est un service de recherche d’emploi doté de fonctionnalités d’IA. Il est gratuit et en version bêta : ses fonctionnalités et ses limites peuvent évoluer.`,
     'terms.h_account': 'Votre compte',
     'terms.account':
       'Un compte est personnel et nécessite une adresse e-mail exacte dont vous êtes titulaire. Nous pouvons suspendre un compte qui fait un usage abusif du service.',
@@ -111,8 +109,7 @@ export const legal = defineMessages({
     'terms.law':
       'Les présentes conditions sont régies par le droit français. En tant que consommateur, vous conservez le droit de saisir les juridictions de votre lieu de résidence.',
     'privacy.h_who': 'Responsable du traitement',
-    'privacy.who':
-      'Le responsable du traitement est l’éditeur de RecruitAI, une personne physique (voir les mentions légales).',
+    'privacy.who': `Le responsable du traitement est l’éditeur de ${APP_NAME}, une personne physique (voir les mentions légales).`,
     'privacy.brevo':
       'Brevo (Sendinblue SAS, France, UE) envoie nos e-mails : confirmations de compte et de contact, e-mails des flux et du radar d’offres. Il reçoit donc l’adresse e-mail du destinataire et le message.',
   },
@@ -131,7 +128,7 @@ export const legal = defineMessages({
     'legal.intro':
       'Thông tin theo yêu cầu của luật Pháp (Luật số 2004-575 ngày 21/6/2004, LCEN, điều 6-III).',
     'legal.h_publisher': 'Đơn vị phát hành',
-    'legal.publisher': 'RecruitAI do một cá nhân phát hành.',
+    'legal.publisher': `${APP_NAME} do một cá nhân phát hành.`,
     'legal.director': 'Người chịu trách nhiệm nội dung:',
     'legal.h_host': 'Đơn vị lưu trữ',
     'legal.host':
@@ -139,8 +136,7 @@ export const legal = defineMessages({
     'legal.h_more': 'Xem thêm',
     'terms.title': 'Điều khoản sử dụng',
     'terms.h_service': 'Dịch vụ',
-    'terms.service':
-      'RecruitAI là trợ lý tìm việc có các tính năng AI. Dịch vụ miễn phí và đang ở giai đoạn beta: tính năng và giới hạn có thể thay đổi.',
+    'terms.service': `${APP_NAME} là dịch vụ tìm việc có các tính năng AI. Dịch vụ miễn phí và đang ở giai đoạn beta: tính năng và giới hạn có thể thay đổi.`,
     'terms.h_account': 'Tài khoản của bạn',
     'terms.account':
       'Mỗi tài khoản dành cho một người, với địa chỉ email chính xác của chính bạn. Chúng tôi có thể tạm khóa tài khoản lạm dụng dịch vụ.',
@@ -168,8 +164,7 @@ export const legal = defineMessages({
     'terms.law':
       'Điều khoản này tuân theo luật Pháp. Với tư cách người tiêu dùng, bạn vẫn có quyền khởi kiện tại tòa án nơi bạn cư trú.',
     'privacy.h_who': 'Ai chịu trách nhiệm',
-    'privacy.who':
-      'Bên kiểm soát dữ liệu là đơn vị phát hành RecruitAI, một cá nhân (xem thông tin pháp lý).',
+    'privacy.who': `Bên kiểm soát dữ liệu là đơn vị phát hành ${APP_NAME}, một cá nhân (xem thông tin pháp lý).`,
     'privacy.brevo':
       'Brevo (Sendinblue SAS, Pháp, EU) gửi email của chúng tôi: xác nhận tài khoản và liên hệ, email của quy trình và của radar việc làm. Vì vậy Brevo nhận địa chỉ email người nhận và nội dung thư.',
   },

@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Outlet } from 'react-router'
@@ -91,7 +92,7 @@ export function AppLayout() {
       <div className="group/shell flex min-w-0 flex-1 flex-col">
         <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3 md:hidden">
           <span className="flex items-center gap-2 text-base font-semibold">
-            <Sparkles aria-hidden className="size-5 text-primary" /> RecruitAI
+            <Sparkles aria-hidden className="size-5 text-primary" /> {APP_NAME}
           </span>
         </div>
         <ColdStartNotice />

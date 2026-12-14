@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 export const common = {
   'lang.label': 'Language',
   'lang.hint': 'Used for the app, the AI answers, your letters and the e-mails we send.',
@@ -113,9 +114,9 @@ export const common = {
   'auth.reason.idle': 'You were signed out because of inactivity.',
   'auth.reason.reauth': 'Your session has expired. Please sign in again.',
   'auth.reason.other_tab': 'You signed out in another tab.',
-  'auth.tagline': 'Your job search, with an assistant by your side.',
+  'auth.tagline': 'It researches and automates. You review and decide.',
   'auth.pitch':
-    'Build your profile from your CV, find the jobs that fit, and write letters that sound like you.',
+    'Ask a question or hand over repeat work to agents and flows. Job search comes ready: your CV, matching jobs and letters.',
   'auth.data_yours': 'Your data stays yours: export or delete it anytime.',
   'auth.sign_in': 'Sign in',
   'auth.create_account': 'Create your account',
@@ -139,8 +140,7 @@ export const common = {
   'auth.sign_out_now': 'Sign out now',
   'auth.stay': 'Stay signed in',
   'privacy.title': 'Privacy policy',
-  'privacy.intro':
-    'RecruitAI helps you with your job search. This page says what we keep, where, and for how long.',
+  'privacy.intro': `${APP_NAME} helps you with your job search. This page says what we keep, where, and for how long.`,
   'privacy.h_process': 'What we process',
   'privacy.process':
     'The information you give us or that you upload: your CV and the profile extracted from it, the jobs you save, the letters and applications you write, and your chats with the assistant. We do not keep a photo, date of birth, gender, nationality or marital status from your CV.',
@@ -236,7 +236,7 @@ export const common = {
   'auth.totp.remove': 'Turn off two-step sign-in',
   'auth.totp.remove_confirm': 'Yes, turn it off',
   'auth.totp.removed': 'Two-step sign-in is off.',
-  'auth.totp.prompt': 'Open your authenticator app and type the 6-digit code for RecruitAI.',
+  'auth.totp.prompt': `Open your authenticator app and type the 6-digit code for ${APP_NAME}.`,
   'auth.totp.verify': 'Verify',
   'auth.err.code':
     'That code is not right. Type the newest code, and check the time on your phone.',

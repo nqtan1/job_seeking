@@ -7,10 +7,10 @@ export const landing = defineMessages({
     'landing.hero.example': 'Example run',
     'landing.hero.checker': 'Job red-flag checker',
     'landing.hero.yourself': 'Try it yourself',
-    'landing.badge': 'Personal assistant · job search first',
-    'landing.title': 'Your personal assistant, starting with your job search.',
+    'landing.badge': 'Personal AI assistant',
+    'landing.title': 'Your personal assistant researches and automates. You review and decide.',
     'landing.lead':
-      'Spot scam offers, know your fit before you apply, get letters drafted for you and keep track of every application. You stay in charge: nothing is sent without your OK.',
+      'Ask a question, or hand over work that repeats: the AI searches the web, compares and drafts. You check what it produced and stay in charge. Job search comes ready as one pack.',
     'landing.get.scams': 'Spot scam offers',
     'landing.get.scams.text':
       'Unpaid trials, fees, requests for your ID or bank details: flagged before you reply.',
@@ -29,13 +29,24 @@ export const landing = defineMessages({
     'landing.sign_in': 'Sign in',
     'landing.sign_up': 'Sign up free',
     'landing.how.title': 'How it works',
-    'landing.how.1.title': 'Add your CV and jobs',
-    'landing.how.1.text': 'Upload your CV once, then add jobs or let a search find them.',
+    'landing.how.1.title': 'Say what you need',
+    'landing.how.1.text':
+      'Ask the Assistant, or set up an agent or a flow. Looking for a job? Add your CV once.',
     'landing.how.2.title': 'Agents and flows work for you',
     'landing.how.2.text':
-      'The Assistant and your agents search, compare and draft. Anything that writes or sends waits for your OK.',
+      'The Assistant and your agents search, compare and draft. In chat, anything that writes or sends waits for your OK; a flow does the steps you gave it.',
     'landing.how.3.title': 'You see every step and keep the results',
     'landing.how.3.text': 'Follow each run in the Live view and keep what matters in Results.',
+    'landing.get.ask': 'Research by asking',
+    'landing.get.ask.text':
+      'Ask a question and the Assistant searches the web. Or get a research report that cites its sources.',
+    'landing.get.automate': 'Automate what repeats',
+    'landing.get.automate.text':
+      'Build agents and flows, then run them when you like or on a schedule.',
+    'landing.get.decide': 'You decide',
+    'landing.get.decide.text':
+      'Review a report before it goes further: approve, edit or reject it, and rate it for next time. In chat, nothing is written until you confirm.',
+    'landing.pack.title': 'One pack: job search',
     'landing.get.title': 'What you get',
     'landing.try.title': 'Try it free',
     'landing.try.lead':
@@ -75,10 +86,10 @@ export const landing = defineMessages({
     'landing.hero.example': 'Exemple d’exécution',
     'landing.hero.checker': 'Détecteur de signaux d’alerte',
     'landing.hero.yourself': 'Essayez vous-même',
-    'landing.badge': 'Assistant personnel · la recherche d’emploi d’abord',
-    'landing.title': 'Votre assistant personnel, en commençant par votre recherche d’emploi.',
+    'landing.badge': 'Assistant IA personnel',
+    'landing.title': 'Votre assistant personnel recherche et automatise. Vous vérifiez et décidez.',
     'landing.lead':
-      'Repérez les offres frauduleuses, connaissez votre adéquation avant de postuler, recevez des lettres déjà rédigées et suivez chaque candidature. Vous gardez la main : rien n’est envoyé sans votre accord.',
+      'Posez une question, ou confiez les tâches répétitives : l’IA cherche sur le web, compare et rédige. Vous vérifiez le résultat et gardez la main. La recherche d’emploi est fournie comme un premier pack.',
     'landing.get.scams': 'Repérez les offres frauduleuses',
     'landing.get.scams.text':
       'Essai non payé, frais, demande de pièce d’identité ou de RIB : signalés avant que vous répondiez.',
@@ -99,15 +110,25 @@ export const landing = defineMessages({
     'landing.sign_in': 'Se connecter',
     'landing.sign_up': 'S’inscrire gratuitement',
     'landing.how.title': 'Comment ça marche',
-    'landing.how.1.title': 'Ajoutez votre CV et des offres',
+    'landing.how.1.title': 'Dites ce qu’il vous faut',
     'landing.how.1.text':
-      'Déposez votre CV une fois, puis ajoutez des offres ou laissez une recherche les trouver.',
+      'Demandez à l’Assistant, ou créez un agent ou un flux. En recherche d’emploi ? Ajoutez votre CV une fois.',
     'landing.how.2.title': 'Les agents et les flux travaillent pour vous',
     'landing.how.2.text':
-      'L’Assistant et vos agents cherchent, comparent et rédigent. Tout ce qui écrit ou envoie attend votre accord.',
+      'L’Assistant et vos agents cherchent, comparent et rédigent. Dans le chat, tout ce qui écrit ou envoie attend votre accord ; un flux exécute les étapes que vous lui avez données.',
     'landing.how.3.title': 'Vous voyez chaque étape et gardez les résultats',
     'landing.how.3.text':
       'Suivez chaque exécution dans le Suivi en direct et gardez l’essentiel dans Résultats.',
+    'landing.get.ask': 'Une recherche en demandant',
+    'landing.get.ask.text':
+      'Posez une question : l’Assistant cherche sur le web. Ou obtenez un rapport de recherche qui cite ses sources.',
+    'landing.get.automate': 'Automatisez le répétitif',
+    'landing.get.automate.text':
+      'Créez des agents et des flux, lancez-les quand vous voulez ou à heures fixes.',
+    'landing.get.decide': 'Vous décidez',
+    'landing.get.decide.text':
+      'Relisez un rapport avant qu’il aille plus loin : approuvez, modifiez ou rejetez, puis notez-le pour la suite. Dans la discussion, rien n’est écrit sans votre confirmation.',
+    'landing.pack.title': 'Un pack : la recherche d’emploi',
     'landing.get.title': 'Ce que vous obtenez',
     'landing.try.title': 'Essayer gratuitement',
     'landing.try.lead':
@@ -150,10 +171,10 @@ export const landing = defineMessages({
     'landing.hero.example': 'Ví dụ một lần chạy',
     'landing.hero.checker': 'Dò dấu hiệu cảnh báo',
     'landing.hero.yourself': 'Tự thử ngay',
-    'landing.badge': 'Trợ lý cá nhân · bắt đầu với tìm việc',
-    'landing.title': 'Trợ lý cá nhân của bạn, bắt đầu với việc tìm việc.',
+    'landing.badge': 'Trợ lý AI cá nhân',
+    'landing.title': 'Trợ lý cá nhân của bạn tìm hiểu và tự động hóa. Bạn xem lại và quyết định.',
     'landing.lead':
-      'Nhận ra tin tuyển dụng lừa đảo, biết mức phù hợp trước khi ứng tuyển, có thư xin việc soạn sẵn và theo dõi mọi hồ sơ ứng tuyển. Bạn luôn là người quyết định: không gì được gửi khi chưa có sự đồng ý của bạn.',
+      'Đặt câu hỏi, hoặc giao những việc lặp đi lặp lại: AI tìm trên web, so sánh và soạn thảo. Bạn kiểm tra kết quả và luôn là người quyết định. Tìm việc là một gói có sẵn.',
     'landing.get.scams': 'Nhận ra tin lừa đảo',
     'landing.get.scams.text':
       'Thử việc không lương, đòi phí, đòi giấy tờ tùy thân hay tài khoản ngân hàng: được cảnh báo trước khi bạn trả lời.',
@@ -174,14 +195,24 @@ export const landing = defineMessages({
     'landing.sign_in': 'Đăng nhập',
     'landing.sign_up': 'Đăng ký miễn phí',
     'landing.how.title': 'Cách hoạt động',
-    'landing.how.1.title': 'Thêm CV và tin tuyển dụng',
-    'landing.how.1.text': 'Tải CV lên một lần, rồi thêm tin tuyển dụng hoặc để tìm kiếm tự tìm.',
+    'landing.how.1.title': 'Nói điều bạn cần',
+    'landing.how.1.text':
+      'Hỏi Trợ lý, hoặc tạo một agent hay quy trình. Đang tìm việc? Tải CV lên một lần.',
     'landing.how.2.title': 'Agent và quy trình làm việc cho bạn',
     'landing.how.2.text':
-      'Trợ lý và các agent của bạn tìm kiếm, so sánh và soạn thảo. Mọi việc ghi hoặc gửi đều chờ bạn đồng ý.',
+      'Trợ lý và các agent của bạn tìm kiếm, so sánh và soạn thảo. Trong khung chat, mọi việc ghi hoặc gửi đều chờ bạn đồng ý; quy trình thực hiện các bước bạn đã đặt.',
     'landing.how.3.title': 'Bạn thấy từng bước và giữ kết quả',
     'landing.how.3.text':
       'Theo dõi từng lần chạy trong Theo dõi trực tiếp và giữ những gì quan trọng trong Kết quả.',
+    'landing.get.ask': 'Hỏi để tìm hiểu',
+    'landing.get.ask.text':
+      'Đặt câu hỏi, Trợ lý tìm trên web. Hoặc nhận báo cáo nghiên cứu có trích dẫn nguồn.',
+    'landing.get.automate': 'Tự động hóa việc lặp lại',
+    'landing.get.automate.text': 'Tạo agent và quy trình, rồi chạy khi bạn muốn hoặc theo lịch.',
+    'landing.get.decide': 'Bạn quyết định',
+    'landing.get.decide.text':
+      'Duyệt báo cáo trước khi đi tiếp: duyệt, sửa hoặc từ chối, rồi chấm điểm cho lần sau. Khi trò chuyện, không gì được ghi khi bạn chưa xác nhận.',
+    'landing.pack.title': 'Một gói: tìm việc',
     'landing.get.title': 'Bạn nhận được gì',
     'landing.try.title': 'Dùng thử miễn phí',
     'landing.try.lead':

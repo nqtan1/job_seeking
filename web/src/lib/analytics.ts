@@ -1,7 +1,7 @@
 import type { Middleware } from 'openapi-fetch'
 import type { PostHog } from 'posthog-js'
 
-/** The only events we send (ADR 0040). They carry no properties of ours: no text, no ids. */
+/** The only events we send (ADR 0040). No text, no ids: the one property is a rating. */
 export type Event =
   | 'signed_up'
   | 'cv_uploaded'
@@ -21,6 +21,7 @@ export type Event =
   | 'live_view_opened' // a run page opened while the run is still going
   | 'results_opened'
   | 'result_kept'
+  | 'result_rated' // with its rating (+1 or -1), never the note
 
 const STORE = 'analytics-consent'
 export type Consent = 'yes' | 'no'
@@ -94,7 +95,8 @@ function load() {
 }
 
 /** A no-op without the key or without consent (a later "no" also stops the events). */
-export const track = (event: Event) => void load()?.then((p) => p.capture(event))
+export const track = (event: Event, props?: { rating: 1 | -1 }) =>
+  void load()?.then((p) => (props ? p.capture(event, props) : p.capture(event)))
 
 /** One row per successful API call that counts as a product event (method + OpenAPI path). */
 const EVENTS: Record<string, Event> = {

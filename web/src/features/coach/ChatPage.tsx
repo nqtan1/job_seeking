@@ -42,8 +42,11 @@ export function ChatPage() {
   )
   useAskOnce(send, !conversationId && !!profile.data)
 
-  if (profile.isPending) return <Skeleton className="m-6 h-24" />
-  if (!profile.data && !profile.isError)
+  // With no CV, the Assistant conversation (the inbox) can still be read, not written to.
+  const noCv = !profile.data && !profile.isError
+  if (profile.isPending || (noCv && !!conversationId && conversation.isPending))
+    return <Skeleton className="m-6 h-24" />
+  if (noCv && conversation.data?.kind !== 'assistant')
     return (
       <div className="mx-auto max-w-lg p-6 pt-24">
         <EmptyState
@@ -89,21 +92,38 @@ export function ChatPage() {
             <div ref={end} />
           </div>
         </section>
-        <Composer
-          text={text}
-          setText={setText}
-          pending={!!pending}
-          send={send}
-          onStop={stop}
-          focus={{
-            jobId: focusJob,
-            focus: conversationId ? conversation.data?.focus : undefined,
-            disabled: setFocus.isPending,
-            onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
-          }}
-        />
+        {noCv ? (
+          <CvNotice />
+        ) : (
+          <Composer
+            text={text}
+            setText={setText}
+            pending={!!pending}
+            send={send}
+            onStop={stop}
+            focus={{
+              jobId: focusJob,
+              focus: conversationId ? conversation.data?.focus : undefined,
+              disabled: setFocus.isPending,
+              onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
+            }}
+          />
+        )}
       </div>
     </div>
+  )
+}
+
+/** In place of the message box until there is a CV. */
+function CvNotice() {
+  const t = useT()
+  return (
+    <p className="mx-auto w-full max-w-3xl p-4 text-sm text-muted-foreground">
+      {t('coach.cv.send')}{' '}
+      <Link to="/profile" className="font-medium text-primary underline">
+        {t('coach.cv.upload')}
+      </Link>
+    </p>
   )
 }
 

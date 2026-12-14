@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import type { common } from '../common'
 
 export default {
@@ -118,9 +119,9 @@ export default {
   'auth.reason.idle': 'Vous avez été déconnecté en raison d’une période d’inactivité.',
   'auth.reason.reauth': 'Votre session a expiré. Veuillez vous reconnecter.',
   'auth.reason.other_tab': 'Vous vous êtes déconnecté dans un autre onglet.',
-  'auth.tagline': 'Votre recherche d’emploi, avec un assistant à vos côtés.',
+  'auth.tagline': 'Il recherche et automatise. Vous vérifiez et décidez.',
   'auth.pitch':
-    'Créez votre profil à partir de votre CV, trouvez les offres qui vous correspondent et rédigez des lettres qui vous ressemblent.',
+    'Posez une question ou confiez les tâches répétitives à des agents et des flux. La recherche d’emploi est prête : votre CV, des offres adaptées et des lettres.',
   'auth.data_yours':
     'Vos données vous appartiennent : exportez-les ou supprimez-les à tout moment.',
   'auth.sign_in': 'Se connecter',
@@ -147,8 +148,7 @@ export default {
   'auth.sign_out_now': 'Se déconnecter maintenant',
   'auth.stay': 'Rester connecté',
   'privacy.title': 'Politique de confidentialité',
-  'privacy.intro':
-    'RecruitAI vous accompagne dans votre recherche d’emploi. Cette page indique ce que nous conservons, où, et pendant combien de temps.',
+  'privacy.intro': `${APP_NAME} vous accompagne dans votre recherche d’emploi. Cette page indique ce que nous conservons, où, et pendant combien de temps.`,
   'privacy.h_process': 'Ce que nous traitons',
   'privacy.process':
     'Les informations que vous nous donnez ou que vous importez : votre CV et le profil qui en est extrait, les offres que vous enregistrez, les lettres et candidatures que vous rédigez, et vos échanges avec l’assistant. Nous ne conservons ni photo, ni date de naissance, ni sexe, ni nationalité, ni situation familiale issus de votre CV.',
@@ -248,8 +248,7 @@ export default {
   'auth.totp.remove': 'Désactiver la connexion en deux étapes',
   'auth.totp.remove_confirm': 'Oui, désactiver',
   'auth.totp.removed': 'La connexion en deux étapes est désactivée.',
-  'auth.totp.prompt':
-    "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres de RecruitAI.",
+  'auth.totp.prompt': `Ouvrez votre application d'authentification et saisissez le code à 6 chiffres de ${APP_NAME}.`,
   'auth.totp.verify': 'Vérifier',
   'auth.err.code':
     "Ce code n'est pas bon. Saisissez le code le plus récent et vérifiez l'heure de votre téléphone.",

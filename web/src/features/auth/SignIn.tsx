@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
@@ -260,7 +261,7 @@ function BrandPanel() {
   return (
     <section className="hidden flex-col justify-between bg-linear-to-br from-indigo-600 to-violet-700 p-10 text-white md:flex">
       <p className="flex items-center gap-2 text-lg font-semibold">
-        <Sparkles className="size-5" /> RecruitAI
+        <Sparkles className="size-5" /> {APP_NAME}
       </p>
       <div className="space-y-3">
         <p className="text-3xl leading-tight font-semibold tracking-tight">{t('auth.tagline')}</p>

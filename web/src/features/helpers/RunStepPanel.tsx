@@ -141,7 +141,7 @@ export function StepPanel({
           )}
         </div>
       )}
-      {s.output ? (
+      {s.output?.kind === 'review' && s.status === 'waiting' ? null : s.output ? ( // shown above
         <Result value={s.output} title={<PaneTitle>{t('helpers.monitor.output')}</PaneTitle>} />
       ) : (
         <div className="space-y-2">

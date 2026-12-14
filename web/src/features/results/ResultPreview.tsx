@@ -17,6 +17,7 @@ import { useI18n, useT } from '@/i18n'
 import { relTime, when } from '@/lib/time'
 import { PANEL } from '@/lib/ui'
 import { cn } from 'cn'
+import { Rating } from './Rating'
 import { subtitleOf } from './readable'
 import { type Kind, type ResultItem, useNote } from './api'
 
@@ -142,6 +143,9 @@ export function ResultPreview({ item }: { item: ResultItem }) {
               {t('results.open')}
               <ArrowRight data-icon="inline-end" aria-hidden />
             </Link>
+          )}
+          {item.kind === 'flow_runs' && (
+            <Rating key={item.id} runId={item.id} rating={item.rating} note={item.feedback} />
           )}
         </>
       )}

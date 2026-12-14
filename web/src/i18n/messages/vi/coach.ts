@@ -29,6 +29,7 @@ export default {
   'coach.cv.title': 'Bắt đầu với CV của bạn',
   'coach.cv.description':
     'Trợ lý đọc hồ sơ của bạn để đưa ra lời khuyên phù hợp. Hãy tải CV lên rồi quay lại.',
+  'coach.cv.send': 'Tải CV lên để gửi tin nhắn.',
   'coach.cv.upload': 'Tải CV lên',
   'coach.regenerate': 'Tạo lại',
   'coach.message_aria': 'Tin nhắn',

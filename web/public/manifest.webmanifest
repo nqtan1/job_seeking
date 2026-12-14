@@ -1,7 +1,7 @@
 {
-  "name": "RecruitAI",
-  "short_name": "RecruitAI",
-  "description": "An AI companion for your job search.",
+  "name": "Assistant",
+  "short_name": "Assistant",
+  "description": "A personal AI assistant: it researches and automates, you review and decide.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

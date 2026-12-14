@@ -3,7 +3,7 @@ import { expectNoA11yViolations } from './support.ts'
 
 test('a visitor at / sees the public page, tries it, and reaches sign-in', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('personal assistant')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('You review and decide')
   await expect(page.getByRole('complementary', { name: 'Example run' })).toBeVisible()
   // the free try comes right after the hero
   const sections = page.locator('main > section')

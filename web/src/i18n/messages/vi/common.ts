@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import type { common } from '../common'
 
 export default {
@@ -117,8 +118,9 @@ export default {
   'auth.reason.idle': 'Bạn đã bị đăng xuất do không hoạt động.',
   'auth.reason.reauth': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'auth.reason.other_tab': 'Bạn đã đăng xuất ở một thẻ khác.',
-  'auth.tagline': 'Hành trình tìm việc của bạn, với một trợ lý đồng hành.',
-  'auth.pitch': 'Tạo hồ sơ từ CV của bạn, tìm việc phù hợp và viết thư xin việc đúng chất của bạn.',
+  'auth.tagline': 'AI tìm hiểu và tự động hóa. Bạn xem lại và quyết định.',
+  'auth.pitch':
+    'Đặt câu hỏi hoặc giao việc lặp lại cho agent và quy trình. Phần tìm việc đã sẵn sàng: CV, việc phù hợp và thư xin việc.',
   'auth.data_yours': 'Dữ liệu luôn thuộc về bạn: xuất hoặc xóa bất cứ lúc nào.',
   'auth.sign_in': 'Đăng nhập',
   'auth.create_account': 'Tạo tài khoản',
@@ -142,8 +144,7 @@ export default {
   'auth.sign_out_now': 'Đăng xuất ngay',
   'auth.stay': 'Duy trì đăng nhập',
   'privacy.title': 'Chính sách quyền riêng tư',
-  'privacy.intro':
-    'RecruitAI giúp bạn tìm việc. Trang này cho biết chúng tôi lưu những gì, ở đâu và trong bao lâu.',
+  'privacy.intro': `${APP_NAME} giúp bạn tìm việc. Trang này cho biết chúng tôi lưu những gì, ở đâu và trong bao lâu.`,
   'privacy.h_process': 'Dữ liệu chúng tôi xử lý',
   'privacy.process':
     'Thông tin bạn cung cấp hoặc tải lên: CV và hồ sơ trích xuất từ CV, các việc làm bạn lưu, thư và hồ sơ ứng tuyển bạn viết, cùng cuộc trò chuyện với trợ lý. Chúng tôi không lưu ảnh, ngày sinh, giới tính, quốc tịch hay tình trạng hôn nhân từ CV của bạn.',
@@ -241,7 +242,7 @@ export default {
   'auth.totp.remove': 'Tắt xác thực hai bước',
   'auth.totp.remove_confirm': 'Có, tắt đi',
   'auth.totp.removed': 'Đã tắt xác thực hai bước.',
-  'auth.totp.prompt': 'Mở ứng dụng xác thực và nhập mã 6 chữ số của RecruitAI.',
+  'auth.totp.prompt': `Mở ứng dụng xác thực và nhập mã 6 chữ số của ${APP_NAME}.`,
   'auth.totp.verify': 'Xác minh',
   'auth.err.code': 'Mã chưa đúng. Hãy nhập mã mới nhất và kiểm tra giờ trên điện thoại.',
   'auth.err.verify_email': 'Hãy xác nhận địa chỉ email trước (xem Cài đặt), rồi thử lại.',

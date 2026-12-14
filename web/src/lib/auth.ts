@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
@@ -202,7 +203,7 @@ export async function startTotp() {
   const user = auth.currentUser
   if (!user) throw new Error('not signed in')
   const secret = await TotpMultiFactorGenerator.generateSecret(await multiFactor(user).getSession())
-  return { secret, link: secret.generateQrCodeUrl(user.email ?? undefined, 'RecruitAI') }
+  return { secret, link: secret.generateQrCodeUrl(user.email ?? undefined, APP_NAME) }
 }
 
 export async function finishTotp(secret: TotpSecret, code: string) {

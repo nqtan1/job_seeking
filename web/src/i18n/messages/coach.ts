@@ -27,6 +27,7 @@ export const coach = {
   'coach.cv.title': 'Start with your CV',
   'coach.cv.description':
     'The assistant reads your profile to give advice that fits you. Upload your CV and come back.',
+  'coach.cv.send': 'Add your CV to send a message.',
   'coach.cv.upload': 'Upload your CV',
   'coach.regenerate': 'Regenerate',
   'coach.message_aria': 'Message',

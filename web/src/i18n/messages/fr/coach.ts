@@ -29,6 +29,7 @@ export default {
   'coach.cv.title': 'Commencez par votre CV',
   'coach.cv.description':
     'L’assistant lit votre profil pour vous donner des conseils adaptés. Importez votre CV puis revenez.',
+  'coach.cv.send': 'Importez votre CV pour envoyer un message.',
   'coach.cv.upload': 'Importer votre CV',
   'coach.regenerate': 'Régénérer',
   'coach.message_aria': 'Message',
