@@ -50,13 +50,36 @@ export async function radar(page: Page) {
 }
 
 export async function signUp(page: Page, prefix: string) {
+  const email = `${prefix}${Date.now()}@example.com`
   await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
-  await page.getByLabel('Email').fill(`${prefix}${Date.now()}@example.com`)
+  await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill('password123')
   await page.getByLabel('Confirm password').fill('password123')
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
+  await verifyEmail(page, email)
+}
+
+/** What clicking the link in the verification mail does: the emulator marks the address
+ *  verified, and coming back to the tab (focus) makes the app refresh its token (lib/auth.ts).
+ *  Unverified accounts get a small AI quota and cannot send e-mail. */
+export async function verifyEmail(page: Page, email: string) {
+  const admin = `http://localhost:9099/identitytoolkit.googleapis.com/v1/projects/demo-recruitai`
+  const headers = { Authorization: 'Bearer owner' }
+  const found = await page.request.post(`${admin}/accounts:lookup`, {
+    headers,
+    data: { email: [email] },
+  })
+  const { users } = (await found.json()) as { users: { localId: string }[] }
+  const updated = await page.request.post(`${admin}/accounts:update`, {
+    headers,
+    data: { localId: users[0].localId, emailVerified: true },
+  })
+  expect(updated.ok()).toBe(true)
+  const refreshed = page.waitForResponse((r) => r.url().includes('securetoken.googleapis.com'))
+  await page.evaluate(`window.dispatchEvent(new Event('focus'))`)
+  await refreshed
 }
 
 /** The canned profile from the CV fixture, saved (the chat needs one). */

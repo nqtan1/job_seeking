@@ -47,6 +47,7 @@ export const radar = {
   'radar.card.edit_aria': 'Edit {name}',
   'radar.card.delete': 'Delete',
   'radar.card.delete_aria': 'Delete {name}',
+  'radar.card.delete_confirm': 'Delete this search',
   'radar.card.step_search': 'Searching offers…',
   'radar.card.step_score': 'Scoring how well you fit…',
   'radar.card.failed': 'The run failed. Please try again later.',

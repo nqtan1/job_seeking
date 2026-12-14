@@ -69,6 +69,7 @@ export const steps = defineMessages({
     'helpers.rerr.search_unavailable': 'Web search is not available right now.',
     'helpers.rerr.daily_limit': 'You reached today’s limit for this action. Try again tomorrow.',
     'helpers.rerr.cancelled': 'You stopped this run.',
+    'helpers.rerr.email_not_verified': 'Confirm your email address first, then resume the run.',
     'helpers.rerr.generic': 'This step failed. Resume to try again: finished steps are kept.',
     'helpers.rerr.quota_exceeded':
       'You reached today’s AI limit. Resume tomorrow: finished steps are kept.',
@@ -76,6 +77,8 @@ export const steps = defineMessages({
     'helpers.rerr.validation_failed':
       'An agent needs something that is missing, such as your profile or a job.',
     'helpers.fix.title': 'What to do',
+    'helpers.fix.email_not_verified':
+      'Open the link we sent you (resend it from Settings), then resume: finished steps are kept.',
     'helpers.fix.generic':
       'Resume the run to try again: finished steps are kept. If it fails again, check this step’s settings.',
     'helpers.fix.quota_exceeded':
@@ -207,6 +210,8 @@ export const steps = defineMessages({
     'helpers.rerr.daily_limit':
       'Vous avez atteint la limite du jour pour cette action. Réessayez demain.',
     'helpers.rerr.cancelled': 'Vous avez arrêté ce lancement.',
+    'helpers.rerr.email_not_verified':
+      'Confirmez d’abord votre adresse e-mail, puis reprenez l’exécution.',
     'helpers.rerr.generic':
       'Cette étape a échoué. Reprenez pour réessayer : les étapes finies sont gardées.',
     'helpers.rerr.quota_exceeded':
@@ -216,6 +221,8 @@ export const steps = defineMessages({
     'helpers.rerr.validation_failed':
       'Un agent a besoin d’un élément manquant, comme votre profil ou une offre.',
     'helpers.fix.title': 'Que faire',
+    'helpers.fix.email_not_verified':
+      'Ouvrez le lien que nous vous avons envoyé (renvoyez-le depuis les Paramètres), puis reprenez : les étapes terminées sont conservées.',
     'helpers.fix.generic':
       'Reprenez l’exécution pour réessayer : les étapes terminées sont gardées. Si l’échec se répète, vérifiez les réglages de cette étape.',
     'helpers.fix.quota_exceeded':
@@ -352,6 +359,7 @@ export const steps = defineMessages({
     'helpers.rerr.daily_limit':
       'Bạn đã đạt giới hạn hôm nay cho hành động này. Hãy thử lại vào ngày mai.',
     'helpers.rerr.cancelled': 'Bạn đã dừng lần chạy này.',
+    'helpers.rerr.email_not_verified': 'Hãy xác nhận địa chỉ email trước, rồi tiếp tục lần chạy.',
     'helpers.rerr.generic':
       'Bước này thất bại. Hãy tiếp tục để thử lại: các bước đã xong được giữ lại.',
     'helpers.rerr.quota_exceeded':
@@ -361,6 +369,8 @@ export const steps = defineMessages({
     'helpers.rerr.validation_failed':
       'Một agent cần thứ còn thiếu, như hồ sơ của bạn hoặc một tin tuyển dụng.',
     'helpers.fix.title': 'Cần làm gì',
+    'helpers.fix.email_not_verified':
+      'Mở liên kết chúng tôi đã gửi (gửi lại từ Cài đặt), rồi tiếp tục: các bước đã xong được giữ lại.',
     'helpers.fix.generic':
       'Tiếp tục lần chạy để thử lại: các bước đã xong được giữ lại. Nếu vẫn lỗi, hãy kiểm tra cài đặt của bước này.',
     'helpers.fix.quota_exceeded':

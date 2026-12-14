@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { lazy, Suspense, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { Panel, Stat } from '@/components/Panel'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -92,7 +93,9 @@ export function TodayPage() {
         <ListSkeleton rows={4} />
       ) : (
         <>
-          {today.profile ? (
+          {today.profileError ? (
+            <ErrorMessage error={today.profileError} />
+          ) : today.profile ? (
             <>
               <Ask />
               <Stats stats={today.stats} />

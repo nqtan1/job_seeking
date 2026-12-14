@@ -1,8 +1,9 @@
 # Non-secret settings baked into the production images (copied to /app/config.yaml).
 # ENV=prod allows only Gemini on Vertex. Project, location and credentials come from the
 # environment / Cloud Run service account, never from this file.
-# Letters on the "smart" model sometimes need >30 s (the default). A timeout is not retried, but
-# invalid output is retried once: 2 x 60 s still fits the API's 120 s Cloud Run request timeout.
+# Letters on the "smart" model sometimes need >30 s (the default); they run in the worker. The
+# request-bound services (api, tools) override this to 55 s and 1 retry in infra/run.tf, so a
+# request stays under Cloud Run's 120 s.
 ai_call_timeout_s: 120
 
 # Job-focused coach with chat tools (ADR 0023, 0039): on after the live agent eval passed 2026-11-17

@@ -7,7 +7,7 @@ const SHOWN = RECORDED_SIGNS.slice(0, 2)
 const STEPS = RECORDED_EVENTS.length
 
 /** The hero's "live" card: the recorded run replayed step by step, in a loop (ADR 0047). */
-export function HeroDemo() {
+export function HeroDemo({ tryable }: { tryable: boolean }) {
   const t = useT()
   const k = useLoop(STEPS) // k steps done; k === STEPS: the result
   const events = RECORDED_EVENTS.slice(0, k)
@@ -47,9 +47,11 @@ export function HeroDemo() {
           ))}
         </ul>
       </div>
-      <a href="#try" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-        {t('landing.hero.yourself')}
-      </a>
+      {tryable && (
+        <a href="#try" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          {t('landing.hero.yourself')}
+        </a>
+      )}
     </aside>
   )
 }

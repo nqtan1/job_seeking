@@ -25,6 +25,11 @@ export default {
   'err.consent_version_mismatch':
     'La politique a changé. Veuillez la relire et l’accepter de nouveau.',
   'err.link_invalid': 'Ce lien est invalide ou a expiré.',
+  'err.email_not_verified':
+    'Confirmez d’abord votre adresse e-mail : nous vous avons envoyé un lien. Vous pouvez le renvoyer depuis les Paramètres.',
+  'err.documents_limit': 'Vous avez atteint la limite de téléversements du jour. Réessayez demain.',
+  'err.task_timeout': 'Cela a pris trop de temps et a été arrêté. Veuillez réessayer.',
+  'err.letter_failed': 'La lettre n’a pas pu être rédigée. Veuillez réessayer.',
   'nav.profile': 'Profil',
   'nav.today': 'Accueil',
   'nav.applications': 'Candidatures',
@@ -65,6 +70,9 @@ export default {
   'nav.menu': 'Menu',
   'nav.follow_ups': '{count} à relancer',
   'app.loading': 'Chargement…',
+  'app.not_found': 'Page introuvable',
+  'app.not_found_text': 'Cette adresse ne correspond à aucune page. Elle a peut-être changé.',
+  'app.go_home': 'Aller à l’accueil',
   'app.cold_start':
     'Réveil du serveur en cours : cela prend quelques secondes après une période d’inactivité.',
   'app.account': 'Compte',

@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { Link } from 'react-router'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { FitRing } from '@/components/FitRing'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -90,6 +91,10 @@ function SaveHit({
           </a>
         )}
       </div>
+      {/* only this offer's save: a failed paste/upload shows in Add an offer */}
+      {add.variables &&
+        'externalId' in add.variables &&
+        add.variables.externalId === offer.hit?.id && <ErrorMessage error={add.error} />}
     </div>
   )
 }

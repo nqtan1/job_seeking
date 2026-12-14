@@ -432,7 +432,11 @@ export interface paths {
         /** List Letters */
         get: operations["list_letters_api_v1_letters_get"];
         put?: never;
-        /** Create Letter */
+        /**
+         * Create Letter
+         * @description Queue the letter (fit analysis + writing run in the worker); poll ``status_url`` until
+         *     ``done``: its ``result_ref`` is the new letter's id.
+         */
         post: operations["create_letter_api_v1_letters_post"];
         delete?: never;
         options?: never;
@@ -1298,6 +1302,26 @@ export interface paths {
          *     over the day's cap it answers ``quota_exceeded``.
          */
         post: operations["run_api_v1_demo_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Status
+         * @description Which public features are on, for the landing page. Flags only, no data.
+         */
+        get: operations["demo_status_api_v1_demo_status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3244,6 +3268,13 @@ export interface components {
             };
             /** Events */
             events: components["schemas"]["StepEvent"][];
+        };
+        /** DemoStatusOut */
+        DemoStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Results */
+            results: boolean;
         };
         /** Dimension */
         Dimension: {
@@ -8047,12 +8078,12 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LetterOut"];
+                    "application/json": components["schemas"]["RenderAccepted"];
                 };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
@@ -8082,8 +8113,8 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A service we depend on is temporarily unavailable. Please try again. */
-            503: {
+            /** @description Daily AI usage limit reached. Please try again tomorrow. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11455,6 +11486,26 @@ export interface operations {
             };
         };
     };
+    demo_status_api_v1_demo_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatusOut"];
+                };
+            };
+        };
+    };
     list_flows_api_v1_flows_get: {
         parameters: {
             query?: never;
@@ -12876,6 +12927,15 @@ export interface operations {
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Verify your email address first. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -61,6 +61,25 @@ class DemoOut(BaseModel):
     events: list[StepEvent]
 
 
+class DemoStatusOut(BaseModel):
+    enabled: bool  # the free try runs (else the page replays a recorded run)
+    results: bool  # the Results library is on
+
+
+# Public, no App Check, and answers when the demo is off: the landing page asks it first.
+status_router = APIRouter(prefix="/api/v1/demo", tags=["demo"])
+
+
+@status_router.get("/status", response_model=DemoStatusOut)
+async def demo_status(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> DemoStatusOut:
+    """Which public features are on, for the landing page. Flags only, no data."""
+    return DemoStatusOut(
+        enabled=settings.demo_enabled, results=settings.results_enabled
+    )
+
+
 router = APIRouter(
     prefix="/api/v1/demo",
     tags=["demo"],

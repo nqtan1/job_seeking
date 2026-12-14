@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
   createConversation,
   regenerateReply,
@@ -84,6 +84,10 @@ export function useChatTurn(
   const [text, setText] = useState(initialText)
   const [pending, setPending] = useState<Pending>()
   const [error, setError] = useState<unknown>()
+  // The last finished answer, for a screen reader: said once, not token by token. A new chat's
+  // first answer arrives through the /chat -> /chat/:id navigation (a remount) as router state.
+  const location = useLocation()
+  const [said, setSaid] = useState(() => (location.state as { said?: string } | null)?.said ?? '')
   const end = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController>(undefined)
 
@@ -113,6 +117,7 @@ export function useChatTurn(
     abort.current = new AbortController()
     const cards: ActionCardData[] = []
     let messageId = ''
+    let answer = ''
     try {
       const id =
         conversationId ?? (await createConversation({ job_id: draftJob, agent_id: agentId })).id
@@ -121,6 +126,7 @@ export function useChatTurn(
         (name, data) => {
           if (name === 'proposal') cards.push(cardFromEvent(data))
           if (name === 'done') messageId = String(data.message_id ?? '')
+          if (name === 'token') answer += String(data.text ?? '')
           setPending((p) => p && applyEvent(p, name, data))
         },
         abort.current.signal,
@@ -131,7 +137,8 @@ export function useChatTurn(
         qc.invalidateQueries({ queryKey: ['conversations'] }),
       ])
       setPending(undefined)
-      if (!conversationId) navigate(`/chat/${id}`, { replace: true })
+      setSaid(answer)
+      if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
       setPending(undefined)
       if (!replacing) setText(user)
@@ -150,5 +157,5 @@ export function useChatTurn(
     void run(userText, true, (id, onEvent, signal) => regenerateReply(id, onEvent, signal))
 
   const stop = () => abort.current?.abort()
-  return { text, setText, pending, error, end, stop, send, regenerate }
+  return { text, setText, pending, error, said, end, stop, send, regenerate }
 }

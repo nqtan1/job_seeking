@@ -129,6 +129,21 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+/** Firebase marks the token verified only after a reload and a forced refresh: when the user
+ *  comes back from the verification mail (the window regains focus), do both, so the API (which
+ *  reads `email_verified` from the token) sees it at once. No timer. */
+async function refreshVerified() {
+  const user = auth.currentUser
+  if (!user || user.emailVerified) return
+  try {
+    await user.reload()
+    if (auth.currentUser?.emailVerified) await auth.currentUser.getIdToken(true)
+  } catch {
+    /* offline or signed out meanwhile: the next focus tries again */
+  }
+}
+window.addEventListener('focus', () => void refreshVerified())
+
 /** `undefined` = still resolving, `null` = signed out. */
 export function useAuthUser(): User | null | undefined {
   const [user, setUser] = useState<User | null | undefined>(auth.currentUser ?? undefined)

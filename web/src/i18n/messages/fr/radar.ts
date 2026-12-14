@@ -49,6 +49,7 @@ export default {
   'radar.card.edit_aria': 'Modifier {name}',
   'radar.card.delete': 'Supprimer',
   'radar.card.delete_aria': 'Supprimer {name}',
+  'radar.card.delete_confirm': 'Supprimer cette recherche',
   'radar.card.step_search': 'Recherche des offres…',
   'radar.card.step_score': 'Évaluation de votre adéquation…',
   'radar.card.failed': 'La recherche a échoué. Veuillez réessayer plus tard.',

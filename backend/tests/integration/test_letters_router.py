@@ -30,16 +30,16 @@ def bob(emulator_token) -> dict[str, str]:
 
 
 async def _letter(
-    client: httpx.AsyncClient, llm: FakeLLMGateway, who
+    client: httpx.AsyncClient, llm: FakeLLMGateway, who, new_letter
 ) -> tuple[str, str]:
     await _add_profile(client, llm, who)
     job_id = await _add_job(client, llm, who)
     llm.queue(PROMPT_VERSION, DRAFT)
     llm.queue(FIT_VERSION, FIT)
-    resp = await client.post(
-        "/api/v1/letters",
-        headers=who,
-        json={
+    letter = await new_letter(
+        client,
+        who,
+        {
             "job_id": job_id,
             "tone": "warm",
             "language": "fr",
@@ -47,14 +47,13 @@ async def _letter(
             "answers": [{"question": "Why us?", "answer": "The mission."}],
         },
     )
-    assert resp.status_code == 201, resp.text
-    return resp.json()["id"], job_id
+    return letter["id"], job_id
 
 
 async def test_create_edit_regenerate_versions_and_restore(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada
 ):
-    letter_id, job_id = await _letter(client, fake_llm, ada)
+    letter_id, job_id = await _letter(client, fake_llm, ada, new_letter)
     got = (await client.get(f"/api/v1/letters/{letter_id}", headers=ada)).json()
     assert (got["tone"], got["template"], got["status"], got["render_status"]) == (
         "warm", "modern", "draft", "none",
@@ -97,9 +96,9 @@ async def test_create_edit_regenerate_versions_and_restore(
 
 
 async def test_bad_input_is_a_clean_4xx_and_costs_no_model_call(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada
 ):
-    letter_id, job_id = await _letter(client, fake_llm, ada)
+    letter_id, job_id = await _letter(client, fake_llm, ada, new_letter)
     calls = len(fake_llm.calls)
     url = f"/api/v1/letters/{letter_id}/blocks"
 
@@ -126,8 +125,19 @@ async def test_bad_input_is_a_clean_4xx_and_costs_no_model_call(
     assert len(fake_llm.calls) == calls
 
 
+async def test_a_failed_generation_fails_its_task_with_a_fixed_code(
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada
+):
+    await _add_profile(client, fake_llm, ada)
+    job_id = await _add_job(client, fake_llm, ada)
+    fake_llm.queue(FIT_VERSION, FIT)  # and no letter draft: the model call fails
+    failed = await new_letter(client, ada, {"job_id": job_id})
+    assert (failed["status"], failed["error_code"]) == ("failed", "letter_failed")
+    assert (await client.get("/api/v1/letters", headers=ada)).json() == []
+
+
 async def test_letter_without_a_profile_is_a_422(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada
 ):
     job_id = await _add_job(client, fake_llm, ada)
     resp = await client.post("/api/v1/letters", headers=ada, json={"job_id": job_id})
@@ -135,9 +145,9 @@ async def test_letter_without_a_profile_is_a_422(
 
 
 async def test_org_b_cannot_read_edit_regenerate_or_restore_org_as_letter(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada, bob
 ):
-    letter_id, job_id = await _letter(client, fake_llm, ada)
+    letter_id, job_id = await _letter(client, fake_llm, ada, new_letter)
     await _add_profile(client, fake_llm, bob)
     calls = len(fake_llm.calls)
     base = f"/api/v1/letters/{letter_id}"
@@ -174,9 +184,9 @@ async def test_generating_and_regenerating_require_app_check_when_enforced(
 
 
 async def test_export_as_text_and_email_and_cross_tenant(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada, bob
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     base = f"/api/v1/letters/{letter_id}/export"
 
     text = (await client.get(f"{base}?format=text", headers=ada)).json()
@@ -195,9 +205,9 @@ async def test_export_as_text_and_email_and_cross_tenant(
 
 
 async def test_check_flags_an_edited_in_invention_and_is_org_scoped(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada, bob
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     base = f"/api/v1/letters/{letter_id}"
 
     clean = (await client.get(f"{base}/check", headers=ada)).json()
@@ -219,9 +229,14 @@ async def test_check_flags_an_edited_in_invention_and_is_org_scoped(
 
 
 async def test_assist_endpoint_contract_cross_tenant_and_app_check(
-    app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    fake_llm: FakeLLMGateway,
+    new_letter,
+    ada,
+    bob,
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     url = f"/api/v1/letters/{letter_id}/assist"
     fake_llm.queue("letter_assist@1", BlockText(text="Plus court."))
 
@@ -258,9 +273,14 @@ async def test_assist_endpoint_contract_cross_tenant_and_app_check(
 
 
 async def test_spellcheck_returns_only_verified_corrections_and_saves_nothing(
-    app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    fake_llm: FakeLLMGateway,
+    new_letter,
+    ada,
+    bob,
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     url = f"/api/v1/letters/{letter_id}/spellcheck"
     text = "Je suis motivé par cette opportunitée."
     fake_llm.queue(
@@ -312,9 +332,14 @@ async def test_spellcheck_returns_only_verified_corrections_and_saves_nothing(
 
 
 async def test_motivation_questions_endpoint_contract(
-    app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    fake_llm: FakeLLMGateway,
+    new_letter,
+    ada,
+    bob,
 ):
-    _, job_id = await _letter(client, fake_llm, ada)
+    _, job_id = await _letter(client, fake_llm, ada, new_letter)
     url = "/api/v1/letters/motivation-questions"
     q = MotivationQuestion(question="Pourquoi ce poste ?", hint="Un détail")
     fake_llm.queue("letter@questions1", MotivationQuestions(questions=[q, q, q]))
@@ -335,9 +360,9 @@ async def test_motivation_questions_endpoint_contract(
 
 
 async def test_delete_removes_the_letter_and_only_for_its_owner(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada, bob
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     url = f"/api/v1/letters/{letter_id}"
 
     assert (await client.delete(url, headers=bob)).status_code == 404  # not bob's
@@ -349,9 +374,9 @@ async def test_delete_removes_the_letter_and_only_for_its_owner(
 
 
 async def test_recipient_can_be_edited_by_hand_as_a_version_and_only_by_its_owner(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, new_letter, ada, bob
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     url = f"/api/v1/letters/{letter_id}/recipient"
     assert (
         await client.patch(url, headers=bob, json={"company": "x"})
@@ -370,9 +395,14 @@ async def test_recipient_can_be_edited_by_hand_as_a_version_and_only_by_its_owne
 
 
 async def test_signature_image_setting_is_a_version_needs_a_stored_signature_and_is_tenant_scoped(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob, monkeypatch
+    client: httpx.AsyncClient,
+    fake_llm: FakeLLMGateway,
+    new_letter,
+    ada,
+    bob,
+    monkeypatch,
 ):
-    letter_id, _ = await _letter(client, fake_llm, ada)
+    letter_id, _ = await _letter(client, fake_llm, ada, new_letter)
     url = f"/api/v1/letters/{letter_id}/signature"
     stored: list[tuple[bytes, float] | None] = [None]
 

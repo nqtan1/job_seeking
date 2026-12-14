@@ -86,6 +86,14 @@ class Forbidden(AppError):
     default_detail = "You do not have permission to perform this action."
 
 
+class EmailNotVerified(Forbidden):
+    """Sending e-mail to others (contact invites, the flow ``send_email`` block) needs a verified
+    address: throwaway accounts must not mail anyone."""
+
+    code = "email_not_verified"
+    default_detail = "Verify your email address first."
+
+
 class Conflict(AppError):
     status_code = HTTPStatus.CONFLICT
     code = "conflict"

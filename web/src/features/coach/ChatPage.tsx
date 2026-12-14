@@ -33,7 +33,7 @@ export function ChatPage() {
   const agentId = conversationId ? (conversation.data?.agent_id ?? null) : params.get('agent')
   const focusJob = conversationId ? (conversation.data?.job_id ?? null) : draftJob
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
-  const { text, setText, pending, error, end, stop, send, regenerate } = useChatTurn(
+  const { text, setText, pending, error, said, end, stop, send, regenerate } = useChatTurn(
     conversationId,
     draftJob,
     agentId,
@@ -81,6 +81,11 @@ export function ChatPage() {
               regenerate={regenerate}
             />
             {error != null && <ErrorMessage error={error} />}
+            {/* The visible transcript is not live (streamed tokens and a reload of the history
+                would be read out piecemeal); each finished answer is announced once here. */}
+            <p role="log" aria-live="polite" className="sr-only">
+              {said}
+            </p>
             <div ref={end} />
           </div>
         </section>

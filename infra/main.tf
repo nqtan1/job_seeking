@@ -128,6 +128,7 @@ resource "google_secret_manager_secret" "app" {
     "recruitai-france-travail-client-secret",
     "recruitai-brevo-api-key",
     "recruitai-admin-emails",
+    "recruitai-radar-link-secret",
   ])
   secret_id = each.key
   labels    = local.labels
@@ -147,14 +148,15 @@ resource "google_artifact_registry_repository" "images" {
   format        = "DOCKER"
   labels        = local.labels
 
-  # Every deploy pushes a new sha-tagged image, so storage only grows. Keep the 2 newest
-  # versions of each image (the running revision is always among them), delete the rest.
+  # Every deploy pushes a new sha-tagged image, so storage only grows. Keep the newest versions
+  # of each image (the running revision is always among them; prod keeps 10 so a rollback target
+  # survives), delete the rest.
   cleanup_policy_dry_run = false
   cleanup_policies {
     id     = "keep-recent"
     action = "KEEP"
     most_recent_versions {
-      keep_count = 2
+      keep_count = var.env == "prod" ? 10 : 2
     }
   }
   cleanup_policies {

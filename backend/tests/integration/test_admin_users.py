@@ -5,22 +5,7 @@ import uuid
 import httpx
 
 from recruitai.config import get_settings
-from tests.fixtures.auth import _BASE, _host, mint_emulator_token
-
-
-def _verified_token(uid: str, email: str) -> str:
-    httpx.post(
-        f"http://{_host()}/{_BASE}/projects/demo-recruitai/accounts",
-        headers={"Authorization": "Bearer owner"},
-        json={
-            "localId": uid,
-            "email": email,
-            "password": "test-password-123",
-            "emailVerified": True,
-        },
-        timeout=10,
-    ).raise_for_status()
-    return mint_emulator_token(uid, email)
+from tests.fixtures.auth import mint_emulator_token
 
 
 async def test_only_an_allowlisted_verified_email_can_list_users(
@@ -31,7 +16,9 @@ async def test_only_an_allowlisted_verified_email_can_list_users(
     app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
         update={"admin_emails": [boss_email]}
     )
-    boss = {"Authorization": f"Bearer {_verified_token(f'uid-boss-{tag}', boss_email)}"}
+    boss = {
+        "Authorization": f"Bearer {mint_emulator_token(f'uid-boss-{tag}', boss_email)}"
+    }
     other = {
         "Authorization": f"Bearer {emulator_token(f'uid-nobody-{tag}', other_email)}"
     }
@@ -56,10 +43,13 @@ async def test_stats_are_aggregates_for_admins_only(
     app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
         update={"admin_emails": [boss_email]}
     )
-    boss = {"Authorization": f"Bearer {_verified_token(f'uid-boss-{tag}', boss_email)}"}
-    other = {
-        "Authorization": f"Bearer {emulator_token(f'uid-n-{tag}', f'n-{tag}@example.test')}"
+    boss = {
+        "Authorization": f"Bearer {mint_emulator_token(f'uid-boss-{tag}', boss_email)}"
     }
+    unverified = mint_emulator_token(
+        f"uid-n-{tag}", f"n-{tag}@example.test", verified=False
+    )
+    other = {"Authorization": f"Bearer {unverified}"}
 
     before = (await client.get("/api/v1/admin/stats", headers=boss)).json()
     # one AI call by an unverified account counts, one by the verified admin does not
@@ -97,7 +87,9 @@ async def test_block_refuses_every_request_until_unblocked_and_is_audited(
     app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
         update={"admin_emails": [boss_email]}
     )
-    boss = {"Authorization": f"Bearer {_verified_token(f'uid-boss-{tag}', boss_email)}"}
+    boss = {
+        "Authorization": f"Bearer {mint_emulator_token(f'uid-boss-{tag}', boss_email)}"
+    }
     victim_token = emulator_token(f"uid-v-{tag}", f"v-{tag}@example.test")
     victim = {"Authorization": f"Bearer {victim_token}"}
     assert (await client.get("/api/v1/me", headers=victim)).status_code == 200
@@ -166,7 +158,9 @@ async def test_ai_console_shows_usage_per_feature_and_model_overrides_are_audite
     boss_email = f"boss-{tag}@example.test"
     base = get_settings().model_copy(update={"admin_emails": [boss_email]})
     app.dependency_overrides[get_settings] = lambda: base
-    boss = {"Authorization": f"Bearer {_verified_token(f'uid-boss-{tag}', boss_email)}"}
+    boss = {
+        "Authorization": f"Bearer {mint_emulator_token(f'uid-boss-{tag}', boss_email)}"
+    }
     user = {
         "Authorization": f"Bearer {emulator_token(f'uid-ai-{tag}', f'ai-{tag}@example.test')}"
     }

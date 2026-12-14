@@ -3,6 +3,7 @@ import { ChevronRight, Radar } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { placesLabel } from '@/lib/regions'
+import { ConfirmButton } from '@/components/ConfirmButton'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
@@ -94,22 +95,21 @@ function SearchCard({ search }: { search: Search }) {
           >
             {t('radar.card.edit')}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
+          <ConfirmButton
+            label={t('radar.card.delete')}
             aria-label={t('radar.card.delete_aria', { name: search.name })}
-            disabled={del.isPending}
-            onClick={() => del.mutate(search.id)}
-          >
-            {t('radar.card.delete')}
-          </Button>
+            confirmLabel={t('radar.card.delete_confirm')}
+            cancelLabel={t('radar.f.cancel')}
+            pending={del.isPending}
+            onConfirm={(reset) => del.mutate(search.id, { onSettled: reset })}
+          />
         </div>
       </div>
       {editing && <RadarForm search={search} onDone={() => setEditing(false)} />}
       {running && (
         <StepProgress steps={[t('radar.card.step_search'), t('radar.card.step_score')]} />
       )}
-      {run.isError && <ErrorMessage error={run.error} />}
+      <ErrorMessage error={run.error ?? del.error ?? toggle.error} />
       {status === 'failed' && (
         <p role="alert" className="text-sm text-destructive">
           {t('radar.card.failed')}

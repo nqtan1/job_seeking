@@ -25,12 +25,15 @@ beforeEach(() => {
       }
     if (url === '/api/v1/fit-analyses')
       return { data: [{ id: 'f1', data: { strengths: ['Python depuis 5 ans', 'CI/CD'] } }] }
+    if (url === '/api/v1/tasks/{task_id}')
+      return { data: { status: 'failed', result_ref: null, error_code: 'quota_exceeded' } }
     return { data: [] }
   })
-  mocks.POST.mockImplementation(async (url: string) =>
-    url === '/api/v1/letters/motivation-questions'
-      ? { data: { questions: QUESTIONS } }
-      : { data: { id: 'l1', content: {} } },
+  mocks.POST.mockImplementation(
+    async (url: string) =>
+      url === '/api/v1/letters/motivation-questions'
+        ? { data: { questions: QUESTIONS } }
+        : { data: { task_id: 't1', status_url: '/api/v1/tasks/t1' } }, // written in the background
   )
 })
 
@@ -89,6 +92,9 @@ test('switching job drops the questions and answers of the previous one', async 
       body: expect.objectContaining({ job_id: 'j2', answers: [] }),
     }),
   )
+  // the background task failed: its code is said, and the form is usable again
+  expect(await screen.findByRole('alert')).toHaveTextContent('today’s limit for AI actions')
+  expect(screen.getByRole('button', { name: 'Generate letter' })).toBeEnabled()
 })
 
 test('"I write it myself" sends the own_words mode with the user\'s note', async () => {

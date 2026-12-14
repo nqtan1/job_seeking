@@ -49,6 +49,7 @@ export default {
   'radar.card.edit_aria': 'Sửa {name}',
   'radar.card.delete': 'Xóa',
   'radar.card.delete_aria': 'Xóa {name}',
+  'radar.card.delete_confirm': 'Xóa tìm kiếm này',
   'radar.card.step_search': 'Đang tìm tin tuyển dụng…',
   'radar.card.step_score': 'Đang chấm mức phù hợp của bạn…',
   'radar.card.failed': 'Lượt chạy thất bại. Vui lòng thử lại sau.',

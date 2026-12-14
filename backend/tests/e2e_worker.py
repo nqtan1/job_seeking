@@ -29,8 +29,10 @@ from recruitai.modules.cvreview.schemas import (
     Quote,
 )
 from recruitai.modules.jobs.providers import factory
+from recruitai.modules.letters.schemas import LetterDraft
 from recruitai.modules.matching.schemas import FitCheck
 from recruitai.worker import app  # noqa: F401  (the CLI reads ``app``)
+from tests.e2e_canned import LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider
 
 FAIL_FLAG = Path(".e2e-run/fail-ai")
@@ -83,6 +85,8 @@ class ScriptedFit(FakeLLMGateway):
             return TextResult(text="A canned helper answer.")
         if schema is LlmReview:  # the CV review (browser test of the PDF highlight)
             return cv_review(parts)
+        if schema is LetterDraft:  # POST /letters runs in the worker
+            return LETTER_DRAFT
         score = next(SCORES)
         weak = score < 70
         return FitCheck.model_validate(
