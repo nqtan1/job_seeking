@@ -1,5 +1,6 @@
 # alerts from handbook 04 §5 (email only)
 # New error types: Sentry (ADR 0040). Not yet covered: queue backlog, DB connections, daily AI spend.
+# A dead worker: no hourly heartbeat (modules/privacy/tasks.py) for 2 h.
 
 resource "google_monitoring_notification_channel" "email" {
   display_name = "recruitai-${var.env}"
@@ -230,6 +231,36 @@ resource "google_monitoring_alert_policy" "uptime" {
         per_series_aligner   = "ALIGN_NEXT_OLDER"
         cross_series_reducer = "REDUCE_COUNT_FALSE"
         group_by_fields      = ["resource.label.host"]
+      }
+    }
+  }
+}
+
+# The worker logs "worker_heartbeat" from an hourly periodic task. None for 2 h = the worker pool is
+# down or scaled to 0 (radar, flows, letters and the retention sweeps stop with it).
+resource "google_logging_metric" "worker_heartbeat" {
+  name   = "recruitai_worker_heartbeat"
+  filter = "resource.type=\"cloud_run_worker_pool\" AND jsonPayload.message=\"worker_heartbeat\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+resource "google_monitoring_alert_policy" "worker_down" {
+  display_name          = "recruitai-${var.env}: Worker silent for 2 h"
+  combiner              = "OR"
+  notification_channels = [google_monitoring_notification_channel.email.id]
+  user_labels           = local.labels
+
+  conditions {
+    display_name = "No worker heartbeat for 2 h"
+    condition_absent {
+      filter   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.worker_heartbeat.name}\" AND resource.type=\"cloud_run_worker_pool\""
+      duration = "7200s"
+      aggregations {
+        alignment_period   = "3600s"
+        per_series_aligner = "ALIGN_SUM"
       }
     }
   }

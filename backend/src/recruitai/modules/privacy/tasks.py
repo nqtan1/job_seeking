@@ -62,6 +62,8 @@ async def sweep_job_search_cache(timestamp: int) -> None:
 
     async with session_factory() as session:
         await service.sweep_job_search_cache(session, now=datetime.now(UTC))
+    # Hourly sign of life: infra/monitoring.tf alerts when it is missing for 2 h.
+    logger.info("worker_heartbeat")
 
 
 @blueprint.periodic(cron="50 * * * *")
