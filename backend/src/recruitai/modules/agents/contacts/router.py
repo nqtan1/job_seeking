@@ -17,6 +17,7 @@ from recruitai.core.db import get_db
 from recruitai.core.email import EmailSender, get_email_sender
 from recruitai.core.errors import (
     Conflict,
+    EmailNotVerified,
     NotFound,
     Unauthorized,
     ValidationFailed,
@@ -74,7 +75,9 @@ async def list_recipients(
     response_model=RecipientOut,
     status_code=201,
     dependencies=[*authed, Depends(limit_sensitive)],
-    responses=problem_responses(Unauthorized, NotFound, ValidationFailed, Conflict),
+    responses=problem_responses(
+        Unauthorized, NotFound, ValidationFailed, Conflict, EmailNotVerified
+    ),
 )
 async def add_recipient(
     body: RecipientIn,

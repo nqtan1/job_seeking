@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, go, openMenu, places } from './support.ts'
+import { expectNoA11yViolations, go, openMenu, places, verifyEmail } from './support.ts'
 
 // Synthetic fixtures only.
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
@@ -27,6 +27,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
   await expect(page).toHaveURL(/\/jobs/) // back to the page that was asked for
+  await verifyEmail(page, email)
 
   // Profile: upload a CV, review, save.
   await go(page, 'CV')

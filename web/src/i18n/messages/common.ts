@@ -21,6 +21,8 @@ export const common = {
   'err.consent_required': 'Your consent is required first.',
   'err.consent_version_mismatch': 'The policy changed. Please review and accept it again.',
   'err.link_invalid': 'This link is invalid or has expired.',
+  'err.email_not_verified':
+    'Confirm your email address first: we sent you a link. You can resend it from Settings.',
   'nav.profile': 'Profile',
   'nav.today': 'Home',
   'nav.applications': 'Applications',

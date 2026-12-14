@@ -289,6 +289,7 @@ async def ai_use_today(
 ) -> tuple[int, int, int]:
     """``(used, quota, radar_stops_at)``: the radar stops once ``QUOTA_RESERVE`` calls are left."""
     used = await usage.count_calls_today(db, user_id=user_id)
+    quota = await usage.effective_quota(db, user_id=user_id, quota=quota)
     return used, quota, max(quota - QUOTA_RESERVE, 0)
 
 

@@ -17,6 +17,8 @@ EXEMPT = {
     "core/tasks.py:mark_done": "worker step: task id from the job it was enqueued with",
     "core/tasks.py:mark_failed": "worker step: task id from the job it was enqueued with",
     "ai/usage.py:count_calls_today": "quota count, per user or platform-wide; returns a number",
+    "ai/usage.py:effective_quota": "users table: user id from the token or a task",
+    "ai/usage.py:check_quota": "quota count for the user id from the token; returns nothing",
     "ai/usage.py:finish_call": "closes the ai_calls row its own start_call opened",
     "ai/overrides.py:set_override": "global AI model config, admin route only",
     "ai/overrides.py:clear_override": "global AI model config, admin route only",

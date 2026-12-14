@@ -25,6 +25,8 @@ export default {
   'err.consent_version_mismatch':
     'La politique a changé. Veuillez la relire et l’accepter de nouveau.',
   'err.link_invalid': 'Ce lien est invalide ou a expiré.',
+  'err.email_not_verified':
+    'Confirmez d’abord votre adresse e-mail : nous vous avons envoyé un lien. Vous pouvez le renvoyer depuis les Paramètres.',
   'nav.profile': 'Profil',
   'nav.today': 'Accueil',
   'nav.applications': 'Candidatures',

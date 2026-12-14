@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     gemini_flash_lite: str = "gemini-2.5-flash-lite"
     gemini_flash: str = "gemini-2.5-flash"
     ai_daily_quota_per_user: int = 50
+    # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
+    ai_daily_quota_unverified: int = Field(5, ge=0)
     # All users together, per UTC day. The real stop for account farming: many fresh accounts at
     # 50 calls each cannot spend more than this. Refused calls say "daily limit reached".
     ai_daily_quota_global: int = 5000

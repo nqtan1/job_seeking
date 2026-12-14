@@ -34,6 +34,7 @@ from recruitai.ai.gateway import QuotaExceeded
 from recruitai.config import get_settings
 from recruitai.core.db import Base
 from recruitai.core.ids import new_id
+from recruitai.modules.identity.models import User
 
 NO_LIMIT = 1_000_000  # the "quota" of a follow-up call: counted, never refused
 
@@ -88,6 +89,33 @@ async def count_calls_today(
     return (await session.execute(query)).scalar_one()
 
 
+async def effective_quota(
+    session: AsyncSession, *, user_id: uuid.UUID, quota: int
+) -> int:
+    """The daily quota that applies to this user: an unverified e-mail gets at most
+    ``ai_daily_quota_unverified`` calls (throwaway accounts can't farm the per-user quota)."""
+    if quota >= NO_LIMIT:
+        return quota
+    # a system user (the public demo, ``system:demo``) never signs in: its own cap applies
+    verified = await session.scalar(
+        select(User.email_verified | User.firebase_uid.startswith("system:")).where(
+            User.id == user_id
+        )
+    )
+    if verified:
+        return quota
+    return min(quota, get_settings().ai_daily_quota_unverified)
+
+
+async def check_quota(session: AsyncSession, *, user_id: uuid.UUID, quota: int) -> None:
+    """Refuse up front (``QuotaExceeded``) work a task would run later, when today's quota is
+    already used up. ``reserve_call`` still decides for each call."""
+    if await count_calls_today(session, user_id=user_id) >= await effective_quota(
+        session, user_id=user_id, quota=quota
+    ):
+        raise QuotaExceeded()
+
+
 async def reserve_call(
     session: AsyncSession,
     *,
@@ -108,6 +136,7 @@ async def reserve_call(
     await session.execute(
         select(func.pg_advisory_xact_lock(func.hashtextextended(str(user_id), 0)))
     )
+    quota = await effective_quota(session, user_id=user_id, quota=quota)
     if (
         quota < NO_LIMIT  # a follow-up of a turn already started is never cut in half
         and await count_calls_today(session) >= get_settings().ai_daily_quota_global

@@ -18,21 +18,28 @@ def _host() -> str:
 
 
 def mint_emulator_token(
-    uid: str, email: str, password: str = "test-password-123"
+    uid: str, email: str, password: str = "test-password-123", *, verified: bool = True
 ) -> str:
-    """Create the user with the given uid in the emulator (idempotent) and return a real ID token."""
+    """Create the user with the given uid in the emulator (idempotent) and return a real ID token.
+    ``verified`` sets the token's ``email_verified`` (the app gates AI quota and e-mail on it)."""
     base = f"http://{_host()}/{_BASE}"
+    user = {"localId": uid, "email": email, "emailVerified": verified}
     created = httpx.post(
         f"{base}/projects/{_PROJECT}/accounts",
         headers={"Authorization": "Bearer owner"},
-        json={"localId": uid, "email": email, "password": password},
+        json={**user, "password": password},
         timeout=10,
     )
-    if (
-        created.status_code != 200
-        and "DUPLICATE" not in created.text
-        and "EXISTS" not in created.text
-    ):
+    if "EXISTS" in created.text:
+        pass  # the address belongs to another uid: sign in as that one, as before
+    elif "DUPLICATE" in created.text:  # this uid exists: set its verified flag
+        httpx.post(
+            f"{base}/projects/{_PROJECT}/accounts:update",
+            headers={"Authorization": "Bearer owner"},
+            json=user,
+            timeout=10,
+        ).raise_for_status()
+    else:
         created.raise_for_status()
     signed_in = httpx.post(
         f"{base}/accounts:signInWithPassword",

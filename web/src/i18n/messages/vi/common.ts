@@ -24,6 +24,8 @@ export default {
   'err.consent_required': 'Cần có sự đồng ý của bạn trước.',
   'err.consent_version_mismatch': 'Chính sách đã thay đổi. Vui lòng xem lại và chấp nhận lại.',
   'err.link_invalid': 'Liên kết này không hợp lệ hoặc đã hết hạn.',
+  'err.email_not_verified':
+    'Hãy xác nhận địa chỉ email trước: chúng tôi đã gửi cho bạn một liên kết. Bạn có thể gửi lại từ Cài đặt.',
   'nav.profile': 'Hồ sơ',
   'nav.today': 'Trang chủ',
   'nav.applications': 'Ứng tuyển',

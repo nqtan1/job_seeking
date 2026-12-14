@@ -15,7 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import Settings
 from recruitai.core.email import EmailSender
-from recruitai.core.errors import Conflict, NotFound, ValidationFailed
+from recruitai.core.errors import (
+    Conflict,
+    EmailNotVerified,
+    NotFound,
+    ValidationFailed,
+)
 from recruitai.core.tenancy import OrgContext
 from recruitai.modules.agents.contacts import repository as repo
 from recruitai.modules.agents.contacts.models import EmailRecipient
@@ -46,6 +51,11 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+async def _require_verified(db: AsyncSession, user_id: UUID) -> None:
+    if await identity.verified_email_of(db, user_id=user_id) is None:
+        raise EmailNotVerified()
+
+
 async def list_recipients(db: AsyncSession, ctx: OrgContext) -> list[EmailRecipient]:
     return await repo.list_for_user(db, org_id=ctx.org_id, user_id=ctx.user_id)
 
@@ -59,6 +69,7 @@ async def add_recipient(
     settings: Settings,
 ) -> EmailRecipient:
     email = normalize(raw)
+    await _require_verified(db, ctx.user_id)
     digest = email_hash(email)
     token = secrets.token_urlsafe(32)
     row = await repo.get_by_email(
@@ -201,6 +212,7 @@ async def may_send(
     db: AsyncSession, *, org_id: UUID, user_id: UUID, to: str
 ) -> Verdict:
     """The one gate in front of every outgoing flow email."""
+    await _require_verified(db, user_id)
     if await repo.is_suppressed(db, email_hash=email_hash(to)):
         return Verdict(False)
     row = await repo.get_by_email(db, org_id=org_id, user_id=user_id, email=to)

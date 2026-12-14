@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, go as menu, radar, tab } from './support.ts'
+import { expectNoA11yViolations, go as menu, places, radar, tab, verifyEmail } from './support.ts'
 
 // Needs the isolated stack (backend/tests/e2e_stack.sh up). The scripted worker's "AI" is off while
 // backend/.e2e-run/fail-ai exists, which this test creates and removes.
@@ -24,10 +24,13 @@ test('radar: a run interrupted by the AI is explained, loses nothing and is retr
 }) => {
   await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
-  await page.getByLabel('Email').fill(`retry${Date.now()}@example.com`)
+  const email = `retry${Date.now()}@example.com`
+  await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill('password123')
   await page.getByLabel('Confirm password').fill('password123')
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
+  await expect(places(page)).toBeVisible()
+  await verifyEmail(page, email)
   await go(page, 'Profile')
   await page.getByLabel('CV file').setInputFiles(path.join(FIXTURES, 'cv_sample.pdf'))
   await page.getByRole('button', { name: 'Extract profile' }).click()
