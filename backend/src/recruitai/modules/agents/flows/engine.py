@@ -103,7 +103,7 @@ async def execute(
                 run_id=run_id,
                 code="run_failed" if crashed else "worker_stopped",
             ):
-                await _report(db, org_id=org_id, run_id=run_id)
+                await report(db, org_id=org_id, run_id=run_id)
             await db.commit()
         except BaseException:  # noqa: BLE001  (best effort; the stale-run sweep is the backstop)
             logger.error("could not record the stop of a flow run")
@@ -113,12 +113,19 @@ async def execute(
     await flow_repo.finish_run(
         db, org_id=org_id, run_id=run_id, status="done", result=result
     )
-    await _report(db, org_id=org_id, run_id=run_id)
+    await report(db, org_id=org_id, run_id=run_id)
     await db.commit()
     _log_end(run_id, began, "done")
 
 
-async def _report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+async def report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+    """Call, in the same transaction, whenever a run ends: the run's own inbox line, then the
+    one about the runs a for_each started."""
+    await _report_run(db, org_id=org_id, run_id=run_id)
+    await _report_children(db, org_id=org_id, run_id=run_id)
+
+
+async def _report_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
     """Tell the user in their Assistant conversation (ADR 0042, ``core.inbox``), in the caller's
     transaction: top-level runs only (not for_each children), and only a run this call ended (a
     cancel that landed first stays silent). The text holds the flow's name and a fixed code."""
@@ -135,6 +142,28 @@ async def _report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
         kind="run_done" if status == "done" else "run_failed",
         params={"name": name, "code": code or ""},
         link=f"/automations/runs/{run_id}",
+    )
+
+
+async def _report_children(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+    """One line per for_each parent, never one per child: posted by whichever run of the family
+    ends last, if any started run failed (a resume that ends the family again says it again)."""
+    found = await flow_repo.failed_children(db, org_id=org_id, run_id=run_id)
+    if found is None:
+        return
+    parent_id, user_id, name, failed, total = found
+    await inbox.post(
+        db,
+        org_id=org_id,
+        user_id=user_id,
+        kind="run_failed",
+        params={
+            "name": name,
+            "code": "children_failed",
+            "failed": failed,
+            "total": total,
+        },
+        link=f"/automations/runs/{parent_id}",
     )
 
 
@@ -173,7 +202,7 @@ async def _fail(
     await flow_repo.finish_run(
         db, org_id=org_id, run_id=run_id, status="failed", error_code=code
     )
-    await _report(db, org_id=org_id, run_id=run_id)
+    await report(db, org_id=org_id, run_id=run_id)
     await db.commit()
     raise _Stop
 

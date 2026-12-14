@@ -387,6 +387,7 @@ async def cancel_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> FlowRun
         await db.rollback()
         raise Conflict("This run already ended.")
     await repo.fail_running_steps(db, org_id=org_id, run_id=run_id, code="cancelled")
+    await engine.report(db, org_id=org_id, run_id=run_id)
     await db.commit()
     await db.refresh(run)
     return run
@@ -480,6 +481,7 @@ async def _expire_review(
             params={"name": flow.name, "code": "review_expired"},
             link=f"/automations/runs/{run_id}",
         )
+    await engine.report(db, org_id=org_id, run_id=run_id)
     return True
 
 
@@ -488,24 +490,30 @@ async def fail_stale_runs(
 ) -> int:
     """Backstop for a worker that died: a run that has not moved for a while is failed (and
     becomes resumable) instead of holding a slot forever. Reviews older than ``REVIEW_TTL`` are
-    cancelled."""
+    cancelled. One commit per run, so the sweep never holds two report locks."""
     cutoff = now - abandoned_after
     n = 0
     for org_id, run_id in await repo.stale_running(db, cutoff=cutoff):
         if await repo.fail_active_run(
             db, org_id=org_id, run_id=run_id, code="worker_stopped", older_than=cutoff
         ):
+            await engine.report(db, org_id=org_id, run_id=run_id)
+            await db.commit()
             n += 1
     for org_id, run_id in await repo.lost_waiting(db, cutoff=now - WAKE_GRACE):
         if await repo.fail_lost_waiting(
             db, org_id=org_id, run_id=run_id, cutoff=now - WAKE_GRACE
         ):
+            await engine.report(db, org_id=org_id, run_id=run_id)
+            await db.commit()
             n += 1
     for org_id, run_id in await repo.expired_reviews(db, cutoff=now - REVIEW_TTL):
         if await _expire_review(
             db, org_id=org_id, run_id=run_id, cutoff=now - REVIEW_TTL
         ):
+            await db.commit()
             n += 1
+    await repo.release_dead_jobs(db, cutoff=cutoff)
     await db.commit()
     return n
 

@@ -7,12 +7,14 @@ from uuid import UUID
 import pytest
 from sqlalchemy import func, select, text
 
+from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.core.errors import Conflict
+from recruitai.modules.agents.flows import engine, schedules
 from recruitai.modules.agents.flows import repository as repo
 from recruitai.modules.agents.flows import runs as flow_runs
-from recruitai.modules.agents.flows import schedules
 from recruitai.modules.agents.flows import service as flows
 from recruitai.modules.agents.flows.models import FlowRun
+from tests.integration.test_coach_service import _inbox_items
 from tests.integration.test_flows import (
     BASE,
     edge,
@@ -262,3 +264,112 @@ async def test_resume_loses_to_a_worker_that_touched_the_run_in_between(
             stale_after=timedelta(minutes=1),
         )  # fmt: skip
     assert await status_of(db_session, org, run_id) == "running"
+
+
+async def test_a_schedule_due_while_the_org_is_busy_runs_at_a_later_sweep(
+    client, db_session, task_app, ada, bob
+):
+    ids = {}
+    for name, who, n in (("ada", ada, 3), ("bob", bob, 1)):
+        org = await org_of(client, who)
+        await active_user(client, db_session, who)
+        flow = await simple_flow(client, who)
+        ids[name] = (org, [await new_schedule(client, who, flow) for _ in range(n)])
+        for k, sid in enumerate(ids[name][1]):
+            await make_due(db_session, org, sid, minutes_ago=30 - k)
+    org, sids = ids["ada"]
+    now = datetime.now(UTC)
+
+    # two start for ada, the third waits; bob, due later than all of hers, is not held back
+    assert await schedules.run_due(db_session, now=now) == 3
+    db_session.expire_all()
+    late = await repo.get_schedule(db_session, org_id=org, schedule_id=sids[2])
+    assert late.next_run_at == now and late.consecutive_failures == 0
+    assert await schedules.run_due(db_session, now=now) == 0  # still busy: no run, once
+
+    await db_session.execute(
+        text("UPDATE flow_runs SET status = 'done' WHERE org_id = :o"), {"o": org}
+    )
+    await db_session.commit()
+    assert await schedules.run_due(db_session, now=now) == 1
+    assert await schedules.run_due(db_session, now=now) == 0
+
+
+async def test_failed_started_runs_are_reported_once_on_the_parent(
+    client, db_session, task_app, ada
+):
+    org = await org_of(client, ada)
+    flow = await simple_flow(client, ada)
+    parent_id = await queue_run(client, ada, flow)
+    parent = await repo.get_run(db_session, org_id=org, run_id=parent_id)
+    kids = await flow_runs.fan_out(
+        db_session,
+        parent=parent,
+        flow_id=UUID(flow["id"]),
+        items=[{"n": str(k)} for k in range(3)],
+        daily_quota=9,
+    )
+    first, second, third = (k.id for k in kids)
+
+    async def fail(run_id: UUID) -> None:
+        await repo.fail_active_run(
+            db_session, org_id=org, run_id=run_id, code="step_failed"
+        )
+        await engine.report(db_session, org_id=org, run_id=run_id)
+        await db_session.commit()
+
+    async def lines() -> list[str]:
+        return [content for content, _ in await _inbox_items(db_session, org)]
+
+    await fail(first)
+    await engine.execute(db_session, FakeLLMGateway(), org_id=org, run_id=parent_id)
+    await fail(second)
+    assert await lines() == ["F: done."]  # one child is still to run
+    await db_session.execute(
+        text(
+            "UPDATE flow_runs SET updated_at = now() - interval '2 hours' WHERE id = :i"
+        ),
+        {"i": third},
+    )
+    await db_session.commit()
+    await flow_runs.fail_stale_runs(  # the last one dies with its worker
+        db_session, now=datetime.now(UTC), abandoned_after=timedelta(minutes=10)
+    )
+    assert await lines() == ["F: done.", "F: 3 of 3 started runs failed."]
+
+
+async def test_the_sweep_releases_the_lock_of_a_killed_workers_job(
+    client, db_session, task_app, ada
+):
+    org = await org_of(client, ada)
+    flow = await simple_flow(client, ada)
+    dead, alive = await queue_run(client, ada, flow), await queue_run(client, ada, flow)
+    doing = text(
+        "UPDATE procrastinate_jobs SET status = 'doing', lock = 'children:x:' || :r"
+        " WHERE task_name = 'agents:run_flow' AND args->>'run_id' = :r"
+    )
+    for run_id in (
+        dead,
+        alive,
+    ):  # a killed worker: the job stays "doing", with no worker
+        await db_session.execute(doing, {"r": str(run_id)})
+    await db_session.execute(
+        text("UPDATE flow_runs SET status = 'running' WHERE id = :i"), {"i": alive}
+    )
+    await db_session.execute(
+        text("UPDATE flow_runs SET status = 'failed' WHERE id = :i"), {"i": dead}
+    )
+    await db_session.commit()
+
+    await flow_runs.fail_stale_runs(
+        db_session, now=datetime.now(UTC), abandoned_after=timedelta(minutes=10)
+    )
+
+    rows = await db_session.execute(
+        text(
+            "SELECT args->>'run_id', status::text FROM procrastinate_jobs"
+            " WHERE args->>'org_id' = :o"
+        ),
+        {"o": str(org)},
+    )
+    assert dict(rows.all()) == {str(dead): "failed", str(alive): "doing"}

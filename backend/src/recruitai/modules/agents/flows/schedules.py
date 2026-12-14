@@ -293,14 +293,17 @@ async def _start(db: AsyncSession, c: _Claim, now: datetime) -> int:
                 db, org_id=c.org_id, schedule_id=c.id, values={"last_run_at": now}
             )
             await db.commit()
-    except (
-        flow_runs.OrgBusy
-    ) as exc:  # busy right now: skip this slot, it is not a failure
+    except flow_runs.OrgBusy as exc:  # busy right now: not a failure, not lost
         await db.rollback()
         logger.info(
-            "scheduled run skipped",
+            "scheduled run deferred",
             extra={"schedule_id": str(c.id), "code": exc.code},
         )
+        # still due, so the next sweep takes it; ``now`` puts it behind everything already waiting
+        await repo.update_schedule(
+            db, org_id=c.org_id, schedule_id=c.id, values={"next_run_at": now}
+        )
+        await db.commit()
     except AppError as exc:
         await db.rollback()
         logger.info(

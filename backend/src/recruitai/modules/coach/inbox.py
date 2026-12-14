@@ -49,7 +49,12 @@ _TEXT: dict[str, dict[Language, str]] = {
         "fr": "{flow_name} : en attente de votre relecture.",
         "vi": "{flow_name}: đang chờ bạn duyệt.",
     },
-    # a ``run_failed`` whose code is this one (same kind, a sentence instead of the code)
+    # ``run_failed`` with one of these as its code: same kind, a sentence instead of the code
+    "children_failed": {
+        "en": "{name}: {failed} of {total} started runs failed.",
+        "fr": "{name} : {failed} exécution(s) lancée(s) sur {total} en échec.",
+        "vi": "{name}: {failed}/{total} lần chạy được khởi động đã thất bại.",
+    },
     "review_expired": {
         "en": "{name}: review not done in 14 days, run cancelled.",
         "fr": "{name} : relecture non faite en 14 jours, exécution annulée.",
@@ -97,7 +102,8 @@ async def _post(
         model="none",
         inbox=InboxMeta(kind=kind, link=link),
     )
-    text = "review_expired" if params.get("code") == "review_expired" else kind
+    code = params.get("code")
+    text = str(code) if code in ("review_expired", "children_failed") else kind
     message = await repository.add_assistant_message(
         db,
         org_id=org_id,
