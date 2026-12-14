@@ -128,7 +128,6 @@ export const common = {
   'auth.no_account': 'No account? Sign up',
   'auth.have_account': 'Have an account? Sign in',
   'auth.eu_note': 'Your data stays in the EU and is never used to train AI.',
-  'auth.privacy_link': 'Privacy policy',
   'auth.reauth_failed': 'That did not work. Check your password and try again.',
   'auth.confirm_title': 'Confirm it is you',
   'auth.confirm_text': 'This action is sensitive. Please confirm your identity to continue.',

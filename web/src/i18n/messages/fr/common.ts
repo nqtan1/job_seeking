@@ -134,7 +134,6 @@ export default {
   'auth.no_account': 'Pas de compte ? Inscrivez-vous',
   'auth.have_account': 'Déjà un compte ? Connectez-vous',
   'auth.eu_note': 'Vos données restent dans l’UE et ne servent jamais à entraîner une IA.',
-  'auth.privacy_link': 'Politique de confidentialité',
   'auth.reauth_failed': 'Cela n’a pas fonctionné. Vérifiez votre mot de passe et réessayez.',
   'auth.confirm_title': 'Confirmez votre identité',
   'auth.confirm_text':

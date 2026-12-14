@@ -14,6 +14,7 @@ import { LanguageSelect } from '@/components/LanguageSelect'
 import { track } from '@/lib/analytics'
 import { registerMessages, useT } from '@/i18n'
 import { landing } from '@/i18n/messages/landing'
+import { LegalLinks } from '@/features/privacy/LegalPage'
 import { HeroDemo } from './HeroDemo'
 import { useDemoStatus } from './lib'
 import { TryDemo } from './TryDemo'
@@ -60,15 +61,13 @@ export function LandingPage() {
         <Gets results={results} />
       </main>
       <footer className="border-t">
-        <p
+        <div
           className={`${SECTION} flex flex-wrap items-center gap-2 py-6 text-sm text-muted-foreground sm:py-6`}
         >
           <ShieldCheck aria-hidden className="size-4 shrink-0" />
           {t('landing.privacy')}
-          <Link to="/privacy" className="text-primary underline">
-            {t('landing.privacy_link')}
-          </Link>
-        </p>
+          <LegalLinks className="text-primary" />
+        </div>
       </footer>
     </div>
   )

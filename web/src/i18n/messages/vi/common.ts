@@ -131,7 +131,6 @@ export default {
   'auth.no_account': 'Chưa có tài khoản? Đăng ký',
   'auth.have_account': 'Đã có tài khoản? Đăng nhập',
   'auth.eu_note': 'Dữ liệu của bạn được lưu tại EU và không bao giờ dùng để huấn luyện AI.',
-  'auth.privacy_link': 'Chính sách quyền riêng tư',
   'auth.reauth_failed': 'Không thành công. Hãy kiểm tra mật khẩu và thử lại.',
   'auth.confirm_title': 'Xác nhận đó là bạn',
   'auth.confirm_text': 'Thao tác này nhạy cảm. Vui lòng xác nhận danh tính để tiếp tục.',

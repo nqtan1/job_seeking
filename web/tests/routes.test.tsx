@@ -220,3 +220,19 @@ test('sidebar chats: grouped by day, employer when known, letters stay out', asy
   recent.chats = []
   recent.letters = []
 })
+
+test('legal notice is public: host shown, empty publisher lines hidden', async () => {
+  state.user = null
+  vi.stubEnv('VITE_LEGAL_PUBLISHER', '')
+  vi.stubEnv('VITE_LEGAL_CONTACT', 'contact@example.com')
+  open('/legal')
+  expect(await screen.findByText(/Google Ireland Limited/)).toBeInTheDocument()
+  expect(screen.queryByText(/Name:|Director of publication/)).toBeNull()
+  expect(screen.getByRole('link', { name: 'contact@example.com' })).toHaveAttribute(
+    'href',
+    'mailto:contact@example.com',
+  )
+  const nav = screen.getByRole('navigation', { name: 'Legal' })
+  expect(links(nav)).toEqual(['Terms of use', 'Legal notice', 'Privacy policy'])
+  vi.unstubAllEnvs()
+})

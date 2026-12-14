@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { track } from '@/lib/analytics'
 import { clearEndReason, peekEndReason } from '@/lib/session'
 import { TotpCodeForm } from '@/features/auth/TwoStep'
+import { LegalLinks } from '@/features/privacy/LegalPage'
 import {
   answerTotp,
   authErrorKey,
@@ -100,12 +101,21 @@ export function SignIn() {
             >
               {mode === 'signin' ? t('auth.no_account') : t('auth.have_account')}
             </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              {t('auth.eu_note')}{' '}
-              <Link to="/privacy" className="underline">
-                {t('auth.privacy_link')}
-              </Link>
-            </p>
+            {mode === 'signup' && (
+              <p className="text-center text-xs text-muted-foreground">
+                {t('legal.accept_a')}{' '}
+                <Link to="/terms" className="underline">
+                  {t('legal.link_terms')}
+                </Link>{' '}
+                {t('legal.accept_b')}{' '}
+                <Link to="/privacy" className="underline">
+                  {t('legal.link_privacy')}
+                </Link>
+                .
+              </p>
+            )}
+            <p className="text-center text-xs text-muted-foreground">{t('auth.eu_note')}</p>
+            <LegalLinks className="justify-center text-xs text-muted-foreground" />
           </CardContent>
         </Card>
       </section>

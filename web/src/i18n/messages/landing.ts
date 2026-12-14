@@ -70,7 +70,6 @@ export const landing = defineMessages({
       'Free try: 1 run, no account needed. Sign up free to keep the result and run it again.',
     'landing.privacy':
       'Your data stays yours: never used to train AI models, export or delete it anytime.',
-    'landing.privacy_link': 'Privacy policy',
   },
   fr: {
     'landing.hero.example': 'Exemple d’exécution',
@@ -146,7 +145,6 @@ export const landing = defineMessages({
       'Essai gratuit : 1 exécution, sans compte. Inscrivez-vous gratuitement pour garder le résultat et le relancer.',
     'landing.privacy':
       'Vos données restent les vôtres : jamais utilisées pour entraîner l’IA, exportables ou supprimables à tout moment.',
-    'landing.privacy_link': 'Politique de confidentialité',
   },
   vi: {
     'landing.hero.example': 'Ví dụ một lần chạy',
@@ -219,6 +217,5 @@ export const landing = defineMessages({
       'Dùng thử miễn phí: 1 lần chạy, không cần tài khoản. Đăng ký miễn phí để giữ kết quả và chạy lại.',
     'landing.privacy':
       'Dữ liệu luôn thuộc về bạn: không bao giờ dùng để huấn luyện AI, xuất hoặc xóa bất cứ lúc nào.',
-    'landing.privacy_link': 'Chính sách bảo mật',
   },
 })

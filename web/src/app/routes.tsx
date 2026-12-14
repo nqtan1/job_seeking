@@ -167,6 +167,15 @@ const pages: RouteObject[] = [
       import('@/features/privacy/PrivacyPage').then((m) => ({ Component: m.PrivacyPage })),
   },
   {
+    path: '/legal',
+    lazy: () =>
+      import('@/features/privacy/LegalPage').then((m) => ({ Component: m.LegalNoticePage })),
+  },
+  {
+    path: '/terms',
+    lazy: () => import('@/features/privacy/LegalPage').then((m) => ({ Component: m.TermsPage })),
+  },
+  {
     path: '/radar/link',
     lazy: () => import('@/features/radar/LinkPage').then((m) => ({ Component: m.LinkPage })),
   },
