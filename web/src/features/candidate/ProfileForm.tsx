@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -79,11 +79,8 @@ export function ProfileForm({
       className="space-y-6"
       noValidate
     >
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('candidate.h.personal')}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+      <Panel title={t('candidate.h.personal')}>
+        <div className="grid gap-4 sm:grid-cols-2">
           {PERSONAL.map((k) => field(`personal_info.${k}`, label(k)))}
           {errors.personal_info?.name && (
             <p role="alert" className="text-sm text-destructive">
@@ -94,8 +91,8 @@ export function ProfileForm({
             <Label htmlFor="summary">{t('candidate.h.summary')}</Label>
             <Textarea id="summary" rows={4} {...register('summary')} />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       <ExperienceCard {...part} />
       <EducationCard {...part} />
@@ -127,11 +124,8 @@ function ExperienceCard({ control, register, errors, field, numbered }: PartProp
   const t = useT()
   const exp = useFieldArray({ control, name: 'experiences' })
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('candidate.h.experience')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <Panel title={t('candidate.h.experience')}>
+      <div className="space-y-6">
         {exp.fields.map((f, i) => (
           <fieldset
             key={f.id}
@@ -174,8 +168,8 @@ function ExperienceCard({ control, register, errors, field, numbered }: PartProp
         >
           {t('candidate.f.add_exp')}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
 
@@ -183,11 +177,8 @@ function EducationCard({ control, errors, field, numbered }: Omit<PartProps, 're
   const t = useT()
   const edu = useFieldArray({ control, name: 'formations' })
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('candidate.h.education')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <Panel title={t('candidate.h.education')}>
+      <div className="space-y-6">
         {edu.fields.map((f, i) => (
           <fieldset
             key={f.id}
@@ -212,8 +203,8 @@ function EducationCard({ control, errors, field, numbered }: Omit<PartProps, 're
         >
           {t('candidate.f.add_edu')}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
 
@@ -221,11 +212,8 @@ function SkillsCard({ control, register, errors }: Omit<PartProps, 'field' | 'nu
   const t = useT()
   const skills = useFieldArray({ control, name: 'skills' })
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('candidate.h.skills')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Panel title={t('candidate.h.skills')}>
+      <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           {skills.fields.map((f, i) => (
             <div key={f.id} className="flex items-end gap-2">
@@ -247,7 +235,7 @@ function SkillsCard({ control, register, errors }: Omit<PartProps, 'field' | 'nu
         <Button type="button" variant="outline" onClick={() => skills.append({ name: '' })}>
           {t('candidate.f.add_skill')}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }

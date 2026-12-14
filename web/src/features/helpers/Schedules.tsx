@@ -297,20 +297,23 @@ function ZoneField({ zone, setZone }: { zone: string; setZone: (z: string) => vo
   )
 }
 
-function InputFields({
+/** A flow's input fields (a schedule's inputs, a run's inputs). */
+export function InputFields({
   fields,
   values,
   setValues,
+  idPrefix = 'sched',
 }: {
+  idPrefix?: string
   fields: { name: string; label: string }[]
   values: Record<string, string>
   setValues: (v: Record<string, string>) => void
 }) {
   return fields.map((f) => (
     <div key={f.name} className="space-y-1.5">
-      <Label htmlFor={`sched-${f.name}`}>{f.label}</Label>
+      <Label htmlFor={`${idPrefix}-${f.name}`}>{f.label}</Label>
       <Textarea
-        id={`sched-${f.name}`}
+        id={`${idPrefix}-${f.name}`}
         rows={3}
         maxLength={MAX_INPUT_CHARS}
         value={values[f.name] ?? ''}

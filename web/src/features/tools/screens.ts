@@ -26,7 +26,6 @@ export const SCREENS: Screen[] = [
     tabs: [
       { to: '/profile', label: 'nav.profile' },
       { to: '/cv-review', label: 'nav.review' },
-      { to: '/letters', label: 'nav.letters' },
     ],
   },
 ]

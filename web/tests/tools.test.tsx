@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ToolPage } from '@/features/tools/ToolPage'
-import { ToolsPage } from '@/features/tools/ToolsPage'
+import { JobsPage } from '@/features/job-search/JobsPage'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
@@ -25,16 +25,16 @@ const tool = (id: string, pack: string, more: object = {}) => ({
   ...more,
 })
 
-test('/tools is the job search workspace with the career pages; a tool still opens on its page', async () => {
+test('/jobs is the job search workspace with the career pages; a tool still opens on its page', async () => {
   mocks.GET.mockImplementation(async (url: string) => ({
     data: url === '/api/v1/tools' ? [tool('send_email', 'messages', { effect: 'outside' })] : [],
   }))
   const router = createMemoryRouter(
     [
-      { path: '/tools', element: <ToolsPage /> },
+      { path: '/jobs', element: <JobsPage /> },
       { path: '/tools/:id', element: <ToolPage /> },
     ],
-    { initialEntries: ['/tools'] },
+    { initialEntries: ['/jobs'] },
   )
   render(
     <QueryClientProvider client={new QueryClient()}>

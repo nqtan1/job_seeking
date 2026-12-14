@@ -1,25 +1,89 @@
+import {
+  Activity,
+  Briefcase,
+  ClipboardList,
+  FileText,
+  IdCard,
+  SearchX,
+  ShieldAlert,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import { useState } from 'react'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
+import { Panel, Stat } from '@/components/Panel'
 import { ListSkeleton } from '@/components/Skeleton'
+import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { STATUS_KEY } from '@/features/tracker/constants'
 import type { Status } from '@/features/tracker/api'
 import { useAuthUser } from '@/lib/auth'
+import { relTime, when } from '@/lib/time'
+import { H_SECTION, PANEL } from '@/lib/ui'
+import { cn } from 'cn'
 import { AdminTabs } from './AdminTabs'
 import { PAGE, useAdminStats, useAdminUsers, useSetBlocked } from './api'
 
-function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  const { locale } = useI18n()
+type Stats = NonNullable<ReturnType<typeof useAdminStats>['data']>
+
+/** The key numbers; a hint ("+3 this week") follows its label. */
+function StatGrid({ s }: { s: Stats }) {
+  const { t, locale } = useI18n()
+  const { users, content } = s
+  const aiTotal = s.ai_last_30d.reduce((sum, a) => sum + a.calls, 0)
+  const unverified = s.ai_calls_unverified_30d
+  const share = (aiTotal ? unverified / aiTotal : 0).toLocaleString(locale, { style: 'percent' })
+  const items = [
+    [users.total, t('admin.stat.users'), t('admin.stat.new_week', { n: users.new_7d }), Users],
+    [
+      users.active_7d,
+      t('admin.stat.active7'),
+      t('admin.stat.active30', { n: users.active_30d }),
+      Activity,
+    ],
+    [content.profiles, t('admin.stat.profiles'), '', IdCard],
+    [content.jobs, t('admin.stat.jobs'), '', Briefcase],
+    [content.letters, t('admin.stat.letters'), '', FileText],
+    [content.applications, t('admin.stat.applications'), '', ClipboardList],
+    [users.new_30d, t('admin.stat.new30'), '', UserPlus],
+    [
+      unverified,
+      t('admin.stat.ai_unverified'),
+      t('admin.stat.ai_unverified_share', { pct: share }),
+      ShieldAlert,
+    ],
+  ] as const
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{value.toLocaleString(locale)}</p>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {items.map(([value, label, hint, icon]) => (
+        <Stat
+          key={label}
+          value={value.toLocaleString(locale)}
+          label={hint ? `${label} · ${hint}` : label}
+          icon={icon}
+        />
+      ))}
     </div>
+  )
+}
+
+/** A label and a number per line. */
+function Rows({ rows, empty }: { rows: [string, string][]; empty: string }) {
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>
+  return (
+    <ul className="divide-y text-sm">
+      {rows.map(([k, v]) => (
+        <li key={k} className="flex justify-between gap-3 py-2">
+          <span className="min-w-0 break-words">{k}</span>
+          <span className="shrink-0 text-right text-muted-foreground tabular-nums">{v}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -30,43 +94,21 @@ function Overview() {
   const stats = useAdminStats()
   if (stats.isPending) return <ListSkeleton rows={2} />
   if (stats.isError) return <ErrorMessage error={stats.error} />
-  const { users, content, applications_by_status: byStatus, ai_last_30d: ai } = stats.data
-  const aiTotal = ai.reduce((sum, a) => sum + a.calls, 0)
-  const unverified = stats.data.ai_calls_unverified_30d
-  const peak = Math.max(1, ...stats.data.signups_by_day.map((d) => d.count))
+  const { applications_by_status: byStatus, ai_last_30d: ai, signups_by_day: days } = stats.data
+  const peak = Math.max(1, ...days.map((d) => d.count))
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat
-          label={t('admin.stat.users')}
-          value={users.total}
-          hint={t('admin.stat.new_week', { n: users.new_7d })}
-        />
-        <Stat
-          label={t('admin.stat.active7')}
-          value={users.active_7d}
-          hint={t('admin.stat.active30', { n: users.active_30d })}
-        />
-        <Stat label={t('admin.stat.profiles')} value={content.profiles} />
-        <Stat label={t('admin.stat.jobs')} value={content.jobs} />
-        <Stat label={t('admin.stat.letters')} value={content.letters} />
-        <Stat label={t('admin.stat.applications')} value={content.applications} />
-        <Stat label={t('admin.stat.new30')} value={users.new_30d} />
-        <Stat
-          label={t('admin.stat.ai_unverified')}
-          value={unverified}
-          hint={t('admin.stat.ai_unverified_share', {
-            pct: (aiTotal ? unverified / aiTotal : 0).toLocaleString(locale, { style: 'percent' }),
-          })}
-        />
-      </div>
-      <section aria-label={t('admin.signups_aria')}>
-        <h2 className="mb-2 text-sm font-semibold">{t('admin.signups')}</h2>
-        {stats.data.signups_by_day.length === 0 ? (
+      <StatGrid s={stats.data} />
+      <Panel title={t('admin.signups')}>
+        {days.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('admin.no_signups')}</p>
         ) : (
-          <div className="flex h-24 items-end gap-1">
-            {stats.data.signups_by_day.map((d) => (
+          <div
+            role="img"
+            aria-label={t('admin.signups_aria')}
+            className="flex h-24 items-end gap-1"
+          >
+            {days.map((d) => (
               <div
                 key={d.day}
                 title={`${d.day}: ${d.count}`}
@@ -76,40 +118,29 @@ function Overview() {
             ))}
           </div>
         )}
-      </section>
+      </Panel>
       <div className="grid gap-6 md:grid-cols-2">
-        <section aria-label={t('admin.apps_by_status')}>
-          <h2 className="mb-2 text-sm font-semibold">{t('admin.apps_by_status')}</h2>
-          <ul className="space-y-1 text-sm">
-            {Object.entries(byStatus).map(([s, n]) => (
-              <li key={s} className="flex justify-between border-b py-1">
-                <span>{s in STATUS_KEY ? t(STATUS_KEY[s as Status]) : s.replace('_', ' ')}</span>
-                <span className="tabular-nums">{n}</span>
-              </li>
-            ))}
-            {Object.keys(byStatus).length === 0 && (
-              <li className="text-muted-foreground">{t('admin.none_yet')}</li>
-            )}
-          </ul>
-        </section>
-        <section aria-label={t('admin.ai_usage_aria')}>
-          <h2 className="mb-2 text-sm font-semibold">{t('admin.ai_usage')}</h2>
-          <ul className="space-y-1 text-sm">
-            {ai.map((a) => (
-              <li key={a.feature} className="flex justify-between gap-2 border-b py-1">
-                <span>{a.feature}</span>
-                <span className="tabular-nums text-muted-foreground">
-                  {t('admin.ai_row', {
-                    calls: num(a.calls),
-                    tokens: num(a.input_tokens + a.output_tokens),
-                  })}
-                  {a.errors > 0 && t('admin.ai_errors', { n: a.errors })}
-                </span>
-              </li>
-            ))}
-            {ai.length === 0 && <li className="text-muted-foreground">{t('admin.no_ai_calls')}</li>}
-          </ul>
-        </section>
+        <Panel title={t('admin.apps_by_status')}>
+          <Rows
+            empty={t('admin.none_yet')}
+            rows={Object.entries(byStatus).map(([s, n]) => [
+              s in STATUS_KEY ? t(STATUS_KEY[s as Status]) : s.replace('_', ' '),
+              num(n),
+            ])}
+          />
+        </Panel>
+        <Panel title={t('admin.ai_usage')}>
+          <Rows
+            empty={t('admin.no_ai_calls')}
+            rows={ai.map((a) => [
+              a.feature,
+              t('admin.ai_row', {
+                calls: num(a.calls),
+                tokens: num(a.input_tokens + a.output_tokens),
+              }) + (a.errors > 0 ? t('admin.ai_errors', { n: a.errors }) : ''),
+            ])}
+          />
+        </Panel>
       </div>
     </div>
   )
@@ -124,76 +155,95 @@ export function AdminUsersPage() {
   const setBlocked = useSetBlocked()
   const me = useAuthUser()?.email?.toLowerCase()
   const total = users.data?.total ?? 0
+  const th = 'p-3 font-medium whitespace-nowrap'
   return (
-    <Page title={t('admin.title')} description={t('admin.users.description')} wide>
+    <Page title={t('admin.title')} description={t('admin.users.description')}>
       <AdminTabs />
       <Overview />
-      <h2 className="text-sm font-semibold">{t('admin.users')}</h2>
-      <Input
-        aria-label={t('admin.search_aria')}
-        placeholder={t('admin.search_ph')}
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value)
-          setPage(0)
-        }}
-        className="max-w-sm"
-      />
-      {users.isPending && <ListSkeleton rows={4} />}
-      <ErrorMessage error={users.error} />
-      <ErrorMessage error={setBlocked.error} />
-      {users.data && (
-        <>
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="p-3 font-medium">{t('admin.col.email')}</th>
-                  <th className="p-3 font-medium">{t('admin.col.name')}</th>
-                  <th className="p-3 font-medium">{t('admin.col.joined')}</th>
-                  <th className="p-3 font-medium">{t('admin.col.last_active')}</th>
-                  <th className="p-3 font-medium">{t('admin.col.status')}</th>
-                  <th className="p-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {users.data.items.map((u) => (
-                  <UserRow key={u.id} u={u} me={me} setBlocked={setBlocked} />
-                ))}
-                {users.data.items.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                      {t('admin.no_users')}
-                    </td>
+      <section aria-labelledby="admin-users" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="admin-users" className={H_SECTION}>
+            {t('admin.users')}
+          </h2>
+          <Input
+            type="search"
+            aria-label={t('admin.search_aria')}
+            placeholder={t('admin.search_ph')}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(0)
+            }}
+            className="w-full sm:max-w-xs"
+          />
+        </div>
+        {users.isPending && <ListSkeleton rows={4} />}
+        <ErrorMessage error={users.error} />
+        <ErrorMessage error={setBlocked.error} />
+        {users.data && (
+          <>
+            {/* Phone: the table scrolls sideways under a sticky email column. */}
+            <div className={cn(PANEL, 'overflow-x-auto p-0')}>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr className="border-b">
+                    <th className={cn(th, 'sticky left-0 bg-card')}>{t('admin.col.email')}</th>
+                    <th className={th}>{t('admin.col.joined')}</th>
+                    <th className={th}>{t('admin.col.last_active')}</th>
+                    <th className={th}>{t('admin.col.status')}</th>
+                    <th className="p-3" />
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>{t('admin.user_count', { count: total })}</span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page === 0}
-                onClick={() => setPage(page - 1)}
-              >
-                {t('admin.previous')}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={(page + 1) * PAGE >= total}
-                onClick={() => setPage(page + 1)}
-              >
-                {t('admin.next')}
-              </Button>
+                </thead>
+                <tbody className="divide-y">
+                  {users.data.items.map((u) => (
+                    <UserRow key={u.id} u={u} me={me} setBlocked={setBlocked} />
+                  ))}
+                  {users.data.items.length === 0 && (
+                    <tr>
+                      <td colSpan={5}>
+                        <EmptyState compact icon={SearchX} title={t('admin.no_users')} />
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </>
-      )}
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>{t('admin.user_count', { count: total })}</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page === 0}
+                  onClick={() => setPage(page - 1)}
+                >
+                  {t('admin.previous')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={(page + 1) * PAGE >= total}
+                  onClick={() => setPage(page + 1)}
+                >
+                  {t('admin.next')}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
     </Page>
+  )
+}
+
+/** A relative date ("3 days ago"), the full date on hover. */
+function Ago({ iso }: { iso: string | null }) {
+  const { locale } = useI18n()
+  if (!iso) return <span className="text-muted-foreground">—</span>
+  return (
+    <time dateTime={iso} title={when(iso, locale)}>
+      {relTime(iso, locale)}
+    </time>
   )
 }
 
@@ -206,20 +256,27 @@ function UserRow({
   me: string | undefined
   setBlocked: ReturnType<typeof useSetBlocked>
 }) {
-  const { t, locale } = useI18n()
-  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale) : '—')
+  const { t } = useI18n()
   return (
-    <tr className="border-t">
-      <td className="p-3">{u.email}</td>
-      <td className="p-3">{u.display_name ?? '—'}</td>
-      <td className="p-3">{day(u.created_at)}</td>
-      <td className="p-3">{day(u.last_active_at)}</td>
-      <td className="p-3">
-        {u.blocked ? (
-          <span className="text-destructive">{t('admin.blocked')}</span>
-        ) : (
-          <span className="text-muted-foreground">{t('admin.active')}</span>
+    <tr>
+      <td className="sticky left-0 max-w-[55vw] bg-card p-3 sm:max-w-none">
+        <span className="block truncate font-medium" title={u.email}>
+          {u.email}
+        </span>
+        {u.display_name && (
+          <span className="block truncate text-xs text-muted-foreground">{u.display_name}</span>
         )}
+      </td>
+      <td className="p-3 whitespace-nowrap">
+        <Ago iso={u.created_at} />
+      </td>
+      <td className="p-3 whitespace-nowrap">
+        <Ago iso={u.last_active_at} />
+      </td>
+      <td className="p-3">
+        <StatusBadge tone={u.blocked ? 'danger' : 'outline'}>
+          {t(u.blocked ? 'admin.blocked' : 'admin.active')}
+        </StatusBadge>
       </td>
       <td className="p-3 text-right">
         {u.email.toLowerCase() !== me &&

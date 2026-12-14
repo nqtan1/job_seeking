@@ -1,6 +1,12 @@
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
+  TotpMultiFactorGenerator,
+  getMultiFactorResolver,
+  multiFactor,
+  type MultiFactorError,
+  type MultiFactorResolver,
+  type TotpSecret,
   browserLocalPersistence,
   browserSessionPersistence,
   linkWithCredential,
@@ -94,7 +100,7 @@ export function signInMethods() {
 
 /** Gives a Google account a password too (same account, same data). Linking is sensitive, so a
  *  stale sign-in is renewed once through Google and the link retried. */
-export async function addPassword(password: string) {
+export async function addPassword(password: string, renew: () => Promise<void> = reauthenticate) {
   const user = auth.currentUser
   if (!user?.email) throw new Error('not signed in')
   const credential = EmailAuthProvider.credential(user.email, password)
@@ -102,7 +108,7 @@ export async function addPassword(password: string) {
     await linkWithCredential(user, credential)
   } catch (e) {
     if ((e as { code?: string }).code !== 'auth/requires-recent-login') throw e
-    await reauthenticate()
+    await renew()
     await linkWithCredential(user, credential)
   }
   await user.reload() // providers and the verified flag as the server now has them
@@ -155,6 +161,56 @@ export async function reauthenticate(password?: string) {
   await user.getIdToken(true)
 }
 
+/** Two-step sign-in (TOTP, ADR 0050). A sign-in or re-sign-in of an enrolled account fails with
+ *  `auth/multi-factor-auth-required`: this turns that error into the challenge to answer. */
+export const totpChallenge = (e: unknown): MultiFactorResolver | null =>
+  (e as { code?: string }).code === 'auth/multi-factor-auth-required'
+    ? getMultiFactorResolver(auth, e as MultiFactorError)
+    : null
+
+export async function answerTotp(challenge: MultiFactorResolver, code: string) {
+  const hint = challenge.hints.find((h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID)
+  if (!hint) throw { code: 'auth/unsupported-second-factor' }
+  await challenge.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code))
+  await auth.currentUser?.getIdToken(true) // the token now says a second factor was used
+}
+
+const totpFactor = () =>
+  auth.currentUser &&
+  multiFactor(auth.currentUser).enrolledFactors.find(
+    (f) => f.factorId === TotpMultiFactorGenerator.FACTOR_ID,
+  )
+export const hasTotp = () => !!totpFactor()
+
+/** A new secret for the authenticator app: the key to type, and the otpauth:// link phones open. */
+export async function startTotp() {
+  const user = auth.currentUser
+  if (!user) throw new Error('not signed in')
+  const secret = await TotpMultiFactorGenerator.generateSecret(await multiFactor(user).getSession())
+  return { secret, link: secret.generateQrCodeUrl(user.email ?? undefined, 'RecruitAI') }
+}
+
+export async function finishTotp(secret: TotpSecret, code: string) {
+  const user = auth.currentUser
+  if (!user) throw new Error('not signed in')
+  await multiFactor(user).enroll(
+    TotpMultiFactorGenerator.assertionForEnrollment(secret, code),
+    'Authenticator app',
+  )
+  await user.getIdToken(true)
+}
+
+export async function removeTotp() {
+  const factor = totpFactor()
+  if (!factor || !auth.currentUser) return
+  try {
+    await multiFactor(auth.currentUser).unenroll(factor)
+  } catch (e) {
+    // Done: Firebase may then end the session that used this factor (the reload fails).
+    if ((e as { code?: string }).code !== 'auth/user-token-expired') throw e
+  }
+}
+
 const ERRORS: Record<string, Key> = {
   'auth/invalid-credential': 'auth.err.credentials',
   'auth/user-not-found': 'auth.err.credentials',
@@ -174,6 +230,8 @@ const ERRORS: Record<string, Key> = {
   'auth/network-request-failed': 'auth.err.network',
   'auth/requires-recent-login': 'auth.err.reauth',
   'auth/user-token-expired': 'auth.err.reauth',
+  'auth/invalid-verification-code': 'auth.err.code',
+  'auth/unverified-email': 'auth.err.verify_email',
 }
 
 /** New passwords only (older accounts may be shorter); the server policy says the same (infra/identity.tf). */

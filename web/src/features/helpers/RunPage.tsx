@@ -1,5 +1,5 @@
 import '@/features/helpers/lib'
-import { Ban, Pause, Play, RotateCcw } from 'lucide-react'
+import { Ban, Pause, Play } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useI18n, useT } from '@/i18n'
@@ -35,6 +35,7 @@ import { MapSection } from './RunMap'
 import { Trace } from './RunTrace'
 import { Details, ErrorWithHint, RunStatusBadge } from './ui'
 import type { Selection } from './Canvas'
+import { ResumeButton } from './RunParts'
 
 export function RunPage() {
   const t = useT()
@@ -157,12 +158,7 @@ function RunActions({ run, live, stepFailed, name, resume, cancel }: HeaderProps
           onConfirm={(reset) => cancel.mutate(run.id, { onSettled: reset })}
         />
       )}
-      {run.status === 'failed' && !stepFailed && (
-        <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate(run.id)}>
-          {resume.isPending ? <Spinner /> : <RotateCcw data-icon="inline-start" />}
-          {t('helpers.run.resume')}
-        </Button>
-      )}
+      {run.status === 'failed' && !stepFailed && <ResumeButton runId={run.id} resume={resume} />}
       {!live && (
         <Button
           size="sm"

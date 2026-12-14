@@ -1,13 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import type { MultiFactorResolver } from 'firebase/auth'
 import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useT } from '@/i18n'
+import { useT, type Key } from '@/i18n'
 import { useMe } from '@/features/settings/api'
-import { isRemembered, reauthenticate, signOut, usesPassword } from '@/lib/auth'
+import { TotpCodeForm } from '@/features/auth/TwoStep'
+import {
+  answerTotp,
+  authErrorKey,
+  isRemembered,
+  reauthenticate,
+  signOut,
+  totpChallenge,
+  usesPassword,
+} from '@/lib/auth'
 import { auth } from '@/lib/firebase'
 import {
   broadcastSignOut,
@@ -25,11 +35,13 @@ function ReauthDialog() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const [challenge, setChallenge] = useState<MultiFactorResolver | null>(null)
 
   useEffect(() => {
     registerReauthDialog((cb) => {
       setPassword('')
       setError(undefined)
+      setChallenge(null)
       setDone(() => cb)
     })
     return () => registerReauthDialog(undefined)
@@ -39,56 +51,73 @@ function ReauthDialog() {
     done?.(ok)
     setDone(null)
   }
-  const confirm = async () => {
+  const attempt = async (fn: () => Promise<void>, failed?: Key) => {
     setBusy(true)
     setError(undefined)
     try {
-      await reauthenticate(password)
+      await fn()
       finish(true)
-    } catch {
-      setError(t('auth.reauth_failed'))
+    } catch (e) {
+      const next = totpChallenge(e) // two-step account: the password or Google was right
+      if (next) setChallenge(next)
+      else setError(t(failed ?? authErrorKey(e)))
     } finally {
       setBusy(false)
     }
   }
+  const confirm = () => attempt(() => reauthenticate(password), 'auth.reauth_failed')
   return (
     <Modal open={done !== null} label={t('auth.confirm_title')} onClose={() => finish(false)}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void confirm()
-        }}
-      >
-        <h2 className="text-lg font-semibold">{t('auth.confirm_title')}</h2>
-        <p className="text-sm text-muted-foreground">{t('auth.confirm_text')}</p>
-        {usesPassword() && (
-          <div className="space-y-1">
-            <Label htmlFor="reauth-password">{t('auth.password')}</Label>
-            <Input
-              id="reauth-password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => finish(false)}>
-            {t('auth.cancel')}
-          </Button>
-          <Button type="submit" disabled={busy || (usesPassword() && !password)}>
-            {usesPassword() ? t('auth.confirm') : t('auth.google')}
-          </Button>
+      {challenge ? (
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold">{t('auth.confirm_title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('auth.totp.prompt')}</p>
+          <TotpCodeForm
+            busy={busy}
+            error={error}
+            submitLabel={t('auth.totp.verify')}
+            onSubmit={(code) => attempt(() => answerTotp(challenge, code))}
+            onCancel={() => finish(false)}
+          />
         </div>
-      </form>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void confirm()
+          }}
+        >
+          <h2 className="text-lg font-semibold">{t('auth.confirm_title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('auth.confirm_text')}</p>
+          {usesPassword() && (
+            <div className="space-y-1">
+              <Label htmlFor="reauth-password">{t('auth.password')}</Label>
+              <Input
+                id="reauth-password"
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => finish(false)}>
+              {t('auth.cancel')}
+            </Button>
+            <Button type="submit" disabled={busy || (usesPassword() && !password)}>
+              {usesPassword() ? t('auth.confirm') : t('auth.google')}
+            </Button>
+          </div>
+        </form>
+      )}
     </Modal>
   )
 }

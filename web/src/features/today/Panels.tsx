@@ -203,7 +203,7 @@ export function LatestResults({ now }: { now: number }) {
           icon={FolderOpen}
           title={t('today.results_none')}
           description={t('today.results_empty')}
-          action={<Cta to="/tools">{t('nav.search')}</Cta>}
+          action={<Cta to="/jobs">{t('nav.search')}</Cta>}
         />
       ) : (
         <ul>

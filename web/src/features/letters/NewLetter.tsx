@@ -5,7 +5,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { StepProgress } from '@/components/StepProgress'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { Label } from '@/components/ui/label'
 import { LANG_NAMES, LANGS, useI18n, type Lang } from '@/i18n'
 import { useJobs, type Job } from '@/features/job-search/api'
@@ -153,53 +153,48 @@ export function NewLetter() {
     name: ['job_id', 'highlights', 'motivation', 'mode', 'language'],
   })
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('letters.new.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {jobs.data?.length === 0 ? (
-          <NoJobsHint />
-        ) : (
-          <form
-            className="grid gap-3 sm:grid-cols-3"
-            onSubmit={handleSubmit((v) =>
-              create.mutate(
-                { ...v, answers: (v.answers ?? []).filter((a) => a.answer.trim()) },
-                { onSuccess: (l) => navigate(`/letters/${l.id}`) },
-              ),
-            )}
-          >
-            <JobSelect jobs={jobs.data} register={register} setValue={setValue} />
-            <OptionSelects register={register} />
-            <ModeChoice register={register} />
-            <MotivationBlock
-              key={`${jobId}-${language}`}
-              own={mode === 'own_words'}
-              jobId={jobId}
-              language={language ?? lang}
-              highlights={highlights ?? []}
-              note={motivation ?? ''}
-              onHighlights={(v) => setValue('highlights', v)}
-              onNote={(v) => setValue('motivation', v)}
-              onAnswers={(v) => setValue('answers', v)}
-            />
-            {create.isPending && (
-              <div className="sm:col-span-3">
-                <StepProgress steps={steps} />
-              </div>
-            )}
-            {create.isError && <ErrorMessage error={create.error} />}
-            <Button type="submit" className="sm:w-fit" loading={create.isPending}>
-              {create.isPending
-                ? t('letters.new.preparing')
-                : mode === 'own_words'
-                  ? t('letters.new.create_own')
-                  : t('letters.new.generate')}
-            </Button>
-          </form>
-        )}
-      </CardContent>
-    </Card>
+    <Panel title={t('letters.new.title')}>
+      {jobs.data?.length === 0 ? (
+        <NoJobsHint />
+      ) : (
+        <form
+          className="grid gap-3 sm:grid-cols-3"
+          onSubmit={handleSubmit((v) =>
+            create.mutate(
+              { ...v, answers: (v.answers ?? []).filter((a) => a.answer.trim()) },
+              { onSuccess: (l) => navigate(`/letters/${l.id}`) },
+            ),
+          )}
+        >
+          <JobSelect jobs={jobs.data} register={register} setValue={setValue} />
+          <OptionSelects register={register} />
+          <ModeChoice register={register} />
+          <MotivationBlock
+            key={`${jobId}-${language}`}
+            own={mode === 'own_words'}
+            jobId={jobId}
+            language={language ?? lang}
+            highlights={highlights ?? []}
+            note={motivation ?? ''}
+            onHighlights={(v) => setValue('highlights', v)}
+            onNote={(v) => setValue('motivation', v)}
+            onAnswers={(v) => setValue('answers', v)}
+          />
+          {create.isPending && (
+            <div className="sm:col-span-3">
+              <StepProgress steps={steps} />
+            </div>
+          )}
+          {create.isError && <ErrorMessage error={create.error} />}
+          <Button type="submit" className="sm:w-fit" loading={create.isPending}>
+            {create.isPending
+              ? t('letters.new.preparing')
+              : mode === 'own_words'
+                ? t('letters.new.create_own')
+                : t('letters.new.generate')}
+          </Button>
+        </form>
+      )}
+    </Panel>
   )
 }

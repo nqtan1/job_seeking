@@ -87,6 +87,17 @@ function LiveHeader({
   )
 }
 
+/** Resume a failed run (the run page and the editor's Live view share it). */
+export function ResumeButton(p: { runId: string; resume: ReturnType<typeof useResumeRun> }) {
+  const t = useT()
+  return (
+    <Button size="sm" disabled={p.resume.isPending} onClick={() => p.resume.mutate(p.runId)}>
+      {p.resume.isPending ? <Spinner /> : <RotateCcw data-icon="inline-start" />}
+      {t('helpers.run.resume')}
+    </Button>
+  )
+}
+
 function LiveActions({
   run,
   live,
@@ -118,12 +129,7 @@ function LiveActions({
           {t('helpers.run.cancel')}
         </Button>
       )}
-      {run.status === 'failed' && !stepFailed && (
-        <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate(run.id)}>
-          {resume.isPending ? <Spinner /> : <RotateCcw data-icon="inline-start" />}
-          {t('helpers.run.resume')}
-        </Button>
-      )}
+      {run.status === 'failed' && !stepFailed && <ResumeButton runId={run.id} resume={resume} />}
       {!live && (
         <Button
           size="sm"

@@ -13,10 +13,10 @@ import type { Key } from '@/i18n'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { followUps } from './followUps'
 
 export type Step = { label: Key; to: string; done: boolean }
 type Reminder = { key: string; label: Key; to: string; count: number }
-const WEEK = 7 * 864e5
 
 /** What needs the user today, most urgent first; a zero count is no reminder. Pure. Finished and
  *  failed runs are not here: the inbox reports them. */
@@ -80,9 +80,7 @@ export function useToday() {
     profile: !!profile.data,
     name: profile.data?.data.personal_info.name.split(' ')[0] ?? '',
     reminders: reminders({
-      followUps: list.filter(
-        (a) => a.status === 'applied' && a.applied_at && now - Date.parse(a.applied_at) > WEEK,
-      ).length,
+      followUps: followUps(list, now),
       matches,
     }),
     stats: [

@@ -1,6 +1,6 @@
 import { useReducer, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Panel } from '@/components/Panel'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT, type Key } from '@/i18n'
@@ -13,6 +13,7 @@ import {
   signInMethods,
   MIN_PASSWORD,
 } from '@/lib/auth'
+import { ensureRecentAuth } from '@/lib/stepup'
 
 /** Settings card: the ways this account can sign in. A Google account can get a password (and
  *  the other way round) without becoming a second account. */
@@ -45,12 +46,8 @@ export function SignInMethods() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('auth.methods.title')}</CardTitle>
-        <CardDescription>{t('auth.methods.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Panel title={t('auth.methods.title')} description={t('auth.methods.desc')}>
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <span>
             Google{' '}
@@ -97,8 +94,8 @@ export function SignInMethods() {
         <p id="methods-status" role="alert" className="text-sm text-destructive empty:hidden">
           {error ? t(error) : ''}
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
 
@@ -139,7 +136,10 @@ function AddPasswordForm({
           return setError(invalid)
         }
         void run(async () => {
-          await addPassword(password)
+          // through the "confirm it is you" dialog: it also asks a two-step account for its code
+          await addPassword(password, async () => {
+            if (!(await ensureRecentAuth(0))) throw { code: 'auth/requires-recent-login' }
+          })
           setPassword('')
           setConfirm('')
         }, 'auth.methods.password_added')

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, places, saveProfileFromCv, signUp } from './support.ts'
+import { expectNoA11yViolations, go, saveProfileFromCv, signUp } from './support.ts'
 
 test('agent chat: from the Studio Agents tab, chat with a helper and get a reply', async ({
   page,
@@ -8,11 +8,7 @@ test('agent chat: from the Studio Agents tab, chat with a helper and get a reply
   await saveProfileFromCv(page) // a chat needs a profile
 
   // A helper from a template, then back to the Agents tab.
-  await places(page).getByRole('link', { name: 'Studio', exact: true }).click()
-  await page
-    .getByRole('navigation', { name: 'Section' })
-    .getByRole('link', { name: 'Agents', exact: true })
-    .click() // Studio opens on Overview (ADR 0048)
+  await go(page, 'Agents')
   await page.getByRole('button', { name: 'Use: Follow-up writer' }).click()
   await expect(page).toHaveURL(/\/helpers\/[0-9a-f-]{36}/)
   await page.goto('/helpers')

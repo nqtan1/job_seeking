@@ -1,21 +1,11 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, narrow, places } from './support.ts'
+import { expectNoA11yViolations, go, openMenu, places } from './support.ts'
 
 // Synthetic fixtures only.
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
 const JD = fs.readFileSync(path.join(FIXTURES, 'live/jd_python_paris.txt'), 'utf8')
-
-const nav = (page: Page, name: string) => places(page).getByRole('link', { name, exact: true })
-/** A career page: Job search in the menu, then its card. */
-const tool = async (page: Page, name: string) => {
-  await nav(page, 'Job search').click()
-  await page
-    .getByRole('region', { name: 'Career' })
-    .getByRole('link', { name: new RegExp(`^${name}`) })
-    .click()
-}
 
 test('v1 journey: sign up → profile → job → fit → letter → tracker → export → delete account', async ({
   page,
@@ -39,7 +29,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await expect(page).toHaveURL(/\/jobs/) // back to the page that was asked for
 
   // Profile: upload a CV, review, save.
-  await tool(page, 'CV')
+  await go(page, 'CV')
   await page.getByLabel('CV file').setInputFiles(path.join(FIXTURES, 'cv_sample.pdf'))
   await page.getByRole('button', { name: 'Extract profile' }).click()
   await expect(page.getByLabel('Name', { exact: true })).not.toHaveValue('', { timeout: 120_000 })
@@ -48,7 +38,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await expect(page.getByText('Profile saved.')).toBeVisible()
 
   // Home is the dashboard: it names the next step of the journey.
-  await nav(page, 'Home').click()
+  await go(page, 'Home')
   await expect(page.getByRole('region', { name: 'Next step' })).toContainText('Review your CV')
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/home.png` })
 
@@ -63,17 +53,17 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await expect(page.getByText('Votre profil est solide.')).toBeVisible({ timeout: 60_000 })
   await expect(page).not.toHaveURL(/ask=/) // a reload does not send it again
 
-  // Coach: the chat streams a reply and shows up in the sidebar's Recent list.
+  // Coach: the chat streams a reply and shows up in the sidebar's Chats list.
   await page.goto('/chat')
   await page.getByRole('button', { name: 'Review my CV' }).click()
   await expect(page.getByText('Votre profil est solide.')).toBeVisible({ timeout: 60_000 })
-  if (narrow(page)) await page.getByRole('button', { name: 'Open menu' }).click() // the sidebar is a drawer
-  const recent = page.getByRole('navigation', { name: 'Recent' })
-  await expect(recent).toContainText('Review my CV')
-  if (narrow(page)) await recent.getByRole('link').first().click() // a link closes the drawer
+  await openMenu(page) // a phone: the sidebar is a drawer
+  const chats = page.getByRole('navigation', { name: 'Chats', exact: true })
+  await expect(chats).toContainText('Review my CV')
+  await chats.getByRole('link').first().click() // the chat itself; on a phone a link closes the drawer
 
   // Jobs: paste a description.
-  await tool(page, 'Jobs')
+  await go(page, 'Jobs')
   await page.getByText('Add an offer yourself').click() // opens the paste / upload panel
   await page.getByLabel('Job description text').fill(JD)
   await page.getByRole('button', { name: 'Add job' }).click()
@@ -105,11 +95,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   }
 
   // Helpers: an Interview prep helper tried on this job. Run says what is missing, then works.
-  await nav(page, 'Studio').click() // opens on its Overview (ADR 0048)
-  await page
-    .getByRole('navigation', { name: 'Section' })
-    .getByRole('link', { name: 'Agents', exact: true })
-    .click() // Studio opens on Overview (ADR 0048)
+  await go(page, 'Agents')
   await page.getByRole('button', { name: 'New agent' }).click()
   await page
     .getByRole('button', { name: /Interview prep/ })
@@ -124,7 +110,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await expect(page.getByText('A canned item.').first()).toBeVisible({ timeout: 30_000 })
 
   // Tracker: add, move, see the timeline.
-  await tool(page, 'Applications')
+  await go(page, 'Applications')
   await page.getByRole('button', { name: 'Track an application' }).first().click()
   await page.getByLabel('Company').fill('Fictiva Logiciels')
   await page.getByLabel('Status').selectOption('applied')
@@ -144,7 +130,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await page.keyboard.press('Escape') // close the drawer
 
   // Settings: export (worker task), then delete the account.
-  if (narrow(page)) await page.getByRole('button', { name: 'Open menu' }).click()
+  await openMenu(page)
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page.getByText('How you sign in')).toBeVisible()
