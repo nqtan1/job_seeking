@@ -1,6 +1,7 @@
 import { ChevronsUpDown, CreditCard, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { LanguageSelect } from '@/components/LanguageSelect'
 import { useT, type Key } from '@/i18n'
 import { useMe, useSetLanguage } from '@/features/settings/api'
@@ -87,6 +88,7 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
           <div role="group" aria-label={t('lang.label')}>
             <LanguageSelect id="menu-language" onChange={(l) => setLanguage.mutate(l)} />
           </div>
+          <ErrorMessage error={setLanguage.error} />
           <button role="menuitem" className={item} onClick={() => signOut()}>
             <LogOut className="size-4" /> {t('app.sign_out')}
           </button>

@@ -78,6 +78,8 @@ export function useToday() {
     steps,
     todo: steps.find((s) => !s.done),
     profile: !!profile.data,
+    /** `/profile` failed (not a 404): not a new user, so no first-run hero. */
+    profileError: profile.error,
     name: profile.data?.data.personal_info.name.split(' ')[0] ?? '',
     reminders: reminders({
       followUps: followUps(list, now),

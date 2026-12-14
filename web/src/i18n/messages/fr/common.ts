@@ -65,6 +65,9 @@ export default {
   'nav.menu': 'Menu',
   'nav.follow_ups': '{count} à relancer',
   'app.loading': 'Chargement…',
+  'app.not_found': 'Page introuvable',
+  'app.not_found_text': 'Cette adresse ne correspond à aucune page. Elle a peut-être changé.',
+  'app.go_home': 'Aller à l’accueil',
   'app.cold_start':
     'Réveil du serveur en cours : cela prend quelques secondes après une période d’inactivité.',
   'app.account': 'Compte',

@@ -95,6 +95,15 @@ test('signed in: index is Home, the menu lists the Job search group, Jobs opens 
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
 })
 
+test('an unknown address shows Page not found inside the shell, with a way Home', async () => {
+  state.user = { email: 'a@b.co' }
+  open('/no-such-page')
+  expect(await screen.findByText('Page not found')).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument() // the menu stays
+  await userEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
+  expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
+})
+
 test('exactly one menu row is current on every page of the table (the chat lights the Ask row)', () => {
   expect(tabsFor({}, '/jobs')?.map((t) => t.to)).toEqual(['/jobs', '/radar'])
   expect(tabsFor({}, '/automations/runs/r1')).toBeUndefined()
