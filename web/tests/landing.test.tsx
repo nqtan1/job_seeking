@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { routes } from '@/app/routes'
@@ -7,19 +8,33 @@ import { registerMessages } from '@/i18n'
 import { landing } from '@/i18n/messages/landing'
 
 vi.mock('@/lib/auth', () => ({ useAuthUser: () => null, signOut: vi.fn() }))
-const api = vi.hoisted(() => ({ POST: vi.fn() }))
+const api = vi.hoisted(() => ({ POST: vi.fn(), GET: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api }))
 vi.mock('@/features/auth/SignIn', () => ({ SignIn: () => <h1>Sign in page</h1> }))
 
-const open = (path: string) =>
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />)
+const open = (path: string, status = { enabled: true, results: true }) => {
+  api.GET.mockResolvedValue({ data: status })
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </QueryClientProvider>,
+  )
+}
 
 test('a visitor at / sees the public page; deep links still go to sign-in', async () => {
-  const { unmount } = open('/')
+  const off = open('/', { enabled: false, results: false })
   expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('personal assistant')
+  // the free try and the Results pitch are off: neither is promised
+  expect(screen.queryByRole('link', { name: 'Try it free' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Try it free' })).not.toBeInTheDocument()
+  expect(screen.queryByText('See every step, keep every result')).not.toBeInTheDocument()
+  off.unmount()
+
+  const { unmount } = open('/')
+  expect(await screen.findByRole('link', { name: 'Try it free' })).toHaveAttribute('href', '#try')
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   expect(screen.getByRole('complementary', { name: 'Example run' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Try it free' })).toHaveAttribute('href', '#try')
+  expect(screen.getByText('See every step, keep every result')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/signin')
   for (const a of screen.getAllByRole('link', { name: 'Sign up free' }))
     expect(a).toHaveAttribute('href', '/signin?mode=signup')
@@ -127,7 +142,7 @@ test('busy: try again shortly; a full or failing try replays the recorded run in
 test('the hero plays an example run; with reduced motion it shows the finished run', () => {
   const still = vi.fn(() => ({ matches: true }))
   vi.stubGlobal('matchMedia', still)
-  render(<HeroDemo />, { wrapper: MemoryRouter })
+  render(<HeroDemo tryable />, { wrapper: MemoryRouter })
   const card = screen.getByRole('complementary', { name: 'Example run' })
   // nothing hidden from screen readers: the 3 steps and the 2 signs
   expect(within(card).getAllByRole('listitem')).toHaveLength(5)

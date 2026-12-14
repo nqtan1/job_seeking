@@ -1304,6 +1304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Status
+         * @description Which public features are on, for the landing page. Flags only, no data.
+         */
+        get: operations["demo_status_api_v1_demo_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/flows": {
         parameters: {
             query?: never;
@@ -3244,6 +3264,13 @@ export interface components {
             };
             /** Events */
             events: components["schemas"]["StepEvent"][];
+        };
+        /** DemoStatusOut */
+        DemoStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Results */
+            results: boolean;
         };
         /** Dimension */
         Dimension: {
@@ -11451,6 +11478,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    demo_status_api_v1_demo_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatusOut"];
                 };
             };
         };

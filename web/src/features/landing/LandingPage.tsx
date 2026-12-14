@@ -15,6 +15,7 @@ import { track } from '@/lib/analytics'
 import { registerMessages, useT } from '@/i18n'
 import { landing } from '@/i18n/messages/landing'
 import { HeroDemo } from './HeroDemo'
+import { useDemoStatus } from './lib'
 import { TryDemo } from './TryDemo'
 
 registerMessages(landing) // with this lazy chunk, before the page renders
@@ -38,6 +39,7 @@ const RISE =
 export function LandingPage() {
   const t = useT()
   useEffect(() => track('landing_viewed'), [])
+  const { tryable, results } = useDemoStatus()
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
@@ -52,10 +54,10 @@ export function LandingPage() {
         </div>
       </header>
       <main>
-        <Hero />
-        <Try />
+        <Hero tryable={tryable} />
+        {tryable && <Try />}
         <How />
-        <Gets />
+        <Gets results={results} />
       </main>
       <footer className="border-t">
         <p
@@ -72,7 +74,7 @@ export function LandingPage() {
   )
 }
 
-function Hero() {
+function Hero({ tryable }: { tryable: boolean }) {
   const t = useT()
   return (
     <section
@@ -91,18 +93,20 @@ function Hero() {
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">{t('landing.lead')}</p>
         <div className="flex flex-wrap gap-3">
-          <a href="#try" className={buttonVariants({ size: 'lg' })}>
-            {t('landing.try')}
-          </a>
+          {tryable && (
+            <a href="#try" className={buttonVariants({ size: 'lg' })}>
+              {t('landing.try')}
+            </a>
+          )}
           <Link
             to="/signin?mode=signup"
-            className={buttonVariants({ size: 'lg', variant: 'outline' })}
+            className={buttonVariants({ size: 'lg', variant: tryable ? 'outline' : 'default' })}
           >
             {t('landing.sign_up')}
           </Link>
         </div>
       </div>
-      <HeroDemo />
+      <HeroDemo tryable={tryable} />
     </section>
   )
 }
@@ -132,7 +136,7 @@ function How() {
   )
 }
 
-function Gets() {
+function Gets({ results }: { results: boolean }) {
   const t = useT()
   return (
     <section aria-labelledby="landing-get" className={`${SECTION} space-y-6`}>
@@ -140,7 +144,7 @@ function Gets() {
         {t('landing.get.title')}
       </h2>
       <ul className="grid gap-4 sm:grid-cols-2">
-        {GETS.map((k) => {
+        {GETS.filter((k) => results || k !== 'results').map((k) => {
           const Icon = ICONS[k]
           return (
             <li key={k} className={CARD}>
