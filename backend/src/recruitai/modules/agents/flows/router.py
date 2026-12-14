@@ -1,6 +1,6 @@
 """HTTP only: parse, call the service, map to a response schema (ADR 0031)."""
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
@@ -33,6 +33,7 @@ from recruitai.modules.agents.flows import draft, schedules, starters
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import runs as flow_runs
 from recruitai.modules.agents.flows import service as flows
+from recruitai.modules.agents.flows.feedback import Rating
 from recruitai.modules.agents.flows.models import (
     Flow,
     FlowRun,
@@ -54,6 +55,7 @@ from recruitai.modules.agents.flows.schemas import (
     PreviewIn,
     PreviewOut,
     PreviewValue,
+    ReviewIn,
     RunIn,
     RunListItem,
     RunOut,
@@ -394,6 +396,10 @@ async def list_runs(
     responses=problem_responses(Unauthorized, NotFound),
 )
 async def read_run(run_id: UUID, ctx: Ctx, db: Db) -> RunOut:
+    return await _run_out(db, ctx, run_id)
+
+
+async def _run_out(db: AsyncSession, ctx: OrgContext, run_id: UUID) -> RunOut:
     run, steps, handoffs = await flow_runs.run_detail(
         db, org_id=ctx.org_id, run_id=run_id
     )
@@ -402,6 +408,8 @@ async def read_run(run_id: UUID, ctx: Ctx, db: Db) -> RunOut:
         inputs=run.inputs,
         job_id=run.job_id,
         result=run.result,
+        rating=cast("Rating | None", run.rating),  # the column's check constraint
+        feedback=run.feedback,
         started_at=run.started_at,
         steps=[StepOut.model_validate(s, from_attributes=True) for s in steps],
         handoffs=[HandoffOut.model_validate(h, from_attributes=True) for h in handoffs],
@@ -431,6 +439,29 @@ async def resume_run(
             stale_after=flow_runs.stale_after(settings),
         )
     )
+
+
+@router.post(
+    "/flow-runs/{run_id}/review",
+    response_model=RunOut,
+    dependencies=[Depends(verify_app_check), Depends(limit_ai)],
+    responses=problem_responses(Unauthorized, NotFound, Conflict, ValidationFailed),
+)
+async def review_run(run_id: UUID, body: ReviewIn, ctx: Ctx, db: Db) -> RunOut:
+    """Approve (optionally with edited text) or reject what a run is waiting on. 409 when the run
+    is not waiting for a review at ``node_id``, or it was already decided. A reject with a note is
+    also recorded as the run's feedback (rating -1)."""
+    await flow_runs.decide_review(
+        db,
+        org_id=ctx.org_id,
+        user_id=ctx.user_id,
+        run_id=run_id,
+        node_id=body.node_id,
+        approve=body.decision == "approve",
+        value=body.value,
+        note=body.note,
+    )
+    return await _run_out(db, ctx, run_id)
 
 
 @router.post(
@@ -478,6 +509,8 @@ async def list_all_runs(
             RunListItem(
                 **_run_summary(r).model_dump(), flow_name=name, done_steps=done,
                 total_steps=total, current_step=current[:80] if current else None,
+                # only a review waits without a wake time
+                awaiting_review=r.status == "waiting" and r.wake_at is None,
             )
         )  # fmt: skip
     return items

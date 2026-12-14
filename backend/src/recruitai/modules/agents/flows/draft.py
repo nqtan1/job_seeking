@@ -43,11 +43,11 @@ class Draft:
 
 def _blocks(settings: Settings) -> dict[str, registry.Tool]:
     """Blocks a draft may use: on, a flow step, and needing no setting the plan cannot give
-    (``for_each`` needs a flow, ``wait`` a duration)."""
+    (``for_each`` needs a flow, ``wait`` a duration; ``review`` waits for the person, so it stays)."""
     return {
         t.id: t
         for t in registry.all().values()
-        if not (t.chat_only or t.starts_runs or t.pauses)
+        if not (t.chat_only or t.starts_runs or (t.pauses and t.id != "review"))
         and (t.flag is None or getattr(settings, t.flag))
     }
 

@@ -6,7 +6,7 @@ import re
 import socket
 from html.parser import HTMLParser
 from typing import ClassVar
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 
@@ -39,6 +39,12 @@ async def _public_address(host: str) -> str:
     return str(addresses[0])
 
 
+class Page(str):
+    """A page's text, with the address it was finally read from (after any redirect)."""
+
+    url: str = ""
+
+
 class _Text(HTMLParser):
     SKIP: ClassVar[frozenset[str]] = frozenset(
         {"script", "style", "noscript", "template", "svg", "head"}
@@ -69,7 +75,7 @@ def page_text(markup: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", text).strip()[:MAX_TEXT]
 
 
-async def fetch_public_page(url: str) -> str:
+async def fetch_public_page(url: str) -> Page:
     """GET a public https page and return its text. https on 443 only, every hop (redirects too)
     re-checked, the connection pinned to the checked IP, 1 MiB and 10 s at most. Anything the
     target site does wrong (an error, a timeout, no text) is ``PageUnavailable``: the user's page,
@@ -80,7 +86,7 @@ async def fetch_public_page(url: str) -> str:
         raise PageUnavailable() from exc
 
 
-async def _fetch(url: str) -> str:
+async def _fetch(url: str) -> Page:
     async with asyncio.timeout(FETCH_TIMEOUT_S):
         async with httpx.AsyncClient(follow_redirects=False) as client:
             for _ in range(MAX_REDIRECTS + 1):
@@ -130,5 +136,10 @@ async def _fetch(url: str) -> str:
                     text = body[:MAX_PAGE_BYTES].decode(
                         response.encoding or "utf-8", errors="replace"
                     )
-                    return page_text(text) if kind != "text/plain" else text[:MAX_TEXT]
+                    page = Page(
+                        page_text(text) if kind != "text/plain" else text[:MAX_TEXT]
+                    )
+                    # the address may come from a Location header: nothing invisible in it
+                    page.url = quote(url, safe=":/?#[]@!$&'()*+,;=%~")
+                    return page
     raise PageUnavailable()  # too many redirects

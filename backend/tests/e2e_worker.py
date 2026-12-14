@@ -18,8 +18,16 @@ from pathlib import Path
 from typing import Any
 
 from recruitai.ai import dependencies
-from recruitai.ai.gateway import FakeLLMGateway, Part, TextPart
+from recruitai.ai.gateway import (
+    FakeLLMGateway,
+    GroundedAnswer,
+    Part,
+    Source,
+    TextPart,
+)
 from recruitai.core.errors import UpstreamUnavailable
+from recruitai.modules.agents.blocks import tools as blocks
+from recruitai.modules.agents.blocks.research import ResearchQueries, ResearchText
 from recruitai.modules.agents.helpers.runner import TextResult
 from recruitai.modules.cvreview.schemas import (
     BlockComment,
@@ -69,7 +77,25 @@ def cv_review(parts: tuple[Part, ...] | list[Part]) -> LlmReview:
     )
 
 
+RESEARCH_PAGE = "https://research.example.test/article"
+_fetch_public_page = blocks.fetch_public_page
+
+
+async def fetch_page(url: str) -> str:
+    """The research pages of the scripted search; any other address behaves as usual."""
+    if url == RESEARCH_PAGE:
+        return "Scripted page: solar capacity grew in 2025."
+    return await _fetch_public_page(url)
+
+
 class ScriptedFit(FakeLLMGateway):
+    async def ground(
+        self, *, query: str, system: str, feature: str, continuation: bool = True
+    ) -> GroundedAnswer:
+        return GroundedAnswer(
+            "Scripted.", [Source("Example research", RESEARCH_PAGE)], []
+        )
+
     async def generate(  # type: ignore[override]
         self, *, schema: type, parts: tuple[Part, ...] | list[Part] = (), **_: object
     ) -> Any:
@@ -83,6 +109,10 @@ class ScriptedFit(FakeLLMGateway):
             schema is TextResult
         ):  # a helper step in a flow (browser test of the helpers)
             return TextResult(text="A canned helper answer.")
+        if schema is ResearchQueries:  # the research report template
+            return ResearchQueries(queries=["solar capacity 2025"])
+        if schema is ResearchText:
+            return ResearchText(report="Solar capacity grew in 2025 [1].")
         if schema is LlmReview:  # the CV review (browser test of the PDF highlight)
             return cv_review(parts)
         if schema is LetterDraft:  # POST /letters runs in the worker
@@ -108,5 +138,6 @@ class ScriptedFit(FakeLLMGateway):
 
 
 _llm = ScriptedFit()
+blocks.fetch_public_page = fetch_page
 dependencies.build_llm_gateway = lambda *a, **k: _llm  # type: ignore[assignment]
 factory.france_travail_provider = lambda: Provider()  # type: ignore[assignment]

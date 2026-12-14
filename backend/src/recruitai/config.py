@@ -151,11 +151,14 @@ class Settings(BaseSettings):
     france_travail_client_secret: str | None = None
     france_travail_api_url: str | None = None
 
+    # The product name shown in e-mails and server-rendered copy (ADR 0053).
+    app_name: str = "Assistant"
+
     # Transactional email (core/email.py). "fake" records instead of sending: the dev/test default.
     email_backend: Literal["fake", "brevo"] = "fake"
     brevo_api_key: str | None = None
     email_sender_address: str = "no-reply@recruitai.example"
-    email_sender_name: str = "RecruitAI"
+    email_sender_name: str | None = None  # None = ``app_name``
 
     # The platform's Telegram bot (core/telegram.py, ADR 0036). Without both, Telegram is "not available".
     telegram_bot_token: str | None = None

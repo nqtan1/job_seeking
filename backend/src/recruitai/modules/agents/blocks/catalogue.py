@@ -7,6 +7,7 @@ kind: the graph validator, the engine, the cost estimate and the daily caps all 
 from typing import Any
 
 from recruitai.core.tools import Call, Cap, Tool, register, register_reader
+from recruitai.modules.agents.blocks.research import MAX_AI_CALLS
 from recruitai.modules.agents.blocks.tools import HANDLERS
 from recruitai.modules.agents.connections import service as connections
 from recruitai.modules.agents.flows import repository as flow_repo
@@ -21,6 +22,16 @@ _ROWS = (
         chat=True,
         untrusted=True,
         mcp=True,
+    ),
+    # a code-driven research pipeline (``research.py``): searches, reads pages, writes, checks
+    Tool(
+        "research_report",
+        "web",
+        (("question", True), ("focus", False), ("language", False)),
+        ("report", "sources", "notes"),
+        cap=Cap(20, 200, once=False),
+        ai_uses=MAX_AI_CALLS,
+        untrusted=True,
     ),
     # starts one run of another automation per item (ADR 0034); the items' keys fill its Start step.
     # Repeatable: a resumed step starts the runs still missing (idempotency keys stop duplicates).
@@ -60,6 +71,15 @@ _ROWS = (
     ),
     # passes its input on, later
     Tool("wait", "core", (("value", True),), ("value",), pauses=True),
+    # stops the run until a person approves (maybe edits) or rejects the value (ADR 0052)
+    Tool(
+        "review",
+        "core",
+        (("value", True), ("instructions", False)),
+        ("value", "decision", "note"),
+        pauses=True,
+        untrusted=True,  # it passes on what the AI or a page wrote, edited or not
+    ),
 )
 for _t in _ROWS:
     register(_t, HANDLERS.get(_t.id))

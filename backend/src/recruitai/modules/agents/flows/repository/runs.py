@@ -260,6 +260,50 @@ async def lost_waiting(
     return [(o, r) for o, r in rows.all()]
 
 
+async def expired_reviews(
+    session: AsyncSession, *, cutoff: datetime
+) -> list[tuple[UUID, UUID]]:
+    """Runs waiting on a person since before ``cutoff``: waiting with no ``wake_at`` (a wait step
+    always has one), untouched since they parked."""
+    rows = await session.execute(
+        select(FlowRun.org_id, FlowRun.id).where(
+            FlowRun.status == "waiting",
+            FlowRun.wake_at.is_(None),
+            FlowRun.updated_at < cutoff,
+        )
+    )
+    return [(o, r) for o, r in rows.all()]
+
+
+async def expire_review(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID, cutoff: datetime
+) -> tuple[UUID | None, UUID] | None:
+    """Cancel a run whose review never came: (user id, flow id), or None if it was decided or
+    cancelled meanwhile."""
+    row = (
+        await session.execute(
+            update(FlowRun)
+            .where(
+                FlowRun.id == run_id,
+                FlowRun.org_id == org_id,
+                FlowRun.status == "waiting",
+                FlowRun.wake_at.is_(None),
+                FlowRun.updated_at < cutoff,
+            )
+            .values(
+                status="cancelled", error_code="review_expired", finished_at=func.now()
+            )
+            .returning(FlowRun.user_id, FlowRun.flow_id)
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    await fail_running_steps(
+        session, org_id=org_id, run_id=run_id, code="review_expired"
+    )
+    return row[0], row[1]
+
+
 async def current_versions(
     session: AsyncSession, *, org_id: UUID
 ) -> dict[UUID, FlowVersion]:

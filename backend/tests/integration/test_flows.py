@@ -1399,7 +1399,7 @@ async def test_an_unverified_email_sends_no_mail(client, app, db_session, fake_l
     assert mail.sent == []
     me = (await client.get(f"{BASE}/me", headers=eve)).json()["user"]
     label = await recipients.sender_label(db_session, UUID(me["id"]), "en")
-    assert label == "a RecruitAI user"
+    assert label == "a user of Assistant"
 
 
 async def test_confirmation_mail_cannot_be_farmed_by_removing_and_adding_again(

@@ -180,7 +180,9 @@ async def get_document_with_url(
         document.kind == "export"
     ):  # the data-export ZIP always saves under a readable name
         filename = safe_filename(
-            "RecruitAI data export", datetime.now(UTC).date().isoformat(), ext="zip"
+            f"{get_settings().app_name} data export",
+            datetime.now(UTC).date().isoformat(),
+            ext="zip",
         )
         attachment = True
     url = await storage.signed_url(

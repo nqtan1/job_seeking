@@ -30,7 +30,7 @@ async def create_conversation(
 
 
 async def assistant_conversation(
-    session: AsyncSession, *, org_id: UUID, candidate_id: UUID
+    session: AsyncSession, *, org_id: UUID, candidate_id: UUID | None
 ) -> Conversation:
     """The org's one Assistant conversation, created on first use. Two first uses at once both
     insert; the partial unique index keeps one and the other reads it."""

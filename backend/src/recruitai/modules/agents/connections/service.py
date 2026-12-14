@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.config import get_settings
 from recruitai.core.errors import AppError, Conflict, NotFound
 from recruitai.core.telegram import Telegram, TelegramError
 from recruitai.core.tenancy import OrgContext
@@ -29,10 +30,11 @@ STOPPED = "Disconnected."
 
 def _who(email: str | None) -> str:
     """Name the account without giving it away (the sign-in provider verified the address)."""
+    app = get_settings().app_name
     if not email or "@" not in email:
-        return "a RecruitAI account"
+        return f"an account on {app}"
     name, _, host = email.partition("@")
-    return f"the RecruitAI account {name[0]}***@{host}"
+    return f"the account {name[0]}***@{host} on {app}"
 
 
 class NotAvailable(AppError):

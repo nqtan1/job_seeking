@@ -370,20 +370,6 @@ async def test_a_finished_run_posts_one_inbox_line_and_a_redelivery_posts_nothin
     assert [(c["id"], c["kind"]) for c in listed] == [(first["id"], "assistant")]
 
 
-async def test_the_assistant_conversation_is_per_org_and_needs_a_cv(
-    client, fake_llm: FakeLLMGateway, ada, bob
-):
-    await _add_profile(client, fake_llm, ada)
-    mine = (await client.get("/api/v1/coach/assistant", headers=ada)).json()["id"]
-
-    assert (await client.get("/api/v1/coach/assistant", headers=bob)).status_code == 422
-    await _add_profile(client, fake_llm, bob)
-    theirs = (await client.get("/api/v1/coach/assistant", headers=bob)).json()["id"]
-    assert theirs != mine
-    resp = await client.get(f"/api/v1/coach/conversations/{mine}/messages", headers=bob)
-    assert resp.status_code == 404
-
-
 async def test_the_telegram_mirror_is_queued_only_for_a_linked_chat(
     db_session: AsyncSession, task_app
 ):

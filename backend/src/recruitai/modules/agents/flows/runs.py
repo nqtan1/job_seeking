@@ -4,6 +4,7 @@ does the actual work in the worker."""
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func
@@ -12,10 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai import usage
 from recruitai.config import Settings
+from recruitai.core import inbox
 from recruitai.core import tools as registry
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.modules.agents.blocks.errors import DailyLimit
-from recruitai.modules.agents.flows import engine
+from recruitai.modules.agents.flows import engine, feedback
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as repo
 from recruitai.modules.agents.flows.models import (
@@ -40,6 +42,7 @@ MAX_ACTIVE_CHILDREN = 10  # runs started by for_each steps, all together
 WAKE_GRACE = timedelta(
     minutes=10
 )  # a wake-up job this late is lost: the sweep fails the run
+REVIEW_TTL = timedelta(days=14)  # a review nobody does: the sweep cancels the run
 
 
 class OrgBusy(Conflict):
@@ -389,11 +392,103 @@ async def cancel_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> FlowRun
     return run
 
 
+async def decide_review(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    run_id: UUID,
+    node_id: UUID,
+    approve: bool,
+    value: str | None,
+    note: str | None,
+) -> FlowRun:
+    """The person's answer to a review step (ADR 0052), once. Approve: the step is done with the
+    (maybe edited) text and the run is queued again. Reject: every later step is skipped and the
+    run is done; a note also rates it -1, so the flow's next run reads it. No AI call here."""
+    run = await get_run(db, org_id=org_id, run_id=run_id)
+    steps = await repo.list_steps(db, org_id=org_id, run_id=run_id)
+    step = next(
+        (
+            s
+            for s in steps
+            if s.node_id == node_id
+            and s.status == "waiting"
+            and (s.output or {}).get("kind") == "review"
+        ),
+        None,
+    )
+    if step is None:
+        raise Conflict("This run is not waiting for this review. Reload it.")
+    note = _clean(note or "").strip()
+    if approve:
+        original = str((step.output or {}).get("value", ""))
+        kept = value is None or _clean(value) == _clean(original)
+        output = {
+            "value": original if value is None or kept else _clean(value),
+            "decision": "approved" if kept else "edited",
+            "note": note,
+        }
+        change: dict[str, Any] = {"status": "queued"}
+    else:
+        output = {"decision": "rejected", "note": note}
+        change = {"status": "done", "result": output, "finished_at": func.now()}
+    # the run first (the same lock order as cancel and expiry): of two decisions, one gets the row
+    if not (
+        await repo.set_run(
+            db, org_id=org_id, run_id=run_id, only_if=("waiting",), **change
+        )
+        and await repo.set_step(
+            db, org_id=org_id, step_id=step.id, only_if=("waiting",),
+            status="done", output=output, finished_at=func.now(),
+        )
+    ):  # fmt: skip
+        await db.rollback()
+        raise Conflict("This review was already decided. Reload the run.")
+    if approve:
+        await _enqueue(db, org_id=org_id, user_id=user_id, run_id=run_id)
+    else:
+        await repo.skip_pending_steps(db, org_id=org_id, run_id=run_id)
+        if note:
+            await feedback.record(
+                db, org_id=org_id, run_id=run_id, rating=-1, note=note
+            )
+    await db.commit()
+    await db.refresh(run)
+    return run
+
+
+def _clean(text: str) -> str:
+    """What the person typed, safe to store: tabs as spaces, no control or invisible characters."""
+    return registry.visible(text.replace("\t", "    "))
+
+
+async def _expire_review(
+    db: AsyncSession, *, org_id: UUID, run_id: UUID, cutoff: datetime
+) -> bool:
+    ended = await repo.expire_review(db, org_id=org_id, run_id=run_id, cutoff=cutoff)
+    if ended is None:
+        return False
+    user_id, flow_id = ended
+    flow = await repo.get_flow(db, org_id=org_id, flow_id=flow_id)
+    if user_id is not None and flow is not None:
+        await inbox.post(
+            db,
+            org_id=org_id,
+            user_id=user_id,
+            kind="run_failed",
+            params={"name": flow.name, "code": "review_expired"},
+            link=f"/automations/runs/{run_id}",
+        )
+    return True
+
+
 async def fail_stale_runs(
     db: AsyncSession, *, now: datetime, abandoned_after: timedelta
 ) -> int:
     """Backstop for a worker that died: a run that has not moved for a while is failed (and
-    becomes resumable) instead of holding a slot forever."""
+    becomes resumable) instead of holding a slot forever. Reviews older than ``REVIEW_TTL`` are
+    cancelled."""
     cutoff = now - abandoned_after
     n = 0
     for org_id, run_id in await repo.stale_running(db, cutoff=cutoff):
@@ -404,6 +499,11 @@ async def fail_stale_runs(
     for org_id, run_id in await repo.lost_waiting(db, cutoff=now - WAKE_GRACE):
         if await repo.fail_lost_waiting(
             db, org_id=org_id, run_id=run_id, cutoff=now - WAKE_GRACE
+        ):
+            n += 1
+    for org_id, run_id in await repo.expired_reviews(db, cutoff=now - REVIEW_TTL):
+        if await _expire_review(
+            db, org_id=org_id, run_id=run_id, cutoff=now - REVIEW_TTL
         ):
             n += 1
     await db.commit()

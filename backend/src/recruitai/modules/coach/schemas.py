@@ -139,7 +139,9 @@ class ConversationSummary(BaseModel):
 
 class ConversationOut(BaseModel):
     id: UUID
-    candidate_id: UUID
+    candidate_id: UUID | None = Field(
+        description="Null for the Assistant conversation of a user with no CV"
+    )
     job_id: UUID | None
     agent_id: UUID | None
     kind: ConversationKind = "chat"

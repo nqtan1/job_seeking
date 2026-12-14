@@ -11,7 +11,9 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -145,6 +147,7 @@ class FlowRun(Base):
             name="status",
         ),
         CheckConstraint("trigger IN ('manual', 'schedule', 'flow')", name="trigger"),
+        CheckConstraint("rating IN (-1, 1)", name="rating"),
         Index("ix_flow_runs_parent_run_id", "parent_run_id"),
         Index("ix_flow_runs_org_id_created_at", "org_id", "created_at"),
         Index("ix_flow_runs_flow_id_created_at", "flow_id", "created_at"),
@@ -193,6 +196,10 @@ class FlowRun(Base):
     )
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     error_code: Mapped[str | None] = mapped_column(String)
+    # the person's verdict on the result (ADR 0052): their own text, never logged
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
+    feedback: Mapped[str | None] = mapped_column(Text)
+    rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     wake_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     idempotency_key: Mapped[str | None] = mapped_column(String(80))
     trigger: Mapped[str] = mapped_column(

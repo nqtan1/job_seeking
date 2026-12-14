@@ -12,7 +12,13 @@ from recruitai.core.db import get_db
 from recruitai.core.errors import NotFound, Unauthorized, problem_responses
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.results import service
-from recruitai.modules.results.service import MAX_PAGE, Folder, Kind, ResultItem
+from recruitai.modules.results.service import (
+    MAX_PAGE,
+    FeedbackIn,
+    Folder,
+    Kind,
+    ResultItem,
+)
 
 
 def require_enabled(settings: Annotated[Settings, Depends(get_settings)]) -> None:
@@ -66,4 +72,19 @@ async def list_results(
         before=before,
         limit=limit,
         q=q.strip(),
+    )
+
+
+@router.put(
+    "/{run_id}/feedback",
+    status_code=204,
+    responses=problem_responses(Unauthorized, NotFound),
+)
+async def put_feedback(
+    run_id: UUID, data: FeedbackIn, ctx: Ctx, db: Db, settings: Conf
+) -> None:
+    """Rate a flow run's result (ADR 0052); both null clears. The flow's AI steps read the
+    last rated notes on their next run."""
+    await service.set_feedback(
+        db, settings, org_id=ctx.org_id, run_id=run_id, data=data
     )

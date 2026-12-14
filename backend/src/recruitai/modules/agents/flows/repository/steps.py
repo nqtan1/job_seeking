@@ -135,6 +135,21 @@ async def reset_unfinished_steps(
     )
 
 
+async def skip_pending_steps(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID
+) -> None:
+    """A rejected review ends the run: nothing after it will happen."""
+    await session.execute(
+        update(FlowRunStep)
+        .where(
+            FlowRunStep.org_id == org_id,
+            FlowRunStep.run_id == run_id,
+            FlowRunStep.status == "pending",
+        )
+        .values(status="skipped")
+    )
+
+
 async def record_handoff(
     session: AsyncSession, *, org_id: UUID, values: dict[str, Any]
 ) -> None:

@@ -34,7 +34,7 @@ RUN_TASK = "agents:run_flow"  # registered by the worker (worker.py, namespace "
 
 
 class _Stop(Exception):
-    """The run ended (failed or cancelled) or parked on a wait step: unwinds to ``execute``."""
+    """The run ended (failed or cancelled) or parked (wait, review): unwinds to ``execute``."""
 
 
 async def enqueue_run(
@@ -178,6 +178,26 @@ async def _fail(
     raise _Stop
 
 
+async def _room_to_pause(
+    db: AsyncSession,
+    run: FlowRun,
+    nodes: dict[UUID, Any],
+    status: dict[UUID, str],
+) -> None:
+    """A fresh run that will have to park, with no place left to park, fails before it pays for
+    anything (scheduled research would otherwise pay every time while reviews pile up)."""
+    if any(s != "pending" for s in status.values()):
+        return
+    if not any(
+        isinstance(n, g.ToolNode) and registry.get(n.tool).pauses
+        for n in nodes.values()
+    ):
+        return
+    waiting = await flow_repo.count_waiting_runs(db, org_id=run.org_id)
+    if waiting >= flow_repo.MAX_WAITING_RUNS_PER_ORG:
+        await _fail(db, run, None, "too_many_waiting")
+
+
 async def _advance(
     db: AsyncSession,
     llm: LLMGateway,
@@ -196,6 +216,7 @@ async def _advance(
     outputs: dict[UUID, dict[str, Any]] = {
         nid: s.output or {} for nid, s in steps.items() if s.status == "done"
     }
+    await _room_to_pause(db, run, nodes, status)
     started = time.monotonic()
     result: dict[str, Any] = {}
 
@@ -219,7 +240,9 @@ async def _advance(
         await db.refresh(run)  # a cancel may have landed since the last step
         if run.status != "running":
             raise _Stop
-        if time.monotonic() - started > RUN_TIMEOUT_S:
+        pauses = isinstance(node, g.ToolNode) and registry.get(node.tool).pauses
+        # parking costs nothing: a long step before a review must not fail the run
+        if not pauses and time.monotonic() - started > RUN_TIMEOUT_S:
             await _fail(db, run, None, "run_timeout")
 
         await flow_repo.touch_run(db, org_id=org_id, run_id=run_id)
@@ -249,9 +272,9 @@ async def _advance(
             await _skip(db, org_id, step, status, nid)
             continue
 
-        if isinstance(node, g.ToolNode) and registry.get(node.tool).pauses:
+        if isinstance(node, g.ToolNode) and pauses:
             try:
-                await tool_step.park(db, run, step, node, values.get("value", ""))
+                await tool_step.park(db, run, step, node, values)
             except AppError as exc:
                 await _fail(db, run, step, exc.code)
             raise _Stop

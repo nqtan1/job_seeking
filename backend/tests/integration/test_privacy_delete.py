@@ -235,8 +235,9 @@ async def _fill_account(
         )
         await conn.execute(
             text(
-                "INSERT INTO flow_runs (id, org_id, flow_id, flow_version_id, inputs)"
-                " VALUES (:r, :o, :f, :v, '{}')"
+                "INSERT INTO flow_runs"
+                " (id, org_id, flow_id, flow_version_id, inputs, rating, feedback)"
+                " VALUES (:r, :o, :f, :v, '{}', 1, 'feedback to delete')"
             ),
             org2,
         )

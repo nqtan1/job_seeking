@@ -13,7 +13,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.config import Settings
+from recruitai.config import Settings, get_settings
 from recruitai.core.email import EmailSender
 from recruitai.core.errors import (
     Conflict,
@@ -154,17 +154,18 @@ async def _must(db: AsyncSession, ctx: OrgContext, email: str) -> EmailRecipient
 
 
 _SOMEONE = {
-    "en": "a RecruitAI user",
-    "fr": "un utilisateur de RecruitAI",
-    "vi": "một người dùng RecruitAI",
+    "en": "a user of {app}",
+    "fr": "un utilisateur de l'application {app}",
+    "vi": "một người dùng {app}",
 }
 
 
 async def sender_label(db: AsyncSession, user_id: UUID, language: str) -> str:
     """Who an outsider is told is writing: the address only if its owner verified it (an account
-    can be opened with anyone's address), otherwise a plain "a RecruitAI user"."""
+    can be opened with anyone's address), otherwise a plain "a user of <app>"."""
     shown = await identity.verified_email_of(db, user_id=user_id)
-    return shown or _SOMEONE.get(language, _SOMEONE["en"])
+    someone = _SOMEONE.get(language, _SOMEONE["en"])
+    return shown or someone.format(app=get_settings().app_name)
 
 
 async def remove_recipient(
