@@ -23,7 +23,7 @@ export type ActionCardData = {
   untrusted: boolean
   status: ActionStatus
   code?: string | null
-  result?: Record<string, string> | null // ids only once stored (run_id, flow_id), full in this session
+  result?: Record<string, string> | null // once done: the tool's outputs; `*_id` ones are for links
 }
 
 /** A `proposal` SSE event → a pending card. */

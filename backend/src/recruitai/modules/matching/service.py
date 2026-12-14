@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.gateway import LLMGateway, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts.fit import PROMPT_VERSION, get_system_prompt_by_company_type
 from recruitai.ai.prompts.language import with_language
-from recruitai.ai.text import compact_json
+from recruitai.ai.text import compact_json, job_block
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
 from recruitai.modules.candidates import service as candidates
@@ -53,7 +53,7 @@ async def analyze(
         parts=[
             TextPart(
                 _MESSAGE.format(
-                    profile=compact_json(profile.data), job=compact_json(job.data)
+                    profile=compact_json(profile.data), job=job_block(job.data)
                 )
             )
         ],

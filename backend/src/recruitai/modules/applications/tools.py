@@ -62,6 +62,7 @@ register(
         cap=Cap(50),
         chat=True,
         mcp=True,
+        description="Add a job application to the user's tracker.",
     ),
     _add_to_tracker,
 )

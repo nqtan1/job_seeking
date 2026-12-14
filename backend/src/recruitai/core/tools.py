@@ -85,6 +85,7 @@ class Tool:
     pack: str  # "career" | "web" | "messages" | "core"
     inputs: Ports
     outputs: tuple[str, ...]
+    description: str = ""  # one sentence: what a model reads to choose it
     effect: Effect = "read"
     cap: Cap | None = None  # None: no outside effect worth a ledger row
     ai_uses: int = 0  # model calls one step can make (the daily AI quota)

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.prompts.coach import PROMPT_VERSION as COACH_PROMPT
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.telegram import FakeTelegram
@@ -219,7 +220,7 @@ async def test_a_run_asleep_on_a_wait_step_is_not_a_review(
 
 
 async def test_a_user_without_a_cv_gets_the_notice_and_never_the_reviewed_text(
-    client, app, db_session, fake_storage, task_app, ada, bob
+    client, app, db_session, fake_llm, fake_storage, task_app, ada, bob
 ):
     me = (await client.get(f"{BASE}/me", headers=ada)).json()
     org = UUID(me["active_org_id"])
@@ -261,18 +262,15 @@ async def test_a_user_without_a_cv_gets_the_notice_and_never_the_reviewed_text(
     )
     assert bot.sent == [(4242, f"F: waiting for your review.\nhttps://app.test{link}")]
 
-    # the inbox of a user with no CV: theirs alone, readable, and chatting in it is a clean 422
+    # the inbox of a user with no CV: theirs alone, readable, and and they can chat in it
     mine = (await client.get(f"{BASE}/coach/assistant", headers=ada)).json()
     theirs = (await client.get(f"{BASE}/coach/assistant", headers=bob)).json()
     assert mine["candidate_id"] is None and mine["id"] != theirs["id"]
     messages = f"{BASE}/coach/conversations/{mine['id']}/messages"
     assert (await client.get(messages, headers=bob)).status_code == 404
+    fake_llm.queue_stream(COACH_PROMPT, ["hello"])
     chat = await client.post(messages, headers=ada, json={"content": "hi"})
-    assert chat.status_code == 422, chat.text
-    again = await client.post(
-        f"{BASE}/coach/conversations/{mine['id']}/regenerate", headers=ada
-    )
-    assert again.status_code == 422, again.text
+    assert chat.status_code == 200 and "event: done" in chat.text, chat.text
 
     # exported with the account, and gone with it
     exported = await coach.export_data(db_session, org_id=org)

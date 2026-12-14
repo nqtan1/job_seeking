@@ -1,10 +1,6 @@
-import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { Skeleton } from '@/components/Skeleton'
-import { buttonVariants } from '@/components/ui/button'
 import { useProfile } from '@/features/candidate/api'
 import { useAgent } from '@/features/helpers/api'
 import { Avatar } from '@/features/helpers/Avatar'
@@ -40,27 +36,9 @@ export function ChatPage() {
     params.get('draft') ?? '',
     history.data,
   )
-  useAskOnce(send, !conversationId && !!profile.data)
+  useAskOnce(send, !conversationId)
 
-  // With no CV, the Assistant conversation (the inbox) can still be read, not written to.
-  const noCv = !profile.data && !profile.isError
-  if (profile.isPending || (noCv && !!conversationId && conversation.isPending))
-    return <Skeleton className="m-6 h-24" />
-  if (noCv && conversation.data?.kind !== 'assistant')
-    return (
-      <div className="mx-auto max-w-lg p-6 pt-24">
-        <EmptyState
-          icon={UserRound}
-          title={t('coach.cv.title')}
-          description={t('coach.cv.description')}
-          action={
-            <Link to="/profile" className={buttonVariants()}>
-              {t('coach.cv.upload')}
-            </Link>
-          }
-        />
-      </div>
-    )
+  const noCv = !profile.data && !profile.isPending && !profile.isError
 
   const all = history.data ?? []
   const shown = pending?.replacing ? all.slice(0, -2) : all
@@ -76,6 +54,7 @@ export function ChatPage() {
           <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
             {history.isError && <ErrorMessage error={history.error} />}
             {empty && <ChatHome send={send} />}
+            {empty && noCv && <CvHint />}
             <Transcript
               conversationId={conversationId}
               shown={shown}
@@ -92,34 +71,30 @@ export function ChatPage() {
             <div ref={end} />
           </div>
         </section>
-        {noCv ? (
-          <CvNotice />
-        ) : (
-          <Composer
-            text={text}
-            setText={setText}
-            pending={!!pending}
-            send={send}
-            onStop={stop}
-            focus={{
-              jobId: focusJob,
-              focus: conversationId ? conversation.data?.focus : undefined,
-              disabled: setFocus.isPending,
-              onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
-            }}
-          />
-        )}
+        <Composer
+          text={text}
+          setText={setText}
+          pending={!!pending}
+          send={send}
+          onStop={stop}
+          focus={{
+            jobId: focusJob,
+            focus: conversationId ? conversation.data?.focus : undefined,
+            disabled: setFocus.isPending,
+            onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
+          }}
+        />
       </div>
     </div>
   )
 }
 
-/** In place of the message box until there is a CV. */
-function CvNotice() {
+/** The chat works without a CV; adding one makes career advice personal. */
+function CvHint() {
   const t = useT()
   return (
-    <p className="mx-auto w-full max-w-3xl p-4 text-sm text-muted-foreground">
-      {t('coach.cv.send')}{' '}
+    <p className="text-center text-sm text-muted-foreground">
+      {t('coach.cv.hint')}{' '}
       <Link to="/profile" className="font-medium text-primary underline">
         {t('coach.cv.upload')}
       </Link>

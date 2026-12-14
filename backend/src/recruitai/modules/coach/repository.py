@@ -16,7 +16,7 @@ async def create_conversation(
     session: AsyncSession,
     *,
     org_id: UUID,
-    candidate_id: UUID,
+    candidate_id: UUID | None,
     job_id: UUID | None,
     agent_id: UUID | None = None,
 ) -> Conversation:

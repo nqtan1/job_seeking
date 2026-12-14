@@ -24,6 +24,7 @@ register(
         chat=True,
         page="/profile",
         mcp=True,
+        description="Read the summary and skills of the user's CV profile.",
     ),
     _profile_read,
 )
@@ -50,7 +51,8 @@ register(
         ("status",),
         effect="write",
         chat=True,
-        chat_only=True,  # no page text a flow read goes into memory
+        chat_only=True,  # no page text a flow read goes into memory,
+        description="Save a lasting fact or preference about the user to their memory.",
     ),
     _remember,
 )

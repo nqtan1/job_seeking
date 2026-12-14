@@ -2282,7 +2282,7 @@ export interface components {
         };
         /**
          * ActionOutcome
-         * @description ``done``: ``result`` holds the ids the run produced (``run_id``, ``flow_id``...), if any.
+         * @description ``done``: ``result`` holds the tool's outputs as clipped text (``run_id``, ``score``...), if any.
          *     ``failed``: ``code`` says why (``tool_off``, ``cap_reached``, ``memory_full``, ``no_job``,
          *     ``tool_failed``...).
          */
@@ -3161,7 +3161,7 @@ export interface components {
             id: string;
             /**
              * Candidate Id
-             * @description Null for the Assistant conversation of a user with no CV
+             * @description Null when the user had no CV yet
              */
             candidate_id: string | null;
             /** Job Id */

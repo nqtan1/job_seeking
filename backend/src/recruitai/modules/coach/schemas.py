@@ -74,7 +74,7 @@ class ProposalMeta(BaseModel):
     untrusted: bool
     status: ActionStatus = "pending"
     code: str | None = None
-    # GET only, once done: the ids the run produced (``run_id``, ``flow_id``...), for links
+    # GET only, once done: the tool's outputs as clipped text; the ``*_id`` ones are for links
     result: dict[str, str] | None = None
 
 
@@ -139,9 +139,7 @@ class ConversationSummary(BaseModel):
 
 class ConversationOut(BaseModel):
     id: UUID
-    candidate_id: UUID | None = Field(
-        description="Null for the Assistant conversation of a user with no CV"
-    )
+    candidate_id: UUID | None = Field(description="Null when the user had no CV yet")
     job_id: UUID | None
     agent_id: UUID | None
     kind: ConversationKind = "chat"
@@ -154,7 +152,7 @@ class ActionDecision(BaseModel):
 
 
 class ActionOutcome(BaseModel):
-    """``done``: ``result`` holds the ids the run produced (``run_id``, ``flow_id``...), if any.
+    """``done``: ``result`` holds the tool's outputs as clipped text (``run_id``, ``score``...), if any.
     ``failed``: ``code`` says why (``tool_off``, ``cap_reached``, ``memory_full``, ``no_job``,
     ``tool_failed``...)."""
 

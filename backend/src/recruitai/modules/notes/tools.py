@@ -49,6 +49,7 @@ register(
         flag=FLAG,
         chat=True,
         mcp=True,
+        description="Save a note (title, body, source link) for the user.",
     ),
     _save_note,
 )
@@ -61,6 +62,7 @@ register(
         ai_uses=1,
         flag=FLAG,
         mcp=True,
+        description="Summarise a text and pick out its key quotes.",
     ),
     _summarise,
 )

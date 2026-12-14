@@ -34,7 +34,6 @@ from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFaile
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
 from recruitai.core.tools import Tool
-from recruitai.modules.candidates import service as candidates
 from recruitai.modules.coach import actions, inbox, repository
 from recruitai.modules.coach import tools as tools_module
 from recruitai.modules.coach.context import (
@@ -42,6 +41,7 @@ from recruitai.modules.coach.context import (
     Prompt,
     build_prompt,
     helper_spec,
+    profile_of,
     window,
 )
 from recruitai.modules.coach.models import Conversation, Message
@@ -70,13 +70,17 @@ async def create_conversation(
 ) -> Conversation:
     """``agent_id``: a helper to chat with (404 for another org's or an archived one, or when
     helpers are switched off: ``settings`` is then required)."""
-    profile = await candidates.require_profile(db, org_id=org_id)
+    profile = await profile_of(db, org_id)
     if job_id is not None:  # 404 for another org's job
         await jobs.get_job(db, org_id=org_id, job_id=job_id)
     if agent_id is not None:
         await helper_spec(db, settings, org_id=org_id, agent_id=agent_id)
     conversation = await repository.create_conversation(
-        db, org_id=org_id, candidate_id=profile.id, job_id=job_id, agent_id=agent_id
+        db,
+        org_id=org_id,
+        candidate_id=profile.id if profile else None,
+        job_id=job_id,
+        agent_id=agent_id,
     )
     await db.commit()
     return conversation

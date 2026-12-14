@@ -106,11 +106,11 @@ def test_prompt_is_versioned() -> None:
 
 
 def test_prompt_keeps_its_grounding_and_language_rules_and_is_versioned():
-    p = coach.SYSTEM_PROMPT_CAREER_COACH
-    assert "Career Coach" in p
+    p = coach.SYSTEM_PROMPT_ASSISTANT
+    assert "personal assistant" in p and "career coach" in p
     assert "Do not invent facts" in p  # grounded in the provided data
-    assert "same language the candidate" in p  # answers in the candidate's language
-    assert coach.PROMPT_VERSION == "coach@5"
+    assert "same language the user" in p  # answers in the user's language
+    assert coach.PROMPT_VERSION == "coach@6"
 
 
 def test_message_bounds_and_optional_job():

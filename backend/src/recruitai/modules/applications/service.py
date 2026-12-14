@@ -16,7 +16,7 @@ from recruitai.ai.prompts.interview import (
 )
 from recruitai.ai.prompts.interview import SYSTEM_PROMPT_INTERVIEW_PREP
 from recruitai.ai.prompts.language import with_language
-from recruitai.ai.text import compact_json
+from recruitai.ai.text import compact_json, job_block
 from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.filenames import safe_filename
@@ -446,7 +446,7 @@ async def interview_prep(
         parts=[
             TextPart(
                 _PREP_MESSAGE.format(
-                    profile=compact_json(profile.data), job=compact_json(job.data)
+                    profile=compact_json(profile.data), job=job_block(job.data)
                 )
             )
         ],

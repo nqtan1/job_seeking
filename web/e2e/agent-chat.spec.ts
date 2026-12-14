@@ -5,7 +5,7 @@ test('agent chat: from the Studio Agents tab, chat with a helper and get a reply
   page,
 }) => {
   await signUp(page, 'chat')
-  await saveProfileFromCv(page) // a chat needs a profile
+  await saveProfileFromCv(page)
 
   // A helper from a template, then back to the Agents tab.
   await go(page, 'Agents')
