@@ -80,6 +80,19 @@ class Cap(NamedTuple):
 
 
 @dataclass(frozen=True)
+class Field:
+    """One setting a person can edit on a tool. ``label_key`` is an i18n key, never text."""
+
+    key: str
+    kind: Literal["text", "number", "switch", "choice", "secret", "list"]
+    label_key: str
+    required: bool = False
+    choices: tuple[str, ...] = ()
+    min: int | None = None
+    max: int | None = None
+
+
+@dataclass(frozen=True)
 class Tool:
     id: str  # stored in flow graphs: never rename one
     pack: str  # "career" | "web" | "messages" | "core"
@@ -106,8 +119,8 @@ class Tool:
     # the argument that names where an outside effect goes ("to", "chat"): a standing permission
     # matches on it (ADR 0054). Every outside tool sets it.
     target: str | None = None
-    # the person-editable settings of the tool (``Field`` rows, built by B3); empty until then
-    settings: tuple[Any, ...] = ()
+    # the person-editable settings of the tool; served by ``/tools/{id}/settings``
+    settings: tuple["Field", ...] = ()
 
 
 _TOOLS: dict[str, Tool] = {}

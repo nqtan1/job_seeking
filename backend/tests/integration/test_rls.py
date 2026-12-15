@@ -196,3 +196,39 @@ async def test_gate_export_and_sweep_as_the_app_role(
         await db_session.execute(text("SELECT count(*) FROM authority_events"))
     ).scalar_one()
     assert left == 4  # both old rows went (two orgs), the four new ones stay
+
+
+async def test_secrets_and_tool_settings_obey_rls_as_the_app_role(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    from recruitai.core import secrets
+    from recruitai.modules.agents import tool_settings_repository as repo
+
+    org_a, org_b = two_orgs
+    await db_session.execute(text("RESET ROLE"))
+    await db_session.execute(
+        text(
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON secrets, tool_settings TO rls_app_test"
+        )
+    )
+    await db_session.execute(text("SET LOCAL ROLE rls_app_test"))
+
+    await secrets.seal(db_session, org_a, "t.k", "value-a")
+    await repo.put_values(db_session, org_id=org_a, tool_id="t", values={"x": 1})
+    await secrets.seal(db_session, org_b, "t.k", "value-b")
+    assert await secrets.open_(db_session, org_b, "t.k") == "value-b"
+    assert await repo.get_values(db_session, org_id=org_a, tool_id="t") == {"x": 1}
+    assert await repo.get_values(db_session, org_id=org_b, tool_id="t") == {}
+
+    await bind_org(db_session, org_a)
+    for table in ("secrets", "tool_settings"):  # no WHERE: still only the bound org
+        count = text(f"SELECT count(*) FROM {table} WHERE org_id <> :o")
+        assert (await db_session.execute(count, {"o": org_a})).scalar_one() == 0
+    with pytest.raises(Exception, match="row-level security"):
+        await db_session.execute(
+            text(
+                "INSERT INTO secrets (id, org_id, name, ciphertext, key_version) "
+                "VALUES (:i, :o, 'x', 'x', 1)"
+            ),
+            {"i": uuid4(), "o": org_b},
+        )

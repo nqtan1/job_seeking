@@ -67,10 +67,14 @@ from recruitai.modules.agents.flows.schemas import (
     ValidateIn,
     ValidateOut,
 )
+from recruitai.modules.agents.tool_settings_router import (
+    router as tool_settings_router,
+)
 
 router = APIRouter(
     prefix="/api/v1", tags=["flows"], dependencies=[Depends(require_enabled)]
 )
+router.include_router(tool_settings_router)
 limit_preview = rate_limit(
     "flow_preview", limit=120
 )  # no model call, but it renders on every edit

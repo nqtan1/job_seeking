@@ -1349,6 +1349,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tools/{tool_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tool Settings
+         * @description The settings a tool offers and their values. Secret fields only say whether they are set.
+         */
+        get: operations["get_tool_settings_api_v1_tools__tool_id__settings_get"];
+        /**
+         * Put Tool Settings
+         * @description Save the settings of a tool. A secret field you leave out is kept, an empty one is cleared.
+         *     Setting a secret needs a recent sign-in. Errors name the field keys that are wrong.
+         */
+        put: operations["put_tool_settings_api_v1_tools__tool_id__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/flows": {
         parameters: {
             query?: never;
@@ -3547,6 +3572,23 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /** FieldOut */
+        FieldOut: {
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Label Key */
+            label_key: string;
+            /** Required */
+            required: boolean;
+            /** Choices */
+            choices: string[];
+            /** Min */
+            min: number | null;
+            /** Max */
+            max: number | null;
+        };
         /**
          * FileJobIn
          * @description One or several uploaded ``jd`` documents, analysed together in one pass.
@@ -5743,6 +5785,22 @@ export interface components {
             absolute_days: number;
             /** Stepup Max Age Seconds */
             stepup_max_age_seconds: number;
+        };
+        /** SettingsIn */
+        SettingsIn: {
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Fields */
+            fields: components["schemas"]["FieldOut"][];
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
         };
         /**
          * SignatureImage
@@ -11650,6 +11708,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoStatusOut"];
+                };
+            };
+        };
+    };
+    get_tool_settings_api_v1_tools__tool_id__settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_tool_settings_api_v1_tools__tool_id__settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

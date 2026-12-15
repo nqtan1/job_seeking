@@ -1,4 +1,5 @@
 import os
+import re
 from functools import lru_cache
 from typing import Literal, Self
 
@@ -102,6 +103,14 @@ class Settings(BaseSettings):
     local_storage_root: str = "./.data"
     local_storage_signing_secret: str = "dev-only-signing-secret-do-not-use-in-prod"
     gcs_bucket: str | None = None
+
+    # People's secrets (core/secrets.py, ADR 0056). ``local``: a key file, dev and tests only;
+    # ``kms``: the Cloud KMS key named in ``secrets_kms_key`` (set explicitly, never by default).
+    secrets_backend: Literal["local", "kms"] = "local"
+    secrets_key_file: str = "./.data/secrets.key"
+    secrets_kms_key: str | None = (
+        None  # projects/../locations/../keyRings/../cryptoKeys/..
+    )
 
     # AI (ai/gateway.py, ai/gemini.py, ai/qwen.py). Which provider and model each agent
     # uses comes from config.yaml (`agents:`); URLs and keys come from .env. Gemini's auth mode is
@@ -265,6 +274,17 @@ class Settings(BaseSettings):
     def _forbid_local_storage_in_prod(self) -> Self:
         if self.env != "local" and self.storage_backend == "local":
             raise ValueError("STORAGE_BACKEND must be 'gcs' outside ENV=local")
+        return self
+
+    @model_validator(mode="after")
+    def _kms_needs_its_key(self) -> Self:
+        if self.secrets_backend == "kms" and not re.fullmatch(
+            r"projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+",
+            self.secrets_kms_key or "",
+        ):
+            raise ValueError(
+                "SECRETS_KMS_KEY must be a Cloud KMS key name when SECRETS_BACKEND=kms"
+            )
         return self
 
     @model_validator(mode="after")

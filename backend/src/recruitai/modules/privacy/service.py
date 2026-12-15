@@ -19,6 +19,7 @@ from recruitai.core.errors import UpstreamUnavailable
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue, find_queued
+from recruitai.modules.agents import tool_settings
 from recruitai.modules.agents.flows import runs as agent_runs
 from recruitai.modules.agents.flows import service as agent_flows
 from recruitai.modules.agents.helpers import service as agents
@@ -87,6 +88,7 @@ async def build_export(
         "account": await identity.export_data(db, org_id=org_id, user_id=user_id)
     }
     data.update(await agent_flows.export_data(db, org_id=org_id))
+    data.update(await tool_settings.export_data(db, org_id=org_id))
     for module in (
         candidates,
         jobs,

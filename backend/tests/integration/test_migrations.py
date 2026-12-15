@@ -212,7 +212,9 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "radar_runs",
         "radar_searches",
         "rate_hits",
+        "secrets",
         "task_runs",
+        "tool_settings",
         "user_memory",
         "users",
     }
