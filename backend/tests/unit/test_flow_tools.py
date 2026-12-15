@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 import recruitai.packs  # noqa: F401  every pack registers its tools
+from recruitai.core import http_fetch
 from recruitai.core import tools as registry
-from recruitai.modules.agents.blocks import web
 from recruitai.modules.agents.blocks.errors import PageUnavailable, ToolFailed
 from recruitai.modules.agents.blocks.web import MAX_TEXT, fetch_public_page, page_text
 from recruitai.modules.agents.flows import graph as g
@@ -37,7 +37,7 @@ async def test_a_page_its_site_refuses_is_the_users_page_not_a_broken_tool(monke
     async def public(host: str) -> str:
         return "93.184.216.34"
 
-    monkeypatch.setattr(web, "_public_address", public)
+    monkeypatch.setattr(http_fetch, "_public_address", public)
     answers = [
         httpx.ConnectTimeout("slow"),
         httpx.Response(404),
