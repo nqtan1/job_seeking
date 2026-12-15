@@ -5,7 +5,7 @@ import type { Lang } from '@/i18n'
 export const PLACES = [
   { to: '/', key: 'today', on: (p: string) => p === '/' },
   { to: '/jobs', key: 'work', on: (p: string) => /^\/(jobs|radar|tracker|cv|letters)/.test(p) },
-  { to: '/results', key: 'library', on: (p: string) => p.startsWith('/results') },
+  { to: '/library', key: 'library', on: (p: string) => /^\/(library|results)/.test(p) },
   { to: '/helpers', key: 'agents', on: (p: string) => p.startsWith('/helpers') },
   { to: '/automations', key: 'automate', on: (p: string) => p.startsWith('/automations') },
   { to: '/agent-tools', key: 'tools', on: (p: string) => p.startsWith('/agent-tools') },

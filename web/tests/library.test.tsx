@@ -1,0 +1,112 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { LibraryPage } from '@/features/library/LibraryPage'
+import { renderWithApp } from './utils'
+
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+vi.mock('@/components/reader/Reader', () => ({
+  Reader: (p: { docId: string; height: number; kind: string }) => (
+    <p>{`reader ${p.docId} ${p.kind} ${p.height}`}</p>
+  ),
+}))
+
+const paper = {
+  id: 'd1',
+  kind: 'paper',
+  title: 'Attention is all you need',
+  doi: null,
+  group: 'research',
+  mime: 'application/pdf',
+  size: 10,
+  created_at: '2026-12-01T10:00:00Z',
+}
+const web = { ...paper, id: 'd2', kind: 'web', title: 'A saved article', group: null }
+const tidy = {
+  id: 's1',
+  reason: 'same_title',
+  first: { id: 'd1', title: 'Dup A', kind: 'paper' },
+  second: { id: 'd2', title: 'Dup B', kind: 'paper' },
+}
+let state: { items: unknown[]; error?: boolean; tidy: unknown[] }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  state = { items: [paper, web], tidy: [tidy] }
+  mocks.GET.mockImplementation(
+    async (path: string, init?: { params?: { path?: { doc_id: string } } }) => {
+      if (path === '/api/v1/library')
+        return state.error
+          ? { error: { title: 'Server down', status: 500 } }
+          : { data: { items: state.items, next: null } }
+      if (path === '/api/v1/library/collections')
+        return { data: [{ id: 'c1', name: 'Reading', count: 1 }] }
+      if (path === '/api/v1/library/tidy') return { data: state.tidy }
+      if (path === '/api/v1/library/{doc_id}')
+        return {
+          data: {
+            ...paper,
+            id: init?.params?.path?.doc_id,
+            links: [],
+            collection_ids: [],
+            pages: [],
+            file_url: null,
+            html: null,
+          },
+        }
+      return { data: null }
+    },
+  )
+  mocks.POST.mockResolvedValue({ data: {} })
+})
+const open = (at = '/library') => renderWithApp(<LibraryPage />, { at, path: '/library' })
+const lastList = () =>
+  mocks.GET.mock.calls.filter((c) => c[0] === '/api/v1/library').at(-1)![1].params.query
+
+test('filters go to the URL and the query', async () => {
+  open()
+  expect(await screen.findByText('Attention is all you need')).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Group'), 'research')
+  await userEvent.selectOptions(screen.getByLabelText('Kind'), 'web')
+  await userEvent.type(screen.getByLabelText('Search titles'), 'sav')
+  await waitFor(() =>
+    expect(lastList()).toMatchObject({ group: 'research', kind: 'web', q: 'sav' }),
+  )
+  expect(screen.getByLabelText('Group')).toHaveValue('research')
+})
+
+test('empty, filtered-empty, error and loading states', async () => {
+  state.items = []
+  const first = open()
+  expect(screen.getAllByRole('status').length).toBeGreaterThan(0) // loading skeleton
+  expect(await screen.findByText('Nothing in the library yet')).toBeInTheDocument()
+  first.unmount()
+  open('/library?kind=web')
+  expect(await screen.findByText('No item matches these filters')).toBeInTheDocument()
+  state.error = true
+  open('/library?group=job')
+  expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
+})
+
+test('a link with ?doc= opens that document at a fixed height; a row click sets it', async () => {
+  open('/library?group=research&doc=d9')
+  expect(await screen.findByText('reader d9 pdf 520')).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: /A saved article/ }))
+  expect(await screen.findByText('reader d2 pdf 520')).toBeInTheDocument()
+})
+
+test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', async () => {
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: 'Merge' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/library/tidy/{suggestion_id}/accept', {
+      params: { path: { suggestion_id: 's1' } },
+    }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/library/tidy/{suggestion_id}/dismiss', {
+      params: { path: { suggestion_id: 's1' } },
+    }),
+  )
+})

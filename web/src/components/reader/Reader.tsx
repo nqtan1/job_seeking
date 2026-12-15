@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
@@ -9,21 +8,16 @@ import { useReaderText } from './messages'
 import type { CitePoint, DocumentPages, FitMode } from './types'
 import { useDocumentPages } from './useDocumentPages'
 
-/** A saved web page: no scripts, no same-origin access (empty `sandbox`), shown from its text. */
-function WebPage({ url }: { url: string }) {
+/** A saved web page: no scripts, no same-origin access (empty `sandbox`), drawn from the inline sanitised html.
+ *  The `referrer` meta keeps its images from telling their hosts which page of ours shows them. */
+function WebPage({ html }: { html: string }) {
   const t = useReaderText()
-  const html = useQuery({
-    queryKey: ['document-web', url],
-    queryFn: async () => (await fetch(url)).text(),
-  })
-  if (html.error) return <ErrorMessage error={html.error} />
-  if (html.data === undefined) return <Skeleton className="h-full w-full" />
   return (
     <iframe
       title={t('reader.web_title')}
       sandbox=""
       referrerPolicy="no-referrer"
-      srcDoc={html.data}
+      srcDoc={`<meta name="referrer" content="no-referrer">${html}`}
       className="size-full border-0 bg-sheet"
     />
   )
@@ -73,7 +67,7 @@ export function Reader({
     if (text) onQuote?.(text)
   }
   let body
-  if (kind === 'web' && doc) body = <WebPage url={doc.fileUrl} />
+  if (kind === 'web' && doc) body = <WebPage html={doc.html ?? ''} />
   else if (!doc && query.error) body = <ErrorMessage error={query.error} />
   else if (!doc)
     body = (
@@ -81,7 +75,8 @@ export function Reader({
         <Skeleton className="mx-auto h-64 w-3/4" />
       </div>
     )
-  else if (!doc.pages.length) body = <p className="p-4 text-sm text-soft">{t('reader.empty')}</p>
+  else if (!doc.pages.length || !doc.fileUrl)
+    body = <p className="p-4 text-sm text-soft">{t('reader.empty')}</p>
   else
     body = (
       <PdfPages

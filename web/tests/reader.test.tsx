@@ -9,6 +9,9 @@ import { Reader } from '@/components/reader/Reader'
 import { pagePx } from '@/components/reader/fit'
 import type { DocumentPages } from '@/components/reader/types'
 
+const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+
 const getPage = vi.fn(async () => ({
   getViewport: () => ({ width: 300, height: 424 }),
   render: () => ({ cancel: vi.fn(), promise: Promise.resolve() }),
@@ -80,6 +83,30 @@ describe('Reader', () => {
     for (let i = 0; i < 4; i++) await user.click(out)
     expect(out).toBeDisabled()
     await waitFor(() => expect(getPage).toHaveBeenCalled()) // pdf.js loaded on use
+  })
+
+  it('reads the typed pages route and draws a web item from its inline html, no file fetch', async () => {
+    mocks.GET.mockResolvedValue({
+      data: {
+        pages: [],
+        file_url: null,
+        html: '<p>Saved page</p><img src="https://x.example/a.png">',
+      },
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Reader docId="w1" height={588} kind="web" />
+      </QueryClientProvider>,
+    )
+    const frame = await screen.findByTitle('Saved web page')
+    expect(mocks.GET).toHaveBeenCalledWith('/api/v1/library/{doc_id}/pages', {
+      params: { path: { doc_id: 'w1' } },
+    })
+    expect(frame.getAttribute('srcdoc')).toContain('<meta name="referrer" content="no-referrer">')
+    expect(frame.getAttribute('srcdoc')).toContain('Saved page')
+    expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('keeps pdf.js out of the first-load bundle (only a lazy import inside the reader)', () => {

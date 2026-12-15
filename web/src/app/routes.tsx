@@ -87,6 +87,10 @@ const shellPages: RouteObject[] = [
       })),
   },
   {
+    path: '/library',
+    lazy: () => import('./LibraryRoute').then((m) => ({ Component: m.LibraryRoute })),
+  },
+  {
     path: '/results',
     lazy: () =>
       import('@/features/results/ResultsPage').then((m) => ({ Component: m.ResultsPage })),
