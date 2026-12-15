@@ -14,6 +14,9 @@ async def test_first_visit_provisions_and_returns_onboarding(
     body = resp.json()
     assert body["user"]["email"] == "me1@example.test"
     assert body["onboarding"] == {"has_profile": False}
+    assert (
+        body["daybook_ui"] is False
+    )  # the Daybook shell is off unless the setting is on
     assert body["active_org_id"]  # a real org id, freshly provisioned
 
 

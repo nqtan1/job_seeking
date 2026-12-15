@@ -4509,6 +4509,11 @@ export interface components {
              * @default false
              */
             totp_enabled: boolean;
+            /**
+             * Daybook Ui
+             * @default false
+             */
+            daybook_ui: boolean;
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**

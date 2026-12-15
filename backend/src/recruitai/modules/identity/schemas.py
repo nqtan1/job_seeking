@@ -48,6 +48,7 @@ class MeResponse(BaseModel):
     results_enabled: bool = False
     flow_draft_enabled: bool = False
     totp_enabled: bool = False
+    daybook_ui: bool = False
     session: SessionPolicyOut
 
 

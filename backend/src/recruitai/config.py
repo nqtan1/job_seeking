@@ -188,6 +188,8 @@ class Settings(BaseSettings):
     results_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
+    # Daybook screens and masthead shell (docs/agent/daybook): off = the app looks and works as before.
+    daybook_ui: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 
