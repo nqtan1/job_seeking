@@ -1,0 +1,114 @@
+/* Daybook design tokens: the only place colours, fonts, spacing, radii and motion are named.
+   Components use the Tailwind names below (bg-paper, text-ink, font-display, ...), never raw values.
+   `scripts/check-tokens.mjs` fails the lint when a hex colour or one of these fonts appears elsewhere. */
+:root {
+  --paper: #f5f2ea;
+  --sheet: #fbf9f4;
+  --ink: #22201b;
+  --soft: #5e5a51;
+  --faint: #8a857a; /* placeholders only: too light for text that must be read */
+  --rule: #d9d3c5;
+  --vermilion: #b8402b;
+  --mark: #fceba0;
+  --group-research: #6d4fc2;
+  --group-job: #0f766e;
+  --group-personal: #8f6410;
+  --group-learning: #2d5fc4;
+
+  --display-font: 'Instrument Serif', 'Source Serif 4 Variable', Georgia, serif;
+  --serif-font: 'Source Serif 4 Variable', Georgia, serif;
+  --ui-font: 'Inter Variable', system-ui, sans-serif;
+
+  --space: 4px; /* every gap is a multiple of this */
+  --gutter: 24px;
+  --margin: 56px; /* 12 columns between the margins */
+  --section-radius: 0;
+  --control-radius: 4px;
+  --motion-quick: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 240ms;
+}
+
+.dark {
+  --paper: #18171b;
+  --sheet: #201f23;
+  --ink: #e6e3db;
+  --soft: #a8a39a;
+  --rule: #34322f;
+  --vermilion: #e8705a;
+}
+
+/* Vietnamese lacks glyphs in Instrument Serif: display titles fall back to Source Serif 600. */
+:lang(vi) {
+  --display-font: 'Source Serif 4 Variable', Georgia, serif;
+  --display-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-quick: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-vermilion: var(--vermilion);
+  --color-mark: var(--mark);
+  --color-group-research: var(--group-research);
+  --color-group-job: var(--group-job);
+  --color-group-personal: var(--group-personal);
+  --color-group-learning: var(--group-learning);
+  --font-display: var(--display-font);
+  --font-serif: var(--serif-font);
+  --font-ui: var(--ui-font);
+  --radius-control: var(--control-radius);
+  --radius-section: var(--section-radius);
+  --ease-daybook: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Type scale (size/line-height in px): display 52/40/26, lead 18/29, body 16/25, note 15/22, UI 13,
+   caps label 600 11. */
+.t-display-xl,
+.t-display-l,
+.t-display-m {
+  font-family: var(--display-font);
+  font-weight: var(--display-weight, 400);
+  color: var(--ink);
+}
+.t-display-xl {
+  font-size: 52px;
+  line-height: 1.05;
+}
+.t-display-l {
+  font-size: 40px;
+  line-height: 1.1;
+}
+.t-display-m {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.t-lead {
+  font: 18px/29px var(--serif-font);
+}
+.t-body {
+  font: 16px/25px var(--serif-font);
+}
+.t-note {
+  font: italic 15px/22px var(--serif-font);
+  color: var(--soft);
+}
+.t-ui {
+  font: 13px/1.4 var(--ui-font);
+}
+.t-caps {
+  font: 600 11px/1.2 var(--ui-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

@@ -1,8 +1,8 @@
 import { data, redirect, type RouteObject } from 'react-router'
 import { ErrorScreen } from '@/components/ErrorScreen'
 import { tNow } from '@/i18n'
-import { AppLayout } from './AppLayout'
 import { RequireAuth } from './RequireAuth'
+import { Shell } from './Shell'
 
 // The signed-in pages, inside the shell.
 const shellPages: RouteObject[] = [
@@ -146,6 +146,14 @@ const shellPages: RouteObject[] = [
     path: '/jobs/:jobId/fit',
     lazy: () => import('@/features/fit/FitPage').then((m) => ({ Component: m.FitPage })),
   },
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/dev/agents',
+          lazy: () => import('./DevAgentsPage').then((m) => ({ Component: m.DevAgentsPage })),
+        },
+      ]
+    : []),
   {
     path: '*',
     loader: () => {
@@ -184,7 +192,7 @@ const pages: RouteObject[] = [
     HydrateFallback: () => <p className="p-8 text-muted-foreground">{tNow('app.loading')}</p>, // while the first page chunk loads
     children: [
       {
-        element: <AppLayout />,
+        element: <Shell />,
         children: [
           {
             // a page crash or an unknown address keeps the menu: only the page area shows the error
