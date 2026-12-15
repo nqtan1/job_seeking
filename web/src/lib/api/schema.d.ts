@@ -12932,8 +12932,8 @@ export interface operations {
             query?: never;
             header?: {
                 "Last-Event-ID"?: number;
-                "X-Org-Id"?: string | null;
                 authorization?: string | null;
+                "X-Org-Id"?: string | null;
             };
             path: {
                 kind: "flow" | "session";
@@ -12977,6 +12977,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many live views are open. Close one and try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

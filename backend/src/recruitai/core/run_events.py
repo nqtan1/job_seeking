@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 CHANNEL = "run_events"
 BATCH = 100
+MAX_RETRY_S = 30.0
 
 
 class RunEvent(Base):
@@ -128,7 +129,13 @@ class _Hub:
         self.ready = asyncio.Event()
         self.task: asyncio.Task[None] | None = None
 
+    def wake_all(self) -> None:
+        for w in self.waiters:
+            w.set()
+
     async def listen(self) -> None:
+        """Hold the LISTEN connection; when it dies, wait (1 s doubling to 30 s) and listen again.
+        Meanwhile streams re-read on their heartbeat timer."""
         settings = get_settings()
         conninfo = (
             database_url(settings)
@@ -140,20 +147,22 @@ class _Hub:
             if settings.db_iam_auth
             else psycopg.AsyncConnection.connect
         )
-        try:
-            async with await connect(conninfo, autocommit=True) as conn:
-                await conn.execute(f"LISTEN {CHANNEL}")
-                self.ready.set()
-                async for _ in conn.notifies():
-                    for w in self.waiters:
-                        w.set()
-        except (
-            psycopg.Error,
-            OSError,
-        ):  # streams still re-read on their heartbeat timer
+        delay = 1.0
+        while True:
+            try:
+                async with await connect(conninfo, autocommit=True) as conn:
+                    await conn.execute(f"LISTEN {CHANNEL}")
+                    delay = 1.0
+                    self.ready.set()
+                    self.wake_all()  # events announced while we were away
+                    async for _ in conn.notifies():
+                        self.wake_all()
+            except (psycopg.Error, OSError):
+                pass
             logger.error("run event listener stopped")
-        finally:
-            self.ready.set()
+            self.ready.set()  # never hold a new stream back on a dead listener
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, MAX_RETRY_S)
 
 
 _hub: _Hub | None = None

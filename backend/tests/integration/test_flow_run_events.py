@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 from sqlalchemy import text
@@ -12,6 +12,7 @@ from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.config import get_settings
 from recruitai.core import run_events
 from recruitai.core.db import bind_org, database_url
+from recruitai.modules.agents.flows import engine
 from tests.integration.test_flows import (
     BASE,
     edge,
@@ -159,7 +160,7 @@ async def test_the_shared_listener_wakes_a_stream_on_commit(db_engine):
         )
     try:
         async with run_events.watch() as wake:
-            assert not wake.is_set()
+            wake.clear()  # the first connect wakes streams once
             async with db_engine.connect() as conn:
                 session = AsyncSession(bind=conn)
                 await run_events.emit(
@@ -173,3 +174,93 @@ async def test_the_shared_listener_wakes_a_stream_on_commit(db_engine):
             await conn.execute(
                 text("DELETE FROM organizations WHERE id = :i"), {"i": org}
             )
+
+
+async def test_the_listener_comes_back_after_its_connection_dies(db_engine):
+    org = uuid4()
+    async with db_engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO organizations (id, name, kind) VALUES (:i, 'o', 'company')"
+            ),
+            {"i": org},
+        )
+    try:
+        async with run_events.watch() as wake:
+            async with db_engine.begin() as conn:
+                await conn.execute(
+                    text(
+                        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                        "WHERE query = :q AND pid <> pg_backend_pid()"
+                    ),
+                    {"q": f"LISTEN {run_events.CHANNEL}"},
+                )
+            await asyncio.wait_for(
+                wake.wait(), 10
+            )  # it listens again and wakes the streams
+            wake.clear()
+            async with db_engine.connect() as conn:
+                session = AsyncSession(bind=conn)
+                await run_events.emit(
+                    session, org_id=org, run_id=uuid4(), event_type="done", step={}
+                )
+                await session.commit()
+            await asyncio.wait_for(wake.wait(), 5)
+    finally:
+        async with db_engine.begin() as conn:
+            await conn.execute(
+                text("DELETE FROM organizations WHERE id = :i"), {"i": org}
+            )
+
+
+async def test_stream_limits_per_user_and_per_org(
+    client, db_session, fake_llm, task_app, ada
+):
+    from recruitai.modules.agents.flows import events_router
+
+    org = await org_of(client, ada)
+    missing = f"{BASE}/runs/flow/{uuid4()}/events"
+    # the org already has ten streams open in this process: the next is refused
+    events_router._open[org] = events_router.MAX_STREAMS_PER_ORG
+    try:
+        # an unknown run is 404 before the cap; so seed a real run first
+        i, o = input_node("n"), output_node("r")
+        f = await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
+        r = await client.post(
+            f"{BASE}/flows/{f['id']}/runs", headers=ada, json={"inputs": {"n": "x"}}
+        )
+        await engine.execute(
+            db_session, fake_llm, org_id=org, run_id=UUID(r.json()["id"])
+        )  # finished: its stream ends at once
+        url = f"{BASE}/runs/flow/{r.json()['id']}/events"
+        refused = await client.get(url, headers=ada)
+        assert (
+            refused.status_code == 429 and refused.json()["code"] == "too_many_streams"
+        )
+    finally:
+        events_router._open.pop(org, None)
+    ok = await client.get(
+        url, headers=ada
+    )  # a slot is free again; the stream ends, slot returns
+    assert ok.status_code == 200 and events_router._open[org] == 0
+    codes = [(await client.get(missing, headers=ada)).status_code for _ in range(32)]
+    assert 429 in codes and codes[0] == 404  # 30 a minute per person
+
+
+async def test_a_missing_run_never_fails_the_step_write(db_session: AsyncSession):
+    from recruitai.modules.agents.flows.repository import steps
+
+    org = uuid4()
+    await db_session.execute(
+        text("INSERT INTO organizations (id, name, kind) VALUES (:i, 'o', 'company')"),
+        {"i": org},
+    )
+    run = uuid4()
+    await steps._announce(
+        db_session, org_id=org, run_id=run, step_id=uuid4(), node_id=uuid4(),
+        status="running", reason=None,
+    )  # fmt: skip
+    (event,) = await run_events.after(
+        db_session, org_id=org, kind="flow", run_id=run, seq=0
+    )
+    assert event["step"]["title"] == "step" and event["step"]["state"] == "running"

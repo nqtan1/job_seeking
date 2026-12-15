@@ -35,16 +35,16 @@ async def _announce(
     state = _STATES.get(status)
     if state is None:
         return
-    graph: dict[str, Any] = (
+    # tolerant: a missing run or version only costs the title, never the step write
+    graph: dict[str, Any] | None = (
         await session.execute(
             select(FlowVersion.graph)
             .join(FlowRun, FlowRun.flow_version_id == FlowVersion.id)
             .where(FlowRun.id == run_id, FlowRun.org_id == org_id)
         )
-    ).scalar_one()
-    node: dict[str, Any] = next(
-        (n for n in graph["nodes"] if n["id"] == str(node_id)), {}
-    )
+    ).scalar_one_or_none()
+    nodes = (graph or {}).get("nodes", [])
+    node: dict[str, Any] = next((n for n in nodes if n["id"] == str(node_id)), {})
     tool = node.get("tool")
     await run_events.emit(
         session,

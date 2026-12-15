@@ -13,7 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core import run_events
 from recruitai.core.db import get_db
-from recruitai.core.errors import NotFound, Unauthorized, problem_responses
+from recruitai.core.errors import (
+    NotFound,
+    RateLimited,
+    Unauthorized,
+    problem_responses,
+)
+from recruitai.core.ratelimit import rate_limit
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.agents.flows import repository as flow_repo
 
@@ -21,9 +27,17 @@ HEARTBEAT_S = 15
 # Firebase Hosting cuts a request to Cloud Run at 60 s: end cleanly before that; the client resumes
 # with Last-Event-ID.
 MAX_STREAM_S = 50
+MAX_STREAMS_PER_ORG = 10  # open streams per process
+_open: dict[UUID, int] = {}
 ENDED = ("done", "failed", "cancelled")
 
 router = APIRouter()
+limit_events = rate_limit("run_events", limit=30)
+
+
+class TooManyStreams(RateLimited):
+    code = "too_many_streams"
+    default_detail = "Too many live views are open. Close one and try again."
 
 
 async def _frames(
@@ -34,6 +48,21 @@ async def _frames(
     seq: int,
 ) -> AsyncIterator[str]:
     began = time.monotonic()
+    try:
+        async for frame in _loop(db, org_id, kind, run_id, seq, began):
+            yield frame
+    finally:
+        _open[org_id] -= 1
+
+
+async def _loop(
+    db: AsyncSession,
+    org_id: UUID,
+    kind: Literal["flow", "session"],
+    run_id: UUID,
+    seq: int,
+    began: float,
+) -> AsyncIterator[str]:
     async with run_events.watch() as wake:
         while time.monotonic() - began < MAX_STREAM_S:
             wake.clear()
@@ -59,9 +88,10 @@ async def _frames(
 
 @router.get(
     "/runs/{kind}/{run_id}/events",
+    dependencies=[Depends(limit_events)],
     response_class=StreamingResponse,
     responses={
-        **problem_responses(Unauthorized, NotFound),
+        **problem_responses(Unauthorized, NotFound, TooManyStreams),
         200: {
             "description": "Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` or `session`; a session is not found until agent sessions exist.",
             "content": {"text/event-stream": {}},
@@ -81,6 +111,9 @@ async def run_event_stream(
         await flow_repo.run_status(db, org_id=ctx.org_id, run_id=run_id) is None
     ):
         raise NotFound("Run not found.")
+    if _open.get(ctx.org_id, 0) >= MAX_STREAMS_PER_ORG:
+        raise TooManyStreams()
+    _open[ctx.org_id] = _open.get(ctx.org_id, 0) + 1
     return StreamingResponse(
         _frames(db, ctx.org_id, kind, run_id, last_event_id),
         media_type="text/event-stream",
