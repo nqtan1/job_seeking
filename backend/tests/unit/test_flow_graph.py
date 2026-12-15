@@ -140,6 +140,34 @@ def test_every_kind_of_broken_flow_is_reported_with_a_stable_code():
     assert "agent_unavailable" in codes(unknown_agent)
 
 
+def test_a_schema_1_graph_reads_as_schema_2_with_the_same_steps_and_problems():
+    """Stored graphs and the old canvas send schema 1 (typed text in ``fixed``, ``minutes``,
+    ``flow_id``): they read as schema 2 settings, run the same way, and keep the old fields."""
+    raw, (i, a, o) = make()
+    child = uuid4()
+    old = [
+        {"type": "tool", "id": uuid4(), "tool": "job_search", "fixed": {"query": " AI Paris "}},
+        {"type": "tool", "id": uuid4(), "tool": "wait", "minutes": 90, "flow_id": None},
+        {"type": "tool", "id": uuid4(), "tool": "for_each", "flow_id": child, "fixed": {}},
+    ]  # fmt: skip
+    v1 = {**raw, "schema_version": 1, "nodes": raw["nodes"] + old}
+    graph = g.Graph.model_validate(v1)
+    search, nap, each = graph.nodes[3:]
+    assert graph.schema_version == 2 and [n.id for n in graph.nodes][:3] == [i, a, o]
+    assert isinstance(search, g.ToolNode) and search.settings == {"query": "AI Paris"}
+    assert search.fixed == {"query": "AI Paris"} and search.minutes is None
+    assert isinstance(nap, g.ToolNode) and (nap.settings, nap.minutes) == (
+        {"minutes": 90},
+        90,
+    )
+    assert isinstance(each, g.ToolNode) and each.settings == {"flow_id": str(child)}
+    assert each.flow_id == child
+    # same problems and the same run order as before; reading it back changes nothing
+    again = g.Graph.model_validate(graph.model_dump(mode="json", by_alias=True))
+    assert again == graph and g.topological(again) == g.topological(graph)
+    assert codes(v1) == codes(again.model_dump(mode="json", by_alias=True))
+
+
 def test_size_limits_are_part_of_the_schema():
     raw, _ = make()
     many = {

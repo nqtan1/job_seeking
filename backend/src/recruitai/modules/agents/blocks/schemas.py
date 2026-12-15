@@ -5,13 +5,38 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from recruitai.core.tool_calls import Reason, State
-from recruitai.core.tools import Effect, Tool
+from recruitai.core.tools import Effect, Field, Tool
+from recruitai.modules.agents.flows.graph import step_fields
 from recruitai.modules.agents.helpers.schemas import RunInputs
 
 
 class ToolInput(BaseModel):
     name: str
     required: bool
+
+
+class FieldOut(BaseModel):
+    """One setting a person can edit (contracts §6); ``label_key`` is an i18n key."""
+
+    key: str
+    kind: str
+    label_key: str
+    required: bool
+    choices: list[str]
+    min: int | None
+    max: int | None
+
+    @classmethod
+    def of(cls, f: Field) -> "FieldOut":
+        return cls(
+            key=f.key,
+            kind=f.kind,
+            label_key=f.label_key,
+            required=f.required,
+            choices=list(f.choices),
+            min=f.min,
+            max=f.max,
+        )
 
 
 class ToolOut(BaseModel):
@@ -26,6 +51,7 @@ class ToolOut(BaseModel):
     chat: bool
     page: str | None
     mcp: bool  # served by the tools service: the Tools page can try it
+    settings: list[FieldOut]  # what can be set on a flow step of this tool
 
     @classmethod
     def of(cls, t: Tool) -> "ToolOut":
@@ -41,6 +67,7 @@ class ToolOut(BaseModel):
             chat=t.chat,
             page=t.page,
             mcp=t.mcp,
+            settings=[FieldOut.of(f) for f in step_fields(t)],
         )
 
 

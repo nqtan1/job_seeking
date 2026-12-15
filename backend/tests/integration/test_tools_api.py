@@ -42,6 +42,19 @@ async def test_get_tools_lists_the_packs_that_are_on(
         "chat": False,
         "page": None,
         "mcp": False,
+        # what a flow step can have typed on it: one text field per input
+        "settings": [
+            {
+                "key": k,
+                "kind": "text",
+                "label_key": f"helpers.fixed.{k}",
+                "required": False,
+                "choices": [],
+                "min": None,
+                "max": None,
+            }
+            for k in ("to", "subject", "body")
+        ],
     }
 
     # a pack behind a Settings flag (here the web pack, behind radar_enabled) disappears when it is off

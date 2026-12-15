@@ -6,7 +6,7 @@ kind: the graph validator, the engine, the cost estimate and the daily caps all 
 
 from typing import Any
 
-from recruitai.core.tools import Call, Cap, Tool, register, register_reader
+from recruitai.core.tools import Call, Cap, Field, Tool, register, register_reader
 from recruitai.modules.agents.blocks.research import MAX_AI_CALLS
 from recruitai.modules.agents.blocks.tools import HANDLERS
 from recruitai.modules.agents.connections import service as connections
@@ -44,6 +44,7 @@ _ROWS = (
         ("started", "text"),
         cap=Cap(20, once=False),
         starts_runs=True,
+        settings=(Field("flow_id", "text", "helpers.pages.runs.flow"),),
         description="Start one run of another flow for each item of a list.",
     ),
     Tool(
@@ -84,6 +85,16 @@ _ROWS = (
         (("value", True),),
         ("value",),
         pauses=True,
+        settings=(
+            Field(
+                "minutes",
+                "number",
+                "helpers.wait.minutes",
+                True,
+                min=1,
+                max=7 * 24 * 60,
+            ),
+        ),
         description="Pause the run for a while, then pass the value on.",
     ),
     # stops the run until a person approves (maybe edits) or rejects the value (ADR 0052)
