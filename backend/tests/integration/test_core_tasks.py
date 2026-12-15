@@ -5,13 +5,14 @@ committed rows do not leak into other tests.
 """
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from recruitai.core.tasks import TaskRun, enqueue
+from recruitai.core.tasks import TaskRun, enqueue, fail_stale
 from recruitai.modules.identity.models import Organization
 from recruitai.worker import dummy
 
@@ -92,3 +93,25 @@ async def test_enqueue_rolls_back_with_the_callers_transaction(
 
     # and the worker has nothing to process: no job was ever committed either
     await task_app.run_worker_async(wait=False, install_signal_handlers=False)
+
+
+async def test_a_task_left_queued_by_a_dead_worker_fails_after_the_cutoff(
+    db_engine: AsyncEngine, real_org: UUID
+):
+    """The page polling it would wait forever: the hourly sweep ends it, recent ones stay."""
+    async with AsyncSession(db_engine) as session:
+        old = await enqueue(session, task=dummy, org_id=real_org, kind="dummy")
+        new = await enqueue(session, task=dummy, org_id=real_org, kind="dummy")
+        await session.execute(
+            text(
+                "UPDATE task_runs SET created_at = now() - interval '2 hours' WHERE id = :i"
+            ),
+            {"i": str(old)},
+        )
+        await session.commit()
+        await fail_stale(session, before=datetime.now(UTC) - timedelta(hours=1))
+
+    assert (await _status(db_engine, old), await _status(db_engine, new)) == (
+        "failed",
+        "queued",
+    )

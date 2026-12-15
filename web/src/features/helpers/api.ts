@@ -306,6 +306,27 @@ export const useResumeRun = () =>
     [['helper-run'], FLOWS, RUNS],
   )
 
+/** Approve or reject what a run is waiting on (ADR 0052). Refreshes on any outcome: a 409 means
+ *  it was already decided or changed, so what the server has now is shown. */
+export function useReviewRun() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { runId: string; body: S['ReviewIn'] }) =>
+      unwrap(
+        await api.POST('/api/v1/flow-runs/{run_id}/review', {
+          params: { path: { run_id: v.runId } },
+          body: v.body,
+        }),
+      ),
+    onSettled: () =>
+      Promise.all(
+        [['helper-run'], FLOWS, RUNS, ['results']].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  })
+}
+
 export const useCancelRun = () =>
   useInvalidating(
     async (id: string) =>

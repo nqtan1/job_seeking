@@ -1,6 +1,7 @@
 """Helpers: identity, immutable versions, trial runs (ADR 0031). Services never import FastAPI."""
 
-from typing import Any
+from datetime import datetime
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +12,7 @@ from recruitai.ai.text import compact_json
 from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
+from recruitai.core.authority import Actor, Level
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.ids import new_id
@@ -258,15 +260,21 @@ def tool_use(
     org_id: UUID,
     user_id: UUID | None,
     job_id: UUID | None,
+    agent_id: UUID | None = None,
 ) -> runner.Use:
-    """Binds a run's tool calls to its tenant and job; each call ends its transaction (reads only,
+    """Binds a run's tool calls to its tenant, job and helper (its ``level`` is the authority of
+    every call, ADR 0054; a call with no helper counts as level 3); each call ends its transaction (reads only,
     see ``runner.usable``), so nothing is held open across the next model call. A commit, not a
     rollback: a rollback would expire the flow engine's loaded run and step."""
 
     async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:
         call = registry.Call(db, llm, org_id, user_id, job_id, values)
+        level = 3
+        if agent_id is not None:
+            level = (await get_agent(db, org_id=org_id, agent_id=agent_id)).level
+        actor = Actor(org_id, user_id, "owner", "agent", agent_id, cast(Level, level))
         try:
-            return await tool_calls.invoke(tool, call)
+            return await tool_calls.invoke(tool, call, actor=actor)
         finally:
             await db.commit()
 
@@ -302,7 +310,9 @@ async def try_it(
             agent_id, "draft"
         ),  # not `agent`: expired by the rollback
         tools=runner.usable(spec, get_settings(), job=job_id is not None),
-        use=tool_use(db, llm, org_id=org_id, user_id=user_id, job_id=job_id),
+        use=tool_use(
+            db, llm, org_id=org_id, user_id=user_id, job_id=job_id, agent_id=agent_id
+        ),
         on_event=on_event,
     )
 
@@ -350,7 +360,8 @@ async def run_demo(
 
     async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:
         call = registry.Call(db, llm, org_id, user_id, None, values)
-        return await registry.handler(tool.id)(call)
+        actor = Actor(org_id, user_id, "owner", "agent")
+        return await tool_calls.invoke(tool, call, actor=actor, local=True)
 
     outcome = await runner.run(
         llm,
@@ -373,4 +384,17 @@ async def export_data(
     return {
         "agents": rows_as_dicts(agents),
         "agent_versions": rows_as_dicts(versions),
+        "permissions": rows_as_dicts(
+            await repository.permissions_for_org(db, org_id=org_id)
+        ),
+        "authority_events": rows_as_dicts(
+            await repository.events_for_org(db, org_id=org_id)
+        ),
     }
+
+
+async def sweep_authority_events(db: AsyncSession, *, cutoff: datetime) -> int:
+    """Retention (90 days, ADR 0054): the audit trail of the authority gate."""
+    deleted = await repository.delete_events_older_than(db, cutoff=cutoff)
+    await db.commit()
+    return deleted

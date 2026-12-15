@@ -1,4 +1,5 @@
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { useT } from '@/i18n'
 import { useDeleteLetter } from './api'
 
@@ -16,14 +17,17 @@ export function DeleteLetterButton({
   const t = useT()
   const del = useDeleteLetter()
   return (
-    <ConfirmButton
-      label={t('letters.delete')}
-      confirmLabel={t('letters.delete.confirm')}
-      pendingLabel={t('letters.delete.deleting')}
-      pending={del.isPending}
-      variant={quiet ? 'ghost' : undefined}
-      className={quiet ? 'text-destructive hover:text-destructive' : undefined}
-      onConfirm={() => del.mutate(id, { onSuccess: onDeleted })}
-    />
+    <>
+      <ConfirmButton
+        label={t('letters.delete')}
+        confirmLabel={t('letters.delete.confirm')}
+        pendingLabel={t('letters.delete.deleting')}
+        pending={del.isPending}
+        variant={quiet ? 'ghost' : undefined}
+        className={quiet ? 'text-destructive hover:text-destructive' : undefined}
+        onConfirm={() => del.mutate(id, { onSuccess: onDeleted })}
+      />
+      <ErrorMessage error={del.error} />
+    </>
   )
 }

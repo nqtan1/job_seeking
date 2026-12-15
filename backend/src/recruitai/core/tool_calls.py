@@ -5,8 +5,10 @@ so a tool behaves the same whoever calls it. Caps, quotas and proposals stay wit
 import logging
 import re
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
+from uuid import UUID
 
 import anyio
 import httpx2
@@ -21,9 +23,19 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from recruitai.config import get_settings
 from recruitai.core import throttle
 from recruitai.core import tools as registry
+from recruitai.core.authority import (
+    Actor,
+    Decision,
+    Denied,
+    Facts,
+    NeedsReview,
+    Via,
+    decide,
+)
+from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.throttle import RateHit
-from recruitai.core.tools import Call, Tool, ToolFailed, handler
+from recruitai.core.tools import Call, Tool, ToolFailed
 
 logger = logging.getLogger(__name__)
 
@@ -59,11 +71,38 @@ _HOUR = 3600
 _COUNT_TIMEOUT_S = 0.5
 
 
-async def invoke(tool: Tool, call: Call) -> dict[str, str]:
+# The facts of a call, the cap claim and the audit row come from the agents module (core imports no
+# module), registered once at import time like the readers in ``core.tools``.
+FactsReader = Callable[[Actor, Tool, Call], Awaitable[Facts]]
+CapClaim = Callable[[Actor, Tool, Call], Awaitable[None]]
+Recorder = Callable[[Actor, Tool, Call, Decision], Awaitable[None]]
+_facts: FactsReader | None = None
+_claim: CapClaim | None = None
+_record: Recorder | None = None
+
+
+def register_facts(reader: FactsReader, record: Recorder) -> None:
+    global _facts, _record
+    _facts, _record = reader, record
+
+
+def register_cap(claim: CapClaim) -> None:
+    global _claim
+    _claim = claim
+
+
+async def invoke(
+    tool: Tool, call: Call, *, actor: Actor, local: bool = False
+) -> dict[str, str]:
     """Every tool call of the app comes through here (the tools service runs handlers directly),
-    so its outcome is counted here once, for the Tools page's health (``status``)."""
+    so the authority gate (ADR 0054) runs here once, and the outcome is counted here once, for the
+    Tools page's health (``status``). ``local``: never on the tools service."""
+    await bind_org(
+        call.db, actor.org_id
+    )  # row-level security (ADR 0055): every caller, one place
+    await _gate(tool, call, actor)
     try:
-        out = await _invoke(tool, call)
+        out = await _invoke(tool, call, local=local)
     except AppError as exc:
         await _count(call, tool.id, ok=not _broken(exc))
         raise
@@ -72,6 +111,34 @@ async def invoke(tool: Tool, call: Call) -> dict[str, str]:
         raise
     await _count(call, tool.id, ok=True)
     return out
+
+
+def person_actor(org_id: UUID, user_id: UUID | None, via: Via) -> Actor:
+    """A person at the screen (chat, or a card or button they just used) at level 3."""
+    return Actor(org_id, user_id, "owner", via, person_present=True)
+
+
+async def _gate(tool: Tool, call: Call, actor: Actor) -> None:
+    """Read the facts, decide, claim the cap (allowed only), then write one audit row for every
+    non-read call and every refusal, so a refusal after the claim never leaves an ``allow`` row.
+    A refusal is committed: the caller ends there."""
+    if _facts is None or _record is None:
+        raise RuntimeError("authority facts are not registered")
+    decision = decide(actor, tool, await _facts(actor, tool, call))
+    if decision.outcome == "allow" and tool.cap and _claim is not None:
+        try:
+            await _claim(actor, tool, call)
+        except Denied as exc:
+            decision = Decision("deny", exc.reason)
+    if decision.outcome == "allow":
+        if tool.effect != "read":
+            await _record(actor, tool, call, decision)
+        return
+    await _record(actor, tool, call, decision)
+    await call.db.commit()
+    if decision.outcome == "review":
+        raise NeedsReview(decision.reason, {"tool": tool.id})
+    raise Denied(decision.reason)
 
 
 async def _count(call: Call, tool_id: str, *, ok: bool) -> None:
@@ -102,10 +169,10 @@ async def _count(call: Call, tool_id: str, *, ok: bool) -> None:
         )
 
 
-async def _invoke(tool: Tool, call: Call) -> dict[str, str]:
+async def _invoke(tool: Tool, call: Call, *, local: bool = False) -> dict[str, str]:
     url = get_settings().tools_url
-    if not (tool.mcp and url):
-        return await handler(tool.id)(call)
+    if local or not (tool.mcp and url):
+        return await registry.handler(tool.id)(call)
     # nothing held open across the network; the tool commits its own writes
     await call.db.commit()
     # an open map (extra keys allowed), which mypy cannot express yet (PEP 728)

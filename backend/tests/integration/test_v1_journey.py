@@ -59,6 +59,7 @@ async def test_the_whole_v1_journey_from_sign_in_to_account_deletion(
     fake_llm: FakeLLMGateway,
     fake_storage: LocalStorage,
     monkeypatch: pytest.MonkeyPatch,
+    new_letter,
 ):
     async def fake_compile(tex: str) -> bytes:
         return PDF
@@ -119,11 +120,9 @@ async def test_the_whole_v1_journey_from_sign_in_to_account_deletion(
         # 5. Letter: generate, edit one block, check it, render the PDF, download it.
         fake_llm.queue(letters_prompt.PROMPT_VERSION, DRAFT)
         fake_llm.queue(FIT_VERSION, FIT)
-        letter = (
-            await api.post(
-                "/api/v1/letters", headers=who, json={"job_id": job_id, "tone": "warm"}
-            )
-        ).json()
+        letter = await new_letter(
+            api, who, {"job_id": job_id, "tone": "warm"}, committed=True
+        )
         lurl = f"/api/v1/letters/{letter['id']}"
         assert (
             letter["content"]["header"]["name"] == "Ada"

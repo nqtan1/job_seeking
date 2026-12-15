@@ -107,6 +107,14 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_SENTRY_RELEASE: ${{ env.FULL_SHA }}
+          VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY }}
+          # Legal notice (web/src/features/privacy/legal.ts): repository variables, kept out of the
+          # public repo; empty = the line is hidden.
+          VITE_LEGAL_PUBLISHER: ${{ vars.VITE_LEGAL_PUBLISHER }}
+          VITE_LEGAL_CONTACT: ${{ vars.VITE_LEGAL_CONTACT }}
+          VITE_LEGAL_ADDRESS: ${{ vars.VITE_LEGAL_ADDRESS }}
         run: |
           (cd web && pnpm install --frozen-lockfile && pnpm build)
           npx --yes firebase-tools@15 deploy --only hosting --project "${{ vars.GCP_PROJECT }}"

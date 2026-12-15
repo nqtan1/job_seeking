@@ -114,9 +114,13 @@ class Settings(BaseSettings):
     gemini_flash_lite: str = "gemini-2.5-flash-lite"
     gemini_flash: str = "gemini-2.5-flash"
     ai_daily_quota_per_user: int = 50
+    # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
+    ai_daily_quota_unverified: int = Field(5, ge=0)
     # All users together, per UTC day. The real stop for account farming: many fresh accounts at
     # 50 calls each cannot spend more than this. Refused calls say "daily limit reached".
     ai_daily_quota_global: int = 5000
+    # Uploaded files (CV, job description, attachment) one org may add per 24 h (documents/service.py).
+    documents_max_per_day: int = Field(50, ge=1)
     # Every authenticated request, per user and per minute and per instance: bounds a script that
     # hammers cheap routes (reads, writes) that have no limit of their own.
     api_rate_limit_per_min: int = 300
@@ -147,11 +151,14 @@ class Settings(BaseSettings):
     france_travail_client_secret: str | None = None
     france_travail_api_url: str | None = None
 
+    # The product name shown in e-mails and server-rendered copy (ADR 0053).
+    app_name: str = "Assistant"
+
     # Transactional email (core/email.py). "fake" records instead of sending: the dev/test default.
     email_backend: Literal["fake", "brevo"] = "fake"
     brevo_api_key: str | None = None
     email_sender_address: str = "no-reply@recruitai.example"
-    email_sender_name: str = "RecruitAI"
+    email_sender_name: str | None = None  # None = ``app_name``
 
     # The platform's Telegram bot (core/telegram.py, ADR 0036). Without both, Telegram is "not available".
     telegram_bot_token: str | None = None
@@ -181,6 +188,8 @@ class Settings(BaseSettings):
     results_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
+    # Daybook screens and masthead shell (docs/agent/daybook): off = the app looks and works as before.
+    daybook_ui: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 

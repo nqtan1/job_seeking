@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { api } from '@/lib/api/client'
+import { useTask } from '@/lib/api/tasks'
 import { unwrap } from '@/lib/api/unwrap'
 import type { components } from '@/lib/api/schema'
 
@@ -31,16 +33,30 @@ export function useDeleteLetter() {
   })
 }
 
+/** Writing a letter is a background task (20-60 s): start it, poll it, and hand back the new
+ *  letter's id once done. A failed task gives its error code (`letter_failed` when none). */
 export function useCreateLetter() {
   const qc = useQueryClient()
-  return useMutation({
+  const start = useMutation({
     mutationFn: async (body: LetterIn) => unwrap(await api.POST('/api/v1/letters', { body })),
-    onSuccess: (l) => {
-      qc.setQueryData(['letter', l.id], l)
-      qc.invalidateQueries({ queryKey: ['letters'] })
-      qc.invalidateQueries({ queryKey: ['fit'] }) // generating a letter may have run the fit
-    },
   })
+  const task = useTask(start.data?.task_id)
+  const status = task.data?.status
+  const letterId = (status === 'done' && task.data?.result_ref) || undefined
+  useEffect(() => {
+    if (!letterId) return
+    qc.invalidateQueries({ queryKey: ['letters'] })
+    qc.invalidateQueries({ queryKey: ['fit'] }) // generating a letter may have run the fit
+  }, [letterId, qc])
+  return {
+    create: start.mutate,
+    running: start.isPending || (start.isSuccess && !status) || status === 'queued',
+    letterId,
+    error:
+      start.error ??
+      task.error ??
+      (status === 'failed' ? { code: task.data?.error_code ?? 'letter_failed' } : null),
+  }
 }
 
 /** Three questions tailored to a job; their answers become the personal part of the letter. */

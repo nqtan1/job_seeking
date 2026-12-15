@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { expectNoA11yViolations, go as menu, radar, places, tab } from './support.ts'
+import { expectNoA11yViolations, go as menu, places, radar, tab, verifyEmail } from './support.ts'
 
 // Needs the isolated stack with the scripted worker: backend/tests/e2e_stack.sh up
 // (fit scores come out as 86, 38, 74 for the three offers; the minimum fit is 70).
@@ -28,11 +28,13 @@ test('radar: the user sees it work, understands the matches and follows one to t
   // A new user with a CV.
   await page.goto('/signin') // '/' is the public page for visitors
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
-  await page.getByLabel('Email').fill(`radar${Date.now()}@example.com`)
+  const email = `radar${Date.now()}@example.com`
+  await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill('password123')
   await page.getByLabel('Confirm password').fill('password123')
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
+  await verifyEmail(page, email)
   await go(page, 'Profile')
   await page.getByLabel('CV file').setInputFiles(path.join(FIXTURES, 'cv_sample.pdf'))
   await page.getByRole('button', { name: 'Extract profile' }).click()
@@ -90,7 +92,7 @@ test('radar: the user sees it work, understands the matches and follows one to t
   // The user is looking at the matches, so the "new" badge in the menu and the tab goes away
   // (the badge showing up for unseen matches is covered by tests/radar-badge.test.tsx).
   await expect(places(page).getByLabel(/new matches/)).toHaveCount(0)
-  await expect(page).toHaveTitle('RecruitAI')
+  await expect(page).toHaveTitle('Assistant')
   await shot(page, '3-results')
 
   // Keep the best one: it goes on to the letter, and the radar keeps following it.

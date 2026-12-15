@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import type { radar } from '../radar'
 
 export default {
@@ -49,6 +50,7 @@ export default {
   'radar.card.edit_aria': 'Sửa {name}',
   'radar.card.delete': 'Xóa',
   'radar.card.delete_aria': 'Xóa {name}',
+  'radar.card.delete_confirm': 'Xóa tìm kiếm này',
   'radar.card.step_search': 'Đang tìm tin tuyển dụng…',
   'radar.card.step_score': 'Đang chấm mức phù hợp của bạn…',
   'radar.card.failed': 'Lượt chạy thất bại. Vui lòng thử lại sau.',
@@ -70,8 +72,7 @@ export default {
   'radar.page.new_radar': 'Radar mới',
   'radar.link.title': 'Dừng radar việc làm chạy nền',
   'radar.link.done': 'Xong. Radar của bạn không còn chạy nền nữa.',
-  'radar.link.confirm':
-    'Xác nhận để RecruitAI ngừng chạy tìm kiếm nền. Bạn có thể bật lại sau trong ứng dụng.',
+  'radar.link.confirm': `Xác nhận để ${APP_NAME} ngừng chạy tìm kiếm nền. Bạn có thể bật lại sau trong ứng dụng.`,
   'radar.link.failed':
     'Liên kết này không hợp lệ hoặc đã hết hạn. Hãy mở ứng dụng để thay đổi cài đặt.',
   'radar.link.button': 'Dừng radar chạy nền',
@@ -123,9 +124,8 @@ export default {
   'radar.s.interrupted_body_other':
     ' ({reason}). Radar tìm thấy {count} tin và đã chấm {scored}. Không mất gì cả: chạy lại sẽ tiếp tục với các tin đó.',
   'radar.s.retry': 'Thử lại ngay',
-  'radar.tab_title': '({count}) RecruitAI',
-  'radar.c.text_intro':
-    'Nếu bạn bật tính năng này, RecruitAI sẽ chạy các tìm kiếm việc làm đã lưu của bạn mỗi ngày một lần, kể cả khi bạn chưa đăng nhập.',
+  'radar.tab_title': `({count}) ${APP_NAME}`,
+  'radar.c.text_intro': `Nếu bạn bật tính năng này, ${APP_NAME} sẽ chạy các tìm kiếm việc làm đã lưu của bạn mỗi ngày một lần, kể cả khi bạn chưa đăng nhập.`,
   'radar.c.runs_h': 'Những gì chạy:',
   'radar.c.runs':
     'chúng tôi truy vấn một nguồn tin tuyển dụng công khai (France Travail) bằng từ khóa của bạn, rồi một mô hình AI so sánh từng tin mới với hồ sơ của bạn để chấm mức phù hợp. AI chỉ nhận phần tóm tắt hồ sơ và nội dung tin tuyển dụng, không có gì khác.',
@@ -141,8 +141,8 @@ export default {
   'radar.c.stop':
     'tắt tại đây hoặc bằng liên kết trong bất kỳ e-mail nào, vào bất cứ lúc nào. Rút lại sự đồng ý sẽ tạm dừng ngay mọi tìm kiếm. Chúng tôi không bao giờ nộp đơn thay bạn.',
   'radar.c.dialog_label': 'Radar việc làm chạy nền',
-  'radar.c.dialog_title': 'Để RecruitAI tìm việc giúp bạn',
-  'radar.c.agree': 'Tôi đồng ý để RecruitAI chạy các tìm kiếm này ở chế độ nền.',
+  'radar.c.dialog_title': `Để ${APP_NAME} tìm việc giúp bạn`,
+  'radar.c.agree': `Tôi đồng ý để ${APP_NAME} chạy các tìm kiếm này ở chế độ nền.`,
   'radar.c.denied': 'Chúng tôi không thể xác nhận đây là bạn. Chưa có gì bị thay đổi.',
   'radar.c.cancel': 'Hủy',
   'radar.c.enable': 'Bật radar chạy nền',

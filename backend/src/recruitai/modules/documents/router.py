@@ -17,7 +17,7 @@ from recruitai.core.errors import (
 from recruitai.core.ratelimit import limit_ai
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
-from recruitai.modules.documents import service
+from recruitai.modules.documents import service, signature_spec
 from recruitai.modules.documents.schemas import (
     DocumentListItem,
     DocumentOut,
@@ -41,7 +41,8 @@ async def upload_document(
     kind: Annotated[str, Form()],
     file: Annotated[UploadFile, File()],
 ) -> DocumentUploadResponse:
-    data = await file.read()
+    # at most one byte over the limit: a huge upload is refused without being read into memory
+    data = await file.read(service.MAX_UPLOAD_BYTES + 1)
     document = await service.upload(
         db, storage, org_id=ctx.org_id, uploaded_by=ctx.user_id, kind=kind, data=data
     )
@@ -123,7 +124,7 @@ async def put_signature(
     storage: Annotated[Storage, Depends(get_storage_dependency)],
     file: Annotated[UploadFile, File()],
 ) -> SignatureOut:
-    data = await file.read()
+    data = await file.read(signature_spec.MAX_UPLOAD_BYTES + 1)
     return await service.set_signature(
         db, storage, org_id=ctx.org_id, user_id=ctx.user_id, data=data
     )

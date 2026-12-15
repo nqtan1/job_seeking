@@ -12,6 +12,7 @@ def test_the_sweeps_reminders_and_radar_are_scheduled_on_the_worker():
         "privacy:sweep_inactive_accounts",
         "privacy:sweep_radar_runs",
         "privacy:sweep_flow_runs",
+        "privacy:sweep_stale_tasks",
         "identity:send_application_reminders",
         "radar:run_all",
         "radar:retry_interrupted",

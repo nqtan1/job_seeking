@@ -129,6 +129,11 @@ jobs:
           VITE_SENTRY_DSN: ${{ needs.gate.outputs.sentry_dsn }}
           VITE_SENTRY_RELEASE: ${{ github.sha }}
           VITE_POSTHOG_KEY: ${{ needs.gate.outputs.posthog_key }}
+          # Legal notice (web/src/features/privacy/legal.ts): repository variables, kept out of the
+          # public repo; empty = the line is hidden.
+          VITE_LEGAL_PUBLISHER: ${{ vars.VITE_LEGAL_PUBLISHER }}
+          VITE_LEGAL_CONTACT: ${{ vars.VITE_LEGAL_CONTACT }}
+          VITE_LEGAL_ADDRESS: ${{ vars.VITE_LEGAL_ADDRESS }}
         run: pnpm build
       - uses: actions/upload-artifact@v4
         with:

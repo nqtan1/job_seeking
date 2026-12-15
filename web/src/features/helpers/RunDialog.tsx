@@ -19,7 +19,10 @@ export function RunDialog({
   specs,
   onStarted,
   onClose,
+  initial,
 }: {
+  /** Values already filled in ("Run again with my note"). */
+  initial?: Record<string, string>
   open: boolean
   flow: FlowDetail
   graph: Graph
@@ -30,7 +33,7 @@ export function RunDialog({
   const t = useT()
   const start = useStartRun()
   const use = useAiUse()
-  const [values, setValues] = useState<Record<string, string>>({})
+  const [values, setValues] = useState<Record<string, string>>(initial ?? {})
   const [jobId, setJobId] = useState('')
   // The idempotency key belongs to one exact request: a double click or a retry after a lost
   // response reuses it (one run), while editing the inputs starts a new request (a new key).

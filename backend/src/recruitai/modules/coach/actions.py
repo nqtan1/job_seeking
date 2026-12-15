@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 MAX_PER_TURN = 3
 EXPIRES = timedelta(minutes=15)
 ARG_CHARS = 4000  # one input, like one chat message
+OUTPUT_CHARS = 2000  # one output kept on a done card
+RESULT_CHARS = 6000  # all of them (ids aside)
 SHOWN_CHARS = 80  # one value in a summary; the free texts below are shown whole
 SHOWN_WHOLE = frozenset({"text", "query"})  # a fact and a search: <= 200 once prepared
 # tools whose meaning comes from the job the user put in focus: the job ad alone does not make
@@ -365,6 +367,25 @@ async def _refusal(
     return None
 
 
+def _kept(tool: registry.Tool, out: dict[str, str]) -> dict[str, str] | None:
+    """What a done card keeps: the declared outputs as visible text, clipped and bounded; ids
+    whole (links). Shown to the person only, never put into a prompt."""
+    kept: dict[str, str] = {}
+    left = RESULT_CHARS
+    for name in tool.outputs:
+        value = visible(str(out.get(name) or "")).strip()
+        if name == "items":  # the machine copy of ``text``, for for_each
+            continue
+        if not name.endswith("_id"):
+            cap = min(OUTPUT_CHARS, left)
+            if len(value) > cap:
+                value = value[: max(cap - 1, 0)] + "…" if cap else ""
+            left -= len(value)
+        if value:
+            kept[name] = value
+    return kept or None
+
+
 async def _run(
     tool: registry.Tool,
     call: registry.Call,
@@ -376,7 +397,9 @@ async def _run(
     The chat then says what was done, in a message the server wrote."""
     db, org_id = call.db, call.org_id
     try:
-        out = await tool_calls.invoke(tool, call)
+        out = await tool_calls.invoke(
+            tool, call, actor=tool_calls.person_actor(org_id, call.user_id, "confirm")
+        )
     except Exception as exc:  # noqa: BLE001  (a fixed code, never exception text)
         code = exc.code if isinstance(exc, AppError) else "tool_failed"
         logger.warning(
@@ -386,8 +409,7 @@ async def _run(
         await db.rollback()  # loaded rows expire: only plain values are used below
         await _close(db, org_id, action_id, "failed", code=code)
         return ActionOutcome(status="failed", code=code)
-    # only the ids the run produced (for links): no tool text is kept or sent back
-    result = {k: visible(str(v)) for k, v in out.items() if k.endswith("_id")} or None
+    result = _kept(tool, out)
     await repository.decide_action(
         db, org_id=org_id, action_ids=[action_id], status="done", result=result
     )
@@ -414,7 +436,7 @@ def _status(stored: str, created_at: datetime) -> ActionStatus:
 async def states(
     db: AsyncSession, *, org_id: UUID, conversation_id: UUID
 ) -> dict[UUID, State]:
-    """Each action's live (status, code, result ids), to re-render cards; a pending one past
+    """Each action's live (status, code, result), to re-render cards; a pending one past
     15 min is expired."""
     rows = await repository.action_states(
         db, org_id=org_id, conversation_id=conversation_id

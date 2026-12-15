@@ -9,10 +9,12 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
-from recruitai.ai.prompts import helper
+from recruitai.ai.prompts import helper, research
 from recruitai.config import get_settings
+from recruitai.core import tools as registry
 from recruitai.core.errors import AppError
 from recruitai.core.step_events import OnEvent, StepEvent
+from recruitai.modules.agents.blocks.research import lessons_block
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as flow_repo
 from recruitai.modules.agents.flows.models import FlowRun
@@ -61,6 +63,11 @@ async def run_agent(
         context = await service.context_for(
             db, org_id=run.org_id, spec=info.spec, job_id=run.job_id
         )
+        which = {"flow_id": str(run.flow_id)}  # what the user said about earlier runs
+        call = registry.Call(db, llm, run.org_id, run.user_id, run.job_id, which)
+        past = await registry.read("lessons", call)
+        if block := lessons_block((past or {}).get("lessons")):
+            context[research.LESSONS_BLOCK] = block
         await db.commit()  # nothing held open across the model call
         outcome = await runner.run(
             llm,
@@ -70,7 +77,12 @@ async def run_agent(
             feature=helper.feature(node.agent_id, info.version, info.spec.model_tier),
             tools=runner.usable(info.spec, get_settings(), job=run.job_id is not None),
             use=service.tool_use(
-                db, llm, org_id=run.org_id, user_id=run.user_id, job_id=run.job_id
+                db,
+                llm,
+                org_id=run.org_id,
+                user_id=run.user_id,
+                job_id=run.job_id,
+                agent_id=node.agent_id,
             ),
             on_event=on_event,
         )

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoA11yViolations, go, narrow, places, tab } from './support.ts'
+import { expectNoA11yViolations, go, narrow, places, tab, verifyEmail } from './support.ts'
 
 // the one "+ Add" menu of the flow editor (a disclosure, so not a button)
 const addMenu = (page: Page) => page.locator('summary', { hasText: /^\s*Add\s*$/ })
@@ -12,11 +12,13 @@ test('helpers: template → edit → try → two-step flow → run → inspect �
 
   await page.goto('/helpers')
   await page.getByRole('button', { name: 'No account? Sign up' }).click()
-  await page.getByLabel('Email').fill(`helpers${Date.now()}@example.com`)
+  const email = `helpers${Date.now()}@example.com`
+  await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill('password123')
   await page.getByLabel('Confirm password').fill('password123')
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
+  await verifyEmail(page, email)
   // sign-up lands on /helpers: its tab row opens the Studio Overview (ADR 0048); wait for it,
   // else the Agents click races it and "Use" hits a page that is about to unmount
   await tab(page, 'Overview')

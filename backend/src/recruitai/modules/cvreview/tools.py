@@ -30,6 +30,7 @@ register(
         page="/cv-review",
         flag="cv_review_enabled",
         mcp=True,
+        description="Read the score and top fixes of the user's latest CV review.",
     ),
     _cv_review_latest,
 )

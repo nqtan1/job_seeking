@@ -27,7 +27,7 @@ blueprint = procrastinate.Blueprint()  # registered by the worker, namespace "co
 TELEGRAM_TASK = "coach:telegram_line"
 TEMPLATE_VERSION = "inbox-v1"  # the text is a server template: no prompt, no model
 MAX_TEXT = 500
-_TEXT: dict[inbox.Kind, dict[Language, str]] = {
+_TEXT: dict[str, dict[Language, str]] = {
     "run_done": {
         "en": "{name}: done.",
         "fr": "{name} : terminé.",
@@ -43,6 +43,23 @@ _TEXT: dict[inbox.Kind, dict[Language, str]] = {
         "fr": "Rappels : {count} relance(s) ou entretien(s) aujourd'hui.",
         "vi": "Nhắc việc: {count} lần theo dõi hoặc phỏng vấn hôm nay.",
     },
+    # never the text under review: this line is mirrored to Telegram (ADR 0052)
+    "review_needed": {
+        "en": "{flow_name}: waiting for your review.",
+        "fr": "{flow_name} : en attente de votre relecture.",
+        "vi": "{flow_name}: đang chờ bạn duyệt.",
+    },
+    # ``run_failed`` with one of these as its code: same kind, a sentence instead of the code
+    "children_failed": {
+        "en": "{name}: {failed} of {total} started runs failed.",
+        "fr": "{name} : {failed} exécution(s) lancée(s) sur {total} en échec.",
+        "vi": "{name}: {failed}/{total} lần chạy được khởi động đã thất bại.",
+    },
+    "review_expired": {
+        "en": "{name}: review not done in 14 days, run cancelled.",
+        "fr": "{name} : relecture non faite en 14 jours, exécution annulée.",
+        "vi": "{name}: quá 14 ngày chưa duyệt, lần chạy đã bị hủy.",
+    },
 }
 
 
@@ -55,10 +72,13 @@ async def _telegram_chat(db: AsyncSession, org_id: UUID, user_id: UUID) -> int |
 
 
 async def assistant_conversation(db: AsyncSession, *, org_id: UUID) -> Conversation:
-    """Get or create; a conversation belongs to a profile, so none before a CV (422)."""
-    profile = await candidates.require_profile(db, org_id=org_id)
+    """Get or create, with or without a CV."""
+    try:
+        candidate_id = (await candidates.get_profile(db, org_id=org_id)).id
+    except NotFound:
+        candidate_id = None
     return await repository.assistant_conversation(
-        db, org_id=org_id, candidate_id=profile.id
+        db, org_id=org_id, candidate_id=candidate_id
     )
 
 
@@ -71,14 +91,7 @@ async def _post(
     params: dict[str, str | int],
     link: str | None,
 ) -> None:
-    # ponytail: no CV means no conversation to post into; a profile-less inbox if that bites
-    try:
-        profile = await candidates.get_profile(db, org_id=org_id)
-    except NotFound:
-        return
-    conversation = await repository.assistant_conversation(
-        db, org_id=org_id, candidate_id=profile.id
-    )
+    conversation = await assistant_conversation(db, org_id=org_id)
     today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     if kind == "reminder" and await repository.inbox_posted_since(
         db, org_id=org_id, conversation_id=conversation.id, kind=kind, since=today
@@ -89,11 +102,13 @@ async def _post(
         model="none",
         inbox=InboxMeta(kind=kind, link=link),
     )
+    code = params.get("code")
+    text = str(code) if code in ("review_expired", "children_failed") else kind
     message = await repository.add_assistant_message(
         db,
         org_id=org_id,
         conversation_id=conversation.id,
-        content=_TEXT[kind][await identity.user_language(db, user_id)].format_map(
+        content=_TEXT[text][await identity.user_language(db, user_id)].format_map(
             {k: registry.one_line(str(v))[:80] for k, v in params.items()}
         )[:MAX_TEXT],
         meta=meta.model_dump(mode="json"),

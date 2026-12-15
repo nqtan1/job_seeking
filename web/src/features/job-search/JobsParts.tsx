@@ -1,5 +1,6 @@
 import { ArrowDownWideNarrow, Building2, Wrench, Zap } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useMe } from '@/features/settings/api'
 import { SCREENS } from '@/features/tools/screens'
@@ -29,21 +30,24 @@ export function EveryMorning({ params }: { params?: SearchParams }) {
       </Link>
     )
   return (
-    <Button
-      variant="outline"
-      loading={install.isPending}
-      onClick={() =>
-        install.mutate(
-          {
-            query: params?.query?.trim().slice(0, 200) || undefined,
-            where: placesLabel(params?.department).slice(0, 100) || undefined,
-          },
-          { onSuccess: (f) => navigate(`/automations/${f.id}`) },
-        )
-      }
-    >
-      {label}
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        loading={install.isPending}
+        onClick={() =>
+          install.mutate(
+            {
+              query: params?.query?.trim().slice(0, 200) || undefined,
+              where: placesLabel(params?.department).slice(0, 100) || undefined,
+            },
+            { onSuccess: (f) => navigate(`/automations/${f.id}`) },
+          )
+        }
+      >
+        {label}
+      </Button>
+      <ErrorMessage error={install.error} />
+    </>
   )
 }
 

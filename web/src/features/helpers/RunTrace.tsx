@@ -2,6 +2,7 @@ import { Check, Circle, Clock, Minus, Sparkles, X } from 'lucide-react'
 import { type ReactNode, useId, useMemo, useState } from 'react'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
+import { Panel } from '@/components/Panel'
 import { Spinner } from '@/components/Spinner'
 import type { Handoff, Run, Step } from './api'
 import { Avatar } from './Avatar'
@@ -9,13 +10,27 @@ import type { AvatarSpec, Mood } from './avatar'
 import type { Graph } from './graph'
 import { seconds, useWide } from './lib'
 import { durationMs, firstPick, nowDoing, stepInput } from './monitor'
+import { Report } from './Report'
+import { researchStep } from './report'
 import { StepPanel } from './RunStepPanel'
 import { Result } from './ui'
 
-/** The answer the person came for: a card with a header band, its fields as tiles and blocks. */
+/** The answer the person came for: a card with a header band, its fields as tiles and blocks.
+ *  A research report reads as one, with its sources; a rejection is told by `RunOutcome`. */
 function ResultHero({ run }: { run: Run }) {
   const t = useT()
-  if (run.status !== 'done') return null
+  if (run.status !== 'done' || run.result?.decision === 'rejected') return null
+  const research = researchStep(run)?.output
+  if (research && typeof run.result?.report === 'string')
+    return (
+      <Panel title={t('helpers.node.output')}>
+        <Report
+          text={run.result.report}
+          sources={research.sources}
+          suggestions={research.search_suggestions_html}
+        />
+      </Panel>
+    )
   const has = Object.keys(run.result ?? {}).length > 0
   if (!has)
     return (

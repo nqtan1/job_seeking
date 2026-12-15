@@ -1,7 +1,7 @@
 """Draft a flow from one sentence (ADR 0048). Bump ``PROMPT_VERSION`` on any wording change (it
 is the gateway ``feature`` and lands in ``ai_calls.prompt_version``)."""
 
-PROMPT_VERSION = "flow_draft@1"
+PROMPT_VERSION = "flow_draft@2"
 
 SYSTEM_PROMPT = """
 You turn one sentence from a job seeker into a plan for an automation ("flow") built ONLY from the
@@ -16,6 +16,9 @@ Return:
   analyst Lyon"); otherwise "".
 - steps: for "steps", the ids of 1 to 6 steps from <steps>, in the order they run (each one's
   result feeds the next); for job_search, [].
+  When <steps> has them: use research_report alone (it already searches and reads the web) to
+  research a question and write a report with sources; put review right after the step whose
+  text the user wants to check, correct or approve before anything is done with it.
 - cadence: "daily", "weekly" or "hourly" only if the sentence asks for a repeat ("every
   morning", "each Monday"); otherwise "none".
 - at_time: "HH:MM" (24 h) when a time is said or implied ("morning" = "08:00"); otherwise "".

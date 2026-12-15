@@ -3,13 +3,14 @@
 import asyncio
 import hashlib
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.config import get_settings
 from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.filenames import safe_filename
@@ -110,11 +111,28 @@ async def upload(
     kind: str,
     data: bytes,
 ) -> Document:
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ValidationFailed("File exceeds the size limit.")
     if kind not in ALLOWED_KINDS:
         raise ValidationFailed(f"kind must be one of {sorted(ALLOWED_KINDS)}.")
+    # Per day, not in total: uploaded files cannot be deleted one by one (only account deletion
+    # and the inactive-account sweep remove them), so a total cap would lock an org out for good.
+    cap = get_settings().documents_max_per_day
+    since = datetime.now(UTC) - timedelta(days=1)
+    if (
+        await repository.count_uploaded_since(
+            db, org_id=org_id, kinds=ALLOWED_KINDS, since=since
+        )
+        >= cap
+    ):
+        raise ValidationFailed(
+            f"You can upload at most {cap} files a day: try again tomorrow.",
+            code="documents_limit",
+        )
     if kind in _TEXT_FROM_DOCX_KINDS and is_docx(data):
-        # Only the text is kept (ADR 0027): downstream code never sees a Word file.
-        data = docx_to_text(data).encode()
+        # Only the text is kept (ADR 0027): downstream code never sees a Word file. Zip and XML
+        # parsing is CPU work: off the event loop.
+        data = (await asyncio.to_thread(docx_to_text, data)).encode()
     document = await _store(
         db, storage, org_id=org_id, uploaded_by=uploaded_by, kind=kind, data=data
     )
@@ -162,7 +180,9 @@ async def get_document_with_url(
         document.kind == "export"
     ):  # the data-export ZIP always saves under a readable name
         filename = safe_filename(
-            "RecruitAI data export", datetime.now(UTC).date().isoformat(), ext="zip"
+            f"{get_settings().app_name} data export",
+            datetime.now(UTC).date().isoformat(),
+            ext="zip",
         )
         attachment = True
     url = await storage.signed_url(

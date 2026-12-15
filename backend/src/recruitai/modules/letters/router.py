@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.dependencies import get_llm_gateway
-from recruitai.ai.gateway import LLMGateway
+from recruitai.ai.gateway import LLMGateway, QuotaExceeded
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import get_db
 from recruitai.core.errors import (
@@ -82,27 +82,28 @@ def _version_out(version: LetterVersion) -> VersionOut:
 
 @router.post(
     "",
-    status_code=201,
-    response_model=LetterOut,
-    # App Check: generating a letter costs an LLM call (core/app_check.py).
+    status_code=202,
+    response_model=RenderAccepted,
+    # App Check: generating a letter costs LLM calls (core/app_check.py).
     dependencies=[Depends(verify_app_check), Depends(limit_ai)],
     responses=problem_responses(
-        Unauthorized, NotFound, ValidationFailed, UpstreamUnavailable
+        Unauthorized, NotFound, ValidationFailed, QuotaExceeded
     ),
 )
 async def create_letter(
     body: LetterIn,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
-) -> LetterOut:
-    # model_dump() would turn the answers into dicts; the service wants Answer models.
-    fields = body.model_dump() | {
-        "language": body.language or ctx.language,
-        "answers": body.answers,
-    }
-    letter = await service.generate(db, llm, org_id=ctx.org_id, **fields)
-    return _out(letter)
+) -> RenderAccepted:
+    """Queue the letter (fit analysis + writing run in the worker); poll ``status_url`` until
+    ``done``: its ``result_ref`` is the new letter's id."""
+    task_id = await service.request_generate(
+        db,
+        org_id=ctx.org_id,
+        user_id=ctx.user_id,
+        letter=body.model_copy(update={"language": body.language or ctx.language}),
+    )
+    return RenderAccepted(task_id=task_id, status_url=f"/api/v1/tasks/{task_id}")
 
 
 @router.post(

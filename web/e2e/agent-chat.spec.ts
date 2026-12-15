@@ -5,7 +5,7 @@ test('agent chat: from the Studio Agents tab, chat with a helper and get a reply
   page,
 }) => {
   await signUp(page, 'chat')
-  await saveProfileFromCv(page) // a chat needs a profile
+  await saveProfileFromCv(page)
 
   // A helper from a template, then back to the Agents tab.
   await go(page, 'Agents')
@@ -18,7 +18,9 @@ test('agent chat: from the Studio Agents tab, chat with a helper and get a reply
   await page.getByLabel('Message', { exact: true }).fill('Draft a follow-up for Acme.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   // the fake model's streamed reply (backend/tests/e2e_server.py)
-  await expect(page.getByText('Votre profil est solide.')).toBeVisible({ timeout: 60_000 })
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' }),
+  ).toBeVisible({ timeout: 60_000 })
   await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}/) // the chat is stored
 
   await expectNoA11yViolations(page)

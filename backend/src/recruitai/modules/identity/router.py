@@ -73,6 +73,7 @@ async def read_me(
         results_enabled=settings.results_enabled,
         flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
         totp_enabled=settings.totp_enabled,
+        daybook_ui=settings.daybook_ui,
         session=SessionPolicyOut(
             idle_minutes=settings.session_idle_minutes,
             idle_minutes_remembered=settings.session_idle_minutes_remembered,

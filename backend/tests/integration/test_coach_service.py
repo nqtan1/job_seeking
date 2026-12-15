@@ -12,7 +12,7 @@ from recruitai.ai.prompts import fit
 from recruitai.ai.prompts.coach import (
     JOB_FOCUS_OVERLAY,
     PROMPT_VERSION,
-    SYSTEM_PROMPT_CAREER_COACH,
+    SYSTEM_PROMPT_ASSISTANT,
 )
 from recruitai.ai.prompts.language import with_language
 from recruitai.core import inbox
@@ -85,8 +85,7 @@ async def test_three_turns_each_store_exactly_two_messages_and_send_the_history(
     assert r1 == "Votre CV est solide."
     first = fake_llm.calls[-1]
     assert (
-        first.system
-        == with_language(SYSTEM_PROMPT_CAREER_COACH + JOB_FOCUS_OVERLAY, "en")
+        first.system == with_language(SYSTEM_PROMPT_ASSISTANT + JOB_FOCUS_OVERLAY, "en")
         and first.model == "smart"
     )
     assert first.feature == PROMPT_VERSION and first.schema is None
@@ -106,13 +105,13 @@ async def test_three_turns_each_store_exactly_two_messages_and_send_the_history(
     )
     p2 = _prompt(fake_llm)
     assert (
-        "[candidate] Que penses-tu de mon CV ?" in p2
-        and "[coach] Votre CV est solide." in p2
+        "[user] Que penses-tu de mon CV ?" in p2
+        and "[assistant] Votre CV est solide." in p2
     )
 
     await _say(db_session, fake_llm, org, conversation, "Merci !", "Avec plaisir.")
     p3 = _prompt(fake_llm)
-    assert "[coach] Docker." in p3 and "Merci !" in p3
+    assert "[assistant] Docker." in p3 and "Merci !" in p3
 
     messages = await service.list_messages(
         db_session, org_id=org.id, conversation_id=conversation.id
@@ -129,7 +128,6 @@ async def test_refusals_cost_no_model_call_and_other_orgs_see_nothing(
 ):
     a, job_a = await _tenant(db_session, "a")
     b, _ = await _tenant(db_session, "b")
-    bare, _ = await _tenant(db_session, "bare", profile=False)
     conversation = await service.create_conversation(db_session, org_id=a.id)
 
     for text in ("", "   ", "x" * 4001):
@@ -147,8 +145,6 @@ async def test_refusals_cost_no_model_call_and_other_orgs_see_nothing(
         )
     with pytest.raises(NotFound):  # B cannot start a conversation about A's job
         await service.create_conversation(db_session, org_id=b.id, job_id=job_a.id)
-    with pytest.raises(ValidationFailed):  # no profile yet
-        await service.create_conversation(db_session, org_id=bare.id)
     assert fake_llm.calls == []
 
 
@@ -219,7 +215,7 @@ async def test_a_very_long_conversation_only_sends_a_bounded_window(
         "answer 39" in history and "question 0" not in history
     )  # newest kept, oldest dropped
     assert (
-        history.count("[candidate]") + history.count("[coach]") <= HISTORY_MAX_MESSAGES
+        history.count("[user]") + history.count("[assistant]") <= HISTORY_MAX_MESSAGES
     )
     assert (
         len(history) <= HISTORY_MAX_CHARS + 20 * HISTORY_MAX_MESSAGES
@@ -368,20 +364,6 @@ async def test_a_finished_run_posts_one_inbox_line_and_a_redelivery_posts_nothin
     )
     listed = (await client.get("/api/v1/coach/conversations", headers=ada)).json()
     assert [(c["id"], c["kind"]) for c in listed] == [(first["id"], "assistant")]
-
-
-async def test_the_assistant_conversation_is_per_org_and_needs_a_cv(
-    client, fake_llm: FakeLLMGateway, ada, bob
-):
-    await _add_profile(client, fake_llm, ada)
-    mine = (await client.get("/api/v1/coach/assistant", headers=ada)).json()["id"]
-
-    assert (await client.get("/api/v1/coach/assistant", headers=bob)).status_code == 422
-    await _add_profile(client, fake_llm, bob)
-    theirs = (await client.get("/api/v1/coach/assistant", headers=bob)).json()["id"]
-    assert theirs != mine
-    resp = await client.get(f"/api/v1/coach/conversations/{mine}/messages", headers=bob)
-    assert resp.status_code == 404
 
 
 async def test_the_telegram_mirror_is_queued_only_for_a_linked_chat(

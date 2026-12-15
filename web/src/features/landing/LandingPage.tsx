@@ -1,12 +1,15 @@
+import { APP_NAME } from '@/lib/brand'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import {
   FolderCheck,
   PenLine,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Target,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
@@ -14,14 +17,21 @@ import { LanguageSelect } from '@/components/LanguageSelect'
 import { track } from '@/lib/analytics'
 import { registerMessages, useT } from '@/i18n'
 import { landing } from '@/i18n/messages/landing'
+import { LegalLinks } from '@/features/privacy/LegalPage'
 import { HeroDemo } from './HeroDemo'
+import { useDemoStatus } from './lib'
 import { TryDemo } from './TryDemo'
 
 registerMessages(landing) // with this lazy chunk, before the page renders
 
 const STEPS = [1, 2, 3] as const
-const GETS = ['scams', 'fit', 'letters', 'results'] as const
-const ICONS: Record<(typeof GETS)[number], LucideIcon> = {
+const GETS = ['ask', 'automate', 'decide', 'results'] as const
+const PACK = ['scams', 'fit', 'letters'] as const // the job-search pack
+type Card = (typeof GETS)[number] | (typeof PACK)[number]
+const ICONS: Record<Card, LucideIcon> = {
+  ask: Search,
+  automate: Workflow,
+  decide: ShieldCheck,
   scams: ShieldAlert,
   fit: Target,
   letters: PenLine,
@@ -38,11 +48,12 @@ const RISE =
 export function LandingPage() {
   const t = useT()
   useEffect(() => track('landing_viewed'), [])
+  const { tryable, results } = useDemoStatus()
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
         <p className="flex items-center gap-2 text-lg font-semibold">
-          <Sparkles aria-hidden className="size-5 text-primary" /> RecruitAI
+          <Sparkles aria-hidden className="size-5 text-primary" /> {APP_NAME}
         </p>
         <div className="flex items-center gap-2">
           <LanguageSelect id="landing-language" />
@@ -52,27 +63,25 @@ export function LandingPage() {
         </div>
       </header>
       <main>
-        <Hero />
-        <Try />
+        <Hero tryable={tryable} />
+        {tryable && <Try />}
         <How />
-        <Gets />
+        <Gets results={results} />
       </main>
       <footer className="border-t">
-        <p
+        <div
           className={`${SECTION} flex flex-wrap items-center gap-2 py-6 text-sm text-muted-foreground sm:py-6`}
         >
           <ShieldCheck aria-hidden className="size-4 shrink-0" />
           {t('landing.privacy')}
-          <Link to="/privacy" className="text-primary underline">
-            {t('landing.privacy_link')}
-          </Link>
-        </p>
+          <LegalLinks className="text-primary" />
+        </div>
       </footer>
     </div>
   )
 }
 
-function Hero() {
+function Hero({ tryable }: { tryable: boolean }) {
   const t = useT()
   return (
     <section
@@ -91,18 +100,20 @@ function Hero() {
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">{t('landing.lead')}</p>
         <div className="flex flex-wrap gap-3">
-          <a href="#try" className={buttonVariants({ size: 'lg' })}>
-            {t('landing.try')}
-          </a>
+          {tryable && (
+            <a href="#try" className={buttonVariants({ size: 'lg' })}>
+              {t('landing.try')}
+            </a>
+          )}
           <Link
             to="/signin?mode=signup"
-            className={buttonVariants({ size: 'lg', variant: 'outline' })}
+            className={buttonVariants({ size: 'lg', variant: tryable ? 'outline' : 'default' })}
           >
             {t('landing.sign_up')}
           </Link>
         </div>
       </div>
-      <HeroDemo />
+      <HeroDemo tryable={tryable} />
     </section>
   )
 }
@@ -132,26 +143,41 @@ function How() {
   )
 }
 
-function Gets() {
+function Gets({ results }: { results: boolean }) {
   const t = useT()
   return (
-    <section aria-labelledby="landing-get" className={`${SECTION} space-y-6`}>
-      <h2 id="landing-get" className={H2}>
-        {t('landing.get.title')}
-      </h2>
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {GETS.map((k) => {
-          const Icon = ICONS[k]
-          return (
-            <li key={k} className={CARD}>
-              <Icon aria-hidden className="mb-3 size-5 text-primary" />
-              <h3 className="font-medium">{t(`landing.get.${k}`)}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{t(`landing.get.${k}.text`)}</p>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+    <>
+      <section aria-labelledby="landing-get" className={`${SECTION} space-y-6`}>
+        <h2 id="landing-get" className={H2}>
+          {t('landing.get.title')}
+        </h2>
+        <Cards keys={GETS.filter((k) => results || k !== 'results')} columns="sm:grid-cols-2" />
+      </section>
+      <section aria-labelledby="landing-pack" className={`${SECTION} space-y-6`}>
+        <h2 id="landing-pack" className={H2}>
+          {t('landing.pack.title')}
+        </h2>
+        <Cards keys={PACK} columns="md:grid-cols-3" />
+      </section>
+    </>
+  )
+}
+
+function Cards({ keys, columns }: { keys: readonly Card[]; columns: string }) {
+  const t = useT()
+  return (
+    <ul className={`grid gap-4 ${columns}`}>
+      {keys.map((k) => {
+        const Icon = ICONS[k]
+        return (
+          <li key={k} className={CARD}>
+            <Icon aria-hidden className="mb-3 size-5 text-primary" />
+            <h3 className="font-medium">{t(`landing.get.${k}`)}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{t(`landing.get.${k}.text`)}</p>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

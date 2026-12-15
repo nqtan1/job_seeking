@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.documents.models import Document
@@ -32,6 +32,26 @@ async def create(
     session.add(document)
     await session.flush()
     return document
+
+
+async def count_uploaded_since(
+    session: AsyncSession, *, org_id: UUID, kinds: frozenset[str], since: datetime
+) -> int:
+    """After a per-org lock (released at commit): two uploads cannot both take the last slot."""
+    await session.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(f"docs:{org_id}", 0)))
+    )
+    return (
+        await session.execute(
+            select(func.count())
+            .select_from(Document)
+            .where(
+                Document.org_id == org_id,
+                Document.kind.in_(kinds),
+                Document.created_at >= since,
+            )
+        )
+    ).scalar_one()
 
 
 async def get_by_id(

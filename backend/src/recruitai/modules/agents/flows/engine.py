@@ -34,7 +34,7 @@ RUN_TASK = "agents:run_flow"  # registered by the worker (worker.py, namespace "
 
 
 class _Stop(Exception):
-    """The run ended (failed or cancelled) or parked on a wait step: unwinds to ``execute``."""
+    """The run ended (failed or cancelled) or parked (wait, review): unwinds to ``execute``."""
 
 
 async def enqueue_run(
@@ -103,7 +103,7 @@ async def execute(
                 run_id=run_id,
                 code="run_failed" if crashed else "worker_stopped",
             ):
-                await _report(db, org_id=org_id, run_id=run_id)
+                await report(db, org_id=org_id, run_id=run_id)
             await db.commit()
         except BaseException:  # noqa: BLE001  (best effort; the stale-run sweep is the backstop)
             logger.error("could not record the stop of a flow run")
@@ -113,12 +113,19 @@ async def execute(
     await flow_repo.finish_run(
         db, org_id=org_id, run_id=run_id, status="done", result=result
     )
-    await _report(db, org_id=org_id, run_id=run_id)
+    await report(db, org_id=org_id, run_id=run_id)
     await db.commit()
     _log_end(run_id, began, "done")
 
 
-async def _report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+async def report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+    """Call, in the same transaction, whenever a run ends: the run's own inbox line, then the
+    one about the runs a for_each started."""
+    await _report_run(db, org_id=org_id, run_id=run_id)
+    await _report_children(db, org_id=org_id, run_id=run_id)
+
+
+async def _report_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
     """Tell the user in their Assistant conversation (ADR 0042, ``core.inbox``), in the caller's
     transaction: top-level runs only (not for_each children), and only a run this call ended (a
     cancel that landed first stays silent). The text holds the flow's name and a fixed code."""
@@ -135,6 +142,28 @@ async def _report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
         kind="run_done" if status == "done" else "run_failed",
         params={"name": name, "code": code or ""},
         link=f"/automations/runs/{run_id}",
+    )
+
+
+async def _report_children(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+    """One line per for_each parent, never one per child: posted by whichever run of the family
+    ends last, if any started run failed (a resume that ends the family again says it again)."""
+    found = await flow_repo.failed_children(db, org_id=org_id, run_id=run_id)
+    if found is None:
+        return
+    parent_id, user_id, name, failed, total = found
+    await inbox.post(
+        db,
+        org_id=org_id,
+        user_id=user_id,
+        kind="run_failed",
+        params={
+            "name": name,
+            "code": "children_failed",
+            "failed": failed,
+            "total": total,
+        },
+        link=f"/automations/runs/{parent_id}",
     )
 
 
@@ -173,9 +202,29 @@ async def _fail(
     await flow_repo.finish_run(
         db, org_id=org_id, run_id=run_id, status="failed", error_code=code
     )
-    await _report(db, org_id=org_id, run_id=run_id)
+    await report(db, org_id=org_id, run_id=run_id)
     await db.commit()
     raise _Stop
+
+
+async def _room_to_pause(
+    db: AsyncSession,
+    run: FlowRun,
+    nodes: dict[UUID, Any],
+    status: dict[UUID, str],
+) -> None:
+    """A fresh run that will have to park, with no place left to park, fails before it pays for
+    anything (scheduled research would otherwise pay every time while reviews pile up)."""
+    if any(s != "pending" for s in status.values()):
+        return
+    if not any(
+        isinstance(n, g.ToolNode) and registry.get(n.tool).pauses
+        for n in nodes.values()
+    ):
+        return
+    waiting = await flow_repo.count_waiting_runs(db, org_id=run.org_id)
+    if waiting >= flow_repo.MAX_WAITING_RUNS_PER_ORG:
+        await _fail(db, run, None, "too_many_waiting")
 
 
 async def _advance(
@@ -196,6 +245,7 @@ async def _advance(
     outputs: dict[UUID, dict[str, Any]] = {
         nid: s.output or {} for nid, s in steps.items() if s.status == "done"
     }
+    await _room_to_pause(db, run, nodes, status)
     started = time.monotonic()
     result: dict[str, Any] = {}
 
@@ -219,7 +269,9 @@ async def _advance(
         await db.refresh(run)  # a cancel may have landed since the last step
         if run.status != "running":
             raise _Stop
-        if time.monotonic() - started > RUN_TIMEOUT_S:
+        pauses = isinstance(node, g.ToolNode) and registry.get(node.tool).pauses
+        # parking costs nothing: a long step before a review must not fail the run
+        if not pauses and time.monotonic() - started > RUN_TIMEOUT_S:
             await _fail(db, run, None, "run_timeout")
 
         await flow_repo.touch_run(db, org_id=org_id, run_id=run_id)
@@ -249,9 +301,9 @@ async def _advance(
             await _skip(db, org_id, step, status, nid)
             continue
 
-        if isinstance(node, g.ToolNode) and registry.get(node.tool).pauses:
+        if isinstance(node, g.ToolNode) and pauses:
             try:
-                await tool_step.park(db, run, step, node, values.get("value", ""))
+                await tool_step.park(db, run, step, node, values)
             except AppError as exc:
                 await _fail(db, run, step, exc.code)
             raise _Stop

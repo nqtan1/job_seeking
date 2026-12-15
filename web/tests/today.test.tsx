@@ -21,7 +21,8 @@ const msg = (id: string, kind: string, link: string, content: string) => ({
 function serve(data: Record<string, unknown>) {
   mocks.GET.mockImplementation(async (url: string) => ({
     error: undefined,
-    response: { status: 200 },
+    // `null` in the data: the server has no such thing (404)
+    response: { status: data[url] === null ? 404 : 200 },
     data: data[url] ?? (url.endsWith('/messages') ? data.messages : []),
   }))
 }
@@ -112,4 +113,34 @@ test('Home: a reminder opens its page or closes; running runs and the 3 newest r
   ])
   expect(latest.getByRole('link', { name: /Newest/ })).toHaveAttribute('href', '/letters/x2')
   expect(latest.getByRole('link', { name: /Middle/ })).toHaveAttribute('href', '/results')
+})
+
+test('Home with no CV: a waiting review still needs you, and research can start', async () => {
+  mocks.me = { helpers_enabled: true }
+  serve({
+    messages: [],
+    '/api/v1/profile': null,
+    '/api/v1/flow-runs': [
+      {
+        id: 'r7',
+        flow_name: 'Research report',
+        awaiting_review: true,
+        status: 'waiting',
+        created_at: ago(1),
+        total_steps: 4,
+        done_steps: 2,
+      },
+    ],
+  })
+  renderWithApp(<TodayPage />, { at: '/', path: '/' })
+
+  const needs = within(await screen.findByRole('region', { name: 'Needs you' }))
+  expect(await needs.findByRole('link', { name: 'Review' })).toHaveAttribute(
+    'href',
+    '/automations/runs/r7',
+  )
+  expect(screen.getByRole('link', { name: 'Or research a topic' })).toHaveAttribute(
+    'href',
+    '/automations',
+  )
 })

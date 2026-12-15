@@ -1331,18 +1331,8 @@ async def test_email_goes_only_to_confirmed_addresses_and_stops_when_asked(
 
     assert (await run("friend@example.com"))["status"] == "done"
     sent = mail.sent[-1]
-    # an unverified address is never shown to outsiders; a verified one is
-    assert sent.template == "flow_message"
-    assert sent.context["sender_email"] == "a RecruitAI user"
-    from sqlalchemy import text as sql
-
-    from recruitai.modules.agents.contacts import service as recipients
-
-    await db_session.execute(
-        sql("UPDATE users SET email_verified = true WHERE id = :u"), {"u": me["id"]}
-    )
     assert (
-        await recipients.sender_label(db_session, UUID(me["id"]), "en") == me["email"]
+        sent.template == "flow_message" and sent.context["sender_email"] == me["email"]
     )
     unsub = sent.context["unsubscribe_url"].split("/api/public", 1)[1]
     assert "Stop these emails" in (await client.get("/api/public" + unsub)).text
@@ -1363,6 +1353,55 @@ async def test_email_goes_only_to_confirmed_addresses_and_stops_when_asked(
     assert token  # the row exists but can never be confirmed
 
 
+async def test_an_unverified_email_sends_no_mail(client, app, db_session, fake_llm):
+    """Throwaway accounts mail nobody: no invite, no flow email, and an unverified address is
+    never shown to outsiders as the sender."""
+    from recruitai.core.email import FakeEmailSender
+    from recruitai.modules.agents.blocks import tools
+    from recruitai.modules.agents.contacts import service as recipients
+    from recruitai.modules.agents.contacts.router import get_sender
+    from tests.fixtures.auth import mint_emulator_token
+
+    token = mint_emulator_token("uid-unverified", "unv@example.com", verified=False)
+    eve = {"Authorization": f"Bearer {token}"}
+    mail = FakeEmailSender()
+    app.dependency_overrides[get_sender] = lambda: mail
+    refused = await client.post(
+        f"{BASE}/email-recipients", headers=eve, json={"email": "friend@example.com"}
+    )
+    assert refused.status_code == 403 and refused.json()["code"] == "email_not_verified"
+
+    async def no_fetch(url: str) -> str:
+        raise AssertionError("an email flow reads no page")
+
+    i, send, o = input_node("to"), tool_node("send_email"), output_node("r")
+    flow = await make_flow(
+        client, eve, [i, send, o],
+        [
+            edge(i, send, {"to": "{{to}}", "subject": "Hi", "body": "A note."}),
+            edge(send, o, {"r": "{{status}}"}),
+        ],
+    )  # fmt: skip
+    r = await client.post(
+        f"{BASE}/flows/{flow['id']}/runs",
+        headers=eve,
+        json={"inputs": {"to": "friend@example.com"}},
+    )
+    await engine.execute(
+        db_session,
+        fake_llm,
+        org_id=await org_of(client, eve),
+        run_id=UUID(r.json()["id"]),
+        kit=tools.ToolKit(fetch=no_fetch, mail=mail),
+    )
+    ran = (await client.get(f"{BASE}/flow-runs/{r.json()['id']}", headers=eve)).json()
+    assert ran["status"] == "failed" and ran["error_code"] == "email_not_verified"
+    assert mail.sent == []
+    me = (await client.get(f"{BASE}/me", headers=eve)).json()["user"]
+    label = await recipients.sender_label(db_session, UUID(me["id"]), "en")
+    assert label == "a user of Assistant"
+
+
 async def test_confirmation_mail_cannot_be_farmed_by_removing_and_adding_again(
     client, app, ada, bob
 ):
@@ -1371,7 +1410,6 @@ async def test_confirmation_mail_cannot_be_farmed_by_removing_and_adding_again(
 
     mail = FakeEmailSender()
     app.dependency_overrides[get_sender] = lambda: mail
-    me = (await client.get(f"{BASE}/me", headers=ada)).json()["user"]
     for _ in range(
         3
     ):  # three mails to one address a day, however it is added and removed
@@ -1388,12 +1426,11 @@ async def test_confirmation_mail_cannot_be_farmed_by_removing_and_adding_again(
         f"{BASE}/email-recipients", headers=ada, json={"email": "victim@example.com"}
     )
     assert refused.status_code == 409 and len(mail.sent) == 3
-    # ...also from another account, and the mail names no unverified address as the sender
+    # ...also from another account
     other = await client.post(
         f"{BASE}/email-recipients", headers=bob, json={"email": "victim@example.com"}
     )
     assert other.status_code == 409
-    assert me["email"] not in mail.sent[0].context["sender_email"]
     assert "block_url" in mail.sent[0].context  # the victim can block it for good
 
 

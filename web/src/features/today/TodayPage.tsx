@@ -4,6 +4,7 @@ import {
   Bookmark,
   CalendarCheck,
   Check,
+  ClipboardCheck,
   FileUp,
   Send,
   SendHorizontal,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react'
 import { lazy, Suspense, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { Panel, Stat } from '@/components/Panel'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -21,10 +23,11 @@ import { RESULT_KEY } from '@/features/landing/lib'
 import { useMe } from '@/features/settings/api'
 import { registerMessages, useI18n, useT } from '@/i18n'
 import { results } from '@/i18n/messages/results'
+import { relTime } from '@/lib/time'
 import { PANEL_SOFT } from '@/lib/ui'
 import { cn } from 'cn'
 import { Inbox, LatestResults, Recent, RunningNow } from './Panels'
-import { useInbox, useToday } from './steps'
+import { useInbox, useToday, useWaitingReviews } from './steps'
 
 registerMessages(results) // Latest results names its kinds; with this lazy chunk
 
@@ -74,6 +77,7 @@ export function TodayPage() {
     }
   }
   const open = today.reminders.filter((r) => !closed.includes(r.key))
+  const reviews = useWaitingReviews(!!me?.helpers_enabled).data ?? []
   const hello = t(greeting(new Date(now).getHours()))
   const date = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
@@ -92,19 +96,23 @@ export function TodayPage() {
         <ListSkeleton rows={4} />
       ) : (
         <>
-          {today.profile ? (
+          {today.profileError ? (
+            <ErrorMessage error={today.profileError} />
+          ) : today.profile ? (
             <>
               <Ask />
               <Stats stats={today.stats} />
             </>
           ) : (
-            <FirstRun />
+            <FirstRun research={!!me?.helpers_enabled} />
           )}
           <div className="flex flex-wrap items-start gap-6">
             <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-6">
               {/* A new user's next step is the hero above; here only reminders. */}
-              {(today.profile || open.length > 0) && (
+              {(today.profile || open.length > 0 || reviews.length > 0) && (
                 <NeedsYou
+                  reviews={reviews}
+                  now={now}
                   open={open}
                   close={close}
                   todo={today.profile ? today.todo : undefined}
@@ -183,7 +191,7 @@ function Stats({ stats }: { stats: Today['stats'] }) {
 }
 
 /** No profile yet: one clear first step instead of three zero counters. */
-function FirstRun() {
+function FirstRun({ research }: { research: boolean }) {
   const t = useT()
   return (
     <section
@@ -201,15 +209,58 @@ function FirstRun() {
           {t('today.first.desc')}
         </p>
       </div>
-      <Link to="/profile" className={buttonVariants({ size: 'lg' })}>
-        {t('pipeline.step.cv')} <ArrowRight />
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/profile" className={buttonVariants({ size: 'lg' })}>
+          {t('pipeline.step.cv')} <ArrowRight />
+        </Link>
+        {research && (
+          <Link to="/automations" className={buttonVariants({ size: 'lg', variant: 'outline' })}>
+            {t('today.research')}
+          </Link>
+        )}
+      </div>
     </section>
   )
 }
 
-/** The next onboarding step and today's reminders, each with its action; a reminder can be closed. */
+type Reviews = NonNullable<ReturnType<typeof useWaitingReviews>['data']>
+
+/** Runs waiting for a decision: they cannot be closed, only decided. */
+function WaitingReviews({ reviews, now }: { reviews: Reviews; now: number }) {
+  const { t, locale } = useI18n()
+  if (reviews.length === 0) return null
+  return (
+    <ul className="space-y-2">
+      {reviews.map((r) => (
+        <li
+          key={r.id}
+          className="flex flex-wrap items-center gap-3 rounded-xl bg-primary/5 p-3 pl-4"
+        >
+          <ClipboardCheck className="size-4 shrink-0 text-primary" aria-hidden />
+          <span id={`rv-${r.id}`} className="min-w-0 flex-1 basis-40 break-words">
+            <span className="block font-medium">{r.flow_name}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t('today.review', { time: relTime(r.created_at, locale, now) })}
+            </span>
+          </span>
+          <Link
+            to={`/automations/runs/${r.id}`}
+            aria-describedby={`rv-${r.id}`}
+            className={buttonVariants({ size: 'sm' })}
+          >
+            {t('today.review_open')}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Waiting reviews, the next onboarding step and today's reminders, each with its action; a
+ *  reminder can be closed. */
 function NeedsYou(props: {
+  reviews: Reviews
+  now: number
   open: Today['reminders']
   close: (key: string) => void
   todo: Today['todo']
@@ -219,6 +270,7 @@ function NeedsYou(props: {
   const { open, close, todo, steps } = props
   return (
     <Panel title={t('today.reminders')}>
+      <WaitingReviews reviews={props.reviews} now={props.now} />
       {todo && <NextStep todo={todo} steps={steps} />}
       {open.length > 0 && (
         <ul className="space-y-2">
@@ -250,7 +302,7 @@ function NeedsYou(props: {
           ))}
         </ul>
       )}
-      {!todo && open.length === 0 && (
+      {!todo && open.length === 0 && props.reviews.length === 0 && (
         <p className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground">
           <Check className="size-4 text-success" aria-hidden /> {t('today.clear')}
         </p>

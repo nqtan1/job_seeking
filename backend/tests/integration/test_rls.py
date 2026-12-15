@@ -1,0 +1,198 @@
+"""Row-level security (ADR 0055) proved with raw SQL as a role that is NOT the table owner or a
+superuser (those skip policies). The role and its grants are made inside the test transaction, so
+the rollback at teardown leaves nothing behind."""
+
+import re
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.core.db import bind_org, bypass_rls
+
+SRC = Path(__file__).parents[2] / "src" / "recruitai"
+COUNT = text("SELECT count(*) FROM permissions")
+
+
+@pytest.fixture
+async def two_orgs(db_session: AsyncSession) -> tuple[UUID, UUID]:
+    org_a, org_b, user = uuid4(), uuid4(), uuid4()
+    for org in (org_a, org_b):
+        await db_session.execute(
+            text(
+                "INSERT INTO organizations (id, name, kind) VALUES (:i, 'o', 'company')"
+            ),
+            {"i": org},
+        )
+    await db_session.execute(
+        text(
+            "INSERT INTO users (id, firebase_uid, email, email_verified) "
+            "VALUES (:i, :f, 'x@example.test', true)"
+        ),
+        {"i": user, "f": f"fb-{user}"},
+    )
+    for org in (
+        org_a,
+        org_a,
+        org_b,
+    ):  # as the superuser: policies skipped, seeding is free
+        await db_session.execute(
+            text(
+                "INSERT INTO permissions (id, org_id, user_id, tool_id, daily_cap) "
+                "VALUES (:i, :o, :u, 'send_email', 1)"
+            ),
+            {"i": uuid4(), "o": org, "u": user},
+        )
+    await db_session.execute(text("CREATE ROLE rls_app_test NOSUPERUSER"))
+    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_app_test"))
+    await db_session.execute(
+        text("GRANT SELECT, INSERT, DELETE ON permissions TO rls_app_test")
+    )
+    await db_session.execute(text("SET LOCAL ROLE rls_app_test"))
+    return org_a, org_b
+
+
+async def test_rls_blocks_other_org(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    org_a, org_b = two_orgs
+    await bind_org(db_session, org_a)
+    assert (await db_session.execute(COUNT)).scalar_one() == 2  # no WHERE: still only A
+    other = text("SELECT count(*) FROM permissions WHERE org_id = :o")
+    assert (await db_session.execute(other, {"o": org_b})).scalar_one() == 0
+    with pytest.raises(
+        Exception, match="row-level security"
+    ):  # writing into B is refused
+        await db_session.execute(
+            text(
+                "INSERT INTO permissions (id, org_id, user_id, tool_id, daily_cap) "
+                "SELECT :i, :o, user_id, 'x', 1 FROM permissions LIMIT 1"
+            ),
+            {"i": uuid4(), "o": org_b},
+        )
+
+
+async def test_missing_org_setting_sees_nothing(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    assert (await db_session.execute(COUNT)).scalar_one() == 0
+    await bind_org(db_session, uuid4())  # an org with no rows
+    assert (await db_session.execute(COUNT)).scalar_one() == 0
+
+
+async def test_sweep_bypass_only_in_privacy(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    await bypass_rls(db_session)
+    assert (await db_session.execute(COUNT)).scalar_one() == 3  # every org, for sweeps
+    users = [
+        p.relative_to(SRC).as_posix()
+        for p in SRC.rglob("*.py")
+        if re.search(r"\bbypass_rls\b", p.read_text())
+    ]
+    assert all(u == "core/db.py" or u.startswith("modules/privacy/") for u in users)
+
+
+async def test_gate_export_and_sweep_as_the_app_role(
+    db_session: AsyncSession, monkeypatch
+):
+    """The real paths (gate, privacy export, retention sweep) on a role that RLS applies to: the
+    audit rows are written and read for the right org, a second org never sees them, and the sweep
+    crosses orgs only through ``bypass_rls``."""
+    from datetime import UTC, datetime, timedelta
+
+    from recruitai.ai.gateway import FakeLLMGateway
+    from recruitai.core import tool_calls
+    from recruitai.core import tools as registry
+    from recruitai.core.authority import Actor, NeedsReview
+    from recruitai.modules.agents import authority_facts
+    from recruitai.modules.agents.helpers import service as helpers
+    from recruitai.modules.privacy import service as privacy
+
+    mail = registry.Tool(
+        "rls_mail",
+        "messages",
+        (("to", True),),
+        ("status",),
+        effect="outside",
+        target="to",
+    )
+
+    async def send(call: registry.Call) -> dict[str, str]:
+        return {"status": "sent"}
+
+    monkeypatch.setitem(registry._TOOLS, mail.id, mail)
+    monkeypatch.setitem(registry._HANDLERS, mail.id, send)
+    authority_facts.install()
+
+    orgs, user = [uuid4(), uuid4()], uuid4()
+    for org in orgs:
+        await db_session.execute(
+            text(
+                "INSERT INTO organizations (id, name, kind) VALUES (:i, 'o', 'company')"
+            ),
+            {"i": org},
+        )
+        await db_session.execute(  # an old row each: the sweep must reach both orgs
+            text(
+                "INSERT INTO authority_events (id, org_id, at, actor_via, tool_id, outcome, reason) "
+                "VALUES (:i, :o, :at, 'flow', 'x', 'allow', 'by_person')"
+            ),
+            {"i": uuid4(), "o": org, "at": datetime.now(UTC) - timedelta(days=200)},
+        )
+    await db_session.execute(
+        text(
+            "INSERT INTO users (id, firebase_uid, email) VALUES (:i, 'fb-rls', 'r@example.test')"
+        ),
+        {"i": user},
+    )
+    await db_session.execute(text("CREATE ROLE rls_gate_test NOSUPERUSER"))
+    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_gate_test"))
+    await db_session.execute(
+        text("GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_gate_test")
+    )
+    await db_session.execute(text("SET LOCAL ROLE rls_gate_test"))
+
+    def call(org: UUID) -> registry.Call:
+        return registry.Call(
+            db_session, FakeLLMGateway(), org, user, None, {"to": "a@example.test"}
+        )
+
+    org_a, org_b = orgs
+    flow = Actor(org_a, user, "owner", "flow", agent_level=3)
+    await tool_calls.invoke(
+        mail, call(org_a), actor=flow
+    )  # a flow step: allowed, audited
+    agent = Actor(org_a, user, "owner", "agent", agent_level=3)
+    with pytest.raises(
+        NeedsReview
+    ):  # an agent at level 3 asks, and the refusal is audited
+        await tool_calls.invoke(mail, call(org_a), actor=agent)
+    for org in orgs:  # a confirmed card: allowed, audited
+        confirm = Actor(org, user, "owner", "confirm", person_present=True)
+        await tool_calls.invoke(mail, call(org), actor=confirm)
+    await db_session.commit()
+
+    rows = text(
+        "SELECT org_id, outcome FROM authority_events WHERE at > now() - interval '1 day'"
+    )
+    await bind_org(db_session, org_a)
+    mine = (await db_session.execute(rows)).all()
+    assert {r.org_id for r in mine} == {org_a}
+    assert sorted(r.outcome for r in mine) == ["allow", "allow", "review"]
+    exported = await helpers.export_data(db_session, org_id=org_a)
+    assert {e["org_id"] for e in exported["authority_events"]} == {str(org_a)}
+    assert (
+        len(exported["authority_events"]) == 4
+    )  # the old row is still there before the sweep
+    await bind_org(db_session, org_b)  # the other org's session
+    assert {r.org_id for r in (await db_session.execute(rows)).all()} == {org_b}
+
+    await privacy.sweep_flow_runs(db_session, now=datetime.now(UTC))
+    await db_session.execute(text("RESET ROLE"))
+    left = (
+        await db_session.execute(text("SELECT count(*) FROM authority_events"))
+    ).scalar_one()
+    assert left == 4  # both old rows went (two orgs), the four new ones stay

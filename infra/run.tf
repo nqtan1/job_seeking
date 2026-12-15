@@ -14,8 +14,9 @@ locals {
     GOOGLE_CLOUD_PROJECT      = var.project_id
     GOOGLE_CLOUD_LOCATION     = var.llm_location
     EMAIL_BACKEND             = "brevo"
-    SENTRY_DSN                = var.sentry_dsn            # ADR 0040; empty = error tracking off
-    TOOLS_URL                 = "${local.tools_base}/mcp" # ADR 0043; the tools service drops it
+    SENTRY_DSN                = var.sentry_dsn                      # ADR 0040; empty = error tracking off
+    TOOLS_URL                 = "${local.tools_base}/mcp"           # ADR 0043; the tools service drops it
+    APP_BASE_URL              = "https://${var.project_id}.web.app" # links in e-mails; custom domain: change here + hosting_domains
   }
   # Deterministic Cloud Run URL (name + project number + region): known before the service exists,
   # unchanged by deploys. Never rename recruitai-tools.
@@ -27,8 +28,15 @@ locals {
     FRANCE_TRAVAIL_CLIENT_SECRET = "recruitai-france-travail-client-secret"
     BREVO_API_KEY                = "recruitai-brevo-api-key"
     ADMIN_EMAILS                 = "recruitai-admin-emails"
+    RADAR_LINK_SECRET            = "recruitai-radar-link-secret" # signs radar pause/unsubscribe links
   }
   runners = toset(["api", "worker"])
+  # Request-bound services (api, tools) answer within Cloud Run's 120 s: one AI call + one retry
+  # = 2 x 55 s + backoff. The worker keeps config.prod.yaml's longer budget (letters run there).
+  request_ai_env = {
+    AI_CALL_TIMEOUT_S = "55"
+    AI_MAX_RETRIES    = "1"
+  }
 
   # Cloud SQL IAM user of a service account = its email without ".gserviceaccount.com".
   db_user = { for k in ["api", "worker", "migrate"] :
@@ -189,6 +197,13 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "DB_IAM_USER"
         value = local.db_user["api"]
       }
+      dynamic "env" {
+        for_each = local.request_ai_env
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
     }
   }
   lifecycle {
@@ -285,6 +300,13 @@ resource "google_cloud_run_v2_service" "tools" {
       env {
         name  = "DB_IAM_USER"
         value = local.db_user["api"]
+      }
+      dynamic "env" {
+        for_each = local.request_ai_env
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
     }
   }

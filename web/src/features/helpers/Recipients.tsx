@@ -1,5 +1,6 @@
 import { Mail, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -101,6 +102,11 @@ function AddContact() {
         </Button>
       </div>
       <ErrorMessage error={add.error} />
+      {(add.error as { code?: string } | null)?.code === 'email_not_verified' && (
+        <Link to="/settings" className="text-sm text-primary underline">
+          {t('app.settings')}
+        </Link>
+      )}
       {sent && (
         <p role="status" className="text-sm text-muted-foreground">
           {t('helpers.contacts.sent', { email: sent })}

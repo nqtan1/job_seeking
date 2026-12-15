@@ -149,6 +149,20 @@ async def mark_failed(
     await session.commit()
 
 
+async def fail_stale(session: AsyncSession, *, before: datetime) -> int:
+    """Fail every task still queued from before ``before``: its worker died (a deploy, a crash)
+    and nothing else would end it, so the page polling it would wait forever."""
+    stale = await session.execute(
+        update(TaskRun)
+        .where(TaskRun.status == "queued", TaskRun.created_at < before)
+        .values(status="failed", error_code="task_timeout")
+        .returning(TaskRun.id)
+    )
+    count = len(stale.all())
+    await session.commit()
+    return count
+
+
 async def find_queued(
     session: AsyncSession, *, org_id: uuid.UUID, kind: str
 ) -> uuid.UUID | None:

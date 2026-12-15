@@ -85,6 +85,7 @@ class Tool:
     pack: str  # "career" | "web" | "messages" | "core"
     inputs: Ports
     outputs: tuple[str, ...]
+    description: str = ""  # one sentence: what a model reads to choose it
     effect: Effect = "read"
     cap: Cap | None = None  # None: no outside effect worth a ledger row
     ai_uses: int = 0  # model calls one step can make (the daily AI quota)
@@ -102,6 +103,11 @@ class Tool:
     mcp: bool = False
     # names of the Settings that must be set for it to work (the Tools page says "not configured")
     needs: tuple[str, ...] = ()
+    # the argument that names where an outside effect goes ("to", "chat"): a standing permission
+    # matches on it (ADR 0054). Every outside tool sets it.
+    target: str | None = None
+    # the person-editable settings of the tool (``Field`` rows, built by B3); empty until then
+    settings: tuple[Any, ...] = ()
 
 
 _TOOLS: dict[str, Tool] = {}
@@ -128,6 +134,10 @@ def all() -> dict[str, Tool]:
 def handler(id: str) -> Handler:
     """KeyError for a tool the engine runs itself, or no tool at all."""
     return _HANDLERS[id]
+
+
+def has_handler(id: str) -> bool:
+    return id in _HANDLERS
 
 
 # A helper's context sources (ADR 0031: "profile", "job", "fit") as raw data, read by the module

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { jobLabel } from '@/features/job-search/label'
 import { useForm, useWatch, type UseFormRegister, type UseFormSetValue } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -133,6 +134,10 @@ export function NewLetter() {
   const jobs = useJobs()
   const create = useCreateLetter()
   const navigate = useNavigate()
+  const letterId = create.letterId
+  useEffect(() => {
+    if (letterId) navigate(`/letters/${letterId}`)
+  }, [letterId, navigate])
   const [params] = useSearchParams()
   const { register, handleSubmit, control, setValue } = useForm<LetterIn>({
     defaultValues: {
@@ -160,10 +165,7 @@ export function NewLetter() {
         <form
           className="grid gap-3 sm:grid-cols-3"
           onSubmit={handleSubmit((v) =>
-            create.mutate(
-              { ...v, answers: (v.answers ?? []).filter((a) => a.answer.trim()) },
-              { onSuccess: (l) => navigate(`/letters/${l.id}`) },
-            ),
+            create.create({ ...v, answers: (v.answers ?? []).filter((a) => a.answer.trim()) }),
           )}
         >
           <JobSelect jobs={jobs.data} register={register} setValue={setValue} />
@@ -180,14 +182,14 @@ export function NewLetter() {
             onNote={(v) => setValue('motivation', v)}
             onAnswers={(v) => setValue('answers', v)}
           />
-          {create.isPending && (
+          {create.running && (
             <div className="sm:col-span-3">
               <StepProgress steps={steps} />
             </div>
           )}
-          {create.isError && <ErrorMessage error={create.error} />}
-          <Button type="submit" className="sm:w-fit" loading={create.isPending}>
-            {create.isPending
+          <ErrorMessage error={create.error} />
+          <Button type="submit" className="sm:w-fit" loading={create.running}>
+            {create.running
               ? t('letters.new.preparing')
               : mode === 'own_words'
                 ? t('letters.new.create_own')

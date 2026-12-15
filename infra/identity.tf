@@ -60,10 +60,11 @@ resource "google_identity_platform_config" "this" {
 resource "terraform_data" "auth_policies" {
   triggers_replace = jsonencode({
     emailPrivacyConfig = { enableImprovedEmailPrivacy = true }
+    # Field names of the admin v2 Config.PasswordPolicyConfig (checked against the API on dev).
     passwordPolicyConfig = {
-      enforcementState     = "ENFORCE"
-      forceUpgradeOnSignin = false # older shorter passwords keep working (web test pins it); new ones need 10
-      constraints          = { minLength = 10 }
+      passwordPolicyEnforcementState = "ENFORCE"
+      forceUpgradeOnSignin           = false # older shorter passwords keep working (web test pins it); new ones need 10
+      passwordPolicyVersions         = [{ customStrengthOptions = { minPasswordLength = 10 } }]
     }
   })
 

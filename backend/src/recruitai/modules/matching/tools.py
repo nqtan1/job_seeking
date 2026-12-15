@@ -69,6 +69,7 @@ register(
         needs_job=True,
         chat=True,
         mcp=True,
+        description="Analyse how well the user's CV fits the chosen job.",
     ),
     _fit_check,
 )
@@ -82,6 +83,7 @@ register(
         needs_job=True,
         chat=True,
         mcp=True,
+        description="Read the latest stored fit analysis of the chosen job.",
     ),
     _fit_read,
 )

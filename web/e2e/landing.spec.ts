@@ -3,7 +3,7 @@ import { expectNoA11yViolations } from './support.ts'
 
 test('a visitor at / sees the public page, tries it, and reaches sign-in', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('personal assistant')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('You review and decide')
   await expect(page.getByRole('complementary', { name: 'Example run' })).toBeVisible()
   // the free try comes right after the hero
   const sections = page.locator('main > section')
@@ -25,4 +25,20 @@ test('a visitor at / sees the public page, tries it, and reaches sign-in', async
 
   await page.goto('/tracker') // deep links still ask to sign in
   await expect(page).toHaveURL(/\/signin$/)
+})
+
+test('the legal pages are public and linked from each other', async ({ page }) => {
+  await page.goto('/')
+  await page
+    .getByRole('navigation', { name: 'Legal' })
+    .getByRole('link', { name: 'Terms of use' })
+    .click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of use' })).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page
+    .getByRole('navigation', { name: 'Legal' })
+    .getByRole('link', { name: 'Legal notice' })
+    .click()
+  await expect(page.getByText(/Google Ireland Limited/)).toBeVisible()
+  await expectNoA11yViolations(page)
 })

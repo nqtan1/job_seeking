@@ -36,6 +36,16 @@ async def test_off_the_try_does_not_exist_and_the_demo_user_is_no_person(
     assert service.USER_ID not in {u.id for u in users}
 
 
+async def test_status_tells_the_public_page_which_flags_are_on(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    status = "/api/v1/demo/status"  # no token, no App Check: it must answer while the demo is off
+    assert (await client.get(status)).json() == {"enabled": False, "results": False}
+    monkeypatch.setattr(get_settings(), "demo_enabled", True)
+    monkeypatch.setattr(get_settings(), "results_enabled", True)
+    assert (await client.get(status)).json() == {"enabled": True, "results": True}
+
+
 async def test_one_try_without_an_account_runs_the_checker_with_one_search_at_most(
     app: FastAPI,
     client: httpx.AsyncClient,

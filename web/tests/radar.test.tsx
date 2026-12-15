@@ -284,3 +284,13 @@ test('an interrupted run is explained and can be retried at once', async () => {
     }),
   )
 })
+
+test('deleting a radar takes a second click, and a failure is shown', async () => {
+  const user = userEvent.setup()
+  mocks.DELETE.mockResolvedValue({ error: { detail: 'Delete failed.', request_id: 'rq7' } })
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Delete Python Paris' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Delete this search' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Delete failed. (request id: rq7)')
+})

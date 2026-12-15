@@ -4,20 +4,21 @@ nobody else's data is touched; a revoked token is refused; a fresh sign-in start
 import asyncio
 import importlib
 from collections.abc import AsyncIterator
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import firebase_admin
 import httpx
 import pytest
 from firebase_admin import auth as firebase_auth
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.ai.prompts import coach as coach_prompt
 from recruitai.ai.prompts import fit as fit_prompt
 from recruitai.ai.prompts import letters as letters_prompt
 from recruitai.core.storage import LocalStorage, ObjectNotFound
+from recruitai.modules.letters import service as letters
 from recruitai.modules.matching.schemas import FitCheck
 from tests.fixtures.auth import mint_emulator_token
 from tests.fixtures.fit import FIT, FIT_VERSION
@@ -32,6 +33,7 @@ ORG_TABLES = (
     "radar_runs", "consents", "agents", "agent_versions", "flows", "flow_versions", "flow_runs",
     "flow_run_steps", "flow_run_handoffs", "flow_schedules", "flow_effects", "email_recipients", "connections",
     "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
+    "permissions", "authority_events",
 )  # fmt: skip
 
 
@@ -113,7 +115,11 @@ async def _fill_account(
     await client.post("/api/v1/fit-analyses", headers=headers, json={"job_id": job_id})
     llm.queue(letters_prompt.PROMPT_VERSION, DRAFT)
     llm.queue(FIT_VERSION, FIT)
-    await client.post("/api/v1/letters", headers=headers, json={"job_id": job_id})
+    org_id = (await client.get("/api/v1/me", headers=headers)).json()["active_org_id"]
+    async with AsyncSession(
+        db_engine
+    ) as session:  # what the letters.generate task does
+        await letters.generate(session, llm, org_id=UUID(org_id), job_id=UUID(job_id))
     await client.post("/api/v1/applications", headers=headers, json={"job_id": job_id})
     conversation = (
         await client.post("/api/v1/coach/conversations", headers=headers, json={})
@@ -230,8 +236,9 @@ async def _fill_account(
         )
         await conn.execute(
             text(
-                "INSERT INTO flow_runs (id, org_id, flow_id, flow_version_id, inputs)"
-                " VALUES (:r, :o, :f, :v, '{}')"
+                "INSERT INTO flow_runs"
+                " (id, org_id, flow_id, flow_version_id, inputs, rating, feedback)"
+                " VALUES (:r, :o, :f, :v, '{}', 1, 'feedback to delete')"
             ),
             org2,
         )
@@ -278,6 +285,20 @@ async def _fill_account(
                 " 'hourly', 'UTC', '{}', now())"
             ),
             {**org2, "u": me["user"]["id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO permissions (id, org_id, user_id, tool_id, daily_cap)"
+                " VALUES (gen_random_uuid(), :o, :u, 'send_email', 1)"
+            ),
+            {**org2, "u": me["user"]["id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO authority_events (id, org_id, actor_via, tool_id, outcome, reason)"
+                " VALUES (gen_random_uuid(), :o, 'agent', 'send_email', 'review', 'needs_review')"
+            ),
+            org2,
         )
     return me["active_org_id"], me["user"]["id"]
 

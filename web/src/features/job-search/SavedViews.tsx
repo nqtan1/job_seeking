@@ -1,5 +1,6 @@
 import { BookmarkPlus, X } from 'lucide-react'
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe, useSetJobViews } from '@/features/settings/api'
@@ -89,6 +90,7 @@ export function SavedViews({ current, onApply }: { current: View; onApply: (v: V
           </Button>
         </span>
       ))}
+      <ErrorMessage error={setViews.error} />
       {naming ? (
         <Input
           autoFocus

@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import type { radar } from '../radar'
 
 export default {
@@ -49,6 +50,7 @@ export default {
   'radar.card.edit_aria': 'Modifier {name}',
   'radar.card.delete': 'Supprimer',
   'radar.card.delete_aria': 'Supprimer {name}',
+  'radar.card.delete_confirm': 'Supprimer cette recherche',
   'radar.card.step_search': 'Recherche des offres…',
   'radar.card.step_score': 'Évaluation de votre adéquation…',
   'radar.card.failed': 'La recherche a échoué. Veuillez réessayer plus tard.',
@@ -72,8 +74,7 @@ export default {
   'radar.page.new_radar': 'Nouveau radar',
   'radar.link.title': 'Arrêter les radars d’offres en arrière-plan',
   'radar.link.done': 'C’est fait. Vos radars ne s’exécutent plus en arrière-plan.',
-  'radar.link.confirm':
-    'Confirmez pour empêcher RecruitAI de lancer des recherches en arrière-plan. Vous pourrez les réactiver plus tard dans l’application.',
+  'radar.link.confirm': `Confirmez pour empêcher ${APP_NAME} de lancer des recherches en arrière-plan. Vous pourrez les réactiver plus tard dans l’application.`,
   'radar.link.failed':
     'Ce lien est invalide ou a expiré. Ouvrez l’application pour modifier vos paramètres.',
   'radar.link.button': 'Arrêter les radars en arrière-plan',
@@ -127,9 +128,8 @@ export default {
   'radar.s.interrupted_body_other':
     ' ({reason}). Elle a trouvé {count} offres et en a évalué {scored}. Rien n’est perdu : une nouvelle tentative reprend les mêmes offres.',
   'radar.s.retry': 'Réessayer',
-  'radar.tab_title': '({count}) RecruitAI',
-  'radar.c.text_intro':
-    'Si vous l’activez, RecruitAI lance vos recherches d’offres enregistrées une fois par jour, même quand vous n’êtes pas connecté(e).',
+  'radar.tab_title': `({count}) ${APP_NAME}`,
+  'radar.c.text_intro': `Si vous l’activez, ${APP_NAME} lance vos recherches d’offres enregistrées une fois par jour, même quand vous n’êtes pas connecté(e).`,
   'radar.c.runs_h': 'Ce qui s’exécute :',
   'radar.c.runs':
     'nous interrogeons une source publique d’offres (France Travail) avec vos termes de recherche, puis un modèle d’IA compare chaque nouvelle offre à votre profil pour donner un score d’adéquation. L’IA reçoit le résumé de votre profil et le texte de l’offre, rien d’autre.',
@@ -145,8 +145,8 @@ export default {
   'radar.c.stop':
     'désactivez-le ici ou avec le lien présent dans chaque e-mail, à tout moment. Le retrait du consentement met immédiatement toutes les recherches en pause. Nous ne postulons jamais à des offres en votre nom.',
   'radar.c.dialog_label': 'Radar d’offres en arrière-plan',
-  'radar.c.dialog_title': 'Laisser RecruitAI chercher des offres pour vous',
-  'radar.c.agree': 'J’accepte que RecruitAI lance ces recherches en arrière-plan.',
+  'radar.c.dialog_title': `Laisser ${APP_NAME} chercher des offres pour vous`,
+  'radar.c.agree': `J’accepte que ${APP_NAME} lance ces recherches en arrière-plan.`,
   'radar.c.denied': 'Nous n’avons pas pu confirmer votre identité. Rien n’a été modifié.',
   'radar.c.cancel': 'Annuler',
   'radar.c.enable': 'Activer les radars en arrière-plan',

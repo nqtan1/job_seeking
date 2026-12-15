@@ -84,7 +84,11 @@ async def test_parallel_model_calls_can_share_one_session(db_engine: AsyncEngine
     async with db_engine.connect() as conn:
         session = AsyncSession(bind=conn, expire_on_commit=False)
         ctx = await get_org_context(
-            CurrentUser(firebase_uid=f"uid-{uuid4().hex[:8]}", email="p@example.test"),
+            CurrentUser(
+                firebase_uid=f"uid-{uuid4().hex[:8]}",
+                email="p@example.test",
+                email_verified=True,
+            ),
             session,
             x_org_id=None,
         )
@@ -113,6 +117,44 @@ async def test_parallel_model_calls_can_share_one_session(db_engine: AsyncEngine
                 )
             ).one()
             assert tuple(rows) == (10, "ok", "ok")
+        finally:
+            await session.close()
+            await purge_tenant(db_engine, org_id=ctx.org_id, user_id=ctx.user_id)
+
+
+async def test_an_unverified_email_gets_the_small_quota(db_engine: AsyncEngine):
+    from recruitai.ai.usage import NO_LIMIT, effective_quota
+    from recruitai.config import get_settings
+    from recruitai.modules.demo.service import USER_ID as demo_user
+
+    small = get_settings().ai_daily_quota_unverified
+    async with db_engine.connect() as conn:
+        session = AsyncSession(bind=conn, expire_on_commit=False)
+        uid = f"uid-{uuid4().hex[:8]}"
+        ctx = await get_org_context(
+            CurrentUser(firebase_uid=uid, email="u@example.test"),
+            session,
+            x_org_id=None,
+        )
+        try:
+            assert (
+                await effective_quota(session, user_id=ctx.user_id, quota=50) == small
+            )
+            assert await effective_quota(session, user_id=ctx.user_id, quota=2) == 2
+            # a follow-up of a turn already started is never cut
+            assert (
+                await effective_quota(session, user_id=ctx.user_id, quota=NO_LIMIT)
+                == NO_LIMIT
+            )
+            verified = CurrentUser(
+                firebase_uid=uid, email="u@example.test", email_verified=True
+            )
+            await get_org_context(
+                verified, session, x_org_id=None
+            )  # synced from the token
+            assert await effective_quota(session, user_id=ctx.user_id, quota=50) == 50
+            demo = await effective_quota(session, user_id=demo_user, quota=200)
+            assert demo == 200  # the public demo's system user keeps the demo cap
         finally:
             await session.close()
             await purge_tenant(db_engine, org_id=ctx.org_id, user_id=ctx.user_id)

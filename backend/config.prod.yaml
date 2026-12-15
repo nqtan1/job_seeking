@@ -1,8 +1,9 @@
 # Non-secret settings baked into the production images (copied to /app/config.yaml).
 # ENV=prod allows only Gemini on Vertex. Project, location and credentials come from the
 # environment / Cloud Run service account, never from this file.
-# Letters on the "smart" model sometimes need >30 s (the default). A timeout is not retried, but
-# invalid output is retried once: 2 x 60 s still fits the API's 120 s Cloud Run request timeout.
+# Letters on the "smart" model sometimes need >30 s (the default); they run in the worker. The
+# request-bound services (api, tools) override this to 55 s and 1 retry in infra/run.tf, so a
+# request stays under Cloud Run's 120 s.
 ai_call_timeout_s: 120
 
 # Job-focused coach with chat tools (ADR 0023, 0039): on after the live agent eval passed 2026-11-17
@@ -15,14 +16,15 @@ helpers_enabled: true
 cv_review_enabled: true
 # Notes (web & research pack): on; the privacy page lists notes (plan R, M4).
 notes_enabled: true
-# The free try on the public page (ADR 0047): off until tried on dev with App Check enforced.
-demo_enabled: false
+# The free try on the public page (ADR 0047): on (deployed envs enforce App Check).
+demo_enabled: true
 demo_daily_cap: 200
-# The Results page (ADR 0046): off until the owner has tried it on dev.
-results_enabled: false
-# Draft a flow from a sentence (ADR 0048): off until the owner has tried it on dev.
-flow_draft_enabled: false
-# Two-step sign-in in Settings: on once TOTP MFA is enabled in Identity Platform (ADR 0050).
+# The Results page (ADR 0046): on.
+results_enabled: true
+# Draft a flow from a sentence (ADR 0048): on.
+flow_draft_enabled: true
+# Two-step sign-in in Settings: on once the project is upgraded to Identity Platform and TOTP MFA
+# is enabled (infra var totp_mfa, ADR 0050); dev is still plain Firebase Auth (2026-12-14).
 totp_enabled: false
 # Admins need a second factor: on only after totp_enabled and every admin has enrolled.
 admin_mfa_required: false
@@ -48,3 +50,7 @@ agents:
   flow_web_search: {provider: gemini, model: gemini-3.8-flash}
   # a sentence -> a draft flow from existing blocks (one short structured call)
   flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}
+
+# Every AI call of every user per UTC day (config.py default 5000). The launch runs on the dev
+# project on free credit (2026-12-14): 500 keeps a worst-case day around a dollar or two.
+ai_daily_quota_global: 500

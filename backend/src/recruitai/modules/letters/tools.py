@@ -40,6 +40,7 @@ register(
         page="/letters",
         chat=True,
         mcp=True,
+        description="Draft a cover letter for the chosen job from the user's CV.",
     ),
     _letter_draft,
 )

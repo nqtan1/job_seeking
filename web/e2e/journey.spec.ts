@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, go, openMenu, places } from './support.ts'
+import { expectNoA11yViolations, go, openMenu, places, verifyEmail } from './support.ts'
 
 // Synthetic fixtures only.
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
@@ -27,6 +27,7 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await page.getByRole('button', { name: 'Sign up', exact: true }).click()
   await expect(places(page)).toBeVisible()
   await expect(page).toHaveURL(/\/jobs/) // back to the page that was asked for
+  await verifyEmail(page, email)
 
   // Profile: upload a CV, review, save.
   await go(page, 'CV')
@@ -50,13 +51,17 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
       .getByRole('region', { name: 'Conversation', exact: true })
       .getByText('What should I do next?'),
   ).toBeVisible()
-  await expect(page.getByText('Votre profil est solide.')).toBeVisible({ timeout: 60_000 })
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' }),
+  ).toBeVisible({ timeout: 60_000 })
   await expect(page).not.toHaveURL(/ask=/) // a reload does not send it again
 
   // Coach: the chat streams a reply and shows up in the sidebar's Chats list.
   await page.goto('/chat')
   await page.getByRole('button', { name: 'Review my CV' }).click()
-  await expect(page.getByText('Votre profil est solide.')).toBeVisible({ timeout: 60_000 })
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' }),
+  ).toBeVisible({ timeout: 60_000 })
   await openMenu(page) // a phone: the sidebar is a drawer
   const chats = page.getByRole('navigation', { name: 'Chats', exact: true })
   await expect(chats).toContainText('Review my CV')

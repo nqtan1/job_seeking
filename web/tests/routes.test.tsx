@@ -95,6 +95,15 @@ test('signed in: index is Home, the menu lists the Job search group, Jobs opens 
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
 })
 
+test('an unknown address shows Page not found inside the shell, with a way Home', async () => {
+  state.user = { email: 'a@b.co' }
+  open('/no-such-page')
+  expect(await screen.findByText('Page not found')).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument() // the menu stays
+  await userEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
+  expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
+})
+
 test('exactly one menu row is current on every page of the table (the chat lights the Ask row)', () => {
   expect(tabsFor({}, '/jobs')?.map((t) => t.to)).toEqual(['/jobs', '/radar'])
   expect(tabsFor({}, '/automations/runs/r1')).toBeUndefined()
@@ -130,7 +139,8 @@ test('with helpers on: Results and the Automate group join the menu, the chat ma
   const { unmount } = open('/chat')
   expect(await screen.findByRole('heading', { name: 'Coach' })).toBeInTheDocument()
   const main = screen.getByRole('navigation', { name: 'Main' })
-  expect(links(main).slice(6)).toEqual(['Results', 'Agents', 'Flows', 'Activity'])
+  expect(links(main).slice(2, 6)).toEqual(['Agents', 'Flows', 'Activity', 'Jobs'])
+  expect(links(main).at(-1)).toBe('Results')
   expect(links(within(main).getByRole('group', { name: 'Automate' }))).toHaveLength(3)
   expect(main.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
   expect(within(main).getByRole('link', { name: 'Ask the Assistant' })).toHaveAttribute(
@@ -210,4 +220,20 @@ test('sidebar chats: grouped by day, employer when known, letters stay out', asy
   expect(screen.queryByRole('link', { name: 'Old letter' })).not.toBeInTheDocument()
   recent.chats = []
   recent.letters = []
+})
+
+test('legal notice is public: host shown, empty publisher lines hidden', async () => {
+  state.user = null
+  vi.stubEnv('VITE_LEGAL_PUBLISHER', '')
+  vi.stubEnv('VITE_LEGAL_CONTACT', 'contact@example.com')
+  open('/legal')
+  expect(await screen.findByText(/Google Ireland Limited/)).toBeInTheDocument()
+  expect(screen.queryByText(/Name:|Director of publication/)).toBeNull()
+  expect(screen.getByRole('link', { name: 'contact@example.com' })).toHaveAttribute(
+    'href',
+    'mailto:contact@example.com',
+  )
+  const nav = screen.getByRole('navigation', { name: 'Legal' })
+  expect(links(nav)).toEqual(['Terms of use', 'Legal notice', 'Privacy policy'])
+  vi.unstubAllEnvs()
 })

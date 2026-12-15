@@ -1,5 +1,7 @@
 """POST/GET /api/v1/documents, through real HTTP."""
 
+from uuid import uuid4
+
 import httpx
 
 PDF_BYTES = b"%PDF-1.4\n%fake-pdf-for-tests"
@@ -43,6 +45,36 @@ async def test_oversized_upload_is_422(client: httpx.AsyncClient, emulator_token
 
     assert resp.status_code == 422
     assert resp.json()["code"] == "validation_failed"
+    # a huge Word file is refused on size before any zip is opened
+    huge_zip = await client.post(
+        "/api/v1/documents",
+        headers={"Authorization": f"Bearer {token}"},
+        data={"kind": "cv"},
+        files={"file": ("cv.docx", b"PK\x03\x04" + oversized, "application/zip")},
+    )
+    assert huge_zip.json()["detail"] == "File exceeds the size limit."
+
+
+async def test_an_org_uploads_a_bounded_number_of_files_a_day(
+    client: httpx.AsyncClient, emulator_token, monkeypatch
+):
+    from recruitai.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "documents_max_per_day", 1)
+    tag = uuid4().hex[:6]
+    token = emulator_token(f"uid-doc-cap-{tag}", f"cap-{tag}@example.test")
+
+    async def upload() -> httpx.Response:
+        return await client.post(
+            "/api/v1/documents",
+            headers={"Authorization": f"Bearer {token}"},
+            data={"kind": "attachment"},
+            files={"file": ("a.pdf", PDF_BYTES, "application/pdf")},
+        )
+
+    assert (await upload()).status_code == 200
+    full = await upload()
+    assert (full.status_code, full.json()["code"]) == (422, "documents_limit")
 
 
 async def test_a_word_cv_is_stored_as_text_and_a_fake_zip_is_rejected(

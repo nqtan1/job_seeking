@@ -260,6 +260,50 @@ async def lost_waiting(
     return [(o, r) for o, r in rows.all()]
 
 
+async def expired_reviews(
+    session: AsyncSession, *, cutoff: datetime
+) -> list[tuple[UUID, UUID]]:
+    """Runs waiting on a person since before ``cutoff``: waiting with no ``wake_at`` (a wait step
+    always has one), untouched since they parked."""
+    rows = await session.execute(
+        select(FlowRun.org_id, FlowRun.id).where(
+            FlowRun.status == "waiting",
+            FlowRun.wake_at.is_(None),
+            FlowRun.updated_at < cutoff,
+        )
+    )
+    return [(o, r) for o, r in rows.all()]
+
+
+async def expire_review(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID, cutoff: datetime
+) -> tuple[UUID | None, UUID] | None:
+    """Cancel a run whose review never came: (user id, flow id), or None if it was decided or
+    cancelled meanwhile."""
+    row = (
+        await session.execute(
+            update(FlowRun)
+            .where(
+                FlowRun.id == run_id,
+                FlowRun.org_id == org_id,
+                FlowRun.status == "waiting",
+                FlowRun.wake_at.is_(None),
+                FlowRun.updated_at < cutoff,
+            )
+            .values(
+                status="cancelled", error_code="review_expired", finished_at=func.now()
+            )
+            .returning(FlowRun.user_id, FlowRun.flow_id)
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    await fail_running_steps(
+        session, org_id=org_id, run_id=run_id, code="review_expired"
+    )
+    return row[0], row[1]
+
+
 async def current_versions(
     session: AsyncSession, *, org_id: UUID
 ) -> dict[UUID, FlowVersion]:
@@ -420,6 +464,63 @@ async def ended_top_run(
         )
     ).one_or_none()
     return None if row is None else (row[0], row[1], row[2], row[3])
+
+
+async def failed_children(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID
+) -> tuple[UUID, UUID, str, int, int] | None:
+    """(parent id, user id, parent flow name, failed, started) once a for_each parent and every
+    run it started have ended and some of those failed; else None. ``run_id`` is any of them.
+    The lock (released at commit) makes runs ending together look one after the other."""
+    parent_id = (
+        await session.execute(
+            select(func.coalesce(FlowRun.parent_run_id, FlowRun.id)).where(
+                FlowRun.id == run_id, FlowRun.org_id == org_id
+            )
+        )
+    ).scalar_one()
+    await session.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(f"fan:{parent_id}", 0)))
+    )
+    child = FlowRun.parent_run_id == parent_id
+    live, failed, total = (
+        await session.execute(
+            select(
+                func.count().filter(FlowRun.status.in_(LIVE)),
+                func.count().filter(child, FlowRun.status == "failed"),
+                func.count().filter(child),
+            ).where(FlowRun.org_id == org_id, or_(FlowRun.id == parent_id, child))
+        )
+    ).one()
+    if live or not failed:
+        return None
+    user_id, name = (
+        await session.execute(
+            select(FlowRun.user_id, Flow.name)
+            .join(Flow, Flow.id == FlowRun.flow_id)
+            .where(FlowRun.id == parent_id, FlowRun.org_id == org_id)
+        )
+    ).one()
+    return None if user_id is None else (parent_id, user_id, name, failed, total)
+
+
+# A worker killed mid-run leaves its job "doing" for ever, and a job's lock (the for_each slots)
+# is held as long as that. Only jobs of a dead worker whose run is no longer running.
+_DEAD_JOBS = text("""
+SELECT procrastinate_finish_job_v1(j.id, 'failed', false)
+FROM procrastinate_jobs j
+LEFT JOIN procrastinate_workers w ON w.id = j.worker_id
+WHERE j.status = 'doing' AND j.task_name = 'agents:run_flow'
+  AND (w.id IS NULL OR w.last_heartbeat < :cutoff)
+  AND NOT EXISTS (
+    SELECT 1 FROM flow_runs r
+    WHERE r.org_id::text = j.args->>'org_id' AND r.id::text = j.args->>'run_id'
+      AND r.status = 'running')
+""")
+
+
+async def release_dead_jobs(session: AsyncSession, *, cutoff: datetime) -> None:
+    await session.execute(_DEAD_JOBS, {"cutoff": cutoff})
 
 
 async def run_status(

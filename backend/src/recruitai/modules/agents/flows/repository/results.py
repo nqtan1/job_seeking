@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import String, func, select
+from sqlalchemy import String, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.agents.flows.models import Flow, FlowRun
@@ -26,8 +26,15 @@ async def result_summaries(
     before: datetime | None,
     limit: int,
 ) -> list[tuple[UUID, str, str, datetime]]:
-    """(run id, flow name, start of the result, created at), newest first."""
-    text = func.coalesce(FlowRun.result["text"].astext, FlowRun.result.cast(String))
+    """(run id, flow name, start of the result, created at), newest first. A rejected review
+    (ADR 0052) shows the person's note, maybe empty, never the decision's JSON."""
+    text = case(
+        (
+            FlowRun.result["decision"].astext == "rejected",
+            func.coalesce(FlowRun.result["note"].astext, ""),
+        ),
+        else_=func.coalesce(FlowRun.result["text"].astext, FlowRun.result.cast(String)),
+    )
     stmt = select(FlowRun.id, Flow.name, func.left(text, 140), FlowRun.created_at)
     stmt = stmt.join(Flow, Flow.id == FlowRun.flow_id)
     stmt = stmt.where(FlowRun.org_id == org_id, Flow.org_id == org_id, *_kept())

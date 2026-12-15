@@ -10,6 +10,7 @@ PUBLIC = {
     "/health": "liveness, no data",
     "/ready": "readiness, no data",
     "/api/ping": "warm-up, no data",
+    "/api/v1/demo/status": "two public feature flags for the landing page, no data",
     "/api/public/radar-link": "HMAC-signed e-mailed link, rate-limited",
     "/api/public/email/confirm": "one-time e-mailed token (hashed), rate-limited",
     "/api/public/email/unsubscribe": "e-mailed unsubscribe token, rate-limited",

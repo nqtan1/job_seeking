@@ -43,6 +43,16 @@ guard is `backend/tests/unit/test_openapi_contract.py`. If the site gets a custo
 ## Secrets (values are never in Terraform)
 `gcloud secrets versions add recruitai-<name> --data-file=- --project <project>`
 
+A new secret needs its value before Cloud Run can start a revision that reads it. Order, per env:
+`./deploy.sh plan <env>`, apply only the container (`-target='google_secret_manager_secret.app["recruitai-<name>"]'`),
+add the value, then the full apply. Radar link key: `openssl rand -base64 32 | gcloud secrets versions add
+recruitai-radar-link-secret --data-file=- --project <project>` (rotating it voids links already sent).
+
+## Rollback
+`rollback.yml` (workflow_dispatch). On prod, start it from a `v*` tag ("Use workflow from" = the tag): the prod
+deploy identity only accepts tag refs (`cd.tf`), so a run from `main` fails to authenticate. Prod keeps the 10
+newest images (`main.tf`), so the target must be among the last 10 deploys.
+
 ## Capacity and abuse (ADR-less notes)
 
 - Traffic reaches Cloud Run through Firebase Hosting rewrites, not a load balancer, so Cloud Armor cannot be attached

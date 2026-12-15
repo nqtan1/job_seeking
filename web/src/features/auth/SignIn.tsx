@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
@@ -14,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { track } from '@/lib/analytics'
 import { clearEndReason, peekEndReason } from '@/lib/session'
 import { TotpCodeForm } from '@/features/auth/TwoStep'
+import { LegalLinks } from '@/features/privacy/LegalPage'
 import {
   answerTotp,
   authErrorKey,
@@ -100,12 +102,21 @@ export function SignIn() {
             >
               {mode === 'signin' ? t('auth.no_account') : t('auth.have_account')}
             </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              {t('auth.eu_note')}{' '}
-              <Link to="/privacy" className="underline">
-                {t('auth.privacy_link')}
-              </Link>
-            </p>
+            {mode === 'signup' && (
+              <p className="text-center text-xs text-muted-foreground">
+                {t('legal.accept_a')}{' '}
+                <Link to="/terms" className="underline">
+                  {t('legal.link_terms')}
+                </Link>{' '}
+                {t('legal.accept_b')}{' '}
+                <Link to="/privacy" className="underline">
+                  {t('legal.link_privacy')}
+                </Link>
+                .
+              </p>
+            )}
+            <p className="text-center text-xs text-muted-foreground">{t('auth.eu_note')}</p>
+            <LegalLinks className="justify-center text-xs text-muted-foreground" />
           </CardContent>
         </Card>
       </section>
@@ -250,7 +261,7 @@ function BrandPanel() {
   return (
     <section className="hidden flex-col justify-between bg-linear-to-br from-indigo-600 to-violet-700 p-10 text-white md:flex">
       <p className="flex items-center gap-2 text-lg font-semibold">
-        <Sparkles className="size-5" /> RecruitAI
+        <Sparkles className="size-5" /> {APP_NAME}
       </p>
       <div className="space-y-3">
         <p className="text-3xl leading-tight font-semibold tracking-tight">{t('auth.tagline')}</p>

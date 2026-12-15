@@ -125,7 +125,7 @@ async def test_a_remote_step_that_failed_frees_its_run_once_slot_but_not_when_th
         (tool_calls.ToolsUnavailable(), []),
     ):
 
-        async def fail(tool, call, error=error):
+        async def fail(tool, call, *, actor, error=error):
             raise error
 
         monkeypatch.setattr(tool_calls, "invoke", fail)

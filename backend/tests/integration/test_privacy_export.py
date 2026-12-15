@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.core.storage import LocalStorage
+from recruitai.modules.agents.flows.models import Flow, FlowRun, FlowVersion
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents.models import Document
 from recruitai.modules.privacy import service
@@ -45,6 +46,18 @@ async def test_the_zip_has_every_module_and_the_original_files(
 ):
     a = await seed_org(db_session, "alpha", llm=fake_llm, storage=fake_storage)
     await candidates.add_fact(db_session, org_id=a.org_id, text="memory-alpha")
+    flow = Flow(org_id=a.org_id, name="F", current_version=1)
+    db_session.add(flow)
+    await db_session.flush()
+    version = FlowVersion(
+        org_id=a.org_id, flow_id=flow.id, version=1, graph={}, schema_version=1
+    )
+    db_session.add(version)
+    await db_session.flush()
+    run = FlowRun(org_id=a.org_id, flow_id=flow.id, flow_version_id=version.id)
+    run.inputs, run.rating, run.feedback = {}, -1, "feedback-alpha"
+    db_session.add(run)
+    await db_session.flush()
 
     archive = await _export_zip(db_session, fake_storage, a)
 
@@ -53,7 +66,7 @@ async def test_the_zip_has_every_module_and_the_original_files(
         "account.json", "profile.json", "jobs.json", "fit_analyses.json", "letters.json",
         "letter_versions.json", "applications.json", "application_events.json",
         "coach_conversations.json", "coach_messages.json", "documents.json", "ai_usage.json",
-        "radar_searches.json", "radar_results.json", "radar_runs.json", "agents.json", "agent_versions.json", "flows.json", "flow_runs.json", "flow_schedules.json", "email_recipients.json", "connections.json", "cv_reviews.json", "notes.json", "manifest.json",
+        "radar_searches.json", "radar_results.json", "radar_runs.json", "agents.json", "agent_versions.json", "flows.json", "flow_runs.json", "flow_schedules.json", "email_recipients.json", "connections.json", "cv_reviews.json", "notes.json", "permissions.json", "authority_events.json", "manifest.json",
     } <= names  # fmt: skip
     read = lambda n: json.loads(archive.read(n))
     assert read("account.json")["user"]["email"] == "alpha@example.test"
@@ -65,6 +78,8 @@ async def test_the_zip_has_every_module_and_the_original_files(
     )
     assert read("notes.json")[0]["title"] == "note-alpha"
     assert read("memory.json")[0]["facts"][0]["text"] == "memory-alpha"
+    rated = read("flow_runs.json")[0]
+    assert (rated["rating"], rated["feedback"]) == (-1, "feedback-alpha")
     assert len(read("letter_versions.json")) == 2  # generated + the edit
     assert read("letters.json")[0]["content"]["opening"] == "edited-alpha"
     assert read("applications.json")[0]["notes"] == "notes-alpha"

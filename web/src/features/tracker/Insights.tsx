@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { useT } from '@/i18n'
 import { askCoachUrl } from '@/features/coach/link'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { PANEL, SUMMARY } from '@/lib/ui'
@@ -100,6 +101,7 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
           </li>
         ))}
       </ul>
+      <ErrorMessage error={change.error} />
     </section>
   )
 }

@@ -14,6 +14,7 @@ import {
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
@@ -251,18 +252,21 @@ export function DeleteChatButton({ id, onDeleted }: { id: string; onDeleted: () 
   const t = useT()
   const del = useDeleteConversation()
   return (
-    <ConfirmButton
-      variant="ghost"
-      label={
-        <>
-          <Trash2 /> {t('coach.delete')}
-        </>
-      }
-      confirmLabel={t('coach.delete.confirm')}
-      pendingLabel={t('coach.delete.deleting')}
-      cancelLabel={t('coach.delete.cancel')}
-      pending={del.isPending}
-      onConfirm={() => del.mutate(id, { onSuccess: onDeleted })}
-    />
+    <>
+      <ConfirmButton
+        variant="ghost"
+        label={
+          <>
+            <Trash2 /> {t('coach.delete')}
+          </>
+        }
+        confirmLabel={t('coach.delete.confirm')}
+        pendingLabel={t('coach.delete.deleting')}
+        cancelLabel={t('coach.delete.cancel')}
+        pending={del.isPending}
+        onConfirm={() => del.mutate(id, { onSuccess: onDeleted })}
+      />
+      <ErrorMessage error={del.error} />
+    </>
   )
 }

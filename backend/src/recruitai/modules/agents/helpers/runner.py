@@ -140,7 +140,8 @@ def _menu(tools: list[registry.Tool]) -> str:
             if n != "start"
         )
         lines.append(
-            f"- {t.id}: inputs {ins or 'none'}; gives back {', '.join(t.outputs)}"
+            f"- {t.id}: {t.description} Inputs {ins or 'none'}; gives back "
+            f"{', '.join(t.outputs)}"
         )
     return "\n".join(lines)
 

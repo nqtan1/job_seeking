@@ -134,6 +134,7 @@ register(
         ("text", "count"),
         mcp=True,
         needs=("france_travail_client_id", "france_travail_client_secret"),
+        description="Search the job board for offers matching keywords and a French department.",
     ),
     _job_search,
 )
@@ -150,6 +151,7 @@ register(
         chat=True,
         mcp=True,
         needs=("france_travail_client_id", "france_travail_client_secret"),
+        description="Find job offers the user has not saved yet and save them with their full text.",
     ),
     _find_offers,
 )
@@ -164,6 +166,7 @@ register(
         chat=True,
         untrusted=True,  # a job ad is written by the employer
         mcp=True,
+        description="Read the title, company, place, description and link of the chosen job.",
     ),
     _job_lookup,
 )

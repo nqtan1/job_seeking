@@ -1,6 +1,7 @@
 """Results library (ADR 0046): folders, one folder paged, the merged view, tenancy and the flag."""
 
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.config import get_settings
+from recruitai.core.tools import Call, read
 from recruitai.modules.letters.models import Letter
 from recruitai.modules.notes.models import Note
 from tests.integration.test_flows import (
@@ -166,3 +168,71 @@ async def test_off_is_404_and_me_says_so(client: httpx.AsyncClient, app: FastAPI
     assert (await client.get("/api/v1/me", headers=ada)).json()[
         "results_enabled"
     ] is False
+
+
+async def test_feedback_rates_a_run_and_becomes_the_flows_lessons(
+    client: httpx.AsyncClient, db_session, fake_llm: FakeLLMGateway, task_app, ada, bob
+):
+    org = await org_of(client, ada)
+
+    async def _flow():
+        i, o = input_node("n"), output_node("r")
+        return await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
+
+    async def _run(flow):
+        return await run_now(
+            client, db_session, fake_llm, ada, flow, {"n": "hello"}, org
+        )
+
+    async def _rate(run, rating, note, headers=ada):
+        return await client.put(
+            f"{BASE}/{run['id']}/feedback",
+            headers=headers,
+            json={"rating": rating, "note": note},
+        )
+
+    async def _lessons(flow_id, org_id=org):
+        call = Call(db_session, fake_llm, org_id, None, None, {"flow_id": flow_id})
+        return await read("lessons", call)
+
+    async def _listed(run):
+        items = (await client.get(BASE, headers=ada)).json()
+        item = next(r for r in items if r["id"] == run["id"])
+        return item["rating"], item["feedback"]
+
+    flow, other = await _flow(), await _flow()
+    runs = [await _run(flow) for _ in range(7)]
+    elsewhere = await _run(other)
+    assert await _listed(runs[0]) == (None, None)
+    assert await _lessons(flow["id"]) is None
+
+    for n, run in enumerate(runs[:6]):
+        assert (await _rate(run, 1, f"note {n}")).status_code == 204
+    seen = (await client.get(f"/api/v1/flow-runs/{runs[0]['id']}", headers=ada)).json()
+    assert (seen["rating"], seen["feedback"]) == (1, "note 0")
+    assert (await _rate(runs[6], -1, None)).status_code == 204  # no note: no lesson
+    assert (await _rate(elsewhere, 1, "other flow")).status_code == 204
+    got = await _lessons(flow["id"])
+    assert got == {
+        "lessons": [{"rating": 1, "note": f"note {n}"} for n in (5, 4, 3, 2, 1)]
+    }
+    assert await _lessons(flow["id"], uuid4()) is None  # another org, same flow id
+
+    # change (cleaned, one line, clipped), then clear
+    assert (
+        await _rate(runs[0], -1, " too\u200b long\n" + "x" * 300)
+    ).status_code == 204
+    rating, stored = await _listed(runs[0])
+    assert rating == -1 and stored.startswith("too long\nx") and len(stored) == 309
+    latest = (await _lessons(flow["id"]))["lessons"][0]
+    assert latest["note"].startswith("too long x") and len(latest["note"]) == 200
+    assert (await _rate(runs[0], None, None)).status_code == 204
+    assert await _listed(runs[0]) == (None, None)
+
+    for bad in ({"rating": 2, "note": None}, {"rating": 1, "note": "x" * 501}, {}):
+        res = await client.put(
+            f"{BASE}/{runs[0]['id']}/feedback", headers=ada, json=bad
+        )
+        assert res.status_code == 422, bad
+    assert (await _rate(runs[1], -1, "mine now", headers=bob)).status_code == 404
+    assert await _listed(runs[1]) == (1, "note 1")

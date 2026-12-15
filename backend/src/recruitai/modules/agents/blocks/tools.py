@@ -20,6 +20,7 @@ from recruitai.ai.gateway import LLMGateway
 from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
+from recruitai.core.authority import Actor
 from recruitai.core.email import EmailSender, get_email_sender
 from recruitai.core.errors import ValidationFailed
 from recruitai.core.telegram import (
@@ -30,6 +31,7 @@ from recruitai.core.telegram import (
     get_telegram,
 )
 from recruitai.core.tools import SUGGESTIONS, Call, one_line
+from recruitai.modules.agents import authority_facts
 from recruitai.modules.agents.blocks.errors import (
     ConnectionLost,
     DeliveryUnknown,
@@ -40,6 +42,7 @@ from recruitai.modules.agents.blocks.errors import (
     SearchUnavailable,
     ToolFailed,
 )
+from recruitai.modules.agents.blocks.research import research
 from recruitai.modules.agents.blocks.web import fetch_public_page
 from recruitai.modules.agents.connections import service as connections
 from recruitai.modules.agents.contacts import service as recipients
@@ -118,6 +121,47 @@ async def _web_search(c: Call) -> dict[str, str]:
 async def _read_page(c: Ctx) -> dict[str, str]:
     await c.db.commit()  # nothing held open (the effect lock) while the page is fetched
     return {"text": await c.kit.fetch(c.get("url").strip())}
+
+
+async def _research_report(c: Ctx) -> dict[str, str]:
+    """The code-driven research pipeline (``research.py``), in the run's user's language unless
+    the step names another, with what that user said about earlier runs of this flow."""
+    question = c.get("question").strip()
+    if not question or c.run.user_id is None:
+        raise ToolFailed()
+    language = c.get("language").strip().lower()[:2]
+    if language not in ("en", "fr", "vi"):
+        language = await identity.user_language(c.db, c.run.user_id)
+    values = {"flow_id": str(c.run.flow_id)}
+    past = await registry.read(
+        "lessons", Call(c.db, c.llm, c.org_id, c.user_id, c.job_id, values)
+    )
+    await c.db.commit()  # nothing held open across the model calls and page reads
+    org_id, run_id = c.run.org_id, c.run.id
+
+    async def beat() -> None:
+        await flow_repo.touch_run(c.db, org_id=org_id, run_id=run_id)
+        await c.db.commit()
+
+    done = await research(
+        c.llm,
+        c.kit.fetch,
+        question=question,
+        focus=c.get("focus"),
+        language=language,
+        lessons=(past or {}).get("lessons"),
+        beat=beat,
+    )
+    out = {
+        "report": done.report,
+        "sources": "\n".join(
+            f"{n}. {s.title}: {s.uri}" for n, s in enumerate(done.sources, 1)
+        ),
+        "notes": done.notes,
+    }
+    if done.suggestions_html:
+        out[SUGGESTIONS] = done.suggestions_html
+    return out
 
 
 async def release_effect(db: AsyncSession, *, run: FlowRun, node: g.ToolNode) -> None:
@@ -200,12 +244,15 @@ async def _telegram_send(c: Ctx) -> dict[str, str]:
     return {"status": "sent"}
 
 
+authority_facts.install()
+
 # One handler per block of ``catalogue.py``, which registers them (the career tools live in
 # their modules' ``tools.py``). ``for_each`` is not here: it starts runs, so the
 # engine owns it; ``wait`` is not here either: it parks the run, which is also the engine's job.
 HANDLERS: dict[str, Handler] = {
     "web_search": _web_search,
     "read_page": _read_page,
+    "research_report": _research_report,
     "send_email": _send_email,
     "telegram_send": _telegram_send,
 }
@@ -221,12 +268,15 @@ async def run_tool(
 ) -> dict[str, str]:
     try:
         tool = registry.get(node.tool)
-        registry.handler(node.tool)  # KeyError: a step the engine runs itself
     except KeyError:
         raise ToolFailed() from None
+    if not registry.has_handler(node.tool):  # a step the engine runs itself
+        raise ToolFailed()
     ctx = Ctx(db, llm, run.org_id, run.user_id, run.job_id, values, kit, run, node)
     try:
-        return await tool_calls.invoke(tool, ctx)
+        # ponytail: a flow has no owner agent yet, so its steps run at level 3 (B9 adds the level)
+        actor = Actor(run.org_id, run.user_id, "owner", "flow")
+        return await tool_calls.invoke(tool, ctx, actor=actor)
     except tool_calls.ToolsUnavailable:
         raise  # it may have run before the line dropped: keep the slot, never twice
     except ToolFailed:

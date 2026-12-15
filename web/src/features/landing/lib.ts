@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 
 type StepEvent = components['schemas']['StepEvent']
@@ -19,6 +21,17 @@ export const RECORDED_SIGNS = [
   'landing.try.rec.2',
   'landing.try.rec.3',
 ] as const
+
+/** Which public offers are on (free try, Results). Unknown (loading, failed) counts as off, so
+ *  the page never promises a try that is not there. */
+export function useDemoStatus() {
+  const { data } = useQuery({
+    queryKey: ['demo-status'],
+    queryFn: async () => (await api.GET('/api/v1/demo/status')).data ?? null,
+    staleTime: Infinity,
+  })
+  return { tryable: !!data?.enabled, results: !!data?.results }
+}
 
 export const USED_KEY = 'demo-used' // localStorage: this browser had its one try
 export const RESULT_KEY = 'demo-result' // sessionStorage: the result text, saved after sign-up; SessionGuard clears it by this literal

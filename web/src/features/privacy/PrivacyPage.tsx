@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
 import { useT, type Key } from '@/i18n'
+import { Details, LegalFrame } from './LegalPage'
+import { legalInfo } from './legal'
 
 const ROWS: [Key, Key][] = [
   ['privacy.r1', 'privacy.d1'],
@@ -19,10 +21,21 @@ const ROWS: [Key, Key][] = [
 
 export function PrivacyPage() {
   const t = useT()
+  const info = legalInfo()
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">{t('privacy.title')}</h1>
+    <LegalFrame title="privacy.title">
       <p className="text-sm text-muted-foreground">{t('privacy.intro')}</p>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-medium">{t('privacy.h_who')}</h2>
+        <p>{t('privacy.who')}</p>
+        <Details
+          rows={[
+            ['legal.name', info.publisher],
+            ['legal.contact', info.contact],
+          ]}
+        />
+      </section>
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">{t('privacy.h_process')}</h2>
@@ -52,6 +65,7 @@ export function PrivacyPage() {
         <h2 className="text-lg font-medium">{t('privacy.h_services')}</h2>
         <p>{t('privacy.sentry')}</p>
         <p>{t('privacy.posthog')}</p>
+        <p>{t('privacy.brevo')}</p>
       </section>
 
       <section className="space-y-2">
@@ -62,6 +76,6 @@ export function PrivacyPage() {
       <Link to="/signin" className="text-sm text-primary underline">
         {t('privacy.back')}
       </Link>
-    </main>
+    </LegalFrame>
   )
 }

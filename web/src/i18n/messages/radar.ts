@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 export const radar = {
   'radar.today': 'today',
   'radar.tomorrow': 'tomorrow',
@@ -47,6 +48,7 @@ export const radar = {
   'radar.card.edit_aria': 'Edit {name}',
   'radar.card.delete': 'Delete',
   'radar.card.delete_aria': 'Delete {name}',
+  'radar.card.delete_confirm': 'Delete this search',
   'radar.card.step_search': 'Searching offers…',
   'radar.card.step_score': 'Scoring how well you fit…',
   'radar.card.failed': 'The run failed. Please try again later.',
@@ -68,8 +70,7 @@ export const radar = {
   'radar.page.new_radar': 'New radar',
   'radar.link.title': 'Stop background job radars',
   'radar.link.done': 'Done. Your radars no longer run in the background.',
-  'radar.link.confirm':
-    'Confirm to stop RecruitAI from running searches in the background. You can turn them on again later in the app.',
+  'radar.link.confirm': `Confirm to stop ${APP_NAME} from running searches in the background. You can turn them on again later in the app.`,
   'radar.link.failed': 'This link is invalid or has expired. Open the app to change your settings.',
   'radar.link.button': 'Stop background radars',
   'radar.m.empty_title': 'No new matches',
@@ -119,9 +120,8 @@ export const radar = {
   'radar.s.interrupted_body_other':
     ' ({reason}). It found {count} offers and scored {scored}. Nothing was lost: a retry picks up the same offers.',
   'radar.s.retry': 'Retry now',
-  'radar.tab_title': '({count}) RecruitAI',
-  'radar.c.text_intro':
-    'If you switch this on, RecruitAI runs your saved job searches once a day, even when you are not signed in.',
+  'radar.tab_title': `({count}) ${APP_NAME}`,
+  'radar.c.text_intro': `If you switch this on, ${APP_NAME} runs your saved job searches once a day, even when you are not signed in.`,
   'radar.c.runs_h': 'What runs:',
   'radar.c.runs':
     'we query a public job-offer source (France Travail) with your search terms, then an AI model compares each new offer with your profile to give a fit score. The AI receives your profile summary and the offer text, nothing else.',
@@ -136,8 +136,8 @@ export const radar = {
   'radar.c.stop':
     'switch it off here or with the link in any email, at any time. Withdrawing pauses all searches immediately. We never apply to jobs on your behalf.',
   'radar.c.dialog_label': 'Background job radar',
-  'radar.c.dialog_title': 'Let RecruitAI search for jobs for you',
-  'radar.c.agree': 'I agree that RecruitAI runs these searches in the background.',
+  'radar.c.dialog_title': `Let ${APP_NAME} search for jobs for you`,
+  'radar.c.agree': `I agree that ${APP_NAME} runs these searches in the background.`,
   'radar.c.denied': 'We could not confirm it is you. Nothing was changed.',
   'radar.c.cancel': 'Cancel',
   'radar.c.enable': 'Enable background radars',

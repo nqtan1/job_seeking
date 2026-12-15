@@ -75,7 +75,9 @@ async def try_tool(
             raise DailyLimit()
     began = time.monotonic()
     out = await tool_calls.invoke(
-        tool, registry.Call(db, llm, org_id, user_id, job_id, inputs)
+        tool,
+        registry.Call(db, llm, org_id, user_id, job_id, inputs),
+        actor=tool_calls.person_actor(org_id, user_id, "confirm"),
     )
     await db.commit()
     return out, int((time.monotonic() - began) * 1000)

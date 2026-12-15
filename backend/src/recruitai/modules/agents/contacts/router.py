@@ -17,6 +17,7 @@ from recruitai.core.db import get_db
 from recruitai.core.email import EmailSender, get_email_sender
 from recruitai.core.errors import (
     Conflict,
+    EmailNotVerified,
     NotFound,
     Unauthorized,
     ValidationFailed,
@@ -74,7 +75,9 @@ async def list_recipients(
     response_model=RecipientOut,
     status_code=201,
     dependencies=[*authed, Depends(limit_sensitive)],
-    responses=problem_responses(Unauthorized, NotFound, ValidationFailed, Conflict),
+    responses=problem_responses(
+        Unauthorized, NotFound, ValidationFailed, Conflict, EmailNotVerified
+    ),
 )
 async def add_recipient(
     body: RecipientIn,
@@ -111,7 +114,7 @@ async def remove_recipient(
 _PAGE = (
     "<!doctype html><html lang=en><meta charset=utf-8>"
     "<meta name=viewport content='width=device-width,initial-scale=1'>"
-    "<title>RecruitAI</title><body style='font-family:system-ui;max-width:32rem;"
+    "<title>{app}</title><body style='font-family:system-ui;max-width:32rem;"
     "margin:4rem auto;padding:0 1rem'><h1 style='font-size:1.25rem'>{title}</h1>"
     "<p>{text}</p>{form}</body></html>"
 )
@@ -126,7 +129,8 @@ def _page(
         if action
         else ""
     )
-    return HTMLResponse(_PAGE.format(title=title, text=text, form=form))
+    app = get_settings().app_name
+    return HTMLResponse(_PAGE.format(app=app, title=title, text=text, form=form))
 
 
 # Own buckets: a flood on the confirm page must never lock people out of unsubscribing.
@@ -138,7 +142,8 @@ public_stop = [Depends(limit_public("email_unsubscribe", limit=600))]
 async def confirm_page(t: Annotated[str, Query(max_length=100)]) -> HTMLResponse:
     return _page(
         "Confirm this address",
-        "Someone added your address in RecruitAI so their automations can email you.",
+        f"Someone added your address in {get_settings().app_name} so their automations"
+        " can email you.",
         "/api/public/email/confirm",
         t,
     )
@@ -164,7 +169,8 @@ async def confirm(
 async def unsubscribe_page(t: Annotated[str, Query(max_length=100)]) -> HTMLResponse:
     return _page(
         "Stop these emails",
-        "You will not receive any more emails from RecruitAI automations.",
+        "You will not receive any more emails from automations in"
+        f" {get_settings().app_name}.",
         "/api/public/email/unsubscribe",
         t,
     )
