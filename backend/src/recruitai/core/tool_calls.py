@@ -32,6 +32,7 @@ from recruitai.core.authority import (
     Via,
     decide,
 )
+from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.throttle import RateHit
 from recruitai.core.tools import Call, Tool, ToolFailed
@@ -96,6 +97,9 @@ async def invoke(
     """Every tool call of the app comes through here (the tools service runs handlers directly),
     so the authority gate (ADR 0054) runs here once, and the outcome is counted here once, for the
     Tools page's health (``status``). ``local``: never on the tools service."""
+    await bind_org(
+        call.db, actor.org_id
+    )  # row-level security (ADR 0055): every caller, one place
     await _gate(tool, call, actor)
     try:
         out = await _invoke(tool, call, local=local)

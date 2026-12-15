@@ -8,10 +8,11 @@ closes. This keeps "business write + task enqueue" boundaries visible in the ser
 import logging
 from collections.abc import AsyncIterator
 from typing import Any, cast
+from uuid import UUID
 
 import google.auth
 import google.auth.credentials
-from sqlalchemy import CursorResult, MetaData, Result, event, func, select
+from sqlalchemy import CursorResult, MetaData, Result, event, func, select, text
 from sqlalchemy.engine import URL, Engine, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from recruitai.config import Settings
 
@@ -145,6 +146,42 @@ async def get_db() -> AsyncIterator[AsyncSession]:
         raise RuntimeError("database not initialised (init_db was not called)")
     async with _session_factory() as session:
         yield session
+
+
+# Row-level security (ADR 0055): policies read ``app.org_id`` / ``app.bypass``. A setting made with
+# ``set_config(..., true)`` lives only until the transaction ends, so the session remembers it in
+# ``session.info`` and every new transaction of that session sets it again.
+_RLS_SETTINGS = {"org_id": "app.org_id", "bypass": "app.bypass"}
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_rls_settings(session: Session, _tx: object, connection: Any) -> None:
+    for key, setting in _RLS_SETTINGS.items():
+        if key in session.info:
+            connection.execute(
+                text("SELECT set_config(:name, :value, true)"),
+                {"name": setting, "value": session.info[key]},
+            )
+
+
+async def _remember(session: AsyncSession, key: str, value: str) -> None:
+    session.info[key] = value
+    await session.execute(
+        text("SELECT set_config(:name, :value, true)"),
+        {"name": _RLS_SETTINGS[key], "value": value},
+    )
+
+
+async def bind_org(session: AsyncSession, org_id: UUID) -> None:
+    """Scope this session to one organization for row-level security: call it once, where the
+    org is known (API dependency, task entry). It also covers the transactions after a commit."""
+    await _remember(session, "org_id", str(org_id))
+
+
+async def bypass_rls(session: AsyncSession) -> None:
+    """Platform sweeps that must cross organizations. Only ``modules/privacy`` may call it
+    (a test scans the source)."""
+    await _remember(session, "bypass", "on")
 
 
 async def count_rows(session: AsyncSession, model: type[Base]) -> int:
