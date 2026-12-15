@@ -34,6 +34,7 @@ ORG_TABLES = (
     "flow_run_steps", "flow_run_handoffs", "flow_schedules", "flow_effects", "email_recipients", "connections",
     "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
     "permissions", "authority_events", "secrets", "tool_settings", "run_events",
+    "document_pages", "collections", "collection_items", "doc_links", "tidy_suggestions",
 )  # fmt: skip
 
 
@@ -104,7 +105,11 @@ def _auth(person: dict[str, str]) -> dict[str, str]:
 
 
 async def _fill_account(
-    client: httpx.AsyncClient, llm: FakeLLMGateway, db_engine: AsyncEngine, person
+    client: httpx.AsyncClient,
+    llm: FakeLLMGateway,
+    db_engine: AsyncEngine,
+    person,
+    storage: LocalStorage,
 ) -> tuple[str, str]:
     """Data in every module, a stored file, a queued export job and an ai_calls row.
     Returns (org_id, user_id)."""
@@ -320,6 +325,37 @@ async def _fill_account(
             ),
             org2,
         )
+        first, second = sorted(
+            (uuid4(), uuid4())
+        )  # the library: two items, one of each row
+        library = {**org2, "d1": first, "d2": second, "c": uuid4()}
+        for doc in ("d1", "d2"):
+            key = f"orgs/{org2['o']}/web/{library[doc]}"
+            await storage.put(key, b"<p>x</p>")
+            await conn.execute(
+                text(
+                    "INSERT INTO documents (id, org_id, kind, storage_key, mime, size, sha256)"
+                    " VALUES (:d, :o, 'web', :k, 'text/html', 1, repeat('0', 64))"
+                ),
+                {**library, "d": library[doc], "k": key},
+            )
+        for sql in (
+            (
+                "INSERT INTO document_pages (id, org_id, sha256, n, width, height, text, boxes)"
+                " VALUES (gen_random_uuid(), :o, repeat('0', 64), 1, 1, 1, 't', '[]')"
+            ),
+            "INSERT INTO collections (id, org_id, name) VALUES (:c, :o, 'c')",
+            "INSERT INTO collection_items (collection_id, document_id, org_id) VALUES (:c, :d1, :o)",
+            (
+                "INSERT INTO doc_links (id, org_id, document_id, url)"
+                " VALUES (gen_random_uuid(), :o, :d1, 'https://x.test')"
+            ),
+            (
+                "INSERT INTO tidy_suggestions (id, org_id, doc_id, other_doc_id, reason)"
+                " VALUES (gen_random_uuid(), :o, :d1, :d2, 'same_title')"
+            ),
+        ):
+            await conn.execute(text(sql), library)
     return me["active_org_id"], me["user"]["id"]
 
 
@@ -372,8 +408,12 @@ async def test_delete_removes_everything_of_the_caller_and_nothing_of_anyone_els
     fake_storage: LocalStorage,
 ):
     ada, bob = accounts["ada"], accounts["bob"]
-    ada_org, ada_user = await _fill_account(real_client, fake_llm, db_engine, ada)
-    bob_org, bob_user = await _fill_account(real_client, fake_llm, db_engine, bob)
+    ada_org, ada_user = await _fill_account(
+        real_client, fake_llm, db_engine, ada, fake_storage
+    )
+    bob_org, bob_user = await _fill_account(
+        real_client, fake_llm, db_engine, bob, fake_storage
+    )
     ada_files = await _storage_keys(db_engine, ada_org)
     bob_files = await _storage_keys(db_engine, bob_org)
     before_ada = await _rows(db_engine, ada_org, ada_user)
@@ -414,9 +454,12 @@ async def test_the_old_token_cannot_delete_again_and_a_fresh_sign_in_starts_empt
     task_app,
     accounts,
     fake_llm: FakeLLMGateway,
+    fake_storage: LocalStorage,
 ):
     ada = accounts["ada"]
-    old_org, old_user = await _fill_account(real_client, fake_llm, db_engine, ada)
+    old_org, old_user = await _fill_account(
+        real_client, fake_llm, db_engine, ada, fake_storage
+    )
     assert (
         await real_client.delete("/api/v1/me", headers=_auth(ada))
     ).status_code == 204

@@ -186,6 +186,11 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "conversations",
         "consents",
         "documents",
+        "document_pages",
+        "collections",
+        "collection_items",
+        "doc_links",
+        "tidy_suggestions",
         "fit_analyses",
         "flow_run_handoffs",
         "flow_run_steps",
@@ -226,9 +231,13 @@ def test_documents_columns_constraints_and_indexes(insp):
 
     assert set(cols) == {
         "id", "org_id", "kind", "storage_key", "mime", "size", "sha256", "uploaded_by", "created_at",
+        "title", "doi", "group_name",
     }  # fmt: skip
     assert {c for c, v in cols.items() if not v["nullable"]} == set(cols) - {
-        "uploaded_by"
+        "uploaded_by",
+        "title",
+        "doi",
+        "group_name",
     }
     assert str(cols["size"]["type"]) == "BIGINT"  # files can exceed 2 GiB in principle
     assert cols["created_at"]["type"].timezone is True
@@ -245,6 +254,8 @@ def test_documents_columns_constraints_and_indexes(insp):
         "attachment",
         "export",
         "signature",
+        "paper",
+        "web",
     }
 
     assert {
