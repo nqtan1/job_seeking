@@ -15,8 +15,17 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
 
   await page.getByLabel('Add a paper').setInputFiles(path.join(FIXTURES, 'cv_sample.pdf'))
   // the row first shows "Untitled"; once the worker has read the pages it shows the first line
+  const left = (loc: ReturnType<typeof page.locator>) =>
+    loc.evaluate((e) => e.getBoundingClientRect().left)
+  const nav = await left(page.getByRole('navigation', { name: 'Main' }).locator('li').first())
+  const h1 = await left(page.getByRole('heading', { level: 1 }))
+  // desktop: content and masthead share one left edge; phone masthead is reworked in W8, so only a gutter is checked
+  if (test.info().project.name === 'phone') expect(h1).toBeGreaterThan(8)
+  else expect(Math.abs(h1 - nav)).toBeLessThan(2)
+
   const row = page.getByRole('table', { name: 'Library items' }).getByRole('button').first()
   await expect(row).toBeVisible()
+  await expect(page.getByText('Drop a PDF here, or choose a file')).toBeVisible() // the old name is gone
 
   await page.getByLabel('Group').selectOption('research')
   await expect(page).toHaveURL(/group=research/)

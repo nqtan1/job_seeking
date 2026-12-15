@@ -46,7 +46,7 @@ export function IndexTable({
             <th scope="col" className="px-2 py-2 font-semibold">
               {t('library.col.kind')}
             </th>
-            <th scope="col" className="py-2 pl-2 font-semibold">
+            <th scope="col" className="hidden py-2 pl-2 font-semibold sm:table-cell">
               {t('library.col.added')}
             </th>
           </tr>
@@ -86,7 +86,7 @@ export function IndexTable({
               <td className="px-2 py-1 whitespace-nowrap text-soft">
                 {t(`library.kind.${i.kind as 'paper' | 'web'}`)}
               </td>
-              <td className="py-1 pl-2 whitespace-nowrap text-soft">
+              <td className="hidden py-1 pl-2 whitespace-nowrap text-soft sm:table-cell">
                 {new Date(i.created_at).toLocaleDateString(lang)}
               </td>
             </tr>

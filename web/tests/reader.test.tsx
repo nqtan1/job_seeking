@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,7 +22,8 @@ vi.mock('pdfjs-dist', () => ({
 }))
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.js' }))
 
-const box = (x: number, y: number, text: string) => ({ x, y, w: 100, h: 20, text })
+// boxes are fractions (0-1) of the page, as the API sends them
+const box = (x: number, y: number, text: string) => ({ x, y, w: 0.4, h: 0.03, text })
 const data: DocumentPages = {
   fileUrl: 'https://files.example/cv.pdf',
   pages: [1, 2, 3].map((n) => ({
@@ -30,7 +31,7 @@ const data: DocumentPages = {
     width: 600,
     height: 848,
     text: `Page ${n}`,
-    boxes: [box(60, 100, `Line one of page ${n}`)],
+    boxes: [box(0.1, 0.12, `Line one of page ${n}`)],
   })),
 }
 
@@ -51,7 +52,7 @@ describe('Reader', () => {
   })
 
   it('highlights a cited quote on its page only, placed from its boxes', () => {
-    show({ cite: { page: 2, boxes: [{ x: 60, y: 212, w: 300, h: 42.4, text: 'Line' }] } })
+    show({ cite: { page: 2, boxes: [{ x: 0.1, y: 0.25, w: 0.5, h: 0.05, text: 'Line' }] } })
     const marks = document.querySelectorAll<HTMLElement>('[data-highlight]')
     expect(marks).toHaveLength(1)
     expect(pageEl(2).contains(marks[0])).toBe(true)
@@ -61,12 +62,44 @@ describe('Reader', () => {
     expect(marks[0].style.height).toBe('5%')
   })
 
-  it('reports selected text through onQuote', async () => {
+  it('has a selectable text layer aligned to the boxes; selecting a line reaches onQuote', async () => {
     const onQuote = vi.fn()
     show({ onQuote })
-    vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => ' Line one ' } as Selection)
-    await userEvent.pointer([{ target: pageEl(1) }, { keys: '[MouseLeft]', target: pageEl(1) }])
-    expect(onQuote).toHaveBeenCalledWith('Line one')
+    const span = [...pageEl(1).querySelectorAll('span')].find(
+      (e) => e.textContent === 'Line one of page 1',
+    )!
+    expect(span.style.left).toBe('10%')
+    expect(span.style.top).toBe('12%')
+    expect(getComputedStyle(span).pointerEvents).not.toBe('none')
+    window.getSelection()!.selectAllChildren(span)
+    fireEvent.mouseUp(pageEl(1))
+    expect(onQuote).toHaveBeenCalledWith('Line one of page 1')
+  })
+
+  it('says so when a PDF has no selectable text', () => {
+    show({ data: { ...data, pages: data.pages.map((p) => ({ ...p, boxes: [] })) } })
+    expect(screen.getByText('This file has no selectable text.')).toBeInTheDocument()
+  })
+
+  it('scrolls sideways only in page-width mode', async () => {
+    const user = userEvent.setup()
+    show()
+    const area = pageEl(1).parentElement!
+    expect(area).toHaveClass('overflow-x-hidden')
+    await user.click(screen.getByRole('button', { name: 'Page width' }))
+    expect(area).toHaveClass('overflow-x-scroll')
+    expect(area).not.toHaveClass('overflow-x-hidden')
+  })
+
+  it('the toolbar buttons are reachable with Tab, with their labels', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Page width' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toHaveFocus()
   })
 
   it('works from the keyboard: next page, page-width toggle, zoom limits', async () => {

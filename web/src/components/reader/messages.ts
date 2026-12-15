@@ -15,6 +15,7 @@ const reader = defineMessages({
     'reader.loading': 'Loading document…',
     'reader.empty': 'This document has no pages to show.',
     'reader.web_title': 'Saved web page',
+    'reader.no_text': 'This file has no selectable text.',
   },
   fr: {
     'reader.label': 'Visionneuse de document',
@@ -29,6 +30,7 @@ const reader = defineMessages({
     'reader.loading': 'Chargement du document…',
     'reader.empty': 'Ce document n’a aucune page à afficher.',
     'reader.web_title': 'Page web enregistrée',
+    'reader.no_text': 'Ce fichier n’a aucun texte sélectionnable.',
   },
   vi: {
     'reader.label': 'Trình xem tài liệu',
@@ -43,6 +45,7 @@ const reader = defineMessages({
     'reader.loading': 'Đang tải tài liệu…',
     'reader.empty': 'Tài liệu này không có trang nào để hiển thị.',
     'reader.web_title': 'Trang web đã lưu',
+    'reader.no_text': 'Tệp này không có văn bản để chọn.',
   },
 })
 type Key = keyof (typeof reader)['en']

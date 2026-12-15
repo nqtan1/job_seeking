@@ -47,8 +47,9 @@ function TextLayer({ page }: { page: PageData }) {
           key={i}
           className="absolute overflow-hidden whitespace-pre text-transparent selection:bg-mark/80 selection:text-transparent"
           style={{
-            ...boxStyle(b, page.width, page.height),
-            fontSize: `${(b.h / page.width) * 90}cqw`,
+            ...boxStyle(b),
+            // a line's height as a share of the page width (boxes are fractions of each side)
+            fontSize: `${b.h * (page.height / page.width) * 90}cqw`,
           }}
         >
           {b.text}
@@ -100,9 +101,7 @@ export function PdfPages(p: {
         >
           {pdf && <Canvas pdf={pdf} n={page.n} scale={1.5 * p.zoom} />}
           <TextLayer page={page} />
-          {p.cite?.page === page.n && (
-            <HighlightLayer boxes={p.cite.boxes} width={page.width} height={page.height} />
-          )}
+          {p.cite?.page === page.n && <HighlightLayer boxes={p.cite.boxes} />}
         </div>
       ))}
     </>

@@ -19,6 +19,9 @@ import { initials, PLACES, WORDS } from './daybook-nav'
 const FOCUS =
   'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
 
+/** The one page frame: masthead and content share it (design system: 1240 px, margins 56, 24 on a phone). */
+const FRAME = 'mx-auto w-full max-w-[1240px] px-(--gutter) md:px-(--margin)'
+
 /** The Daybook shell (`/me.daybook_ui`): a paper page under a masthead, no sidebar. On a narrow screen the
  *  places scroll sideways in their own row. */
 export function DaybookShell() {
@@ -45,8 +48,8 @@ export function DaybookShell() {
       >
         {w.skip}
       </a>
-      <header className="shrink-0 px-4 pt-3 md:px-14">
-        <div className="flex items-center gap-4">
+      <header className="shrink-0 pt-3">
+        <div className={cn(FRAME, 'flex items-center gap-4')}>
           <nav aria-label={w.main} className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
             <ul className="t-caps flex gap-5 overflow-x-auto">
               {PLACES.map((p) => {
@@ -97,12 +100,16 @@ export function DaybookShell() {
             </Link>
           </div>
         </div>
-        <div className="mt-1 border-t border-ink" />
-        <Rule kind="double" className="mt-1" />
+        <div className={FRAME}>
+          <div className="mt-1 border-t border-ink" />
+          <Rule kind="double" className="mt-1" />
+        </div>
       </header>
       <ColdStartNotice />
       <main id="daybook-main" className="relative min-h-0 flex-1 overflow-y-auto">
-        <Outlet />
+        <div className={cn(FRAME, 'py-6')}>
+          <Outlet />
+        </div>
       </main>
       <Toaster />
     </div>

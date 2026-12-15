@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
+import { cn } from 'cn'
 import { PdfPages } from './PdfPages'
 import { Toolbar } from './Toolbar'
 import { clampZoom, pageWidthCss } from './fit'
@@ -107,8 +108,17 @@ export function Reader({
         tabIndex={0}
         onMouseUp={quote}
         onKeyUp={(e) => e.shiftKey && quote()}
-        className="min-h-0 flex-1 overflow-auto px-3.5 pt-3.5 outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-vermilion [container-type:inline-size]"
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto px-3.5 pt-3.5 outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-vermilion [container-type:inline-size] [scrollbar-color:var(--soft)_var(--sheet)]',
+          fit === 'width' ? 'overflow-x-scroll' : 'overflow-x-hidden',
+        )}
       >
+        {doc &&
+          kind === 'pdf' &&
+          doc.pages.length > 0 &&
+          doc.pages.every((pg) => !pg.boxes.length) && (
+            <p className="mb-2 text-xs text-soft">{t('reader.no_text')}</p>
+          )}
         {body}
       </div>
     </section>

@@ -21,16 +21,25 @@ import { useLibraryText } from './messages'
 export function UploadPaper() {
   const t = useLibraryText()
   const up = useUploadPaper()
+  const [round, setRound] = useState(0) // a new drop zone after each upload forgets the old file name
   return (
     <div className="space-y-2">
       <FileDrop
+        key={round}
         id="library-upload"
         label={t('library.upload')}
         prompt={t('library.upload_prompt')}
         hint={t('library.upload_hint')}
         accept="application/pdf,.pdf"
         disabled={up.isPending}
-        onFiles={([f]) => up.mutate(f, { onSuccess: () => toast(t('library.uploaded')) })}
+        onFiles={([f]) =>
+          up.mutate(f, {
+            onSuccess: () => {
+              toast(t('library.uploaded'))
+              setRound((n) => n + 1)
+            },
+          })
+        }
       />
       <ErrorMessage error={up.error} />
     </div>

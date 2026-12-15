@@ -110,3 +110,15 @@ test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', a
     }),
   )
 })
+
+test('after an upload the drop zone forgets the old file name; the Added column hides on a phone', async () => {
+  open()
+  const input = await screen.findByLabelText('Add a paper')
+  await userEvent.upload(input, new File(['%PDF'], 'multi.pdf', { type: 'application/pdf' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/documents', expect.anything()),
+  )
+  expect(await screen.findByText('Drop a PDF here, or choose a file')).toBeInTheDocument()
+  expect(screen.queryByText('multi.pdf')).toBeNull()
+  expect(screen.getByRole('columnheader', { name: 'Added' })).toHaveClass('hidden', 'sm:table-cell')
+})

@@ -19,14 +19,10 @@ export const pageWidthCss = (fit: FitMode, height: number, zoom: number) =>
 
 export const clampZoom = (z: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, z))
 
-/** A box in page units → percentages of the page, so it follows any page width. */
-export const boxStyle = (
-  b: { x: number; y: number; w: number; h: number },
-  w: number,
-  h: number,
-) => ({
-  left: `${(b.x / w) * 100}%`,
-  top: `${(b.y / h) * 100}%`,
-  width: `${(b.w / w) * 100}%`,
-  height: `${(b.h / h) * 100}%`,
+/** A box (fractions 0-1 of the page, as the API sends them) → percentages, so it follows any page width. */
+export const boxStyle = (b: { x: number; y: number; w: number; h: number }) => ({
+  left: `${b.x * 100}%`,
+  top: `${b.y * 100}%`,
+  width: `${b.w * 100}%`,
+  height: `${b.h * 100}%`,
 })
