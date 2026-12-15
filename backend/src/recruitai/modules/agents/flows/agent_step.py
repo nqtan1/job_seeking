@@ -77,7 +77,12 @@ async def run_agent(
             feature=helper.feature(node.agent_id, info.version, info.spec.model_tier),
             tools=runner.usable(info.spec, get_settings(), job=run.job_id is not None),
             use=service.tool_use(
-                db, llm, org_id=run.org_id, user_id=run.user_id, job_id=run.job_id
+                db,
+                llm,
+                org_id=run.org_id,
+                user_id=run.user_id,
+                job_id=run.job_id,
+                agent_id=node.agent_id,
             ),
             on_event=on_event,
         )

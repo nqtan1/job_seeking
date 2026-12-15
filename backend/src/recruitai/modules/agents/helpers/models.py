@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
@@ -27,6 +28,7 @@ class Agent(Base):
     __table_args__ = (
         CheckConstraint("current_version >= 1", name="current_version"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 80", name="name"),
+        CheckConstraint("level BETWEEN 0 AND 4", name="level"),
         Index("ix_agents_org_id", "org_id"),
     )
 
@@ -39,6 +41,8 @@ class Agent(Base):
     avatar: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     # Compare-and-set target for edits (a stale editor gets 409, never an overwrite).
     current_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Authority A0-A4 (ADR 0054): how far it may act. 3 = acts with the person's OK.
+    level: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="3")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

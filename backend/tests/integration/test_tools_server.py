@@ -14,11 +14,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.config import get_settings
 from recruitai.core import tool_calls, tools
+from recruitai.core.authority import Actor
 from recruitai.core.errors import NotFound
 from recruitai.tools_server import Callers, create_app
 from tests.integration.test_letters_service import _tenant
 
 URL = "http://tools/mcp"
+
+
+def owner(org_id):
+    return Actor(org_id, org_id, "owner", "confirm", person_present=True)
 
 
 @asynccontextmanager
@@ -61,11 +66,13 @@ async def test_a_remote_tool_answers_like_the_local_one_for_the_callers_account_
             async with remote_tools(db_engine, fake_llm, monkeypatch):
                 profile = tools.get("profile_read")
                 assert tool_calls.remote(profile)
-                assert await tool_calls.invoke(profile, call) == local
+                assert (
+                    await tool_calls.invoke(profile, call, actor=owner(a.id)) == local
+                )
                 assert local == {"summary": "", "skills": "Python"}
                 # the tenant travels in the context: b has no profile and never sees a's
                 with pytest.raises(tools.ToolFailed) as err:
-                    await tool_calls.invoke(profile, tools.Call(db, fake_llm, b.id, b.id, None, {}))  # fmt: skip
+                    await tool_calls.invoke(profile, tools.Call(db, fake_llm, b.id, b.id, None, {}), actor=owner(b.id))  # fmt: skip
                 assert (err.value.code, err.value.status_code) == (
                     NotFound.code,
                     404,
@@ -73,9 +80,9 @@ async def test_a_remote_tool_answers_like_the_local_one_for_the_callers_account_
                 # an AppError keeps its code across the network (a job tool with no job)
                 lookup = tools.get("job_lookup")
                 with pytest.raises(tools.ToolFailed) as err:
-                    await tool_calls.invoke(lookup, call)
+                    await tool_calls.invoke(lookup, call, actor=owner(a.id))
                 assert err.value.code == "no_job"
-                out = await tool_calls.invoke(lookup, tools.Call(db, fake_llm, a.id, a.id, job.id, {}))  # fmt: skip
+                out = await tool_calls.invoke(lookup, tools.Call(db, fake_llm, a.id, a.id, job.id, {}), actor=owner(a.id))  # fmt: skip
                 assert set(out) == set(lookup.outputs)
         finally:
             await db.rollback()
@@ -101,7 +108,7 @@ async def test_the_service_lists_its_tools_and_reports_alive_or_dead(
     monkeypatch.setattr(tool_calls, "http_client", dead)
     assert (await tool_calls.status())["ok"] is False
     with pytest.raises(tool_calls.ToolsUnavailable):
-        await tool_calls.invoke(tools.get("job_search"), tools.Call(db_session, fake_llm, uuid4(), None, None, {}))  # fmt: skip
+        await tool_calls.invoke(tools.get("job_search"), tools.Call(db_session, fake_llm, uuid4(), None, None, {}), actor=owner(uuid4()))  # fmt: skip
 
 
 async def test_only_allowed_callers_get_in_and_production_needs_an_audience(

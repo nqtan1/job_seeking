@@ -1,12 +1,14 @@
 """All SQL for helpers (agents and their versions). Every query filters by org_id."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.agents.helpers.models import Agent, AgentVersion
+from recruitai.modules.agents.models import AuthorityEvent, Permission
 
 
 async def count_agents(
@@ -123,3 +125,27 @@ async def versions_by_ids(
         )
     )
     return [(v, a) for v, a in rows.all()]
+
+
+async def permissions_for_org(
+    session: AsyncSession, *, org_id: UUID
+) -> list[Permission]:
+    rows = await session.execute(select(Permission).where(Permission.org_id == org_id))
+    return list(rows.scalars())
+
+
+async def events_for_org(
+    session: AsyncSession, *, org_id: UUID
+) -> list[AuthorityEvent]:
+    rows = await session.execute(
+        select(AuthorityEvent).where(AuthorityEvent.org_id == org_id)
+    )
+    return list(rows.scalars())
+
+
+async def delete_events_older_than(session: AsyncSession, *, cutoff: datetime) -> int:
+    """Retention sweep over every org: the trace of old decisions goes."""
+    gone = await session.execute(
+        delete(AuthorityEvent).where(AuthorityEvent.at < cutoff)
+    )
+    return int(getattr(gone, "rowcount", 0) or 0)

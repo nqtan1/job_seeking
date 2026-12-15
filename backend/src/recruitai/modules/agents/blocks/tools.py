@@ -20,6 +20,7 @@ from recruitai.ai.gateway import LLMGateway
 from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
+from recruitai.core.authority import Actor
 from recruitai.core.email import EmailSender, get_email_sender
 from recruitai.core.errors import ValidationFailed
 from recruitai.core.telegram import (
@@ -30,6 +31,7 @@ from recruitai.core.telegram import (
     get_telegram,
 )
 from recruitai.core.tools import SUGGESTIONS, Call, one_line
+from recruitai.modules.agents import authority_facts
 from recruitai.modules.agents.blocks.errors import (
     ConnectionLost,
     DeliveryUnknown,
@@ -242,6 +244,8 @@ async def _telegram_send(c: Ctx) -> dict[str, str]:
     return {"status": "sent"}
 
 
+authority_facts.install()
+
 # One handler per block of ``catalogue.py``, which registers them (the career tools live in
 # their modules' ``tools.py``). ``for_each`` is not here: it starts runs, so the
 # engine owns it; ``wait`` is not here either: it parks the run, which is also the engine's job.
@@ -264,12 +268,15 @@ async def run_tool(
 ) -> dict[str, str]:
     try:
         tool = registry.get(node.tool)
-        registry.handler(node.tool)  # KeyError: a step the engine runs itself
     except KeyError:
         raise ToolFailed() from None
+    if not registry.has_handler(node.tool):  # a step the engine runs itself
+        raise ToolFailed()
     ctx = Ctx(db, llm, run.org_id, run.user_id, run.job_id, values, kit, run, node)
     try:
-        return await tool_calls.invoke(tool, ctx)
+        # ponytail: a flow has no owner agent yet, so its steps run at level 3 (B9 adds the level)
+        actor = Actor(run.org_id, run.user_id, "owner", "flow")
+        return await tool_calls.invoke(tool, ctx, actor=actor)
     except tool_calls.ToolsUnavailable:
         raise  # it may have run before the line dropped: keep the slot, never twice
     except ToolFailed:

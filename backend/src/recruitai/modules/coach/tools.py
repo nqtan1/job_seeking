@@ -260,6 +260,7 @@ async def run(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolRun:
             ctx.job_id,
             {k: str(v) for k, v in args.items()},
         ),
+        actor=tool_calls.person_actor(ctx.org_id, ctx.user_id, "chat"),
     )
     # fenced like every other text the model is handed; the cap keeps one tool from flooding it
     result: dict[str, Any] = {

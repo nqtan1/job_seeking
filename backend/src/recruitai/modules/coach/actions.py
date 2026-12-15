@@ -397,7 +397,9 @@ async def _run(
     The chat then says what was done, in a message the server wrote."""
     db, org_id = call.db, call.org_id
     try:
-        out = await tool_calls.invoke(tool, call)
+        out = await tool_calls.invoke(
+            tool, call, actor=tool_calls.person_actor(org_id, call.user_id, "confirm")
+        )
     except Exception as exc:  # noqa: BLE001  (a fixed code, never exception text)
         code = exc.code if isinstance(exc, AppError) else "tool_failed"
         logger.warning(

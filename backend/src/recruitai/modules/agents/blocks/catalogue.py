@@ -62,6 +62,7 @@ _ROWS = (
         ("status",),
         effect="outside",
         cap=Cap(20, 500),
+        target="to",
         description="Send a plain-text e-mail to an allowed recipient.",
     ),
     # a message to the Telegram chat the run's user linked; the text is the only input
@@ -72,6 +73,7 @@ _ROWS = (
         ("status",),
         effect="outside",
         cap=Cap(100, 5000),
+        target="chat",
         needs=("telegram_bot_token", "telegram_bot_username"),
         description="Send a message to the user's linked Telegram chat.",
     ),

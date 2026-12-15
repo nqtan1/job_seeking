@@ -173,6 +173,7 @@ AI_CALLS_KEPT = timedelta(days=395)  # 13 months
 EXPORT_KEPT = timedelta(hours=24)
 RADAR_RUNS_KEPT = timedelta(days=90)
 FLOW_RUNS_KEPT = timedelta(days=30)  # helper run content (ADR 0031)
+AUTHORITY_EVENTS_KEPT = timedelta(days=90)
 SWEEP_BATCH = 200
 
 
@@ -185,6 +186,8 @@ async def sweep_ai_calls(db: AsyncSession, *, now: datetime) -> int:
 
 
 async def sweep_flow_runs(db: AsyncSession, *, now: datetime) -> int:
+    # the authority audit trail rides this daily sweep (ADR 0054)
+    await agents.sweep_authority_events(db, cutoff=now - AUTHORITY_EVENTS_KEPT)
     return await agent_runs.sweep_old_runs(db, cutoff=now - FLOW_RUNS_KEPT)
 
 
