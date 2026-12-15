@@ -1,4 +1,5 @@
 import type { components } from '@/lib/api/schema'
+import type { Lang } from '@/i18n'
 
 export type AvatarSpec = components['schemas']['Avatar']
 
@@ -68,4 +69,47 @@ export function moodOf(status: string | undefined): Mood {
     default:
       return 'idle'
   }
+}
+
+/** The six characters of the preview boards (body, palette, eyes, accessory as in the design). */
+export const PREVIEW_AGENTS: { name: string; spec: AvatarSpec }[] = [
+  ['Paper scout', 4, 0, 1, 0],
+  ['Job radar', 7, 1, 2, 1],
+  ['EU AI Act watch', 10, 2, 6, 2],
+  ['Weekly digest', 2, 5, 5, 3],
+  ['Coach', 1, 3, 3, 4],
+  ['Follow-up reminder', 9, 4, 4, 5],
+].map(([name, palette, eyes, accessory, body], i) => ({
+  name: name as string,
+  spec: {
+    seed: `00000000-0000-7000-8000-00000000000${i}`,
+    palette: palette as number,
+    eyes: eyes as number,
+    accessory: accessory as number,
+    body: body as number,
+  },
+}))
+
+export type Level = 0 | 1 | 2 | 3 | 4
+export const LEVEL_NAMES: Record<Level, Record<Lang, string>> = {
+  0: { en: 'Read only', fr: 'Lecture seule', vi: 'Chỉ đọc' },
+  1: { en: 'Research', fr: 'Recherche', vi: 'Nghiên cứu' },
+  2: { en: 'Draft', fr: 'Brouillon', vi: 'Soạn thảo' },
+  3: {
+    en: 'Act with my OK',
+    fr: 'Agir avec mon accord',
+    vi: 'Hành động khi tôi đồng ý',
+  },
+  4: {
+    en: 'Act within my permissions',
+    fr: 'Agir dans mes autorisations',
+    vi: 'Hành động trong phạm vi quyền của tôi',
+  },
+}
+
+export const REVIEW_TEXT: Record<'what' | 'approve' | 'edit' | 'reject', Record<Lang, string>> = {
+  what: { en: 'What will happen', fr: 'Ce qui va se passer', vi: 'Điều sẽ xảy ra' },
+  approve: { en: 'Approve', fr: 'Approuver', vi: 'Phê duyệt' },
+  edit: { en: 'Edit', fr: 'Modifier', vi: 'Chỉnh sửa' },
+  reject: { en: 'Reject', fr: 'Rejeter', vi: 'Từ chối' },
 }
