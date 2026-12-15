@@ -33,6 +33,7 @@ from recruitai.modules.agents.flows import draft, schedules, starters
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import runs as flow_runs
 from recruitai.modules.agents.flows import service as flows
+from recruitai.modules.agents.flows.events_router import router as events_router
 from recruitai.modules.agents.flows.feedback import Rating
 from recruitai.modules.agents.flows.models import (
     Flow,
@@ -75,6 +76,7 @@ router = APIRouter(
     prefix="/api/v1", tags=["flows"], dependencies=[Depends(require_enabled)]
 )
 router.include_router(tool_settings_router)
+router.include_router(events_router)
 limit_preview = rate_limit(
     "flow_preview", limit=120
 )  # no model call, but it renders on every edit

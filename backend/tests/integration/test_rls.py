@@ -135,6 +135,13 @@ async def test_gate_export_and_sweep_as_the_app_role(
             ),
             {"i": org},
         )
+        await db_session.execute(  # an old live event each: the same sweep reaches them
+            text(
+                "INSERT INTO run_events (org_id, kind, run_id, type, step, at) "
+                "VALUES (:o, 'flow', :r, 'done', '{}', :at)"
+            ),
+            {"o": org, "r": uuid4(), "at": datetime.now(UTC) - timedelta(days=40)},
+        )
         await db_session.execute(  # an old row each: the sweep must reach both orgs
             text(
                 "INSERT INTO authority_events (id, org_id, at, actor_via, tool_id, outcome, reason) "
@@ -196,6 +203,8 @@ async def test_gate_export_and_sweep_as_the_app_role(
         await db_session.execute(text("SELECT count(*) FROM authority_events"))
     ).scalar_one()
     assert left == 4  # both old rows went (two orgs), the four new ones stay
+    events = text("SELECT count(*) FROM run_events")
+    assert (await db_session.execute(events)).scalar_one() == 0  # old events, both orgs
 
 
 async def test_secrets_and_tool_settings_obey_rls_as_the_app_role(

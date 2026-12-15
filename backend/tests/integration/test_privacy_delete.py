@@ -33,7 +33,7 @@ ORG_TABLES = (
     "radar_runs", "consents", "agents", "agent_versions", "flows", "flow_versions", "flow_runs",
     "flow_run_steps", "flow_run_handoffs", "flow_schedules", "flow_effects", "email_recipients", "connections",
     "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
-    "permissions", "authority_events", "secrets", "tool_settings",
+    "permissions", "authority_events", "secrets", "tool_settings", "run_events",
 )  # fmt: skip
 
 
@@ -297,6 +297,13 @@ async def _fill_account(
             text(
                 "INSERT INTO authority_events (id, org_id, actor_via, tool_id, outcome, reason)"
                 " VALUES (gen_random_uuid(), :o, 'agent', 'send_email', 'review', 'needs_review')"
+            ),
+            org2,
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO run_events (org_id, kind, run_id, type, step)"
+                " VALUES (:o, 'flow', gen_random_uuid(), 'done', '{}')"
             ),
             org2,
         )

@@ -3,6 +3,7 @@
 
 from recruitai.ai import overrides as _overrides
 from recruitai.ai import usage as _usage
+from recruitai.core import run_events as _run_events
 from recruitai.core import tasks as _tasks
 from recruitai.core import throttle as _throttle
 from recruitai.modules.agents import models as _agents
@@ -32,6 +33,7 @@ __all__ = [
     "_notes",
     "_overrides",
     "_radar",
+    "_run_events",
     "_tasks",
     "_throttle",
     "_usage",

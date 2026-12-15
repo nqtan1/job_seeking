@@ -8,11 +8,58 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core import run_events
 from recruitai.core.db import rows_affected
 from recruitai.modules.agents.flows.models import (
+    FlowRun,
     FlowRunHandoff,
     FlowRunStep,
+    FlowVersion,
 )
+
+# step status -> the state the live stream shows (skipped and pending are not events)
+_STATES = {"running": "running", "waiting": "waiting", "done": "ok", "failed": "failed"}
+
+
+async def _announce(
+    session: AsyncSession,
+    *,
+    org_id: UUID,
+    run_id: UUID,
+    step_id: UUID,
+    node_id: UUID,
+    status: str,
+    reason: str | None,
+) -> None:
+    """One live event for a step that changed state, in the same transaction as the change."""
+    state = _STATES.get(status)
+    if state is None:
+        return
+    graph: dict[str, Any] = (
+        await session.execute(
+            select(FlowVersion.graph)
+            .join(FlowRun, FlowRun.flow_version_id == FlowVersion.id)
+            .where(FlowRun.id == run_id, FlowRun.org_id == org_id)
+        )
+    ).scalar_one()
+    node: dict[str, Any] = next(
+        (n for n in graph["nodes"] if n["id"] == str(node_id)), {}
+    )
+    tool = node.get("tool")
+    await run_events.emit(
+        session,
+        org_id=org_id,
+        run_id=run_id,
+        event_type="review" if status == "waiting" and tool == "review" else "step",
+        step={
+            "id": str(step_id),
+            "title": tool or node.get("type", "step"),
+            "state": state,
+            "tool_id": tool,
+            "reason": reason or "ok",
+        },
+    )
+
 
 # steps and hand-offs
 
@@ -56,9 +103,16 @@ async def claim_step(
         .values(
             status="running", started_at=func.now(), attempt=FlowRunStep.attempt + 1
         )
-        .returning(FlowRunStep.attempt)
+        .returning(FlowRunStep.attempt, FlowRunStep.run_id, FlowRunStep.node_id)
     )
-    return result.scalar_one_or_none()
+    row = result.first()
+    if row is None:
+        return None
+    await _announce(
+        session, org_id=org_id, run_id=row.run_id, step_id=step_id,
+        node_id=row.node_id, status="running", reason=None,
+    )  # fmt: skip
+    return int(row.attempt)
 
 
 async def set_step(
@@ -80,7 +134,19 @@ async def set_step(
         stmt = stmt.where(FlowRunStep.status.in_(only_if))
     if attempt is not None:
         stmt = stmt.where(FlowRunStep.attempt == attempt)
-    return rows_affected(await session.execute(stmt.values(**values))) == 1
+    row = (
+        await session.execute(
+            stmt.values(**values).returning(FlowRunStep.run_id, FlowRunStep.node_id)
+        )
+    ).first()
+    if row is None:
+        return False
+    if "status" in values:
+        await _announce(
+            session, org_id=org_id, run_id=row.run_id, step_id=step_id,
+            node_id=row.node_id, status=values["status"], reason=values.get("error_code"),
+        )  # fmt: skip
+    return True
 
 
 async def append_step_event(

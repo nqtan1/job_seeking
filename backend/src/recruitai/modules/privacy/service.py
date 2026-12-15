@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai import usage
-from recruitai.core import throttle
+from recruitai.core import run_events, throttle
 from recruitai.core.db import bind_org, bypass_rls
 from recruitai.core.email import EmailSender
 from recruitai.core.errors import UpstreamUnavailable
@@ -180,6 +180,7 @@ EXPORT_KEPT = timedelta(hours=24)
 RADAR_RUNS_KEPT = timedelta(days=90)
 FLOW_RUNS_KEPT = timedelta(days=30)  # helper run content (ADR 0031)
 AUTHORITY_EVENTS_KEPT = timedelta(days=90)
+RUN_EVENTS_KEPT = timedelta(days=30)  # live run steps (ADR 0057)
 SWEEP_BATCH = 200
 
 
@@ -195,6 +196,7 @@ async def sweep_flow_runs(db: AsyncSession, *, now: datetime) -> int:
     # the authority audit trail rides this daily sweep (ADR 0054), across every org (ADR 0055)
     await bypass_rls(db)
     await agents.sweep_authority_events(db, cutoff=now - AUTHORITY_EVENTS_KEPT)
+    await run_events.sweep(db, cutoff=now - RUN_EVENTS_KEPT)
     return await agent_runs.sweep_old_runs(db, cutoff=now - FLOW_RUNS_KEPT)
 
 

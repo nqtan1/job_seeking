@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
 from recruitai.config import Settings, get_settings
-from recruitai.core import tool_calls
+from recruitai.core import run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
@@ -301,6 +301,7 @@ async def export_data(
         "flow_runs": rows_as_dicts(runs),
         "flow_run_steps": rows_as_dicts(steps),
         "flow_run_handoffs": rows_as_dicts(handoffs),
+        "run_events": rows_as_dicts(await run_events.export_rows(db, org_id=org_id)),
         "flow_schedules": rows_as_dicts(
             await repo.schedules_for_org(db, org_id=org_id)
         ),
