@@ -28,6 +28,7 @@ dependencies = [
     "tzdata>=2026.1",  # zoneinfo in the slim images (schedules use IANA time zones)
     "sentry-sdk[fastapi]>=2.70.0",
     "mcp>=1.20",
+    "cryptography>=50,<51",
 ]
 
 [build-system]

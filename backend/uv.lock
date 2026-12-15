@@ -1260,6 +1260,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cryptography" },
     { name = "fastapi", extra = ["standard"] },
     { name = "firebase-admin" },
     { name = "google-cloud-storage" },
@@ -1296,6 +1297,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.0" },
+    { name = "cryptography", specifier = ">=50,<51" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.136.1" },
     { name = "firebase-admin", specifier = ">=6.9.0" },
     { name = "google-cloud-storage", specifier = ">=2.19.0" },
