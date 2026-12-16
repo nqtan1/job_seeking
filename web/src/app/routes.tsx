@@ -7,8 +7,8 @@ import { Shell } from './Shell'
 // The signed-in pages, inside the shell.
 const shellPages: RouteObject[] = [
   {
-    index: true,
-    lazy: () => import('@/features/today/TodayPage').then((m) => ({ Component: m.TodayPage })),
+    index: true, // Daybook Today with `/me.daybook_ui`, else the old Home
+    lazy: () => import('@/features/today/HomeRoute').then((m) => ({ Component: m.HomeRoute })),
   },
   {
     path: '/chat',

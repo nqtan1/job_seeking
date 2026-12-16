@@ -108,14 +108,14 @@ async def _runs(
     db: AsyncSession, org_id: UUID
 ) -> tuple[list[TodayItem], list[TodayItem]]:
     needs, running = [], []
-    for run_id, name, status, at, expires, node in await flows.live_runs(
+    for run_id, flow_id, name, status, at, expires, node in await flows.live_runs(
         db, org_id=org_id, limit=LIVE_READ
     ):
         if status == "running":
-            link = _link("flow_run", run_id=run_id)
+            link = _link("flow_run", run_id=run_id, flow_id=flow_id)
             running.append(TodayItem(kind="flow_running", title=name, at=at, link=link))
         elif node is not None:
-            link = _link("flow_run", run_id=run_id, node_id=node)
+            link = _link("flow_run", run_id=run_id, flow_id=flow_id, node_id=node)
             needs.append(
                 TodayItem(
                     kind="flow_review", title=name, at=at, expires_at=expires, link=link
