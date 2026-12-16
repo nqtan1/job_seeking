@@ -44,7 +44,7 @@ class WorksOut(BaseModel):
     )
 
 
-class MessageOut(BaseModel):
+class WorkMessageOut(BaseModel):
     id: UUID
     role: Literal["person", "agent"]
     text: str
@@ -66,11 +66,13 @@ class SessionOut(BaseModel):
 
 
 class WorkDetail(WorkOut):
-    messages: list[MessageOut] = Field(description="The newest messages, oldest first.")
+    messages: list[WorkMessageOut] = Field(
+        description="The newest messages, oldest first."
+    )
     sessions: list[SessionOut] = Field(description="The newest sessions, newest first.")
 
 
-class StepOut(BaseModel):
+class SessionStepOut(BaseModel):
     """One step of a session, for "How I got this"."""
 
     id: UUID

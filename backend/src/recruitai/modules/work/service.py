@@ -25,13 +25,13 @@ from recruitai.modules.work.models import (
     WorkSession,
 )
 from recruitai.modules.work.schemas import (
-    MessageOut,
     ReviewOut,
     SessionOut,
+    SessionStepOut,
     SourceOut,
     SourcesOut,
-    StepOut,
     WorkDetail,
+    WorkMessageOut,
     WorkOut,
     WorksOut,
 )
@@ -135,7 +135,7 @@ async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDeta
         {
             **work_out(work).model_dump(),
             "messages": [
-                MessageOut.model_validate(m, from_attributes=True) for m in said
+                WorkMessageOut.model_validate(m, from_attributes=True) for m in said
             ],
             "sessions": [
                 SessionOut.model_validate(r, from_attributes=True) for r in runs
@@ -180,7 +180,9 @@ def _source_out(row: Evidence, session_id: UUID) -> SourceOut:
 # --- a session's steps and the person's review --------------------------------------------------
 
 
-async def steps(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> list[StepOut]:
+async def steps(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> list[SessionStepOut]:
     """Every step of the session in order (a session has at most ``session_max_steps``)."""
     await bind_org(db, org_id)
     if await repo.get_session(db, org_id=org_id, session_id=session_id) is None:
@@ -190,10 +192,10 @@ async def steps(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> list[Ste
     ]
 
 
-def _step_out(step: SessionStep) -> StepOut:
+def _step_out(step: SessionStep) -> SessionStepOut:
     plan = step.plan or {}
     title = step.tool_id or ("answer" if plan.get("done") else "plan")
-    return StepOut.model_validate(
+    return SessionStepOut.model_validate(
         {
             "id": step.id,
             "n": step.n,

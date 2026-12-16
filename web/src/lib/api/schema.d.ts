@@ -1658,7 +1658,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Works
+         * @description Your works, newest first. Pass the previous answer's `next` as `cursor` for more.
+         */
+        get: operations["list_works_api_v1_works_get"];
         put?: never;
         /**
          * Create Work
@@ -1671,7 +1675,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/works/{work_id}/sessions": {
+    "/api/v1/works/{work_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Work
+         * @description One work with its newest messages and sessions.
+         */
+        get: operations["get_work_api_v1_works__work_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -1681,11 +1705,117 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start Session
+         * Post Message
          * @description Ask an agent to work on it: your message starts a session that runs step by step in the
-         *     background. Watch its steps live with the session's events.
+         *     background and reads the work's earlier messages. Watch its steps live with the session's
+         *     events. While the last session still runs (`session_running`) or waits for your review
+         *     (`review_pending`), answer that first.
          */
-        post: operations["start_session_api_v1_works__work_id__sessions_post"];
+        post: operations["post_message_api_v1_works__work_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sources
+         * @description The quotes the work's agent kept, oldest first: web pages it read, and library items with
+         *     the page and lines the reader highlights.
+         */
+        get: operations["list_sources_api_v1_works__work_id__sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Steps
+         * @description Every step of a session in order: the tool, what it was given, its outcome and why.
+         */
+        get: operations["list_steps_api_v1_sessions__session_id__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Step
+         * @description Approve the step waiting for you: it runs now, then the session goes on. Only the person
+         *     who started the session or an owner may decide; a step is decided once
+         *     (`session_not_waiting`).
+         */
+        post: operations["approve_step_api_v1_sessions__session_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Step
+         * @description Change what the waiting step gives its tool (only the tool's own inputs), then approve it.
+         */
+        post: operations["edit_step_api_v1_sessions__session_id__edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Step
+         * @description Reject the step waiting for you: it never runs, and the session goes on without it (the
+         *     agent reads your note).
+         */
+        post: operations["reject_step_api_v1_sessions__session_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3357,6 +3487,13 @@ export interface components {
             /** Contact */
             contact?: string | null;
         };
+        /** Arg */
+        Arg: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
         /** AssistIn */
         AssistIn: {
             /**
@@ -3590,6 +3727,19 @@ export interface components {
             uri: string;
             /** Domain */
             domain?: string | null;
+        };
+        /** CitePoint */
+        CitePoint: {
+            /**
+             * Page
+             * @description Page number, starting at 1.
+             */
+            page: number;
+            /**
+             * Boxes
+             * @description The quote's line boxes on that page, for the reader's highlight.
+             */
+            boxes: components["schemas"]["BoxOut"][];
         };
         /** CollectionIn */
         CollectionIn: {
@@ -6373,6 +6523,14 @@ export interface components {
             /** Grounding Rate */
             grounding_rate: number;
         };
+        /** ReviewEdit */
+        ReviewEdit: {
+            /**
+             * Inputs
+             * @description The tool's inputs, as you want them sent.
+             */
+            inputs: components["schemas"]["Arg"][];
+        };
         /**
          * ReviewIn
          * @description The decision on a run waiting at a review step. ``value`` replaces the reviewed text on
@@ -6393,6 +6551,28 @@ export interface components {
             /** Value */
             value?: string | null;
             /** Note */
+            note?: string | null;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Status
+             * @description The session after your decision; its next steps stream as events.
+             * @enum {string}
+             */
+            status: "running" | "waiting" | "done" | "failed";
+        };
+        /** ReviewReject */
+        ReviewReject: {
+            /**
+             * Note
+             * @description Why not: the agent reads it before its next step.
+             */
             note?: string | null;
         };
         /** RotateIn */
@@ -6683,6 +6863,40 @@ export interface components {
              */
             agent_id?: string | null;
         };
+        /** SessionOut */
+        SessionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Agent Id */
+            agent_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "waiting" | "done" | "failed";
+            /**
+             * Reason
+             * @description Why it stopped: a reason code, or null.
+             */
+            reason: string | null;
+            /**
+             * Stopped By
+             * @description The limit it reached, if one stopped it.
+             */
+            stopped_by: ("steps" | "ai_uses" | "minutes" | "eur") | null;
+            /** Ai Uses */
+            ai_uses: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended At */
+            ended_at: string | null;
+        };
         /**
          * SessionPolicyOut
          * @description What the web app enforces on the client (ADR 0024); the server enforces the rest.
@@ -6709,6 +6923,50 @@ export interface components {
              * Format: uuid
              */
             task_id: string;
+        };
+        /**
+         * SessionStepOut
+         * @description One step of a session, for "How I got this".
+         */
+        SessionStepOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** N */
+            n: number;
+            /**
+             * Title
+             * @description The tool it ran, "answer", or "plan" while deciding.
+             */
+            title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "planning" | "planned" | "acting" | "ok" | "failed" | "waiting";
+            /** Tool Id */
+            tool_id: string | null;
+            /**
+             * Reason
+             * @description A reason code, or a tool's own error code.
+             */
+            reason: string | null;
+            /**
+             * Inputs
+             * @description What the step gives its tool.
+             */
+            inputs: {
+                [key: string]: string;
+            };
+            /**
+             * Result
+             * @description The tool's answer as stored (shortened), or null.
+             */
+            result: {
+                [key: string]: string;
+            } | null;
         };
         /** SettingsIn */
         SettingsIn: {
@@ -6791,6 +7049,55 @@ export interface components {
              * @description Posting date YYYY-MM-DD from the provider, never by the model
              */
             posted_on?: string | null;
+        };
+        /**
+         * SourceOut
+         * @description One quote the work's agent kept: from a web page read then, or from a library item.
+         */
+        SourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "web" | "library";
+            /** Quote */
+            quote: string;
+            /** Url */
+            url: string | null;
+            /** Title */
+            title: string | null;
+            /**
+             * Document Id
+             * @description The library item (the reader's `doc`).
+             */
+            document_id: string | null;
+            /** @description Where the quote is (the reader's `cite`). */
+            cite: components["schemas"]["CitePoint"] | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SourcesOut */
+        SourcesOut: {
+            /** Items */
+            items: components["schemas"]["SourceOut"][];
+            /**
+             * Next
+             * @description Cursor for the next page, or null at the end.
+             */
+            next: string | null;
         };
         /**
          * SpellIssue
@@ -7432,12 +7739,66 @@ export interface components {
              */
             run_tools: boolean;
         };
+        /** WorkDetail */
+        WorkDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Group */
+            group: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "archived";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Messages
+             * @description The newest messages, oldest first.
+             */
+            messages: components["schemas"]["WorkMessageOut"][];
+            /**
+             * Sessions
+             * @description The newest sessions, newest first.
+             */
+            sessions: components["schemas"]["SessionOut"][];
+        };
         /** WorkIn */
         WorkIn: {
             /** Title */
             title: string;
             /** Group */
             group?: string | null;
+        };
+        /** WorkMessageOut */
+        WorkMessageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "person" | "agent";
+            /** Text */
+            text: string;
+            /** Session Id */
+            session_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** WorkOut */
         WorkOut: {
@@ -7460,6 +7821,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** WorksOut */
+        WorksOut: {
+            /** Items */
+            items: components["schemas"]["WorkOut"][];
+            /**
+             * Next
+             * @description Cursor for the next page, or null at the end.
+             */
+            next: string | null;
         };
     };
     responses: never;
@@ -13676,6 +14047,51 @@ export interface operations {
             };
         };
     };
+    list_works_api_v1_works_get: {
+        parameters: {
+            query?: {
+                /** @description The previous answer's `next`. */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorksOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     create_work_api_v1_works_post: {
         parameters: {
             query?: never;
@@ -13721,12 +14137,65 @@ export interface operations {
             };
         };
     };
-    start_session_api_v1_works__work_id__sessions_post: {
+    get_work_api_v1_works__work_id__get: {
         parameters: {
             query?: never;
             header?: {
                 "X-Org-Id"?: string | null;
                 authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_message_api_v1_works__work_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
             };
             path: {
                 work_id: string;
@@ -13759,6 +14228,344 @@ export interface operations {
             };
             /** @description The requested resource was not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sources_api_v1_works__work_id__sources_get: {
+        parameters: {
+            query?: {
+                /** @description The previous answer's `next`. */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_steps_api_v1_sessions__session_id__steps_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStepOut"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_step_api_v1_sessions__session_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_step_api_v1_sessions__session_id__edit_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    reject_step_api_v1_sessions__session_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewReject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

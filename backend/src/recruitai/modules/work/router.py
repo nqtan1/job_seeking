@@ -29,8 +29,8 @@ from recruitai.modules.work.schemas import (
     ReviewReject,
     SessionIn,
     SessionStarted,
+    SessionStepOut,
     SourcesOut,
-    StepOut,
     WorkDetail,
     WorkIn,
     WorkOut,
@@ -123,9 +123,9 @@ async def list_sources(
 
 
 @router.get(
-    "/sessions/{session_id}/steps", response_model=list[StepOut], responses=_404
+    "/sessions/{session_id}/steps", response_model=list[SessionStepOut], responses=_404
 )
-async def list_steps(session_id: UUID, ctx: Ctx, db: Db) -> list[StepOut]:
+async def list_steps(session_id: UUID, ctx: Ctx, db: Db) -> list[SessionStepOut]:
     """Every step of a session in order: the tool, what it was given, its outcome and why."""
     return await service.steps(db, org_id=ctx.org_id, session_id=session_id)
 
