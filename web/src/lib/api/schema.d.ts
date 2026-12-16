@@ -1456,6 +1456,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Level
+         * @description Owner only. Takes effect at once, also at the next step of a run already going. Level 4
+         *     (acts on its own within your permissions) asks you to sign in again first.
+         */
+        put: operations["set_level_api_v1_agents__agent_id__level_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/pause-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pause State
+         * @description Whether every agent is paused.
+         */
+        get: operations["pause_state_api_v1_agents_pause_all_get"];
+        put?: never;
+        /**
+         * Pause All
+         * @description Stops every agent from writing or acting, at its next step. Anyone in the workspace may
+         *     pause; reading goes on.
+         */
+        post: operations["pause_all_api_v1_agents_pause_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/resume-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume All
+         * @description Owner only, after a recent sign-in: agents may write and act again, within their levels.
+         */
+        post: operations["resume_all_api_v1_agents_resume_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Permissions
+         * @description Owner only: the standing permissions in force (not revoked, not expired), newest first.
+         */
+        get: operations["list_permissions_api_v1_permissions_get"];
+        put?: never;
+        /**
+         * Create Permission
+         * @description Owner only, after a recent sign-in. Lets agents at level 4 use one outside tool on one
+         *     target without asking, up to ``daily_cap`` times a day (at most the tool's own limit), for at
+         *     most 90 days.
+         */
+        post: operations["create_permission_api_v1_permissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions/{permission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Permission
+         * @description Owner only; no new sign-in, so it is quick in an emergency. Takes effect at once: the next
+         *     call asks you.
+         */
+        delete: operations["revoke_permission_api_v1_permissions__permission_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents": {
         parameters: {
             query?: never;
@@ -2852,6 +2965,11 @@ export interface components {
             avatar: components["schemas"]["Avatar"];
             /** Current Version */
             current_version: number;
+            /**
+             * Level
+             * @description 0 read only, 1 research, 2 draft, 3 act with your OK, 4 act on its own within your permissions
+             */
+            level: number;
             /** Archived */
             archived: boolean;
             /**
@@ -2885,6 +3003,11 @@ export interface components {
             avatar: components["schemas"]["Avatar"];
             /** Current Version */
             current_version: number;
+            /**
+             * Level
+             * @description 0 read only, 1 research, 2 draft, 3 act with your OK, 4 act on its own within your permissions
+             */
+            level: number;
             /** Archived */
             archived: boolean;
             /**
@@ -2944,6 +3067,11 @@ export interface components {
             avatar: components["schemas"]["Avatar"];
             /** Current Version */
             current_version: number;
+            /**
+             * Level
+             * @description 0 read only, 1 research, 2 draft, 3 act with your OK, 4 act on its own within your permissions
+             */
+            level: number;
             /** Archived */
             archived: boolean;
             /**
@@ -5065,6 +5193,14 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** LevelIn */
+        LevelIn: {
+            /**
+             * Level
+             * @description 0 read only, 1 research, 2 draft, 3 act with your OK, 4 act on its own within your permissions (needs a recent sign-in)
+             */
+            level: number;
+        };
         /** LinkIn */
         LinkIn: {
             /** Token */
@@ -5451,6 +5587,14 @@ export interface components {
             /** Boxes */
             boxes: components["schemas"]["BoxOut"][];
         };
+        /** PauseOut */
+        PauseOut: {
+            /**
+             * Paused At
+             * @description When every agent was paused; null when they may act
+             */
+            paused_at: string | null;
+        };
         /** PdfLayoutOut */
         PdfLayoutOut: {
             /** Ratios */
@@ -5485,6 +5629,67 @@ export interface components {
         PdfLinkOut: {
             /** Download Url */
             download_url: string;
+        };
+        /**
+         * PermissionIn
+         * @description Lets a level-4 agent use one outside tool on one target without asking, a few times a day.
+         */
+        PermissionIn: {
+            /** Tool Id */
+            tool_id: string;
+            /**
+             * Target
+             * @description Who or what it may act on, e.g. the e-mail address or the Telegram chat
+             */
+            target: string;
+            /**
+             * Agent Id
+             * @description One agent; none = all your agents
+             */
+            agent_id?: string | null;
+            /**
+             * Daily Cap
+             * @description Uses a day; at most the tool's own daily limit
+             */
+            daily_cap: number;
+            /**
+             * Expires At
+             * @description At most 90 days ahead; none = in 90 days
+             */
+            expires_at?: string | null;
+        };
+        /** PermissionOut */
+        PermissionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Tool Id */
+            tool_id: string;
+            /** Target */
+            target: string | null;
+            /** Agent Id */
+            agent_id: string | null;
+            /** Daily Cap */
+            daily_cap: number;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PermissionPage */
+        PermissionPage: {
+            /** Items */
+            items: components["schemas"]["PermissionOut"][];
+            /**
+             * Next
+             * @description Always null: the live permissions fit in one page
+             */
+            next?: string | null;
         };
         /**
          * PersonalInfo
@@ -6893,6 +7098,8 @@ export interface components {
             mcp: boolean;
             /** Settings */
             settings: components["schemas"]["FieldOut"][];
+            /** Level */
+            level: number;
         };
         /**
          * ToolTryIn
@@ -12642,6 +12849,384 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    set_level_api_v1_agents__agent_id__level_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LevelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOut"];
+                };
+            };
+            /** @description Please sign in again to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    pause_state_api_v1_agents_pause_all_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PauseOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_all_api_v1_agents_pause_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PauseOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_all_api_v1_agents_resume_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PauseOut"];
+                };
+            };
+            /** @description Please sign in again to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_permissions_api_v1_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionPage"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_permission_api_v1_permissions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionOut"];
+                };
+            };
+            /** @description Please sign in again to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    revoke_permission_api_v1_permissions__permission_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                permission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

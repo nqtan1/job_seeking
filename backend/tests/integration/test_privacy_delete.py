@@ -39,6 +39,7 @@ ORG_TABLES = (
     "knowledge_sources", "chunks",
     "mcp_servers", "tool_checks",
     "evidence", "claims",
+    "skills", "skill_versions", "lessons",
 )  # fmt: skip
 
 
@@ -380,7 +381,9 @@ async def _fill_account(
             ),
         ):
             await conn.execute(text(sql), library)
-        work = {**org2, "u": me["user"]["id"], "w": uuid4(), "s": uuid4(), "t": uuid4()}
+        work = {
+            **org2, "u": me["user"]["id"], "w": uuid4(), "s": uuid4(), "t": uuid4(), "k": uuid4()
+        }  # fmt: skip
         for sql in (
             "INSERT INTO works (id, org_id, user_id, title) VALUES (:w, :o, :u, 'W')",
             "INSERT INTO sessions (id, org_id, work_id, user_id) VALUES (:s, :o, :w, :u)",
@@ -397,6 +400,12 @@ async def _fill_account(
                 "INSERT INTO claims (id, org_id, step_id, text, verified)"
                 " VALUES (gen_random_uuid(), :o, :t, 'claim', false)"
             ),
+            "INSERT INTO skills (id, org_id, name, current_version) VALUES (:k, :o, 'S', 1)",
+            (
+                "INSERT INTO skill_versions (id, org_id, skill_id, version, instructions)"
+                " VALUES (gen_random_uuid(), :o, :k, 1, 'how')"
+            ),
+            "INSERT INTO lessons (id, org_id, work_id, text) VALUES (gen_random_uuid(), :o, :w, 'L')",
         ):
             await conn.execute(text(sql), work)
     return me["active_org_id"], me["user"]["id"]

@@ -82,3 +82,15 @@ export type ReasonCode = keyof typeof REASONS
 export function reasonText(code: string, lang: Lang): string {
   return code in REASONS ? REASONS[code as ReasonCode][lang] : code
 }
+
+/** Where the person fixes a reason, when there is such a place (a connection or the tool's settings
+ *  on the Tools screen); undefined when nothing on a page fixes it. */
+export function reasonFix(
+  code: string,
+  where: { tool?: string; provider?: string } = {},
+): string | undefined {
+  if (code === 'not_connected') return `/tools?connect=${where.provider ?? 'google'}`
+  if (code === 'not_configured' && where.tool)
+    return `/tools?tool=${encodeURIComponent(where.tool)}`
+  return undefined
+}

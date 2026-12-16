@@ -12,6 +12,7 @@ from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core.authority import Actor, Decision, Denied, Facts
 from recruitai.core.tools import Call, Tool
+from recruitai.modules.agents.contacts.service import normalize as email_address
 from recruitai.modules.agents.flows.repository.effects import claim_effect
 from recruitai.modules.agents.models import AuthorityEvent, Permission
 from recruitai.modules.identity.models import Organization
@@ -26,6 +27,12 @@ def _enabled(tool: Tool) -> bool:
     # handler with its own code (the Tools page already says "not configured"); denying it here
     # with ``not_configured`` arrives with the settings specs (B3)
     return tool.flag is None or bool(getattr(get_settings(), tool.flag))
+
+
+def permission_target(tool: Tool, raw: str) -> str:
+    """A permission's target written as the tool's handler reads it (``send_email`` lowers and
+    checks the address the same way), so the gate's match is exact. Raises ``ValidationFailed``."""
+    return email_address(raw) if tool.id == "send_email" else raw.strip()
 
 
 async def _lock(db: AsyncSession, key: str) -> None:

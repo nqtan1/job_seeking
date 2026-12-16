@@ -8,7 +8,7 @@ export const PLACES = [
   { to: '/library', key: 'library', on: (p: string) => /^\/(library|results)/.test(p) },
   { to: '/helpers', key: 'agents', on: (p: string) => p.startsWith('/helpers') },
   { to: '/automations', key: 'automate', on: (p: string) => p.startsWith('/automations') },
-  { to: '/agent-tools', key: 'tools', on: (p: string) => p.startsWith('/agent-tools') },
+  { to: '/tools', key: 'tools', on: (p: string) => /^\/(tools|agent-tools)/.test(p) },
 ] as const
 
 export type PlaceKey = (typeof PLACES)[number]['key']

@@ -25,6 +25,7 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.agents.helpers.authority import guidance
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
 from recruitai.modules.work.models import SessionStep, WorkSession
@@ -206,11 +207,16 @@ async def _plan(
     work = await repo.get_work(db, org_id=org, work_id=session.work_id)
     said = await repo.messages(db, org_id=org, work_id=session.work_id)
     earlier = await repo.steps(db, org_id=org, session_id=session.id)
+    skills, lessons = await guidance(
+        db, org_id=org, agent_id=session.agent_id, work_id=session.work_id
+    )
     system, parts = build_context(
         title=work.title if work else "",
         messages=[(m.role, m.text) for m in said],
         steps=[s for s in earlier if s.n < current.n],
         tools=list((await offered(db, org, settings)).values()),
+        skills=skills,
+        lessons=lessons,
     )
     await db.commit()  # nothing held open across the model call
     try:

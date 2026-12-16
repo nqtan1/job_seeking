@@ -16,6 +16,8 @@ MESSAGES_CHARS = 8_000
 MESSAGES_MAX = 12
 ITEM_CHARS = 3_000  # one message or one step never takes more
 RESULT_CHARS = 4_000  # one tool answer stored on its step
+SKILLS_CHARS = 4_000
+LESSONS_CHARS = 2_000
 
 
 def clip(text: str, cap: int) -> str:
@@ -52,17 +54,27 @@ def build_context(
     messages: Sequence[tuple[str, str]],
     steps: Sequence[Any],
     tools: Sequence[Tool],
+    skills: Sequence[tuple[str, str]] = (),
+    lessons: Sequence[str] = (),
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
-    result). The newest messages and steps that fit are kept; older ones are left out."""
+    result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
+    ``agents.helpers.authority.guidance``. The newest messages and steps that fit are kept; older
+    ones are left out."""
     said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
     said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)
     head = [
         _block("work", clip(title, 200)),
         _block("tools", _menu(tools) or "(no tools)"),
-        _block("messages", "\n".join(said) or "(no messages)"),
     ]
+    if skills:
+        how = "\n\n".join(f"## {name}\n{text}" for name, text in skills)
+        head.append(_block("skills", clip(how, SKILLS_CHARS)))
+    if lessons:
+        learnt = "\n".join(f"- {clip(text, 500)}" for text in lessons)
+        head.append(_block("lessons", clip(learnt, LESSONS_CHARS)))
+    head.append(_block("messages", "\n".join(said) or "(no messages)"))
     room = CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200
     done = newest(
         [_step_line(s) for s in steps], len, max_items=len(steps), max_chars=room
