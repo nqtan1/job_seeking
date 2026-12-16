@@ -1,6 +1,7 @@
 """HTTP only (ADR 0054): an agent's level, standing permissions, pause and resume. Included by the
 helpers router (prefix ``/api/v1``). Every route binds the org for row-level security first; the
-owner changes authority, and raising it (level 4, a permission) needs a recent sign-in."""
+owner changes authority; raising it (level 4, a permission, resuming) needs a recent sign-in,
+lowering it (a lower level, revoking, pausing) does not."""
 
 from typing import Annotated
 from uuid import UUID
@@ -94,10 +95,11 @@ async def pause_all(ctx: Person, db: Db) -> PauseOut:
 @router.post(
     "/agents/resume-all",
     response_model=PauseOut,
-    responses=problem_responses(Unauthorized, Forbidden),
+    dependencies=[Depends(require_recent_auth)],
+    responses=problem_responses(*STEP_UP),
 )
 async def resume_all(ctx: Owner, db: Db) -> PauseOut:
-    """Owner only: agents may write and act again, within their levels."""
+    """Owner only, after a recent sign-in: agents may write and act again, within their levels."""
     return PauseOut(
         paused_at=await service.set_paused(db, org_id=ctx.org_id, paused=False)
     )
@@ -136,10 +138,10 @@ async def create_permission(body: PermissionIn, ctx: Owner, db: Db) -> Permissio
 @router.delete(
     "/permissions/{permission_id}",
     status_code=204,
-    dependencies=[Depends(require_recent_auth)],
-    responses=problem_responses(*STEP_UP, NotFound),
+    responses=problem_responses(Unauthorized, Forbidden, NotFound),
 )
 async def revoke_permission(permission_id: UUID, ctx: Owner, db: Db) -> Response:
-    """Owner only, after a recent sign-in. Takes effect at once: the next call asks you."""
+    """Owner only; no new sign-in, so it is quick in an emergency. Takes effect at once: the next
+    call asks you."""
     await service.revoke_permission(db, org_id=ctx.org_id, permission_id=permission_id)
     return Response(status_code=204)

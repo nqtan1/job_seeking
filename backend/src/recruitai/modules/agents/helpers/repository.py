@@ -210,6 +210,17 @@ async def live_permissions(
     return list(rows.scalars())
 
 
+async def lock_permissions(session: AsyncSession, *, org_id: UUID) -> None:
+    """Held until commit: two creations cannot both pass the per-org limit."""
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"permissions:{org_id}", 0)
+            )
+        )
+    )
+
+
 async def count_live_permissions(
     session: AsyncSession, *, org_id: UUID, now: datetime
 ) -> int:
