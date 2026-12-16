@@ -9,7 +9,7 @@ import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
-import { useTools } from '@/features/tools/api'
+import { useTools } from '@/lib/tools'
 import { type Graph, type Specs, type VersionSpec, setTools } from './graph'
 
 type S = components['schemas']
@@ -124,15 +124,6 @@ export const useTrial = () =>
   })
 
 // tools (ADR 0043)
-/** Is the tools service alive? Asked when the Tools page opens or on "Check again", never on a
- *  timer: an idle service must be allowed to scale to zero. */
-export const useToolsStatus = () =>
-  useQuery({
-    queryKey: ['tools-status'],
-    staleTime: Infinity,
-    queryFn: async () => unwrap(await api.GET('/api/v1/tools/status')),
-  })
-
 /** One real run of a tool, as an agent would make it. */
 export const useTryTool = () =>
   useMutation({

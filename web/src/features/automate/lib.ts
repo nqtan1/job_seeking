@@ -1,9 +1,9 @@
 import type { components } from '@/lib/api/schema'
+import type { Tool } from '@/lib/tools'
 import type { RunStep } from '@/lib/useRunEvents'
 
 type S = components['schemas']
 export type Graph = S['Graph']
-export type Tool = S['ToolOut']
 type Edge = S['Edge']
 type MapEntry = S['MapEntry']
 type Ends = S['InputNode'] | S['OutputNode']

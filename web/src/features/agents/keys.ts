@@ -3,7 +3,6 @@
 export const agentKeys = {
   agents: ['helpers'],
   agent: (id: string) => ['helpers', id],
-  tools: ['tools'],
   pause: ['agents-pause'],
   permissions: ['permissions'],
 }

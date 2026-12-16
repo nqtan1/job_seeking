@@ -7,7 +7,7 @@ import { type ChainStep, FlowChain } from '@/components/FlowChain'
 import { Skeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { toolText } from '@/features/tools/api'
+import { toolText, useToolsStatus } from '@/lib/tools'
 import { relTime } from '@/lib/time'
 import {
   type Agent,
@@ -17,7 +17,6 @@ import {
   useSchedules,
   useSpecs,
   useToolTable,
-  useToolsStatus,
 } from './api'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import type { AvatarSpec } from '@/components/agent/lib'

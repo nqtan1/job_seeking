@@ -4,5 +4,4 @@ export const automateKeys = {
   flows: ['helper-flows'],
   flow: (id: string) => ['helper-flows', id],
   run: (id: string, at: string) => ['flow-run', id, at],
-  tools: ['tools'],
 }

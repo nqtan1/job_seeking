@@ -1,6 +1,6 @@
 import { useI18n, useT } from '@/i18n'
 import { defineMessages } from '@/i18n/define'
-import { toolText } from '@/lib/toolText'
+import { toolText } from '@/lib/tools'
 
 const work = defineMessages({
   en: {

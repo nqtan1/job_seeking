@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
-import { type Key, catalogs, useT } from '@/i18n'
+import { useT } from '@/i18n'
+import { issueText } from '@/lib/tools'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import type { Handoff } from './api'
 import type { AvatarSpec } from '@/components/agent/lib'
@@ -66,11 +67,7 @@ export function ValidationPanel({
                   {i.node_id && titles.get(i.node_id) && (
                     <strong className="font-medium">{titles.get(i.node_id)}: </strong>
                   )}
-                  {t(
-                    (`helpers.issue.${i.code}` in catalogs.en
-                      ? `helpers.issue.${i.code}`
-                      : 'helpers.issue.generic') as Key,
-                  )}
+                  {issueText(t, i.code)}
                 </span>
               </button>
             </li>

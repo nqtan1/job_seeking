@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
-import { toolName } from './api'
-import { ACT, type Tool } from './lib'
+import { type Tool, toolText } from '@/lib/tools'
+import { ACT } from './lib'
 import { useAutomateText } from './messages'
 
 /** "Add a step": the tools that are on, as a list of buttons (keyboard first, no drag). */
@@ -36,7 +36,7 @@ export function AddStep({ tools, onAdd }: { tools: Tool[]; onAdd: (tool: string)
                   setOpen(false)
                 }}
               >
-                {toolName(tt, x.id)}
+                {toolText(tt, x.id, 'name')}
               </button>
             </li>
           ))}

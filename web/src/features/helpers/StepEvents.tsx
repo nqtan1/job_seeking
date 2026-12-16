@@ -3,7 +3,7 @@ import { Check, Loader2, X } from 'lucide-react'
 import { type Key, catalogs, useT } from '@/i18n'
 import { cn } from 'cn'
 import type { components } from '@/lib/api/schema'
-import { toolText } from '@/features/tools/api'
+import { toolText } from '@/lib/tools'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 
 type StepEvent = components['schemas']['StepEvent']

@@ -1,4 +1,5 @@
 import { SearchX } from 'lucide-react'
+import { toolText, useTools } from '@/lib/tools'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
@@ -8,7 +9,6 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { buttonVariants } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { track } from '@/lib/analytics'
-import { toolText, useTools } from './api'
 
 /** One tool: what it does, takes and gives. No direct run: it is used in a flow or by an agent. */
 export function ToolPage() {

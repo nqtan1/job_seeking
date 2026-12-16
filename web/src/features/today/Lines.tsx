@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
-import { toolText } from '@/lib/toolText'
+import { toolText } from '@/lib/tools'
 import { cn } from 'cn'
 import { daysLeft, pathOf, type TodayItem } from './lib'
 import { useTodayText } from './messages'

@@ -1,8 +1,9 @@
 import { useT } from '@/i18n'
 import type { RunStep } from '@/lib/useRunEvents'
-import { toolName } from './api'
+import { toolText } from '@/lib/tools'
 import { AddStep } from './AddStep'
-import type { Line, Step, Tool } from './lib'
+import type { Tool } from '@/lib/tools'
+import type { Line, Step } from './lib'
 import { useAutomateText } from './messages'
 import { RunReview } from './RunReview'
 import { StepRow } from './StepRow'
@@ -49,7 +50,7 @@ export function StepList({
         key={x.id}
         n={i + 1}
         kind={t('a.step_n', i + 1)}
-        title={toolName(tt, x.tool)}
+        title={toolText(tt, x.tool, 'name')}
         live={at}
         review={review}
         selected={x.id === selected}
