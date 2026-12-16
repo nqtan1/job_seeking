@@ -66,7 +66,7 @@ async def test_the_zip_has_every_module_and_the_original_files(
         "account.json", "profile.json", "jobs.json", "fit_analyses.json", "letters.json",
         "letter_versions.json", "applications.json", "application_events.json",
         "coach_conversations.json", "coach_messages.json", "documents.json", "ai_usage.json",
-        "radar_searches.json", "radar_results.json", "radar_runs.json", "agents.json", "agent_versions.json", "flows.json", "flow_runs.json", "flow_schedules.json", "email_recipients.json", "connections.json", "cv_reviews.json", "notes.json", "permissions.json", "authority_events.json", "tool_settings.json", "secrets.json", "run_events.json", "document_pages.json", "collections.json", "collection_items.json", "doc_links.json", "tidy_suggestions.json", "works.json", "work_messages.json", "sessions.json", "session_steps.json", "manifest.json",
+        "radar_searches.json", "radar_results.json", "radar_runs.json", "agents.json", "agent_versions.json", "flows.json", "flow_runs.json", "flow_schedules.json", "email_recipients.json", "connections.json", "cv_reviews.json", "notes.json", "permissions.json", "authority_events.json", "tool_settings.json", "secrets.json", "run_events.json", "document_pages.json", "collections.json", "collection_items.json", "doc_links.json", "tidy_suggestions.json", "works.json", "work_messages.json", "sessions.json", "session_steps.json", "chunks.json", "knowledge_sources.json", "manifest.json",
     } <= names  # fmt: skip
     read = lambda n: json.loads(archive.read(n))
     assert read("account.json")["user"]["email"] == "alpha@example.test"

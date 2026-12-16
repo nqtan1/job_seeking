@@ -120,7 +120,7 @@ def test_decide_table():
 def test_tool_level_of_every_registered_tool():
     import_module("recruitai.packs")  # registers every tool
     every = registry.all().values()
-    assert Counter(tool_level(t) for t in every) == {0: 9, 1: 5, 2: 6, 3: 2}
+    assert Counter(tool_level(t) for t in every) == {0: 9, 1: 6, 2: 6, 3: 2}
     assert all(t.target for t in every if t.effect == "outside")
     assert {t.id: t.target for t in every if t.target} == {
         "send_email": "to",

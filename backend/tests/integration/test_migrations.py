@@ -191,6 +191,8 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "collection_items",
         "doc_links",
         "tidy_suggestions",
+        "knowledge_sources",
+        "chunks",
         "fit_analyses",
         "flow_run_handoffs",
         "flow_run_steps",

@@ -29,6 +29,7 @@ dependencies = [
     "sentry-sdk[fastapi]>=2.70.0",
     "mcp>=1.20",
     "cryptography>=50,<51",
+    "pgvector>=0.5.1",
 ]
 
 [build-system]
