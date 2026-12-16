@@ -1,4 +1,4 @@
-import { data, redirect, type RouteObject } from 'react-router'
+import { data, type RouteObject } from 'react-router'
 import { ErrorScreen } from '@/components/ErrorScreen'
 import { tNow } from '@/i18n'
 import { RequireAuth } from './RequireAuth'
@@ -39,8 +39,16 @@ const shellPages: RouteObject[] = [
       import('@/features/helpers/HelpersPage').then((m) => ({ Component: m.HelpersPage })),
   },
   {
-    path: '/tools', // the old Job search URL (ADR 0051): Jobs, with its tab row
-    loader: () => redirect('/jobs'),
+    path: '/tools', // Daybook: the Tools screen; without it the old Job search URL goes to Jobs (ADR 0051)
+    lazy: () => import('@/features/tools/ToolsPage').then((m) => ({ Component: m.ToolsPage })),
+  },
+  {
+    path: '/connections/google', // Google's return: the loader clears code/state from the URL first
+    lazy: () =>
+      Promise.all([
+        import('@/features/tools/GoogleReturnPage'),
+        import('@/features/tools/lib'),
+      ]).then(([m, l]) => ({ Component: m.GoogleReturnPage, loader: l.takeGoogleAnswer })),
   },
   {
     path: '/tools/:id',
