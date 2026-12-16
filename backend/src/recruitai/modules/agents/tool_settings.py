@@ -18,7 +18,8 @@ MAX_LIST = 50
 
 
 def _tool(tool_id: str) -> registry.Tool:
-    if tool_id not in registry.all():
+    # "core" blocks (for_each, wait, review) keep their settings on each flow step, not per org
+    if tool_id not in registry.all() or registry.get(tool_id).pack == "core":
         raise NotFound("Not found.")
     return registry.get(tool_id)
 

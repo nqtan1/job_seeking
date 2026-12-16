@@ -10,7 +10,7 @@ from recruitai.core import tools as registry
 
 TOOL = registry.Tool(
     "settings_probe",
-    "core",
+    "web",
     (("q", True),),
     ("out",),
     settings=(
@@ -32,6 +32,10 @@ def probe(monkeypatch):
 async def test_get_put_and_secret_masked(
     client: httpx.AsyncClient, db_session: AsyncSession, ada, bob
 ):
+    # flow-control blocks keep their settings on each step, never per org
+    assert (
+        await client.get("/api/v1/tools/wait/settings", headers=ada)
+    ).status_code == 404
     got = (await client.get(URL, headers=ada)).json()
     assert [f["key"] for f in got["fields"]] == ["site", "limit", "mode", "api_key"]
     assert got["values"] == {"api_key": {"set": False}}
