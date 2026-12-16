@@ -233,6 +233,9 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "session_steps",
         "evidence",
         "claims",
+        "skills",
+        "skill_versions",
+        "lessons",
     }
 
 

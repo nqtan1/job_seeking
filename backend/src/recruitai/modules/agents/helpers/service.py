@@ -381,7 +381,9 @@ async def export_data(
     db: AsyncSession, *, org_id: UUID
 ) -> dict[str, list[dict[str, object]]]:
     agents, versions = await repository.all_for_org(db, org_id=org_id)
+    skills = await repository.skill_rows_for_org(db, org_id=org_id)
     return {
+        **{name: rows_as_dicts(rows) for name, rows in skills.items()},
         "agents": rows_as_dicts(agents),
         "agent_versions": rows_as_dicts(versions),
         "permissions": rows_as_dicts(
