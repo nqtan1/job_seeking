@@ -40,6 +40,7 @@ ORG_TABLES = (
     "mcp_servers", "tool_checks",
     "evidence", "claims",
     "skills", "skill_versions", "lessons",
+    "calendar_blocks",
 )  # fmt: skip
 
 
@@ -406,6 +407,11 @@ async def _fill_account(
                 " VALUES (gen_random_uuid(), :o, :k, 1, 'how')"
             ),
             "INSERT INTO lessons (id, org_id, work_id, text) VALUES (gen_random_uuid(), :o, :w, 'L')",
+            (
+                "INSERT INTO calendar_blocks (id, org_id, user_id, title, starts_at, ends_at, status)"
+                " VALUES (gen_random_uuid(), :o, :u, 'Focus', now(), now() + interval '1 hour',"
+                " 'proposed')"
+            ),
         ):
             await conn.execute(text(sql), work)
     return me["active_org_id"], me["user"]["id"]

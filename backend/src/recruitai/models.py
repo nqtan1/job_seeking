@@ -8,6 +8,7 @@ from recruitai.core import tasks as _tasks
 from recruitai.core import throttle as _throttle
 from recruitai.modules.agents import models as _agents
 from recruitai.modules.applications import models as _applications
+from recruitai.modules.calendar import models as _calendar
 from recruitai.modules.candidates import models as _candidates
 from recruitai.modules.coach import models as _coach
 from recruitai.modules.cvreview import models as _cvreview
@@ -23,6 +24,7 @@ from recruitai.modules.work import models as _work
 __all__ = [
     "_agents",
     "_applications",
+    "_calendar",
     "_candidates",
     "_coach",
     "_cvreview",
