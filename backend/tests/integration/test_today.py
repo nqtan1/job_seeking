@@ -103,6 +103,8 @@ async def _day(client, db: AsyncSession, who) -> dict[str, Any]:
         "review": await parked(client, db, who, review, org),
         "node": node_of(review),
         "running": live["id"],
+        "review_flow": review["id"],
+        "plain_flow": plain["id"],
         "result": done["id"],
         "block": str(await _blocks(db, org, ada_user)),
     }
@@ -131,11 +133,20 @@ async def test_each_kind_of_line_comes_with_the_link_that_opens_it(
         "flow_review": [
             {
                 "route": "flow_run",
-                "ids": {"run_id": day["review"], "node_id": day["node"]},
+                "ids": {
+                    "run_id": day["review"],
+                    "flow_id": day["review_flow"],
+                    "node_id": day["node"],
+                },
             }
         ],
         "work_running": [{"route": "work", "ids": day["working"]}],
-        "flow_running": [{"route": "flow_run", "ids": {"run_id": day["running"]}}],
+        "flow_running": [
+            {
+                "route": "flow_run",
+                "ids": {"run_id": day["running"], "flow_id": day["plain_flow"]},
+            }
+        ],
         "result": [{"route": "result", "ids": {"result_id": day["result"]}}],
         "calendar_block": [{"route": "calendar", "ids": {"block_id": day["block"]}}],
     }

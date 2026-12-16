@@ -12,9 +12,20 @@ export const useBrief = () =>
     queryFn: async () => unwrap(await api.GET('/api/v1/today')),
   })
 
-/** The ask box: a question becomes a new work (its title); the caller opens it. */
+/** The ask box: a question becomes a new work (titled with it) and its first message, which
+ *  starts the agent session; the caller opens the work to watch it. */
 export const useStartWork = () =>
   useMutation({
-    mutationFn: async (title: string) =>
-      unwrap(await api.POST('/api/v1/works', { body: { title } })),
+    mutationFn: async (question: string) => {
+      const work = unwrap(
+        await api.POST('/api/v1/works', { body: { title: question.slice(0, 200) } }),
+      )
+      unwrap(
+        await api.POST('/api/v1/works/{work_id}/messages', {
+          params: { path: { work_id: work.id } },
+          body: { message: question },
+        }),
+      )
+      return work
+    },
   })

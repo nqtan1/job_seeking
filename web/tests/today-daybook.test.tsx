@@ -101,7 +101,7 @@ test('loading, empty and error states', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/Server down|went wrong/i)
 })
 
-test('the ask box creates a work and opens it', async () => {
+test('the ask box creates a work, sends the question as its first message and opens it', async () => {
   mocks.POST.mockResolvedValue({ data: { id: 'w9', title: 'Plan my week' } })
   renderWithApp(
     <>
@@ -116,6 +116,10 @@ test('the ask box creates a work and opens it', async () => {
   )
   await userEvent.click(screen.getByRole('button', { name: 'Start' }))
   expect(mocks.POST).toHaveBeenCalledWith('/api/v1/works', { body: { title: 'Plan my week' } })
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/works/{work_id}/messages', {
+    params: { path: { work_id: 'w9' } },
+    body: { message: 'Plan my week' },
+  })
   expect(await screen.findByText('at /work/w9')).toBeInTheDocument()
 })
 

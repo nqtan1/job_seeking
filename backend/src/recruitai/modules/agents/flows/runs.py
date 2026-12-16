@@ -547,11 +547,11 @@ async def result_counts(
 
 async def live_runs(
     db: AsyncSession, *, org_id: UUID, limit: int
-) -> list[tuple[UUID, str, str, datetime, datetime | None, UUID | None]]:
-    """Runs working now or waiting for a review, for the Today brief: (run id, flow name, status,
+) -> list[tuple[UUID, UUID, str, str, datetime, datetime | None, UUID | None]]:
+    """Runs working now or waiting for a review, for the Today brief: (run id, flow id, flow name, status,
     since, review expiry or None, review node id or None), newest first. One query."""
     rows = await result_rows.live_runs(db, org_id=org_id, limit=limit)
     return [
-        (i, name, status, at, at + REVIEW_TTL if status == "waiting" else None, node)
-        for i, name, status, at, node in rows
+        (i, f, name, status, at, at + REVIEW_TTL if status == "waiting" else None, node)
+        for i, f, name, status, at, node in rows
     ]
