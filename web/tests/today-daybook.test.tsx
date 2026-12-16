@@ -23,7 +23,7 @@ const NEEDS = [
     'Weekly digest',
     {
       route: 'flow_run',
-      ids: { run_id: `${W}2`, node_id: 'n7' },
+      ids: { flow_id: 'f1', run_id: `${W}2`, node_id: 'n7' },
     },
     { expires_at: new Date(Date.now() + 2.5 * 864e5).toISOString() },
   ),
@@ -61,11 +61,7 @@ test('every kind of line opens exactly its thing', () => {
   const cases: [TodayItem['link'], string][] = [
     [NEEDS[1].link, `/work/${W}1?session=${W}3&step=${W}4`],
     [{ route: 'work', ids: { work_id: `${W}1` } }, `/work/${W}1`],
-    [NEEDS[0].link, `/automations/runs/${W}2`],
-    [
-      { route: 'flow_run', ids: { flow_id: 'f1', run_id: `${W}2`, node_id: 'n7' } },
-      `/automate?flow=f1&run=${W}2&step=n7`,
-    ],
+    [NEEDS[0].link, `/automate?flow=f1&run=${W}2&step=n7`],
     [BRIEF.results[0].link, `/automations/runs/${W}5`],
     [BRIEF.calendar[0].link, `/?block=${W}6`],
   ]
@@ -77,7 +73,7 @@ test('the board: needs you first by expiry, lines are links, the chosen block is
   const needs = await screen.findByRole('region', { name: /Needs you/ })
   const links = within(needs).getAllByRole('link')
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
-    `/automations/runs/${W}2`,
+    `/automate?flow=f1&run=${W}2&step=n7`,
     `/work/${W}1?session=${W}3&step=${W}4`,
   ])
   expect(links[0]).toHaveTextContent('expires in 3 days')

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { useProfile } from '@/features/candidate/api'
 import { useAgent } from '@/features/helpers/api'
-import { Avatar } from '@/features/helpers/Avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { useT } from '@/i18n'
 import { useConversation, useMessages, useSetFocus } from './api'
 import { Activity, Sources } from './Activity'
@@ -116,7 +116,7 @@ function ChatHeader({
     // The `Page` header's scale (big title, no toolbar bar); the chat keeps its own full-height layout.
     <header className="flex shrink-0 items-center gap-3 px-4 pt-6 pb-2 sm:px-6 sm:pt-8">
       <h1 className="flex min-w-0 items-center gap-2 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
-        {agent.data && <Avatar spec={agent.data.avatar} size={28} />}
+        {agent.data && <AgentAvatar spec={agent.data.avatar} size={28} />}
         <span className="truncate">
           {agentId ? (agent.data?.name ?? t('coach.agent')) : t('coach.title')}
         </span>

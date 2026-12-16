@@ -417,7 +417,7 @@ function QualityBlock({ spec, set }: Part) {
 }
 
 /** The technical part of a helper, for "Advanced": type, inputs, sources, result shape, quality. */
-export function SpecForm({
+export function AgentSpecForm({
   spec,
   onChange,
 }: {

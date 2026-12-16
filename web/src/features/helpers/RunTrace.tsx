@@ -5,8 +5,8 @@ import { cn } from 'cn'
 import { Panel } from '@/components/Panel'
 import { Spinner } from '@/components/Spinner'
 import type { Handoff, Run, Step } from './api'
-import { Avatar } from './Avatar'
-import type { AvatarSpec, Mood } from './avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import type { AvatarSpec, Mood } from '@/components/agent/lib'
 import type { Graph } from './graph'
 import { seconds, useWide } from './lib'
 import { durationMs, firstPick, nowDoing, stepInput } from './monitor'
@@ -280,7 +280,7 @@ function TraceRow({
         </span>
         <span className="min-w-0 flex-1 space-y-1.5">
           <span className="flex items-center gap-2">
-            {avatar && <Avatar spec={avatar} mood={mood} size={20} />}
+            {avatar && <AgentAvatar spec={avatar} mood={mood} size={20} />}
             <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
             {s.latency_ms != null && (
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">

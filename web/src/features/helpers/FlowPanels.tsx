@@ -1,8 +1,8 @@
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import { type Key, catalogs, useT } from '@/i18n'
-import { Avatar } from './Avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import type { Handoff } from './api'
-import type { AvatarSpec } from './avatar'
+import type { AvatarSpec } from '@/components/agent/lib'
 import type { Graph, Issue } from './graph'
 import type { Selection } from './Canvas'
 import { KIND } from './nodeKind'
@@ -97,7 +97,7 @@ function Who({
   return (
     <span className={`kind ${type ? KIND[type].cls : ''} flex items-center gap-2`}>
       {avatars.get(id) ? (
-        <Avatar spec={avatars.get(id)!} size={22} />
+        <AgentAvatar spec={avatars.get(id)!} size={22} />
       ) : (
         Icon && <Icon aria-hidden className="size-3.5" style={{ color: 'var(--k)' }} />
       )}

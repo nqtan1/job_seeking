@@ -1,15 +1,10 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import { uploadDocument } from '@/lib/api/documents'
-import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
 import { libraryKeys as K } from './keys'
 
-type S = components['schemas']
-export type Item = S['ItemOut']
-export type Collection = S['CollectionOut']
-export type Tidy = S['TidyOut']
 export type Filters = { group: string; kind: string; q: string }
 
 const PAGE = 30

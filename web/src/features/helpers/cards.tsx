@@ -19,8 +19,8 @@ import {
   useToolTable,
   useToolsStatus,
 } from './api'
-import { Avatar } from './Avatar'
-import type { AvatarSpec } from './avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import type { AvatarSpec } from '@/components/agent/lib'
 import { type Graph, isBlank, orderOf } from './graph'
 import { LIFT, PANEL } from '@/lib/ui'
 import { RunDialog } from './RunDialog'
@@ -257,7 +257,7 @@ export function AgentCard({
   return (
     <li className={cn(PANEL, 'relative flex flex-col gap-3', to && LIFT)}>
       <div className="flex items-start gap-3">
-        <Avatar spec={avatar} size={40} />
+        <AgentAvatar spec={avatar} size={40} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="truncate font-semibold">

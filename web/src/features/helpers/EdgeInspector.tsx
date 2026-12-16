@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { type Key, catalogs, useT } from '@/i18n'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Avatar } from './Avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { type Handoff, usePreview } from './api'
-import type { AvatarSpec } from './avatar'
+import type { AvatarSpec } from '@/components/agent/lib'
 import {
   type Graph,
   type MapEntry,
@@ -70,10 +70,10 @@ export function EdgeInspector({
     <section aria-label={t('helpers.handoff')} className="space-y-4 rounded-xl border bg-card p-4">
       <header className="space-y-1.5">
         <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-tight font-semibold">
-          {avatars.get(from.id) && <Avatar spec={avatars.get(from.id)!} size={24} />}
+          {avatars.get(from.id) && <AgentAvatar spec={avatars.get(from.id)!} size={24} />}
           {titles.get(from.id)}
           <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
-          {avatars.get(to.id) && <Avatar spec={avatars.get(to.id)!} size={24} />}
+          {avatars.get(to.id) && <AgentAvatar spec={avatars.get(to.id)!} size={24} />}
           {titles.get(to.id)}
         </h2>
         <OutputList fields={fields} />

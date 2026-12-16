@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Avatar } from './Avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { useAgent, useFlows, useToolsStatus } from './api'
 import { ToolHealth } from './AgentToolsPage'
-import { type AvatarSpec, PALETTES } from './avatar'
+import { type AvatarSpec, PALETTES } from '@/components/agent/lib'
 import {
   type Graph,
   type GraphNode,
@@ -262,7 +262,7 @@ function NodeHeader({
   return (
     <header className="flex items-center gap-3">
       {avatar ? (
-        <Avatar spec={avatar} size={36} />
+        <AgentAvatar spec={avatar} size={36} />
       ) : (
         <span
           aria-hidden

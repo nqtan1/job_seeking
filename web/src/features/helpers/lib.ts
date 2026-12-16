@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { registerMessages, useT } from '@/i18n'
 import { type Agent, type RunListItem, useAllRuns } from './api'
-import type { AvatarSpec } from './avatar'
+import type { AvatarSpec } from '@/components/agent/lib'
 import type { Graph } from './graph'
 import { helpers } from '@/i18n/messages/helpers'
 import { steps } from '@/i18n/messages/steps'
