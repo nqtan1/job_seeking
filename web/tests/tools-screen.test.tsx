@@ -98,6 +98,7 @@ test('a tool missing a required setting shows "Not set up" and its form; saving 
             page: null,
             mcp: true,
             settings: fields,
+            level: 1,
           },
         ],
       }
@@ -119,7 +120,7 @@ test('a tool missing a required setting shows "Not set up" and its form; saving 
   await waitFor(() => expect(screen.queryByText('Not set up')).not.toBeInTheDocument())
   expect(mocks.PUT.mock.calls[0][1]).toMatchObject({ body: { values: { region: 'eu' } } })
   expect(screen.getAllByText('Live')).toHaveLength(2)
-  expect(panel).toHaveTextContent('A0')
+  expect(panel).toHaveTextContent('A1') // the level the API computed
 })
 
 test('the Google return page clears code and state from the URL before it posts them', async () => {
