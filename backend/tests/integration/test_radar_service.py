@@ -853,7 +853,8 @@ async def test_interrupted_daily_searches_are_retried_automatically_a_few_times_
 
     ctx = await _user(db_session)
     search = await _search(db_session, ctx)
-    now = datetime.now(UTC)
+    # midday, so "5 minutes ago" and "+25 minutes" stay on the same UTC day at any hour
+    now = datetime.now(UTC).replace(hour=12, minute=0, second=0, microsecond=0)
 
     async def failed(minutes_ago: int):
         run = await repository.start_run(

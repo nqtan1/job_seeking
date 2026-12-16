@@ -9,7 +9,7 @@ import math
 import re
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -17,6 +17,7 @@ from pydantic import (
     BaseModel,
     Field,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -32,7 +33,7 @@ from recruitai.modules.agents.helpers.schemas import (
     VersionSpec,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION: Final = 2  # 2: a tool step keeps what is set on it in ``settings``
 MAX_NODES = 15
 MAX_EDGES = 30
 MAX_MAPS = 10
@@ -108,30 +109,97 @@ def _known_tool(v: str) -> str:
 
 
 MAX_FIXED_CHARS = 500
+MAX_SETTINGS = 12
 # What can be typed on a step: plain text for an input. Never an address to open (``url``: the page
 # reader only follows what an earlier step handed over) and never the engine's own list (``items``).
 NOT_TYPEABLE = {"url", "items"}
+# Schema 1 kept a step's settings in these three fields; schema 2 keeps them all in ``settings``.
+LEGACY = ("fixed", "minutes", "flow_id")
+StepValue = Annotated[str, StringConstraints(max_length=MAX_FIXED_CHARS)] | int | bool
+
+
+def step_fields(tool: registry.Tool) -> tuple[registry.Field, ...]:
+    """What a step of this block can have set, for the step editor (contracts §6): text for each
+    input that can be typed, then the block's own settings."""
+    own = {f.key for f in tool.settings}
+    typed = tuple(
+        registry.Field(name, "text", f"helpers.fixed.{name}")
+        for name, _ in tool.inputs
+        if name not in NOT_TYPEABLE | own
+    )
+    return typed + tool.settings
+
+
+def _uuid(value: Any) -> UUID | None:
+    try:
+        return UUID(str(value))
+    except ValueError:
+        return None
 
 
 class ToolNode(_Node):
     type: Literal["tool"] = "tool"
     tool: Annotated[str, AfterValidator(_known_tool)]
-    minutes: int | None = Field(None, ge=1, le=7 * 24 * 60)  # wait only
-    flow_id: UUID | None = None  # for_each only: the automation started for each item
-    # Text typed on the step for one of its inputs (e.g. the keywords of a search). Used only when no
-    # link maps that input: a link, even one on a branch not taken, owns the input.
-    fixed: dict[str, Annotated[str, StringConstraints(max_length=MAX_FIXED_CHARS)]] = {}
+    settings: dict[str, StepValue] = Field(
+        default={},
+        max_length=MAX_SETTINGS,
+        description="What is set on the step, by the keys of the tool's ``settings`` fields: text "
+        "typed for an input (used only when no link maps it; a link, even on a branch not taken, "
+        "owns the input) and the block's own settings, such as a wait's minutes.",
+    )
+    # ponytail: schema 1 fields, filled from ``settings`` for the old canvas; drop them when it is
+    # retired (L8). A step sent with any of them takes them over ``settings`` (the old canvas edits
+    # only these), so the step editor sends ``settings`` alone.
+    minutes: int | None = Field(
+        None, description="Old editor only: a copy of ``settings.minutes``."
+    )
+    flow_id: UUID | None = Field(
+        None, description="Old editor only: a copy of ``settings.flow_id``."
+    )
+    fixed: dict[str, str] = Field(
+        default={},
+        description="Old editor only: a copy of the typed inputs in ``settings``.",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade(cls, data: Any) -> Any:
+        """A step in the schema 1 shape (stored, or sent by the old canvas) into ``settings``."""
+        if not isinstance(data, dict) or not any(k in data for k in LEGACY):
+            return data
+        tool = registry.all().get(data.get("tool", ""))
+        inputs = {name for name, _ in tool.inputs} if tool else set()
+        kept = {
+            k: v
+            for k, v in (data.get("settings") or {}).items()
+            if k not in inputs and k not in LEGACY
+        }
+        legacy = {"minutes": data.get("minutes"), "flow_id": data.get("flow_id")}
+        settings = kept | (data.get("fixed") or {})
+        settings |= {
+            k: str(v) if k == "flow_id" else v
+            for k, v in legacy.items()
+            if v is not None
+        }
+        return {k: v for k, v in data.items() if k not in LEGACY} | {
+            "settings": settings
+        }
 
     @model_validator(mode="after")
-    def _config(self) -> "ToolNode":
-        if (self.tool == "wait") != (self.minutes is not None):
-            raise ValueError("only wait takes minutes, and it needs them")
-        if self.flow_id is not None and self.tool != "for_each":
-            raise ValueError("only for_each takes a flow")
-        names = {name for name, _ in registry.get(self.tool).inputs}
-        if not set(self.fixed) <= names - NOT_TYPEABLE:
-            raise ValueError("a typed value must belong to an input that can be typed")
-        self.fixed = {k: v.strip() for k, v in self.fixed.items() if v.strip()}
+    def _mirror(self) -> "ToolNode":
+        """Blank text is unset; the schema 1 fields repeat ``settings`` (checked by the service)."""
+        self.settings = {
+            k: v.strip() if isinstance(v, str) else v
+            for k, v in self.settings.items()
+            if not isinstance(v, str) or v.strip()
+        }
+        inputs = {name for name, _ in registry.get(self.tool).inputs}
+        self.fixed = {
+            k: v for k, v in self.settings.items() if k in inputs and isinstance(v, str)
+        }
+        minutes = self.settings.get("minutes")
+        self.minutes = minutes if type(minutes) is int else None
+        self.flow_id = _uuid(self.settings.get("flow_id"))
         return self
 
 
@@ -161,9 +229,17 @@ class Edge(BaseModel):
 
 
 class Graph(BaseModel):
-    schema_version: Literal[1] = 1
+    """The steps in the order the editor lists them; a Condition's true/false exits are its
+    branches. Schema 1 graphs are read as schema 2 (``ToolNode._upgrade``) and answered as 2."""
+
+    schema_version: Literal[1, 2] = SCHEMA_VERSION
     nodes: list[Node] = Field(max_length=MAX_NODES)
     edges: list[Edge] = Field(default=[], max_length=MAX_EDGES)
+
+    @field_validator("schema_version")
+    @classmethod
+    def _current(cls, _: int) -> int:
+        return SCHEMA_VERSION
 
 
 @dataclass(frozen=True)
