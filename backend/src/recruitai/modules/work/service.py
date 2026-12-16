@@ -14,7 +14,14 @@ from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.work import loop
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.loop import queue
-from recruitai.modules.work.models import SessionStep, Work, WorkMessage, WorkSession
+from recruitai.modules.work.models import (
+    Claim,
+    Evidence,
+    SessionStep,
+    Work,
+    WorkMessage,
+    WorkSession,
+)
 
 # --- works and starting a session ---------------------------------------------------------------
 
@@ -97,6 +104,8 @@ async def export_data(
         "work_messages": WorkMessage,
         "sessions": WorkSession,
         "session_steps": SessionStep,
+        "evidence": Evidence,
+        "claims": Claim,
     }
     return {
         name: rows_as_dicts(await repo.export_rows(db, org_id=org_id, model=model))

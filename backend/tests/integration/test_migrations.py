@@ -231,6 +231,8 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "work_messages",
         "sessions",
         "session_steps",
+        "evidence",
+        "claims",
     }
 
 

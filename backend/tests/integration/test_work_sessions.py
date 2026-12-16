@@ -13,6 +13,8 @@ from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
+from recruitai.core.email import FakeEmailSender
+from recruitai.modules.agents.blocks import tools
 from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import loop
 from recruitai.modules.work.loop import Arg, Next
@@ -338,3 +340,29 @@ async def test_a_session_left_by_a_killed_worker_is_ended_by_the_sweep(
         {"s": dead},
     )
     assert error == "timeout"
+
+
+async def test_a_session_is_offered_only_tools_it_can_run_and_reads_a_page(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
+):
+    async def fetch(url: str) -> str:
+        return f"text of {url}"
+
+    kit = tools.ToolKit(fetch=fetch, mail=FakeEmailSender())
+    monkeypatch.setattr(tools, "default_kit", lambda: kit)
+    org, sid = await start(client, ada)
+    offered = await loop.offered(db_session, org, get_settings())
+    assert {"read_page", "research_report"} <= offered.keys()
+    assert not {"send_email", "telegram_send"} & offered.keys()  # flow-only ledgers
+    fake_llm.queue(FEATURE, pick("read_page", url="https://example.test/a"))
+    fake_llm.queue(FEATURE, answer("Read."))
+
+    assert await run(db_session, fake_llm, org, sid) == 2
+    assert (await state(db_session, sid))[1][0] == (1, "ok", "read_page", "ok")
+    got = await db_session.scalar(
+        text(
+            "SELECT result->>'text' FROM session_steps WHERE session_id = :s AND n = 1"
+        ),
+        {"s": sid},
+    )
+    assert got == "text of https://example.test/a"
