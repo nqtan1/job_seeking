@@ -104,6 +104,14 @@ const shellPages: RouteObject[] = [
       })),
   },
   {
+    path: '/work', // Daybook: works, each a conversation with an agent
+    lazy: () => import('@/features/work/WorksPage').then((m) => ({ Component: m.WorksPage })),
+  },
+  {
+    path: '/work/:id',
+    lazy: () => import('@/features/work/WorkPage').then((m) => ({ Component: m.WorkPage })),
+  },
+  {
     path: '/library',
     lazy: () => import('./LibraryRoute').then((m) => ({ Component: m.LibraryRoute })),
   },
