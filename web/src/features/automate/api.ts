@@ -5,8 +5,8 @@ import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
-import { automateKeys as K } from './keys'
 import type { Tool } from '@/lib/tools'
+import { automateKeys as K } from './keys'
 import type { Graph } from './lib'
 
 // Tool names (steps) and the step fields' labels and issue texts (the Studio catalog).
@@ -64,26 +64,6 @@ export const useStartRun = (flowId: string) =>
         await api.POST('/api/v1/flows/{flow_id}/runs', {
           params: { path: { flow_id: flowId } },
           body: { inputs },
-        }),
-      ),
-  })
-
-/** The run as stored, read when a step starts waiting for a review (what to approve). */
-export const useRun = (id: string, at: string) =>
-  useQuery({
-    queryKey: K.run(id, at),
-    enabled: !!id && !!at,
-    queryFn: async () =>
-      unwrap(await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id } } })),
-  })
-
-export const useReview = (runId: string) =>
-  useMutation({
-    mutationFn: async (body: S['ReviewIn']) =>
-      unwrap(
-        await api.POST('/api/v1/flow-runs/{run_id}/review', {
-          params: { path: { run_id: runId } },
-          body,
         }),
       ),
   })

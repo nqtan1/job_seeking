@@ -10,6 +10,7 @@ import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
 import { useTools } from '@/lib/tools'
+import { isLive } from '@/lib/flowRun'
 import { type Graph, type Specs, type VersionSpec, setTools } from './graph'
 
 type S = components['schemas']
@@ -257,37 +258,6 @@ export const useStartRun = () =>
     [FLOWS],
   )
 
-/** A run that has not ended yet (the pages keep following it). */
-export const isLive = (status: RunSummary['status']) =>
-  status === 'queued' || status === 'running' || status === 'waiting'
-
-/** A run as the screen shows it. The worker commits the last step, then ends the run in a second
- *  transaction: a poll in between says "running" with every step done (the Live view header said
- *  Running under all-Done steps). Show that run as done; polling reads the raw state, so it goes on
- *  until the server's own "done" (with its result and end time) arrives. */
-export const settled = (run: Run): Run =>
-  run.status === 'running' &&
-  run.steps.length > 0 &&
-  run.steps.every((s) => s.status === 'done' || s.status === 'skipped')
-    ? { ...run, status: 'done' }
-    : run
-
-/** The run page follows a live run, then stops. */
-export const useRun = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['helper-run', id],
-    enabled: !!id,
-    queryFn: async () =>
-      unwrap(await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id! } } })),
-    select: settled,
-    // While a run is live, look every 1.5 s; once it has ended, stop.
-    refetchInterval: (q) => {
-      const status = q.state.data?.status
-      if (!status || !isLive(status)) return false
-      return status === 'waiting' ? 30_000 : 1_500
-    },
-  })
-
 export const useResumeRun = () =>
   useInvalidating(
     async (id: string) =>
@@ -296,27 +266,6 @@ export const useResumeRun = () =>
       ),
     [['helper-run'], FLOWS, RUNS],
   )
-
-/** Approve or reject what a run is waiting on (ADR 0052). Refreshes on any outcome: a 409 means
- *  it was already decided or changed, so what the server has now is shown. */
-export function useReviewRun() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (v: { runId: string; body: S['ReviewIn'] }) =>
-      unwrap(
-        await api.POST('/api/v1/flow-runs/{run_id}/review', {
-          params: { path: { run_id: v.runId } },
-          body: v.body,
-        }),
-      ),
-    onSettled: () =>
-      Promise.all(
-        [['helper-run'], FLOWS, RUNS, ['results']].map((queryKey) =>
-          qc.invalidateQueries({ queryKey }),
-        ),
-      ),
-  })
-}
 
 export const useCancelRun = () =>
   useInvalidating(

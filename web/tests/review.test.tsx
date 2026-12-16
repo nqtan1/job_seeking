@@ -109,17 +109,18 @@ test('review: the text with sources and warnings, approve once, a 409 reloads an
 test('review: edit then approve sends the new text; reject sends the note', async () => {
   serve(() => waiting)
   mocks.POST.mockResolvedValue({ data: waiting })
-  open()
-  const panel = within(await screen.findByRole('region', { name: 'Your review' }))
   const body = () => mocks.POST.mock.lastCall?.[1].body
-
-  await userEvent.click(panel.getByRole('button', { name: 'Edit, then approve' }))
+  const { unmount } = open()
+  let panel = within(await screen.findByRole('region', { name: 'Your review' }))
+  await userEvent.click(panel.getByRole('button', { name: 'Edit' }))
   await userEvent.clear(panel.getByLabelText('Edit the text'))
   await userEvent.type(panel.getByLabelText('Edit the text'), 'Better.')
   await userEvent.click(panel.getByRole('button', { name: 'Approve this version' }))
   expect(body()).toEqual({ node_id: 'review', decision: 'approve', value: 'Better.' })
+  unmount()
 
-  await userEvent.click(panel.getByRole('button', { name: 'Back' }))
+  open()
+  panel = within(await screen.findByRole('region', { name: 'Your review' }))
   await userEvent.click(panel.getByRole('button', { name: 'Reject' }))
   await userEvent.type(panel.getByLabelText(/What is wrong/), 'Too vague')
   await userEvent.click(panel.getByRole('button', { name: 'Reject this result' }))

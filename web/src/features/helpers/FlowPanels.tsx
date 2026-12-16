@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useT } from '@/i18n'
-import { issueText } from '@/lib/tools'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import { issueText } from '@/lib/tools'
 import type { Handoff } from './api'
 import type { AvatarSpec } from '@/components/agent/lib'
 import type { Graph, Issue } from './graph'

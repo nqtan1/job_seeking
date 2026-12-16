@@ -1,7 +1,7 @@
-import type { Lang } from '@/i18n'
+import { registerMessages, useI18n } from '@/i18n'
+import { defineMessages } from '@/i18n/define'
 
-/** The masthead's places (Daybook): where each leads, and its name per language.
- *  ponytail: kept here so the shell needs no change in the typed message catalog; move to messages with F-cards. */
+/** The masthead's places (Daybook): where each leads; its name is `shell.<key>`. */
 export const PLACES = [
   { to: '/', key: 'today', on: (p: string) => p === '/' },
   { to: '/work', key: 'work', on: (p: string) => /^\/work/.test(p) },
@@ -16,58 +16,61 @@ export const PLACES = [
   { to: '/tools', key: 'tools', on: (p: string) => /^\/(tools|agent-tools)/.test(p) },
 ] as const
 
-export type PlaceKey = (typeof PLACES)[number]['key']
-type Words = Record<
-  PlaceKey | 'inbox' | 'needYou' | 'search' | 'settings' | 'main' | 'skip',
-  string
->
-
-export const WORDS: Record<Lang, Words> = {
+const shell = defineMessages({
   en: {
-    today: 'Today',
-    work: 'Work',
-    jobs: 'Job search',
-    library: 'Library',
-    agents: 'Agents',
-    automate: 'Automate',
-    tools: 'Tools',
-    inbox: 'Inbox',
-    needYou: 'Inbox · {n} need you',
-    search: 'Search and commands',
-    settings: 'Settings',
-    main: 'Main',
-    skip: 'Skip to content',
+    'shell.today': 'Today',
+    'shell.work': 'Work',
+    'shell.jobs': 'Job search',
+    'shell.library': 'Library',
+    'shell.agents': 'Agents',
+    'shell.automate': 'Automate',
+    'shell.tools': 'Tools',
+    'shell.inbox': 'Inbox',
+    'shell.needYou': 'Inbox · {n} need you',
+    'shell.search': 'Search and commands',
+    'shell.settings': 'Settings',
+    'shell.main': 'Main',
+    'shell.skip': 'Skip to content',
   },
   fr: {
-    today: "Aujourd'hui",
-    work: 'Travail',
-    jobs: "Recherche d'emploi",
-    library: 'Bibliothèque',
-    agents: 'Agents',
-    automate: 'Automatiser',
-    tools: 'Outils',
-    inbox: 'Boîte de réception',
-    needYou: 'Boîte de réception · {n} à traiter',
-    search: 'Recherche et commandes',
-    settings: 'Réglages',
-    main: 'Principal',
-    skip: 'Aller au contenu',
+    'shell.today': "Aujourd'hui",
+    'shell.work': 'Travail',
+    'shell.jobs': "Recherche d'emploi",
+    'shell.library': 'Bibliothèque',
+    'shell.agents': 'Agents',
+    'shell.automate': 'Automatiser',
+    'shell.tools': 'Outils',
+    'shell.inbox': 'Boîte de réception',
+    'shell.needYou': 'Boîte de réception · {n} à traiter',
+    'shell.search': 'Recherche et commandes',
+    'shell.settings': 'Réglages',
+    'shell.main': 'Principal',
+    'shell.skip': 'Aller au contenu',
   },
   vi: {
-    today: 'Hôm nay',
-    work: 'Công việc',
-    jobs: 'Tìm việc',
-    library: 'Thư viện',
-    agents: 'Agent',
-    automate: 'Tự động hóa',
-    tools: 'Công cụ',
-    inbox: 'Hộp thư',
-    needYou: 'Hộp thư · {n} cần bạn',
-    search: 'Tìm kiếm và lệnh',
-    settings: 'Cài đặt',
-    main: 'Chính',
-    skip: 'Chuyển đến nội dung',
+    'shell.today': 'Hôm nay',
+    'shell.work': 'Công việc',
+    'shell.jobs': 'Tìm việc',
+    'shell.library': 'Thư viện',
+    'shell.agents': 'Agent',
+    'shell.automate': 'Tự động hóa',
+    'shell.tools': 'Công cụ',
+    'shell.inbox': 'Hộp thư',
+    'shell.needYou': 'Hộp thư · {n} cần bạn',
+    'shell.search': 'Tìm kiếm và lệnh',
+    'shell.settings': 'Cài đặt',
+    'shell.main': 'Chính',
+    'shell.skip': 'Chuyển đến nội dung',
   },
+})
+registerMessages(shell) // in the shared catalog too, so the key-parity checks cover it
+
+type ShellKey = keyof (typeof shell)['en'] extends `shell.${infer K}` ? K : never
+
+/** The masthead's words in the interface language. */
+export function useShellWords() {
+  const { lang } = useI18n()
+  return (key: ShellKey) => shell[lang][`shell.${key}`]
 }
 
 /** Two initials from the display name, else from the e-mail's local part ("ada.n@x" gives "AN"). */

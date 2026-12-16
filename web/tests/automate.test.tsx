@@ -1,4 +1,5 @@
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { AutomatePage } from '@/features/automate/AutomatePage'
 import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
@@ -242,8 +243,35 @@ test('a live run shows the running step, waits at the review, then finishes', as
   await user.click(screen.getByRole('button', { name: 'Approve' }))
   expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}/review', {
     params: { path: { run_id: 'r1' } },
-    body: { node_id: ID(2), decision: 'approve', value: null },
+    body: { node_id: ID(2), decision: 'approve' },
   })
   act(() => push(sse(ev(4, 'step', 'b', 'review', 'ok', ID(2)), ev(5, 'done', 'r1', null, 'ok'))))
   expect(await screen.findByText(/Run finished/)).toBeInTheDocument()
+})
+
+test('a review in Automate: reject asks a note within the limit, and the decision refreshes Today', async () => {
+  const user = userEvent.setup()
+  const refreshed = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+  const stream = new ReadableStream<Uint8Array>({
+    start: (c) =>
+      c.enqueue(new TextEncoder().encode(sse(ev(1, 'review', 'b', 'review', 'waiting', ID(2))))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(stream)))
+  run = {
+    status: 'waiting',
+    steps: [{ node_id: ID(2), status: 'waiting', output: { value: 'Three offers' } }],
+  }
+  mocks.POST.mockResolvedValue({ data: {} })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1&run=r1', path: '/automate' })
+  await user.click(await screen.findByRole('button', { name: 'Reject' }))
+  const note = screen.getByLabelText(/What is wrong/)
+  expect(note).toHaveAttribute('maxlength', '500')
+  await user.type(note, 'Too old')
+  await user.click(screen.getByRole('button', { name: 'Reject this result' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}/review', {
+    params: { path: { run_id: 'r1' } },
+    body: { node_id: ID(2), decision: 'reject', note: 'Too old' },
+  })
+  await waitFor(() => expect(refreshed).toHaveBeenCalledWith({ queryKey: ['today'] }))
+  refreshed.mockRestore()
 })

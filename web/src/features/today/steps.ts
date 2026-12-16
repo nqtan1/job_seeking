@@ -120,7 +120,7 @@ export function useInbox() {
   return { id, items: items.slice(-5).reverse() }
 }
 
-export { useWaitingReviews } // the masthead and Home read it from here
+export { useWaitingReviews } // the old Home reads it from here
 
 /** Live runs, the same query (key and request) as the sidebar's Running now, so they share the cache. */
 export const useRunningNow = () =>

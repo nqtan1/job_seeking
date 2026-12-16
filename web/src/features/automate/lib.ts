@@ -1,6 +1,6 @@
 import type { components } from '@/lib/api/schema'
-import type { Tool } from '@/lib/tools'
 import type { RunStep } from '@/lib/useRunEvents'
+import type { Tool } from '@/lib/tools'
 
 type S = components['schemas']
 export type Graph = S['Graph']

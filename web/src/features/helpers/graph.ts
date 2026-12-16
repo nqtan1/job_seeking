@@ -1,4 +1,5 @@
 import type { components } from '@/lib/api/schema'
+import type { Tool } from '@/lib/tools'
 
 type S = components['schemas']
 export type Graph = S['Graph']
@@ -13,7 +14,6 @@ export type Issue = S['IssueOut']
 
 export type Specs = ReadonlyMap<string, VersionSpec> // agent_version_id -> spec
 
-type Tool = S['ToolOut']
 // ponytail: one module-level table of the server's tools (GET /api/v1/tools, filled by
 // useToolTable); pass it as an argument if two accounts ever share one page load.
 const TOOLS = new Map<string, Tool>()

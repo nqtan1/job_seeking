@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
+import { DaybookShell } from '@/app/DaybookShell'
 import { DaybookToday } from '@/features/today/Daybook'
 import { pathOf, type TodayItem } from '@/features/today/lib'
 import { renderWithApp } from './utils'
@@ -122,3 +123,14 @@ test('the ask box creates a work, sends the question as its first message and op
 function WorkPath() {
   return <p>at {useLocation().pathname}</p>
 }
+
+test('the masthead counts every review that needs you, a session one too', async () => {
+  const me = { data: { user: { display_name: 'Ada N' }, language: 'en' } }
+  const brief = { data: { ...BRIEF, needs_you: [NEEDS[1]] } } // one session review, no flow review
+  mocks.GET.mockImplementation(async (url: string) => (url === '/api/v1/today' ? brief : me))
+  renderWithApp(<DaybookShell />, { at: '/', path: '/' })
+  expect(await screen.findByRole('link', { name: 'Inbox · 1 need you' })).toHaveAttribute(
+    'href',
+    '/inbox',
+  )
+})

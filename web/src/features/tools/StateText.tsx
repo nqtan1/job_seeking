@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useI18n } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { REASONS, reasonFix, reasonText } from '@/lib/reasons'
+import { isReason, reasonFix, reasonText } from '@/lib/reasons'
 import { cn } from 'cn'
 import type { State } from './lib'
 import { useToolsText } from './messages'
@@ -56,7 +56,7 @@ export function ReasonLine({
 export function ReasonError({ error }: { error: unknown }) {
   const { lang } = useI18n()
   const code = (error as { code?: string } | null)?.code
-  if (!code || !(code in REASONS)) return <ErrorMessage error={error} />
+  if (!code || !isReason(code)) return <ErrorMessage error={error} />
   return (
     <p role="alert" className="t-ui text-vermilion">
       {reasonText(code, lang)}

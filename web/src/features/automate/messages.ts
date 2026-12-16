@@ -45,9 +45,6 @@ const automate = defineMessages({
     'a.run.waiting': 'Waiting for you. The run sleeps until you decide.',
     'a.run.done': 'Run finished. It is in Activity and in your Inbox.',
     'a.run.failed': 'The run stopped.',
-    'a.review_edit': 'Your edited text',
-    'a.review_send': 'Approve this text',
-    'a.review_title': 'Review this step',
     'a.inputs': 'Start with',
   },
   fr: {
@@ -94,9 +91,6 @@ const automate = defineMessages({
     'a.run.waiting': 'En attente de vous. L’exécution dort jusqu’à votre décision.',
     'a.run.done': 'Exécution terminée. Elle est dans Activité et dans votre boîte de réception.',
     'a.run.failed': 'L’exécution s’est arrêtée.',
-    'a.review_edit': 'Votre texte modifié',
-    'a.review_send': 'Approuver ce texte',
-    'a.review_title': 'Relecture de cette étape',
     'a.inputs': 'Commencer avec',
   },
   vi: {
@@ -142,9 +136,6 @@ const automate = defineMessages({
     'a.run.waiting': 'Đang chờ bạn. Lần chạy tạm nghỉ cho đến khi bạn quyết định.',
     'a.run.done': 'Lần chạy đã xong. Có trong Hoạt động và Hộp thư của bạn.',
     'a.run.failed': 'Lần chạy đã dừng.',
-    'a.review_edit': 'Văn bản bạn đã sửa',
-    'a.review_send': 'Phê duyệt văn bản này',
-    'a.review_title': 'Duyệt bước này',
     'a.inputs': 'Bắt đầu với',
   },
 })

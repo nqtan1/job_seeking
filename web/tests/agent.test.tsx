@@ -5,9 +5,8 @@ import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { LevelBadge } from '@/components/agent/LevelBadge'
 import { Pip } from '@/components/agent/Pip'
 import { ReviewCard } from '@/components/agent/ReviewCard'
-import { LEVEL_NAMES, PALETTES, PREVIEW_AGENTS, type Level } from '@/components/agent/lib'
-import { LANGS } from '@/i18n'
-import { REASONS, reasonText } from '@/lib/reasons'
+import { PALETTES, PREVIEW_AGENTS } from '@/components/agent/lib'
+import { reasonText } from '@/lib/reasons'
 
 describe('agent components', () => {
   it('draws every palette, eyes, accessory and body, and the six preview agents', () => {
@@ -32,14 +31,14 @@ describe('agent components', () => {
   it('shows level code and name', () => {
     render(<LevelBadge level={3} />)
     expect(screen.getByText('A3')).toBeInTheDocument()
-    expect(screen.getByText(LEVEL_NAMES[3 as Level].en)).toBeInTheDocument()
+    expect(screen.getByText('Act with my OK')).toBeInTheDocument()
   })
 
   it('review card shows the reason and answers by mouse and keyboard', async () => {
     const h = { onApprove: vi.fn(), onEdit: vi.fn(), onReject: vi.fn() }
     const user = userEvent.setup()
     render(<ReviewCard title="Send mail" summary="One mail to Ana" reason="cap_reached" {...h} />)
-    expect(screen.getByText(REASONS.cap_reached.en)).toBeInTheDocument()
+    expect(screen.getByText('The daily limit is reached.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     await user.tab()
     expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus()
@@ -49,10 +48,8 @@ describe('agent components', () => {
     expect([h.onApprove, h.onEdit, h.onReject].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
   })
 
-  it('every reason code has all three languages; unknown codes fall back to the code', () => {
-    expect(Object.keys(REASONS)).toHaveLength(16)
-    for (const r of Object.values(REASONS))
-      for (const l of LANGS) expect(r[l].length).toBeGreaterThan(0)
+  it('a reason code reads in the language; unknown codes fall back to the code', () => {
+    expect(reasonText('cap_reached', 'fr')).toBe('La limite quotidienne est atteinte.')
     expect(reasonText('new_code', 'fr')).toBe('new_code')
   })
 })

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { LEVEL_NAMES, type Level } from '@/components/agent/lib'
+import type { Level } from '@/components/agent/lib'
+import { useAgentText } from '@/components/agent/messages'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
-import { useI18n } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { cn } from 'cn'
 import { useSetLevel } from './api'
@@ -14,7 +14,7 @@ const LEVELS: Level[] = [0, 1, 2, 3, 4]
  *  choice, so walking through the levels never asks for a sign-in). */
 export function LevelPicker({ id, level }: { id: string; level: Level }) {
   const t = useAgentsText()
-  const { lang } = useI18n()
+  const words = useAgentText()
   const [pick, setPick] = useState<Level>(level)
   const save = useSetLevel(id)
   return (
@@ -45,7 +45,7 @@ export function LevelPicker({ id, level }: { id: string; level: Level }) {
             />
             <span className="min-w-0">
               <span className="t-body font-semibold">
-                <b className="font-mono">A{n}</b> {LEVEL_NAMES[n][lang]}
+                <b className="font-mono">A{n}</b> {words(`agent.level.${n}`)}
               </span>
               <span className="t-ui block text-soft">{t(`agents.level.${n}`)}</span>
             </span>

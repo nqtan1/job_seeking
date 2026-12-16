@@ -10,14 +10,14 @@ import {
   type FlowDetail,
   type Handoff,
   type Run,
-  isLive,
   useAgents,
   useFlow,
   usePatchFlow,
-  useRun,
   useSpecs,
   useToolTable,
 } from './api'
+import { toolText } from '@/lib/tools'
+import { isLive, useRun } from '@/lib/flowRun'
 import { useLabels } from './lib'
 import { Details, LeaveGuard } from './ui'
 import { DataFlowTable, ValidationPanel } from './FlowPanels'
@@ -26,7 +26,6 @@ import { RecentRuns } from './RunParts'
 import { SchedulePanel } from './Schedules'
 import { usePlayback } from './playback'
 import type { Selection } from './Canvas'
-import { toolText } from '@/lib/tools'
 import { RunDialog } from './RunDialog'
 import { useFlowDraft } from './useFlowDraft'
 import {

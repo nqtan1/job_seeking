@@ -5,25 +5,7 @@ import { unwrap } from '@/lib/api/unwrap'
 import { inboxKeys as K } from './keys'
 
 type S = components['schemas']
-export type Run = S['RunOut']
 export type TodayItem = S['TodayItem']
-export type SessionStep = S['SessionStepOut']
-
-export const useRun = (id: string) =>
-  useQuery({
-    queryKey: K.run(id),
-    queryFn: async () =>
-      unwrap(await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id } } })),
-  })
-
-/** The reviews waiting for you, flow runs and agent sessions, soonest expiry first (one request). */
-export const useNeedsYou = () =>
-  useQuery({
-    queryKey: K.today,
-    refetchInterval: 30_000,
-    queryFn: async () => unwrap(await api.GET('/api/v1/today')),
-    select: (today) => today.needs_you,
-  })
 
 export const useSessionSteps = (sessionId: string) =>
   useQuery({
@@ -65,20 +47,7 @@ function useDecide<V>(
   })
 }
 
-export const useDecideFlow = (onDone: () => void) =>
-  useDecide(
-    async (v: { runId: string; body: S['ReviewIn'] }) =>
-      unwrap(
-        await api.POST('/api/v1/flow-runs/{run_id}/review', {
-          params: { path: { run_id: v.runId } },
-          body: v.body,
-        }),
-      ),
-    () => [K.runs, ['helper-run'], K.results, K.today],
-    onDone,
-  )
-
-export type SessionDecision =
+type SessionDecision =
   | { sessionId: string; decision: 'approve' }
   | { sessionId: string; decision: 'edit'; inputs: S['Arg'][] }
   | { sessionId: string; decision: 'reject'; note?: string }

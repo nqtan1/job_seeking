@@ -7,7 +7,6 @@ import { type ChainStep, FlowChain } from '@/components/FlowChain'
 import { Skeleton } from '@/components/Skeleton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { toolText, useToolsStatus } from '@/lib/tools'
 import { relTime } from '@/lib/time'
 import {
   type Agent,
@@ -20,6 +19,7 @@ import {
 } from './api'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import type { AvatarSpec } from '@/components/agent/lib'
+import { toolText, useToolsStatus } from '@/lib/tools'
 import { type Graph, isBlank, orderOf } from './graph'
 import { LIFT, PANEL } from '@/lib/ui'
 import { RunDialog } from './RunDialog'

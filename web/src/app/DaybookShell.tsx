@@ -9,13 +9,13 @@ import { PauseControl } from '@/features/agents/PauseControl'
 import { SessionGuard } from '@/features/auth/SessionGuard'
 import { useRadarTitle } from '@/features/radar/useRadarTitle'
 import { useMe } from '@/features/settings/api'
-import { useWaitingReviews } from '@/features/today/steps'
 import { useAuthUser } from '@/lib/auth'
 import { APP_NAME } from '@/lib/brand'
-import { setLang, useI18n } from '@/i18n'
+import { useToday } from '@/lib/inbox'
+import { setLang } from '@/i18n'
 import { cn } from 'cn'
 import { ColdStartNotice } from './ColdStartNotice'
-import { initials, PLACES, WORDS } from './daybook-nav'
+import { initials, PLACES, useShellWords } from './daybook-nav'
 
 const FOCUS =
   'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
@@ -26,12 +26,11 @@ const FRAME = 'mx-auto w-full max-w-[1240px] px-(--gutter) md:px-(--margin)'
 /** The Daybook shell (`/me.daybook_ui`): a paper page under a masthead, no sidebar. On a narrow screen the
  *  places scroll sideways in their own row. */
 export function DaybookShell() {
-  const { lang } = useI18n()
-  const w = WORDS[lang]
+  const w = useShellWords()
   const { pathname } = useLocation()
   const me = useMe().data
   const email = useAuthUser()?.email ?? ''
-  const inbox = useWaitingReviews(!!me?.helpers_enabled).data?.length ?? 0
+  const inbox = useToday((d) => d.needs_you.length).data ?? 0
   useRadarTitle()
   useEffect(() => {
     if (me?.language) setLang(me.language)
@@ -47,11 +46,14 @@ export function DaybookShell() {
           FOCUS,
         )}
       >
-        {w.skip}
+        {w('skip')}
       </a>
       <header className="shrink-0 pt-3">
         <div className={cn(FRAME, 'flex items-center gap-4')}>
-          <nav aria-label={w.main} className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
+          <nav
+            aria-label={w('main')}
+            className="min-w-0 flex-1 max-md:order-last max-md:basis-full"
+          >
             <ul className="t-caps flex gap-5 overflow-x-auto">
               {PLACES.map((p) => {
                 const here = p.on(pathname)
@@ -68,7 +70,7 @@ export function DaybookShell() {
                         FOCUS,
                       )}
                     >
-                      {w[p.key]}
+                      {w(p.key)}
                     </Link>
                   </li>
                 )
@@ -81,18 +83,18 @@ export function DaybookShell() {
               to="/inbox"
               className={cn(inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink', FOCUS)}
             >
-              {inbox > 0 ? w.needYou.replace('{n}', String(inbox)) : w.inbox}
+              {inbox > 0 ? w('needYou').replace('{n}', String(inbox)) : w('inbox')}
             </Link>
             <kbd
-              title={w.search}
+              title={w('search')}
               className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft md:inline"
             >
               ⌘K
             </kbd>
             <Link
               to="/settings"
-              aria-label={w.settings}
-              title={`${APP_NAME} · ${w.settings}`}
+              aria-label={w('settings')}
+              title={`${APP_NAME} · ${w('settings')}`}
               className={cn(
                 'grid size-8 place-items-center rounded-full bg-ink text-[13px] font-semibold uppercase text-paper',
                 FOCUS,

@@ -1,4 +1,4 @@
-/** Query keys of the Agents screen. `agents` and `tools` are the keys Studio and Tools use too, so
+/** Query keys of the Agents screen. `agents` is the key Studio uses too, so
  *  one change refreshes every screen that shows them. */
 export const agentKeys = {
   agents: ['helpers'],
