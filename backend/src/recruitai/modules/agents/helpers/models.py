@@ -100,3 +100,80 @@ class AgentVersion(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class Skill(Base):
+    """A named way of working (migration 0063): for one agent, or every agent when ``agent_id``
+    is null. Each edit is a new ``skill_versions`` row; a session reads the current one.
+    Row-level security (ADR 0055)."""
+
+    __tablename__ = "skills"
+    __table_args__ = (
+        CheckConstraint("char_length(name) BETWEEN 1 AND 80", name="name"),
+        CheckConstraint("current_version >= 1", name="current_version"),
+        Index("ix_skills_org_id_agent_id", "org_id", "agent_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SkillVersion(Base):
+    __tablename__ = "skill_versions"
+    __table_args__ = (
+        UniqueConstraint("skill_id", "version"),
+        CheckConstraint("version >= 1", name="version"),
+        CheckConstraint(
+            "char_length(instructions) BETWEEN 1 AND 4000", name="instructions"
+        ),
+        Index("ix_skill_versions_org_id", "org_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("skills.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    instructions: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Lesson(Base):
+    """A short note the next session reads: about an agent, a work, or both (migration 0063)."""
+
+    __tablename__ = "lessons"
+    __table_args__ = (
+        CheckConstraint("char_length(text) BETWEEN 1 AND 500", name="text"),
+        CheckConstraint("agent_id IS NOT NULL OR work_id IS NOT NULL", name="scope"),
+        Index("ix_lessons_org_id_created_at", "org_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE")
+    )
+    work_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("works.id", ondelete="CASCADE")
+    )
+    text: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
