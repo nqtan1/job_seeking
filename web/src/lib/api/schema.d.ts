@@ -6893,6 +6893,8 @@ export interface components {
             mcp: boolean;
             /** Settings */
             settings: components["schemas"]["FieldOut"][];
+            /** Level */
+            level: number;
         };
         /**
          * ToolTryIn

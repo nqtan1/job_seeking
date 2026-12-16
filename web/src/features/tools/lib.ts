@@ -5,10 +5,8 @@ import type { ReasonCode } from '@/lib/reasons'
 
 type S = components['schemas']
 
-/** A tool's level from its effect (contracts §2). ponytail: the API does not say `untrusted`, so a
- *  research tool shows as 0 until `ToolOut` carries its level. */
-export const toolLevel = (t: S['ToolOut']): Level =>
-  t.effect === 'outside' ? 3 : t.effect === 'write' ? 2 : 0
+/** A tool's level, as the API computes it (contracts §2). */
+export const toolLevel = (t: S['ToolOut']): Level => t.level as Level
 
 export type Tone = 'ready' | 'setup' | 'down' | 'untried' | 'approve'
 export type State = { tone: Tone; reason?: ReasonCode }
