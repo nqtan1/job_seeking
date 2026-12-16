@@ -11,10 +11,10 @@ import { useI18n, useT } from '@/i18n'
 import { useTask } from '@/lib/api/tasks'
 import { signOut } from '@/lib/auth'
 import { useStepUp } from '@/lib/stepup'
+import { useMe } from '@/lib/me'
 import {
   useAiCalls,
   useDeleteAccount,
-  useMe,
   useRevokeSessions,
   useSetReminders,
   useSetWeeklyGoal,

@@ -1,7 +1,7 @@
 import { Link, Outlet, useLocation } from 'react-router'
 import { Kicker } from '@/components/type/Kicker'
 import { Leader } from '@/components/type/Leader'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { useApplications } from '@/features/tracker/api'
 import { type Key, useT } from '@/i18n'
 import { PageLook } from '@/lib/pageLook'

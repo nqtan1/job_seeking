@@ -1,7 +1,7 @@
 import { Menu } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { RadarBadge } from '@/features/radar/RadarBadge'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
 import { inPlace, PHONE, tabsFor } from './nav'

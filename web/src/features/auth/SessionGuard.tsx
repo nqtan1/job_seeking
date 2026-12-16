@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useT, type Key } from '@/i18n'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { TotpCodeForm } from '@/features/auth/TwoStep'
 import {
   answerTotp,

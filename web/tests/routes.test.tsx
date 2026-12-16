@@ -29,10 +29,8 @@ vi.mock('@/features/auth/SignIn', () => ({ SignIn: () => <h1>Sign in page</h1> }
 vi.mock('@/features/candidate/ProfilePage', () => ({ ProfilePage: () => <h1>Profile</h1> }))
 vi.mock('@/features/job-search/JobsPage', () => ({ JobsPage: () => <h1>Jobs</h1> }))
 vi.mock('@/features/radar/api', () => ({ useRadarStatus: () => ({ data: { new_matches: 0 } }) }))
-vi.mock('@/features/settings/api', () => ({
-  useMe: () => ({ data: state.me }),
-  useSetLanguage: () => ({ mutate: vi.fn() }),
-}))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ data: state.me }) }))
+vi.mock('@/features/settings/api', () => ({ useSetLanguage: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/admin/AdminUsersPage', () => ({ AdminUsersPage: () => <h1>Users</h1> }))
 vi.mock('@/features/settings/SettingsPage', () => ({ SettingsPage: () => <h1>Settings</h1> }))
 vi.mock('@/features/tracker/TrackerPage', () => ({ TrackerPage: () => <h1>Tracker</h1> }))

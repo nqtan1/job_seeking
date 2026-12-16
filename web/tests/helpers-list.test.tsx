@@ -7,7 +7,7 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ data: { helpers_enabled: true } }) }))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ data: { helpers_enabled: true } }) }))
 
 const tool = (id: string, chat: boolean) => ({
   id,

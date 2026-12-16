@@ -11,7 +11,7 @@ import { MAX_INPUT_CHARS, type VersionSpec } from './graph'
 import { JobSelect, Result } from './ui'
 import { StepEvents } from './StepEvents'
 import { KeepButton } from '@/features/results/KeepButton'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { useAgent, useTrial } from './api'
 
 /** "Try it": runs the draft (unsaved) once on sample text or a real job. Nothing is stored. */

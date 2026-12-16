@@ -10,7 +10,7 @@ import { DAYBOOK_SKIN } from '@/lib/ui'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
 import { AnalyticsCard } from './Analytics'
-import { useMe } from './api'
+import { useMe } from '@/lib/me'
 import {
   AccountCard,
   AiActivityCard,

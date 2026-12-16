@@ -8,7 +8,7 @@ import { renderWithApp } from './utils'
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
-vi.mock('@/features/settings/api', () => ({
+vi.mock('@/lib/me', () => ({
   useMe: () => ({ isPending: false, data: { daybook_ui: true } }),
 }))
 vi.mock('@/components/reader/Reader', () => ({

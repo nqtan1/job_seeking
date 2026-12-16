@@ -19,7 +19,8 @@ import {
 } from './Cards'
 import { DaybookSettings } from './DaybookSettings'
 import { MemoryCard } from './Memory'
-import { useMe, useSetLanguage } from './api'
+import { useMe } from '@/lib/me'
+import { useSetLanguage } from './api'
 
 /** One group of settings: a heading, then its cards in two columns on wide screens. */
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {

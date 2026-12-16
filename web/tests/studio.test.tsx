@@ -6,7 +6,7 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/features/settings/api', () => ({
+vi.mock('@/lib/me', () => ({
   useMe: () => ({ data: { helpers_enabled: true, is_admin: false } }),
 }))
 

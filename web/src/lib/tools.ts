@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { catalogs, registerMessages, type Key, type useT } from '@/i18n'
 import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ProgressBar } from '@/components/ProgressBar'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { useT } from '@/i18n'
 import { api } from '@/lib/api/client'
 import { unwrap } from '@/lib/api/unwrap'

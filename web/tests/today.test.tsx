@@ -6,7 +6,7 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), me: {} as Record<string, boolean> }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ data: mocks.me, isPending: false }) }))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ data: mocks.me, isPending: false }) }))
 
 const ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString()
 const msg = (id: string, kind: string, link: string, content: string) => ({

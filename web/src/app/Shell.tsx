@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { AppLayout } from './AppLayout'
 
 const DaybookShell = lazy(() => import('./DaybookShell').then((m) => ({ default: m.DaybookShell })))
