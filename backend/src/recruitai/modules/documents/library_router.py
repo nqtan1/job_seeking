@@ -21,7 +21,6 @@ from recruitai.modules.documents.library_schemas import (
     CollectionIn,
     CollectionItemIn,
     CollectionOut,
-    FileOut,
     ItemDetailOut,
     ItemOut,
     ItemPatch,
@@ -158,10 +157,3 @@ async def read_pages(doc_id: UUID, ctx: Ctx, db: Db, storage: Files) -> ReaderOu
     """What the reader draws. `pages` hold the text and line boxes (fractions 0-1 of the page);
     `file_url` is a short-lived link to the PDF; `html` is the sanitised saved page of a web item."""
     return await library.reader(db, storage, org_id=ctx.org_id, doc_id=doc_id)
-
-
-@router.get("/{doc_id}/file", response_model=FileOut, responses=_404)
-async def read_file(doc_id: UUID, ctx: Ctx, db: Db, storage: Files) -> FileOut:
-    """A short-lived signed link to the original file."""
-    url = await library.file_url(db, storage, org_id=ctx.org_id, doc_id=doc_id)
-    return FileOut(url=url)

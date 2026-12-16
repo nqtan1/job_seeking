@@ -6,6 +6,7 @@ import { TwoStepCard } from '@/features/auth/TwoStep'
 import { ConsentSettings } from '@/features/radar/Consent'
 import { SignatureCard } from '@/features/signature/SignatureCard'
 import { useT } from '@/i18n'
+import { DAYBOOK_SKIN } from '@/lib/ui'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
 import { AnalyticsCard } from './Analytics'
@@ -27,9 +28,6 @@ type Section = (typeof SECTIONS)[number]
 const FOCUS =
   'rounded-(--control-radius) outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 const LINK = cn('text-vermilion underline underline-offset-2', FOCUS)
-/** The cards keep their logic and markup; on this page their surface names map to Daybook tokens. */
-const SKIN =
-  'space-y-6 [--accent-foreground:var(--ink)] [--accent:var(--paper)] [--border:var(--rule)] [--card-foreground:var(--ink)] [--card:var(--sheet)] [--input:var(--rule)] [--muted-foreground:var(--soft)] [--muted:var(--paper)] [--panel-shadow:none] [--primary-foreground:var(--paper)] [--primary:var(--ink)] [--radius:var(--control-radius)] [--ring:var(--vermilion)]'
 
 /** `/settings` with Daybook: one section at a time (`?sec=` in the URL), the same cards as before. */
 export function DaybookSettings() {
@@ -71,7 +69,7 @@ export function DaybookSettings() {
             {t(`set.sec.${here}`)}
           </h2>
           <Rule kind="ink" />
-          <div className={SKIN}>
+          <div className={DAYBOOK_SKIN}>
             <Body section={here} />
           </div>
         </section>

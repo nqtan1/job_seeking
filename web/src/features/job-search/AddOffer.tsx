@@ -18,7 +18,9 @@ const useSteps = () => {
   return [t('jobs.step_read'), t('jobs.step_extract')]
 }
 
-function ManualEntry({ add, onAdded }: { add: ReturnType<typeof useAddJob>; onAdded: Added }) {
+type Entry = { add: ReturnType<typeof useAddJob>; onAdded: Added }
+
+export function ManualEntry({ add, onAdded }: Entry) {
   const t = useT()
   const { register, handleSubmit, reset, formState } = useForm<{ text: string }>()
   return (
@@ -92,7 +94,7 @@ function useFileBatch(add: ReturnType<typeof useAddJobFiles>) {
   return { files, setFiles, skipped, addFiles, clear }
 }
 
-function FileEntry({ onAdded }: { onAdded: Added }) {
+export function FileEntry({ onAdded }: { onAdded: Added }) {
   const t = useT()
   const steps = useSteps()
   const add = useAddJobFiles()
@@ -189,7 +191,7 @@ function FileBatchList({
 }
 
 /** Add an offer that is not in the search: paste its text or upload its files. */
-export function AddOffer({ add, onAdded }: { add: ReturnType<typeof useAddJob>; onAdded: Added }) {
+export function AddOffer({ add, onAdded }: Entry) {
   const t = useT()
   const steps = useSteps()
   return (

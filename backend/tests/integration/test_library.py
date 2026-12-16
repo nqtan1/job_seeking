@@ -171,8 +171,6 @@ async def test_pages_stored_once_per_file_hash_and_reader_contract(
     assert (await client.get(f"/api/v1/library/{broken}/pages", headers=ada)).json()[
         "pages"
     ] == []
-    file_link = (await client.get(f"/api/v1/library/{one}/file", headers=ada)).json()
-    assert (await client.get(file_link["url"])).content == PDF
 
 
 async def test_tidy_accept_merges_and_keeps_both_links_and_dismiss_hides(
@@ -245,8 +243,6 @@ async def test_saved_page_comes_back_sanitised(
     assert (
         body["html"] == "<p>Hi</p>" and body["pages"] == [] and body["file_url"] is None
     )
-    web_file = await client.get(f"/api/v1/library/{doc}/file", headers=ada)
-    assert web_file.status_code == 404 and web_file.json()["code"] == "not_a_file"
     lone = await library.save_web_page(  # a lone surrogate cannot make it fail
         db_session, fake_storage, org_id=org, uploaded_by=None,
         url="https://x.test/\ud800", title="t\ud800", html="<p>a\ud800</p>",
@@ -286,7 +282,6 @@ async def test_other_org_gets_404_on_every_id_route(
     calls = [
         ("GET", f"{base}/{paper}", None),
         ("GET", f"{base}/{paper}/pages", None),
-        ("GET", f"{base}/{paper}/file", None),
         ("PATCH", f"{base}/{paper}", {"title": "stolen"}),
         ("DELETE", f"{base}/collections/{coll}", None),
         ("POST", f"{base}/collections/{coll}/items", {"document_id": paper}),

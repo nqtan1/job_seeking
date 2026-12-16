@@ -20,6 +20,7 @@ from recruitai.modules.agents.connections import repository as repo
 from recruitai.modules.agents.connections.models import McpServer, ToolCheck
 
 MAX_SERVERS = 10
+FULL = "You have added the most MCP servers allowed."
 CLAIM = "Read-only by the server's own claim. "
 GOOGLE = "google"  # the tool id the Google connection's checks are kept under
 
@@ -52,9 +53,8 @@ async def add_server(
     keep it with its token sealed. A server that does not answer is not added."""
     mcp.allowed_url(url)
     await bind_org(db, org_id)
-    # ponytail: count then insert without a lock; two racing adds can reach MAX_SERVERS + 1
     if await repo.count_servers(db, org_id=org_id) >= MAX_SERVERS:
-        raise Conflict("You have added the most MCP servers allowed.")
+        raise Conflict(FULL)
     await db.commit()  # nothing held open across the network
     began = time.monotonic()
     # the owner sees this list now: what is in it is approved
@@ -66,6 +66,9 @@ async def add_server(
     except IntegrityError:
         await db.rollback()
         raise Conflict("This MCP server is already added.") from None
+    if await repo.count_servers(db, org_id=org_id) > MAX_SERVERS:  # a racing add won
+        await db.rollback()
+        raise Conflict(FULL)
     if token:
         await sealed.seal(db, org_id, mcp.secret_name(server.id), token)
     _record(db, org_id, [t.id for t in mcp.as_tools(server)], "ok", began)

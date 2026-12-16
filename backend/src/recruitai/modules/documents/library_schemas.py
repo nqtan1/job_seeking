@@ -57,10 +57,6 @@ class ItemDetailOut(ItemOut, ReaderOut):
     collection_ids: list[UUID]
 
 
-class FileOut(BaseModel):
-    url: str = Field(description="Short-lived signed link to the original file.")
-
-
 class ItemPatch(BaseModel):
     title: str | None = Field(default=None, max_length=300)
     group: str | None = Field(

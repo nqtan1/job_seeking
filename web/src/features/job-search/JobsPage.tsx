@@ -1,5 +1,5 @@
 import { Briefcase } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
@@ -7,11 +7,13 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { usePipeline } from '@/features/pipeline/api'
 import { useRadarJobIds } from '@/features/radar/api'
 import { useT } from '@/i18n'
+import { usePageLook } from '@/lib/pageLook'
+import { AddAd } from './AddAd'
 import { AddOffer } from './AddOffer'
 import { useAddJob, useJobs, useSearchJobs, type SearchParams } from './api'
 import { OfferDetail } from './OfferDetail'
 import { FilterChips, OfferList } from './OfferList'
-import { CareerLinks, EveryMorning, ListOptions, ListTabs } from './JobsParts'
+import { JobsActions, ListOptions, ListTabs } from './JobsParts'
 import { applyFilters, type Filters, fromHit, fromJob, type Offer } from './offers'
 import { SavedViews, type View as SavedView } from './SavedViews'
 import { SearchCard } from './SearchCard'
@@ -47,6 +49,8 @@ function Panes(p: {
   onClear?: () => void
   add: ReturnType<typeof useAddJob>
   onSaved: (key: string) => void
+  /** Daybook: the add form, in place of the selected offer. */
+  addForm: ReactNode
 }) {
   const fromRadar = useRadarJobIds()
   return (
@@ -62,16 +66,27 @@ function Panes(p: {
         />
       </div>
       <div className="min-w-0 flex-[1.5_1_28rem] lg:sticky lg:top-6">
-        {p.current && (
-          <OfferDetail
-            offer={p.current}
-            add={p.add}
-            onSaved={p.onSaved}
-            onDeleted={() => p.onSelect(undefined)}
-          />
-        )}
+        {p.addForm ||
+          (p.current && (
+            <OfferDetail
+              offer={p.current}
+              add={p.add}
+              onSaved={p.onSaved}
+              onDeleted={() => p.onSelect(undefined)}
+            />
+          ))}
       </div>
     </div>
+  )
+}
+
+/** No saved job yet, or a search that found nothing. */
+function NoOffers({ saved }: { saved: boolean }) {
+  const t = useT()
+  return saved ? (
+    <EmptyState icon={Briefcase} title={t('jobs.empty_title')} description={t('jobs.empty_desc')} />
+  ) : (
+    <p className="text-sm text-muted-foreground">{t('jobs.no_offers')}</p>
   )
 }
 
@@ -86,6 +101,8 @@ export function JobsPage() {
   const [grouped, setGrouped] = useState(false)
   const [applied, setApplied] = useState(0) // remounts the search card on a saved view
   const [sel, setSel] = useState<string>()
+  const daybook = usePageLook() === 'daybook'
+  const [adding, setAdding] = useState(false) // Daybook: the add form takes the side column
   const { jobs, search, saved, found } = useOffers(params)
 
   const base = view === 'found' ? found : saved
@@ -96,8 +113,10 @@ export function JobsPage() {
   const filtered = Object.values(f).some((v) => v && v !== 'all')
   const pick = (key: string) => {
     setSel(key)
+    setAdding(false)
     setView('saved') // a new or saved job lives in the saved list
   }
+  const addForm = adding && <AddAd add={add} onAdded={pick} onClose={() => setAdding(false)} />
   const applyView = (v: SavedView) => {
     setF(v.f)
     setSel(undefined)
@@ -111,13 +130,13 @@ export function JobsPage() {
       title={t('nav.search')}
       description={t('jobs.ws_desc')}
       actions={
-        <>
-          <CareerLinks />
-          <EveryMorning params={params} />
-        </>
+        <JobsActions
+          params={params}
+          adding={daybook ? adding : undefined}
+          onAdd={() => setAdding(!adding)}
+        />
       }
     >
-      {/* Two rows of controls: the search panel, then one toolbar over the offers. */}
       <SearchCard
         key={applied}
         values={params}
@@ -128,7 +147,7 @@ export function JobsPage() {
           setSel(undefined)
         }}
       >
-        <AddOffer add={add} onAdded={pick} />
+        {!daybook && <AddOffer add={add} onAdded={pick} />}
       </SearchCard>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -151,14 +170,8 @@ export function JobsPage() {
         ) : view === 'saved' && jobs.isError ? (
           <ErrorMessage error={jobs.error} />
         ) : base.length === 0 ? (
-          view === 'found' && search.isError ? null : view === 'saved' ? (
-            <EmptyState
-              icon={Briefcase}
-              title={t('jobs.empty_title')}
-              description={t('jobs.empty_desc')}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('jobs.no_offers')}</p>
+          view === 'found' && search.isError ? null : (
+            addForm || <NoOffers saved={view === 'saved'} />
           )
         ) : (
           <Panes
@@ -169,6 +182,7 @@ export function JobsPage() {
             onClear={filtered ? () => setF({}) : undefined}
             add={add}
             onSaved={pick}
+            addForm={addForm}
           />
         )}
       </div>
