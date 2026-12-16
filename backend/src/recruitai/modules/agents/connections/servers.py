@@ -20,6 +20,7 @@ from recruitai.modules.agents.connections import repository as repo
 from recruitai.modules.agents.connections.models import McpServer, ToolCheck
 
 MAX_SERVERS = 10
+CLAIM = "Read-only by the server's own claim. "
 GOOGLE = "google"  # the tool id the Google connection's checks are kept under
 
 
@@ -56,7 +57,8 @@ async def add_server(
         raise Conflict("You have added the most MCP servers allowed.")
     await db.commit()  # nothing held open across the network
     began = time.monotonic()
-    tools = await mcp.list_tools(url, token)
+    # the owner sees this list now: what is in it is approved
+    tools = [{**t, "approved": True} for t in await mcp.list_tools(url, token)]
     server = McpServer(org_id=org_id, name=name, url=url, tools=tools)
     db.add(server)
     try:
@@ -93,7 +95,7 @@ async def _check_server(
         return
     row = await repo.server(db, org_id=org_id, server_id=server_id)
     if row is not None:  # not removed meanwhile
-        row.tools = tools
+        row.tools = mcp.keep_approvals(row.tools, tools)
         _record(db, org_id, [t.id for t in mcp.as_tools(row)], "ok", began)
 
 
@@ -119,6 +121,22 @@ async def check_org(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> None:
             reason = "upstream_down"
         _record(db, org_id, [GOOGLE], reason, began)
     await db.commit()
+
+
+async def approve_tool(
+    db: AsyncSession, *, org_id: UUID, server_id: UUID, name: str
+) -> dict[str, Any]:
+    """The owner lets a tool that appeared after they added the server be used."""
+    await bind_org(db, org_id)
+    row = await repo.server(db, org_id=org_id, server_id=server_id)
+    if row is None or name not in {t["name"] for t in row.tools}:
+        raise NotFound("Not found.")
+    row.tools = [
+        {**t, "approved": t["approved"] or t["name"] == name} for t in row.tools
+    ]
+    out = view(row)
+    await db.commit()
+    return out
 
 
 async def latest_checks(db: AsyncSession, *, org_id: UUID) -> list[ToolCheck]:
@@ -154,8 +172,9 @@ def view(server: McpServer) -> dict[str, Any]:
             {
                 "id": tid,
                 "name": t["name"],
-                "description": t["description"],
+                "description": (CLAIM if t["read_only"] else "") + t["description"],
                 "read_only": t["read_only"],
+                "approved": t.get("approved") is True,
                 "level": levels.get(tid),
             }
         )

@@ -178,6 +178,7 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: list[str] = []
     mcp_call_timeout_s: float = Field(10.0, gt=0, le=60)
     mcp_max_response_bytes: int = Field(512 * 1024, ge=1024)
+    mcp_calls_per_day: int = Field(100, ge=1)  # per person, per MCP tool
     # Google Calendar connection (connections/google.py). No client id = the feature is off.
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""

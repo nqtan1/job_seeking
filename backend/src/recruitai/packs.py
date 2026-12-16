@@ -2,6 +2,9 @@
 The API (main.py) and the worker (worker.py) import this module; a new pack is one line here."""
 
 from recruitai.modules.agents.blocks import catalogue  # noqa: F401  web, messages, core
+from recruitai.modules.agents.connections import (
+    mcp as _mcp,  # noqa: F401  org MCP tools
+)
 from recruitai.modules.agents.flows import chat_tools as _flows  # noqa: F401  agents
 from recruitai.modules.agents.flows import feedback as _feedback  # noqa: F401  lessons
 from recruitai.modules.applications import tools as _applications  # noqa: F401  career

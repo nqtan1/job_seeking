@@ -7,14 +7,16 @@ once: the answer is accepted only from the signed-in person who started it (the 
 sends them back to posts ``code`` and ``state`` with their token), so a link started by someone
 else cannot attach another person's calendar. No client id configured = the feature is off."""
 
+import base64
 import hashlib
 import hmac
+import json
 import logging
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from uuid import UUID
 
 import httpx
@@ -67,6 +69,10 @@ def _secret(user_id: UUID) -> str:
     return f"connection.google.{user_id}"
 
 
+def _pending(user_id: UUID) -> str:
+    return f"connection.google.{user_id}.pending"
+
+
 def _hash(state: str) -> str:
     return hashlib.sha256(state.encode()).hexdigest()
 
@@ -81,7 +87,9 @@ def http_client() -> httpx.AsyncClient:
 
 
 async def _token(form: dict[str, str]) -> dict[str, Any]:
-    """One call to Google's token endpoint. A refused grant is ``NotConnected``."""
+    """One call to Google's token endpoint. Only a refused grant (``invalid_grant``: revoked,
+    expired, a wrong code) is ``NotConnected``; anything else, our own client refused included,
+    is ``GoogleUnavailable`` and keeps the person's token."""
     s = get_settings()
     form |= {
         "client_id": s.google_oauth_client_id,
@@ -95,11 +103,17 @@ async def _token(form: dict[str, str]) -> dict[str, Any]:
             "google token call failed", extra={"error_type": type(exc).__name__}
         )
         raise GoogleUnavailable() from None
-    if answer.status_code in (400, 401):
+    try:
+        data = answer.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise GoogleUnavailable()
+    if answer.status_code == 400 and data.get("error") == "invalid_grant":
         raise NotConnected()
     if answer.status_code != 200:
+        logger.warning("google token refused", extra={"status": answer.status_code})
         raise GoogleUnavailable()
-    data: dict[str, Any] = answer.json()
     return data
 
 
@@ -121,10 +135,18 @@ async def start(
         row = await repo.add(
             db, Connection(org_id=ctx.org_id, user_id=ctx.user_id, provider="google")
         )
-    state = secrets.token_urlsafe(32)
+    state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(64)
     row.link_hash, row.link_expires_at = _hash(state), now + STATE_VALID
-    row.calendar_id = calendar_id
+    # the PKCE verifier and the calendar wait sealed: an active connection keeps its calendar
+    # until the new consent comes back
+    pending = json.dumps({"verifier": verifier, "calendar_id": calendar_id})
+    await sealed.seal(db, ctx.org_id, _pending(ctx.user_id), pending)
     await db.commit()
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        .decode()
+        .rstrip("=")
+    )
     query = {
         "client_id": get_settings().google_oauth_client_id,
         "redirect_uri": _redirect_uri(),
@@ -133,6 +155,8 @@ async def start(
         "access_type": "offline",
         "prompt": "consent",
         "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
     }
     return Authorize(f"{AUTH_URL}?{urlencode(query)}", now + STATE_VALID)
 
@@ -151,12 +175,18 @@ async def finish(
     ):
         raise LinkExpired()
     row.link_hash = row.link_expires_at = None  # the state works once
+    try:
+        pending = json.loads(await sealed.open_(db, ctx.org_id, _pending(ctx.user_id)))
+    except sealed.SecretNotSet:
+        raise LinkExpired() from None
+    await sealed.forget(db, ctx.org_id, _pending(ctx.user_id))
     await db.commit()
     tokens = await _token(
         {
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": _redirect_uri(),
+            "code_verifier": pending["verifier"],
         }
     )
     refresh = tokens.get("refresh_token")
@@ -167,14 +197,16 @@ async def finish(
         raise NotConnected()  # the person unticked the calendar box, or no offline access
     await sealed.seal(db, ctx.org_id, _secret(ctx.user_id), refresh)
     row.status, row.connected_at = "active", now
+    row.calendar_id = pending["calendar_id"]
     await db.commit()
 
 
 async def access_token(
     db: AsyncSession, *, org_id: UUID, user_id: UUID
 ) -> tuple[str, str]:
-    """A fresh access token and the chosen calendar, for one call. Google refusing the sealed
-    refresh token (revoked, expired) marks the connection ``expired`` and is ``NotConnected``."""
+    """A fresh access token and the chosen calendar, already quoted for a Calendar API path, for
+    one call. Google refusing the sealed refresh token (revoked, expired) marks the connection
+    ``expired`` and is ``NotConnected``."""
     row = await repo.get(db, org_id=org_id, user_id=user_id, provider="google")
     if row is None or row.status != "active":
         raise NotConnected()
@@ -189,7 +221,10 @@ async def access_token(
         await sealed.forget(db, org_id, _secret(user_id))
         await db.commit()
         raise
-    return str(tokens["access_token"]), row.calendar_id or "primary"
+    access = tokens.get("access_token")
+    if not isinstance(access, str) or not access:
+        raise GoogleUnavailable()
+    return access, quote(row.calendar_id or "primary", safe="")
 
 
 async def disconnect(db: AsyncSession, ctx: OrgContext) -> bool:
@@ -211,6 +246,7 @@ async def disconnect(db: AsyncSession, ctx: OrgContext) -> bool:
                 "google revoke failed", extra={"error_type": type(exc).__name__}
             )
     await sealed.forget(db, ctx.org_id, _secret(ctx.user_id))
+    await sealed.forget(db, ctx.org_id, _pending(ctx.user_id))
     gone = await repo.delete_for_user(
         db, org_id=ctx.org_id, user_id=ctx.user_id, provider="google"
     )

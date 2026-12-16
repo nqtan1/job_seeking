@@ -34,7 +34,9 @@ class McpToolOut(BaseModel):
     id: str
     name: str
     description: str  # the server's own words, clipped: show as plain text
-    read_only: bool  # the server marks it as only reading; only those can be used
+    # the server's own claim that the tool only reads (we cannot check it); only those can be used
+    read_only: bool
+    approved: bool  # false: it appeared after you added the server and waits for you
     level: int | None  # 1 (research) when usable, None when it cannot be used
 
 
@@ -115,6 +117,24 @@ async def remove_mcp_server(server_id: UUID, ctx: Owner, db: Db) -> Response:
     """Remove an MCP server and forget its token."""
     await servers.remove_server(db, org_id=ctx.org_id, server_id=server_id)
     return Response(status_code=204)
+
+
+@router.post(
+    "/mcp-servers/{server_id}/tools/{name}/approve",
+    response_model=McpServerOut,
+    dependencies=[Depends(rate_limit("mcp_servers", limit=30))],
+    responses=problem_responses(Unauthorized, Forbidden, NotFound),
+)
+async def approve_mcp_tool(
+    server_id: UUID, name: str, ctx: Owner, db: Db
+) -> McpServerOut:
+    """Let agents use a tool the server started offering after you added it. Its "read-only"
+    is still only the server's claim."""
+    return McpServerOut.model_validate(
+        await servers.approve_tool(
+            db, org_id=ctx.org_id, server_id=server_id, name=name
+        )
+    )
 
 
 @router.get(

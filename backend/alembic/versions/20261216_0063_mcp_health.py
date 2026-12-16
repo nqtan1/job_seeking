@@ -1,4 +1,5 @@
-"""Connections v2 (Daybook B12): Google and MCP join ``connections`` (with an ``expired`` state and
+"""Connections v2 (Daybook B12): ``flow_effects.kind`` widens to a tool id (64), Google and MCP
+join ``connections`` (with an ``expired`` state and
 the chosen calendar), ``mcp_servers`` (a person's own MCP servers) and ``tool_checks`` (health per
 org per tool, kept 7 days). Both new tables with row-level security (ADR 0055).
 
@@ -44,6 +45,8 @@ def upgrade() -> None:
         "status IN ('pending', 'active', 'expired')",
     )
     op.add_column("connections", sa.Column("calendar_id", sa.String(255)))
+    # a cap row's kind is the tool id; an MCP tool id is up to 64 characters
+    op.alter_column("flow_effects", "kind", type_=sa.String(64))
     org = sa.ForeignKey("organizations.id", ondelete="CASCADE")
     op.create_table(
         "mcp_servers",
@@ -96,5 +99,7 @@ def downgrade() -> None:
     op.drop_table("tool_checks")
     op.drop_table("mcp_servers")
     op.execute("DELETE FROM connections WHERE provider IN ('google', 'mcp')")
+    op.execute("DELETE FROM flow_effects WHERE length(kind) > 24")
+    op.alter_column("flow_effects", "kind", type_=sa.String(24))
     op.drop_column("connections", "calendar_id")
     _checks("provider IN ('telegram')", "status IN ('pending', 'active')")
