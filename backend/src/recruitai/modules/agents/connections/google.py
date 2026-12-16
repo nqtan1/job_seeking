@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+CALENDAR_API = "https://www.googleapis.com/calendar/v3"
 SCOPE = "https://www.googleapis.com/auth/calendar.events"
 RETURN_PATH = "/connections/google"  # the web page Google sends the person back to
 FIX = "/tools?connect=google"  # where the person connects again
@@ -60,9 +61,14 @@ class GoogleUnavailable(UpstreamUnavailable):
     default_detail = "Google did not answer. Try again in a minute."
 
 
+# the Settings a tool that acts on the person's calendar needs (``Tool.needs``): the authority gate
+# reads them as "needs an active Google connection"
+NEEDS = ("google_oauth_client_id", "google_oauth_client_secret")
+
+
 def available() -> bool:
     s = get_settings()
-    return bool(s.google_oauth_client_id and s.google_oauth_client_secret)
+    return all(getattr(s, name) for name in NEEDS)
 
 
 def _secret(user_id: UUID) -> str:
@@ -225,6 +231,53 @@ async def access_token(
     if not isinstance(access, str) or not access:
         raise GoogleUnavailable()
     return access, quote(row.calendar_id or "primary", safe="")
+
+
+async def calendar_id(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> str | None:
+    """The calendar of an active connection (consent given with the calendar scope, which
+    ``finish`` checks, and its token not refused since: ``access_token`` marks it ``expired``);
+    None without one."""
+    row = await repo.get(db, org_id=org_id, user_id=user_id, provider="google")
+    if row is None or row.status != "active":
+        return None
+    return row.calendar_id or "primary"
+
+
+async def calendar_call(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    path: str,
+    body: dict[str, Any],
+) -> dict[str, Any] | None:
+    """One POST to the Calendar API as the person; ``{calendar}`` in ``path`` becomes their
+    calendar. None: Google answered 409 (an event with the id asked for already exists). Nothing
+    else of Google's answers is logged but the status."""
+    access, calendar = await access_token(db, org_id=org_id, user_id=user_id)
+    await db.commit()  # nothing held open while Google answers
+    try:
+        async with http_client() as http:
+            answer = await http.post(
+                CALENDAR_API + path.format(calendar=calendar),
+                json=body,
+                headers={"Authorization": f"Bearer {access}"},
+            )
+    except httpx.HTTPError as exc:
+        logger.warning(
+            "google calendar call failed", extra={"error_type": type(exc).__name__}
+        )
+        raise GoogleUnavailable() from None
+    if answer.status_code == 409:
+        return None
+    try:
+        data = answer.json()
+    except ValueError:
+        data = None
+    if answer.status_code != 200 or not isinstance(data, dict):
+        logger.warning("google calendar refused", extra={"status": answer.status_code})
+        raise GoogleUnavailable()
+    return data
 
 
 async def disconnect(db: AsyncSession, ctx: OrgContext) -> bool:
