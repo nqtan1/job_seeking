@@ -166,14 +166,28 @@ async def test_a_library_quote_points_at_its_page_and_line_boxes(
     # the reader's cite point: page 2, the two lines the quote runs across
     assert location == {"page": 2, "boxes": lines[1:3]}
     assert (await evidence.check_claim(db_session, owner, "91%.", [eid])).verified
+    bad = await evidence.add_evidence(
+        db_session, owner, doc, "a quote not on the page", 2
+    )
+    assert not (await evidence.check_claim(db_session, owner, "99%.", [bad])).verified
     # the work's sources: the library item and where the reader highlights it (B9)
     work = await db_session.scalar(
         text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
     )
     got = (await client.get(f"/api/v1/works/{work}/sources", headers=ada)).json()
-    assert [(s["id"], s["document_id"], s["cite"]) for s in got["items"]] == [
-        (str(eid), str(doc), {"page": 2, "boxes": lines[1:3]})
+    assert [(s["id"], s["document_id"]) for s in got["items"]] == [
+        (str(eid), str(doc)),
+        (str(bad), str(doc)),
     ]
+    assert got["items"][0]["cite"] == {"page": 2, "boxes": lines[1:3]}
+    # what it stated, each claim with its sources and the code's verdict (F5 marks "not checked")
+    said = (await client.get(f"/api/v1/works/{work}/claims", headers=ada)).json()
+    assert [(c["text"], c["verified"], c["evidence_ids"]) for c in said["items"]] == [
+        ("91%.", True, [str(eid)]),
+        ("99%.", False, [str(bad)]),
+    ]
+    stranger_view = await client.get(f"/api/v1/works/{work}/claims", headers=bob)
+    assert stranger_view.status_code == 404
     # another org cannot quote this item
     _, other = await start(client, bob)
     stranger = await _step(db_session, other)

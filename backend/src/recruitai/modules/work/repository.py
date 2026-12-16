@@ -285,20 +285,26 @@ async def evidence(
     return list(rows)
 
 
-async def sources(
-    db: AsyncSession, *, org_id: UUID, work_id: UUID, after: UUID | None, limit: int
-) -> list[tuple[Evidence, UUID]]:
-    """The evidence the work's sessions kept, with its session id, oldest first."""
+async def proofs[P: (Evidence, Claim)](
+    db: AsyncSession,
+    model: type[P],
+    *,
+    org_id: UUID,
+    work_id: UUID,
+    after: UUID | None,
+    limit: int,
+) -> list[tuple[P, UUID]]:
+    """The evidence or claims the work's sessions kept, with their session id, oldest first."""
     query = (
-        select(Evidence, SessionStep.session_id)
-        .join(SessionStep, SessionStep.id == Evidence.step_id)
+        select(model, SessionStep.session_id)
+        .join(SessionStep, SessionStep.id == model.step_id)
         .join(WorkSession, WorkSession.id == SessionStep.session_id)
-        .where(Evidence.org_id == org_id, WorkSession.work_id == work_id)
+        .where(model.org_id == org_id, WorkSession.work_id == work_id)
     )
     if after is not None:
-        query = query.where(Evidence.id > after)
-    rows = await db.execute(query.order_by(Evidence.id).limit(limit))
-    return [(e, s) for e, s in rows.all()]
+        query = query.where(model.id > after)
+    rows = await db.execute(query.order_by(model.id).limit(limit))
+    return [(p, s) for p, s in rows.all()]
 
 
 async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:
