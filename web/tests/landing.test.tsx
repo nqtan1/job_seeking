@@ -15,6 +15,9 @@ const api = vi.hoisted(() => ({ POST: vi.fn(), GET: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api }))
 vi.mock('@/features/auth/SignIn', () => ({ SignIn: () => <h1>Sign in page</h1> }))
 
+// the page is a lazy chunk: compile it once here, so a cold transform never eats a test's 1 s wait
+beforeAll(() => import('@/features/landing/LandingPage'), 30_000)
+
 const open = (path: string, status = { enabled: true, results: true }) => {
   api.GET.mockResolvedValue({ data: status })
   return render(
