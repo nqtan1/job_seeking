@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core import run_events
+from recruitai.core import tools as registry
 from recruitai.core.db import get_db
 from recruitai.core.errors import (
     NotFound,
@@ -22,7 +23,6 @@ from recruitai.core.errors import (
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.agents.flows import repository as flow_repo
-from recruitai.modules.work import service as work
 
 HEARTBEAT_S = 15
 # Firebase Hosting cuts a request to Cloud Run at 60 s: end cleanly before that; the client resumes
@@ -42,8 +42,10 @@ async def _status(
     db: AsyncSession, org_id: UUID, kind: Kind, run_id: UUID
 ) -> str | None:
     """The run's status, None when this org has no such run."""
-    if kind == "session":
-        return await work.session_status(db, org_id=org_id, session_id=run_id)
+    if kind == "session":  # the work module's reader (None when its pack is not loaded)
+        call = registry.Call(db, None, org_id, None, None, {"session_id": str(run_id)})
+        found = await registry.read("session_status", call)
+        return None if found is None else str(found["status"])
     return await flow_repo.run_status(db, org_id=org_id, run_id=run_id)
 
 

@@ -8,13 +8,13 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import LLMGateway
+from recruitai.core import tools as registry
 from recruitai.core.db import bind_org
 from recruitai.core.errors import Conflict, Forbidden, NotFound
 from recruitai.core.export import rows_as_dicts
 from recruitai.modules.agents.helpers import service as helpers
-from recruitai.modules.work import loop
 from recruitai.modules.work import repository as repo
+from recruitai.modules.work import review
 from recruitai.modules.work.loop import queue
 from recruitai.modules.work.models import (
     Claim,
@@ -68,12 +68,21 @@ def work_out(work: Work) -> WorkOut:
 
 
 async def create_work(
-    db: AsyncSession, *, org_id: UUID, user_id: UUID, title: str, group: str | None
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    title: str,
+    group: str | None,
+    message: str | None = None,
 ) -> Work:
+    """The work and, with a first ``message``, its first session, in one commit."""
     await bind_org(db, org_id)
     work = await repo.add_work(
         db, org_id=org_id, user_id=user_id, title=title, group=group
     )
+    if message is not None:
+        await _start(db, org_id, user_id, work.id, message, None)
     await db.commit()
     return work
 
@@ -100,6 +109,20 @@ async def post_message(
         raise SessionRunning()
     if agent_id is not None:
         await helpers.get_agent(db, org_id=org_id, agent_id=agent_id)  # 404 across orgs
+    started = await _start(db, org_id, user_id, work_id, message, agent_id)
+    await db.commit()
+    return started
+
+
+async def _start(
+    db: AsyncSession,
+    org_id: UUID,
+    user_id: UUID,
+    work_id: UUID,
+    message: str,
+    agent_id: UUID | None,
+) -> tuple[UUID, UUID]:
+    """A session, the person's message and the first step's job (the caller commits)."""
     session = await repo.add_session(
         db, org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id
     )
@@ -108,7 +131,6 @@ async def post_message(
         text=message,
     )  # fmt: skip
     task_id = await queue(db, org_id=org_id, session_id=session.id, n=1)
-    await db.commit()
     return session.id, task_id
 
 
@@ -253,14 +275,13 @@ async def _may_review(
 
 
 async def _after(db: AsyncSession, org_id: UUID, session_id: UUID) -> ReviewOut:
-    await bind_org(db, org_id)  # the tool's commit may have ended the transaction
+    await bind_org(db, org_id)  # the decision's commit ended the transaction
     status = await repo.session_status(db, org_id=org_id, session_id=session_id)
     return ReviewOut.model_validate({"session_id": session_id, "status": status})
 
 
 async def approve(
     db: AsyncSession,
-    llm: LLMGateway,
     *,
     org_id: UUID,
     user_id: UUID,
@@ -268,12 +289,13 @@ async def approve(
     session_id: UUID,
     inputs: dict[str, str] | None = None,
 ) -> ReviewOut:
-    """Run the waiting step now, as planned or with the person's ``inputs``. Twice runs it once."""
+    """Queue the waiting step to run as the person's, as planned or with their ``inputs``.
+    Twice runs it once."""
     await _may_review(
         db, org_id=org_id, user_id=user_id, role=role, session_id=session_id
     )
-    await loop.approve(
-        db, llm, org_id=org_id, user_id=user_id, session_id=session_id, inputs=inputs
+    await review.approve(
+        db, org_id=org_id, user_id=user_id, session_id=session_id, inputs=inputs
     )
     return await _after(db, org_id, session_id)
 
@@ -291,7 +313,7 @@ async def reject(
     await _may_review(
         db, org_id=org_id, user_id=user_id, role=role, session_id=session_id
     )
-    await loop.reject(db, org_id=org_id, session_id=session_id, note=note)
+    await review.reject(db, org_id=org_id, session_id=session_id, note=note)
     return await _after(db, org_id, session_id)
 
 
@@ -315,6 +337,18 @@ async def session_status(
     return await repo.session_status(db, org_id=org_id, session_id=session_id)
 
 
+async def _status_reader(call: registry.Call) -> dict[str, Any] | None:
+    """The ``session_status`` reader: the live view reads a session's status through
+    ``core.tools`` (agents imports no work service)."""
+    found = await session_status(
+        call.db, org_id=call.org_id, session_id=UUID(call.get("session_id"))
+    )
+    return None if found is None else {"status": found}
+
+
+registry.register_reader("session_status", _status_reader)
+
+
 async def session_user(
     db: AsyncSession, *, org_id: UUID, session_id: UUID
 ) -> UUID | None:
@@ -328,9 +362,9 @@ async def fail_stale(db: AsyncSession, *, now: datetime) -> int:
     """Backstop for a killed worker: every session still ``running`` past its time limit (and a
     grace) ends with ``timeout`` and an error event. Cross-org: only the privacy sweep calls it,
     after lifting the org filter (ADR 0055)."""
-    stale = await loop.stale(db, now=now)
+    stale = await review.stale(db, now=now)
     for org_id, session_id in stale:
-        await loop.fail(
+        await review.fail(
             db, org_id=org_id, session_id=session_id, code="timeout",
             statuses=("running",),
         )  # fmt: skip

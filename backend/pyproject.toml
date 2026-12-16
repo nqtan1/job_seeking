@@ -143,13 +143,32 @@ allow_indirect_imports = true
 name = "outside code reaches agents only through its public entry points"
 type = "forbidden"
 source_modules = ["recruitai.modules.applications", "recruitai.modules.calendar", "recruitai.modules.candidates", "recruitai.modules.coach", "recruitai.modules.cvreview", "recruitai.modules.demo", "recruitai.modules.documents", "recruitai.modules.identity", "recruitai.modules.jobs", "recruitai.modules.letters", "recruitai.modules.matching", "recruitai.modules.privacy", "recruitai.modules.radar", "recruitai.modules.results", "recruitai.modules.today", "recruitai.modules.work", "recruitai.main", "recruitai.worker", "recruitai.models"]
-forbidden_modules = ["recruitai.modules.agents.deps", "recruitai.modules.agents.base", "recruitai.modules.agents.versioning", "recruitai.modules.agents.flows.engine", "recruitai.modules.agents.flows.graph", "recruitai.modules.agents.flows.repository", "recruitai.modules.agents.flows.schedules", "recruitai.modules.agents.flows.schemas", "recruitai.modules.agents.flows.starters", "recruitai.modules.agents.helpers.repository", "recruitai.modules.agents.helpers.runner", "recruitai.modules.agents.helpers.schemas", "recruitai.modules.agents.contacts.service", "recruitai.modules.agents.contacts.repository", "recruitai.modules.agents.connections.service", "recruitai.modules.agents.connections.repository", "recruitai.modules.agents.blocks.catalogue", "recruitai.modules.agents.blocks.tools"]
+forbidden_modules = ["recruitai.modules.agents.deps", "recruitai.modules.agents.base", "recruitai.modules.agents.versioning", "recruitai.modules.agents.flows.engine", "recruitai.modules.agents.flows.graph", "recruitai.modules.agents.flows.repository", "recruitai.modules.agents.flows.schedules", "recruitai.modules.agents.flows.schemas", "recruitai.modules.agents.flows.starters", "recruitai.modules.agents.helpers.authority", "recruitai.modules.agents.helpers.repository", "recruitai.modules.agents.helpers.runner", "recruitai.modules.agents.helpers.schemas", "recruitai.modules.agents.contacts.service", "recruitai.modules.agents.contacts.repository", "recruitai.modules.agents.connections.service", "recruitai.modules.agents.connections.repository", "recruitai.modules.agents.blocks.catalogue", "recruitai.modules.agents.blocks.tools"]
 allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "no module imports results (it only reads the others, ADR 0046)"
 type = "forbidden"
 source_modules = ["recruitai.modules.agents", "recruitai.modules.applications", "recruitai.modules.calendar", "recruitai.modules.work", "recruitai.modules.candidates", "recruitai.modules.coach", "recruitai.modules.cvreview", "recruitai.modules.demo", "recruitai.modules.documents", "recruitai.modules.identity", "recruitai.modules.jobs", "recruitai.modules.letters", "recruitai.modules.matching", "recruitai.modules.notes", "recruitai.modules.privacy", "recruitai.modules.radar", "recruitai.worker", "recruitai.models", "recruitai.packs", "recruitai.core"]
 forbidden_modules = ["recruitai.modules.results"]
+[[tool.importlinter.contracts]]
+name = "agents reaches work only through work.evidence (no cycle: work uses agents.helpers.service)"
+type = "forbidden"
+source_modules = ["recruitai.modules.agents"]
+forbidden_modules = ["recruitai.modules.work.context", "recruitai.modules.work.loop", "recruitai.modules.work.models", "recruitai.modules.work.repository", "recruitai.modules.work.review", "recruitai.modules.work.router", "recruitai.modules.work.schemas", "recruitai.modules.work.service", "recruitai.modules.work.tasks"]
+# evidence reads work's own repository: only direct imports count
+allow_indirect_imports = true
+[[tool.importlinter.contracts]]
+name = "work reaches documents only through its public entry points (service, library, library_schemas)"
+type = "forbidden"
+source_modules = ["recruitai.modules.work"]
+forbidden_modules = ["recruitai.modules.documents.docx", "recruitai.modules.documents.knowledge", "recruitai.modules.documents.knowledge_repository", "recruitai.modules.documents.library_repository", "recruitai.modules.documents.library_router", "recruitai.modules.documents.models", "recruitai.modules.documents.pages", "recruitai.modules.documents.repository", "recruitai.modules.documents.router", "recruitai.modules.documents.schemas", "recruitai.modules.documents.signature", "recruitai.modules.documents.signature_spec", "recruitai.modules.documents.tasks", "recruitai.modules.documents.tools"]
+allow_indirect_imports = true
+[[tool.importlinter.contracts]]
+name = "documents reaches work only through work.service"
+type = "forbidden"
+source_modules = ["recruitai.modules.documents"]
+forbidden_modules = ["recruitai.modules.work.context", "recruitai.modules.work.evidence", "recruitai.modules.work.loop", "recruitai.modules.work.models", "recruitai.modules.work.repository", "recruitai.modules.work.review", "recruitai.modules.work.router", "recruitai.modules.work.schemas", "recruitai.modules.work.tasks"]
+allow_indirect_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

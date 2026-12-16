@@ -34,6 +34,8 @@ from recruitai.modules.agents.helpers.schemas import (
 
 MAX_AGENTS_PER_ORG = 20
 MAX_AGENTS_EVER = 100  # archived ones count too: archiving is not a way around the cap
+SKILLS_READ = 5  # per session step: the context builder clips them again
+LESSONS_READ = 10
 PROFILE_CHARS, JOB_CHARS, FIT_CHARS = 6_000, 10_000, 4_000
 _IDENTITY_KEYS = ("personal_info", "references")
 # the coach's chat tools: a helper's reads by default, plus the writes it proposes (ADR 0042)
@@ -400,3 +402,17 @@ async def sweep_authority_events(db: AsyncSession, *, cutoff: datetime) -> int:
     deleted = await repository.delete_events_older_than(db, cutoff=cutoff)
     await db.commit()
     return deleted
+
+
+async def guidance(
+    db: AsyncSession, *, org_id: UUID, agent_id: UUID | None, work_id: UUID | None
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """What a session step reads besides its work: the current version of the skills of this
+    agent (and of every agent), and the newest lessons about the agent or the work."""
+    skills = await repository.current_skills(
+        db, org_id=org_id, agent_id=agent_id, limit=SKILLS_READ
+    )
+    lessons = await repository.recent_lessons(
+        db, org_id=org_id, agent_id=agent_id, work_id=work_id, limit=LESSONS_READ
+    )
+    return skills, lessons
