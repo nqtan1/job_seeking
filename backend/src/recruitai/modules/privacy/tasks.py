@@ -112,6 +112,16 @@ async def sweep_flow_runs(timestamp: int) -> None:
         await service.sweep_flow_runs(session, now=datetime.now(UTC))
 
 
+@blueprint.periodic(cron="*/10 * * * *")
+@blueprint.task(name="fail_stale_sessions")
+async def fail_stale_sessions(timestamp: int) -> None:
+    """A killed worker never ends its session: this does, past the session's time limit."""
+    from recruitai.worker import session_factory
+
+    async with session_factory() as session:
+        await service.fail_stale_sessions(session, now=datetime.now(UTC))
+
+
 @blueprint.periodic(cron="0 4 * * *")
 @blueprint.task(name="sweep_inactive_accounts")
 async def sweep_inactive_accounts(timestamp: int) -> None:

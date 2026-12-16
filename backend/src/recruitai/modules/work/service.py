@@ -1,6 +1,7 @@
 """Works and the agent sessions on them: create a work, start a session (its first step and job in
 one commit), read a session's status, export. The steps themselves run in ``loop``."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import NotFound
 from recruitai.core.export import rows_as_dicts
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.work import loop
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.loop import queue
 from recruitai.modules.work.models import SessionStep, Work, WorkMessage, WorkSession
@@ -71,6 +73,19 @@ async def session_user(
     await bind_org(db, org_id)
     session = await repo.get_session(db, org_id=org_id, session_id=session_id)
     return session.user_id if session else None
+
+
+async def fail_stale(db: AsyncSession, *, now: datetime) -> int:
+    """Backstop for a killed worker: every session still ``running`` past its time limit (and a
+    grace) ends with ``timeout`` and an error event. Cross-org: only the privacy sweep calls it,
+    after lifting the org filter (ADR 0055)."""
+    stale = await loop.stale(db, now=now)
+    for org_id, session_id in stale:
+        await loop.fail(
+            db, org_id=org_id, session_id=session_id, code="timeout",
+            statuses=("running",),
+        )  # fmt: skip
+    return len(stale)
 
 
 async def export_data(

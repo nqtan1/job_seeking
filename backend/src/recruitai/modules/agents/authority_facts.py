@@ -138,6 +138,7 @@ async def record(actor: Actor, tool: Tool, call: Call, decision: Decision) -> No
             actor_via=actor.via,
             agent_id=actor.agent_id,
             run_id=getattr(run, "id", None),
+            session_id=getattr(call, "session_id", None),  # a work session's call
             tool_id=tool.id,
             outcome=decision.outcome,
             reason=decision.reason,

@@ -2,6 +2,7 @@
 the limits, a crash between steps, and tenancy."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -12,6 +13,7 @@ from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
+from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import loop
 from recruitai.modules.work.loop import Arg, Next
 from tests.integration.test_flows import org_of
@@ -20,6 +22,10 @@ BASE = "/api/v1"
 ECHO = registry.Tool(
     id="echo_test", pack="core", inputs=(("q", True),), outputs=("text",),
     description="Echo the query.",
+)  # fmt: skip
+HEAVY = registry.Tool(
+    id="heavy_test", pack="web", inputs=(("q", True),), outputs=("text",),
+    description="Research deeply.", ai_uses=5,
 )  # fmt: skip
 SEND = registry.Tool(
     id="send_test", pack="messages", inputs=(("to", True),), outputs=("sent",),
@@ -39,7 +45,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
         out.append(dict(call.values))
         return {"sent": "yes"}
 
-    for tool, handler in ((ECHO, echo), (SEND, send)):
+    for tool, handler in ((ECHO, echo), (HEAVY, echo), (SEND, send)):
         monkeypatch.setitem(registry._TOOLS, tool.id, tool)
         monkeypatch.setitem(registry._HANDLERS, tool.id, handler)
     return out
@@ -161,11 +167,15 @@ async def test_review_pauses_and_approve_continues_from_step_4(
     assert await run(db_session, fake_llm, org, sid) == 3
     assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
     assert sent == []  # nothing left the app before the person approved
-    await db_session.execute(  # the person's wait does not count as the agent's time
-        text(
-            "UPDATE sessions SET started_at = now() - interval '1 hour' WHERE id = :s"
-        ),
-        {"s": sid},
+    # the agent worked 5 minutes, then the person took an hour: only the 5 minutes count
+    now = datetime.now(UTC)
+    await db_session.execute(
+        text("UPDATE sessions SET started_at = :t WHERE id = :s"),
+        {"s": sid, "t": now - timedelta(minutes=65)},
+    )
+    await db_session.execute(
+        text("UPDATE session_steps SET ended_at = :t WHERE session_id = :s AND n = 3"),
+        {"s": sid, "t": now - timedelta(hours=1)},
     )
 
     assert await loop.approve(
@@ -176,6 +186,21 @@ async def test_review_pauses_and_approve_continues_from_step_4(
             db_session, fake_llm, org_id=org, user_id=user, session_id=sid
         )
     assert sent == [{"to": "x@example.test"}]
+    began = await db_session.scalar(
+        text("SELECT started_at FROM sessions WHERE id = :s"), {"s": sid}
+    )
+    assert timedelta(minutes=4) < datetime.now(UTC) - began < timedelta(minutes=6)
+    # every decision on the outside step (review, then the person's approval) names the session
+    audit = await db_session.execute(
+        text(
+            "SELECT outcome, reason FROM authority_events WHERE session_id = :s ORDER BY at"
+        ),
+        {"s": sid},
+    )
+    assert [tuple(r) for r in audit] == [
+        ("review", "needs_review"),
+        ("allow", "by_person"),
+    ]
 
     fake_llm.queue(FEATURE, answer("Sent."))
     assert await run(db_session, fake_llm, org, sid) == 1
@@ -204,6 +229,16 @@ async def test_each_limit_and_a_refusal_stop_the_session_with_their_reason(
         session, steps = await state(db_session, sid)
         assert session[:3] == ("failed", reason, limit), limits
         assert steps[-1][1:] == ("failed", None, reason)
+
+    # a tool's own model calls count before it runs: 1 (plan) + 5 would cross 3
+    org, sid = await start(client, ada)
+    fake_llm.queue(FEATURE, pick("heavy_test", q="x"))
+    with monkeypatch.context() as m:
+        m.setattr(settings, "session_max_ai_uses", 3)
+        assert await run(db_session, fake_llm, org, sid) == 1
+    session, steps = await state(db_session, sid)
+    assert session[:3] == ("failed", "cap_reached", "ai_uses")
+    assert steps == [(1, "failed", "heavy_test", "cap_reached")]
 
     calls = len(fake_llm.calls)
     org, sid = await start(client, ada)
@@ -271,3 +306,35 @@ async def test_unknown_work_or_agent_is_not_found(client, ada, task_app):
         json={"message": "hi", "agent_id": str(uuid4())},
     )  # fmt: skip
     assert other_agent.status_code == 404
+
+
+async def test_a_session_left_by_a_killed_worker_is_ended_by_the_sweep(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    _, dead = await start(client, ada)
+    _, fresh = await start(client, ada)
+    await db_session.execute(  # killed mid-plan long ago: no finally ran, no job left
+        text(
+            "UPDATE sessions SET started_at = now() - interval '1 hour' WHERE id = :s"
+        ),
+        {"s": dead},
+    )
+    await db_session.execute(
+        text("UPDATE session_steps SET state = 'planning' WHERE session_id = :s"),
+        {"s": dead},
+    )
+
+    assert await privacy.fail_stale_sessions(db_session, now=datetime.now(UTC)) >= 1
+    assert await state(db_session, dead) == (
+        ("failed", "timeout", None, 0),
+        [(1, "failed", None, "timeout")],
+    )
+    assert (await state(db_session, fresh))[0][0] == "running"  # still within its time
+    error = await db_session.scalar(
+        text(
+            "SELECT step->>'reason' FROM run_events WHERE kind = 'session' AND run_id = :s"
+            " AND type = 'error'"
+        ),
+        {"s": dead},
+    )
+    assert error == "timeout"

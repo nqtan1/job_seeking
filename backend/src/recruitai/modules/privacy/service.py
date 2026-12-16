@@ -202,6 +202,12 @@ async def sweep_flow_runs(db: AsyncSession, *, now: datetime) -> int:
     return await agent_runs.sweep_old_runs(db, cutoff=now - FLOW_RUNS_KEPT)
 
 
+async def fail_stale_sessions(db: AsyncSession, *, now: datetime) -> int:
+    """Agent sessions whose worker died, across every org (ADR 0055)."""
+    await bypass_rls(db)
+    return await work.fail_stale(db, now=now)
+
+
 async def sweep_radar_runs(db: AsyncSession, *, now: datetime) -> int:
     return await radar.sweep_old_runs(db, cutoff=now - RADAR_RUNS_KEPT)
 

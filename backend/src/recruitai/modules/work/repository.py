@@ -116,6 +116,18 @@ async def set_session(
     )
 
 
+async def stale_running(
+    db: AsyncSession, *, cutoff: datetime
+) -> list[tuple[UUID, UUID]]:
+    """Sessions running since before ``cutoff``, every org (the sweep has lifted the org filter)."""
+    rows = await db.execute(
+        select(WorkSession.org_id, WorkSession.id).where(
+            WorkSession.status == "running", WorkSession.started_at < cutoff
+        )
+    )
+    return [(o, i) for o, i in rows.all()]
+
+
 async def add_step(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> None:
     db.add(SessionStep(org_id=org_id, session_id=session_id, n=n))
     await db.flush()

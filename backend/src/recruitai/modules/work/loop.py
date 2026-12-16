@@ -7,6 +7,7 @@ Safe to run twice: a step is claimed by moving its state with ``UPDATE … WHERE
 found mid-plan or mid-tool (a crashed worker) is failed, never redone, so no paid call and no effect
 happens twice. The session's jobs share one queue lock: never two at once."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -33,6 +34,7 @@ STEP_KIND = "work.session_step"
 # ponytail: a flat estimate per model call; real prices per model when ai_calls carries a cost
 EUR_PER_AI_USE = 0.02
 Limit = Literal["steps", "ai_uses", "minutes", "eur"]
+STALE_GRACE = timedelta(minutes=10)  # a step may still be inside a long tool call
 
 
 class Arg(BaseModel):
@@ -73,16 +75,29 @@ def over_limit(
     session: WorkSession, n: int, settings: Settings, now: datetime
 ) -> tuple[Reason, Limit] | None:
     """The first limit the next step (number ``n``, one more model call) would cross."""
-    uses = session.ai_uses + 1
     if n > settings.session_max_steps:
         return "cap_reached", "steps"
-    if uses > settings.session_max_ai_uses:
-        return "cap_reached", "ai_uses"
-    if uses * EUR_PER_AI_USE > settings.session_max_eur:
-        return "cap_reached", "eur"
+    if spend := over_spend(session.ai_uses + 1, settings):
+        return "cap_reached", spend
     if now - session.started_at >= timedelta(minutes=settings.session_max_minutes):
         return "timeout", "minutes"
     return None
+
+
+def over_spend(uses: int, settings: Settings) -> Limit | None:
+    """The AI limit ``uses`` model calls in all would cross: the plan's own, or a tool's."""
+    if uses > settings.session_max_ai_uses:
+        return "ai_uses"
+    if uses * EUR_PER_AI_USE > settings.session_max_eur:
+        return "eur"
+    return None
+
+
+@dataclass(frozen=True)
+class SessionCall(registry.Call):
+    """A tool call of a session: the gate's audit row names the session (``authority_events``)."""
+
+    session_id: UUID | None = None
 
 
 def offered(settings: Settings) -> dict[str, registry.Tool]:
@@ -271,13 +286,26 @@ async def _run_tool(
             db, org_id=org, step_id=current.id, state="failed", reason="not_configured"
         )
         return await _next(db, session, current, "failed", plan.tool, "not_configured")
+    fresh = await repo.get_session(db, org_id=org, session_id=session.id)
+    used = fresh.ai_uses if fresh else session.ai_uses
+    if tool.ai_uses and (spend := over_spend(used + tool.ai_uses, get_settings())):
+        await _stop(
+            db,
+            session,
+            current,
+            "cap_reached",
+            title=tool.id,
+            tool=tool.id,
+            limit=spend,
+        )
+        return False
     names = {n for n, _ in tool.inputs}
     values = {a.name: a.value for a in plan.inputs if a.name in names}
     await _emit(
         db, session, "step", _event(current, "running", title=tool.id, tool=tool.id)
     )
     await db.commit()  # the claim and the event are visible before the tool runs
-    call = registry.Call(db, llm, org, session.user_id, None, values)
+    call = SessionCall(db, llm, org, session.user_id, None, values, session.id)
     try:
         out = await tool_calls.invoke(tool, call, actor=actor)
     except NeedsReview:
@@ -329,9 +357,10 @@ async def _wait(
     db: AsyncSession, session: WorkSession, current: SessionStep, tool: str
 ) -> None:
     org = session.org_id
-    await repo.set_step(
-        db, org_id=org, step_id=current.id, state="waiting", reason="needs_review"
-    )
+    await repo.set_step(  # ended_at: when the wait began (the clock stops, see ``approve``)
+        db, org_id=org, step_id=current.id, state="waiting", reason="needs_review",
+        ended_at=datetime.now(UTC),
+    )  # fmt: skip
     await repo.set_session(
         db, org_id=org, session_id=session.id, status="waiting", reason="needs_review"
     )
@@ -354,25 +383,39 @@ async def approve(
         db, org_id=org_id, step_id=current.id, before="waiting", after="acting"
     ):
         raise SessionNotWaiting()
+    # the minutes limit is the agent's working time: the person's wait is added to its start
+    waited = datetime.now(UTC) - (current.ended_at or datetime.now(UTC))
     await repo.set_session(
         db, org_id=org_id, session_id=session_id, status="running", reason=None,
-        started_at=datetime.now(UTC),
+        started_at=session.started_at + waited,
     )  # fmt: skip
+    await repo.set_step(db, org_id=org_id, step_id=current.id, ended_at=None)
     plan = Next.model_validate(current.plan)
     actor = tool_calls.person_actor(org_id, user_id, "confirm")
     return await _run_tool(db, llm, session, current, plan, actor)
 
 
-async def fail(db: AsyncSession, *, org_id: UUID, session_id: UUID, code: str) -> None:
+async def stale(db: AsyncSession, *, now: datetime) -> list[tuple[UUID, UUID]]:
+    """(org id, session id) of every session still ``running`` past its time limit and a grace:
+    its worker died (a kill skips every ``finally``), nothing would ever end it. Across orgs: the
+    caller has lifted the org filter (privacy sweep)."""
+    limit = timedelta(minutes=get_settings().session_max_minutes) + STALE_GRACE
+    return await repo.stale_running(db, cutoff=now - limit)
+
+
+async def fail(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    session_id: UUID,
+    code: str,
+    statuses: tuple[str, ...] = ("running", "waiting"),
+) -> None:
     """A step broke on something unexpected: end the session so it never hangs in ``running``."""
     await db.rollback()
     await bind_org(db, org_id)
     session = await repo.get_session(db, org_id=org_id, session_id=session_id)
     current = await repo.last_step(db, org_id=org_id, session_id=session_id)
-    if (
-        session is None
-        or current is None
-        or session.status not in ("running", "waiting")
-    ):
+    if session is None or current is None or session.status not in statuses:
         return
     await _stop(db, session, current, code, title=current.tool_id or "plan")
