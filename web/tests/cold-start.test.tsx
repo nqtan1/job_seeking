@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { ColdStartNotice } from '@/app/ColdStartNotice'
 
 const state = vi.hoisted(() => ({ pending: true }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ isPending: state.pending }) }))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ isPending: state.pending }) }))
 
 test('the wake-up notice appears only when the first call is slow, and goes when it answers', () => {
   vi.useFakeTimers()

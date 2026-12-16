@@ -6,10 +6,8 @@ import { JobsPage } from '@/features/job-search/JobsPage'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/features/settings/api', () => ({
-  useMe: () => ({ data: { helpers_enabled: true } }),
-  useSetJobViews: () => ({ mutate: vi.fn() }),
-}))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ data: { helpers_enabled: true } }) }))
+vi.mock('@/features/settings/api', () => ({ useSetJobViews: () => ({ mutate: vi.fn() }) }))
 
 const tool = (id: string, pack: string, more: object = {}) => ({
   id,

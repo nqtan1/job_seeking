@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useT } from '@/i18n'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 
 /** The API scales to zero: the first call after a quiet period can take ~15 s. Say so instead of
  *  leaving a blank screen, but only once it is actually slow. */

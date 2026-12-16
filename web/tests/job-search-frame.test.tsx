@@ -5,7 +5,7 @@ import { Page } from '@/components/Page'
 import { JobSearchFrame } from '@/features/job-search/JobSearchFrame'
 
 const me = vi.hoisted(() => ({ data: undefined as { daybook_ui?: boolean } | undefined }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => me }))
+vi.mock('@/lib/me', () => ({ useMe: () => me }))
 vi.mock('@/lib/api/client', () => ({ api: { GET: vi.fn(async () => ({ data: [] })) } }))
 
 const renderAt = (at: string) =>

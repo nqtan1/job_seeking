@@ -7,7 +7,7 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ data: { results_enabled: true } }) }))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ data: { results_enabled: true } }) }))
 
 const item = (kind: string, id: string, title: string, link: string | null) => ({
   kind,

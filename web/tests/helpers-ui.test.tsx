@@ -42,7 +42,7 @@ vi.mock('@/lib/api/client', () => ({
       url === '/api/v1/tools' ? Promise.resolve({ data: tools }) : mocks.GET(url, ...rest),
   },
 }))
-vi.mock('@/features/settings/api', () => ({
+vi.mock('@/lib/me', () => ({
   useMe: () => ({ data: { helpers_enabled: true, results_enabled: true } }),
 }))
 vi.mock('@/features/helpers/Canvas', () => ({ default: () => <div>canvas</div> })) // no layout in jsdom

@@ -3,7 +3,7 @@ import { Shell } from '@/app/Shell'
 import { renderWithApp } from './utils'
 
 const me = vi.hoisted(() => ({ data: undefined as { daybook_ui?: boolean } | undefined }))
-vi.mock('@/features/settings/api', () => ({ useMe: () => me }))
+vi.mock('@/lib/me', () => ({ useMe: () => me }))
 vi.mock('@/app/AppLayout', () => ({ AppLayout: () => <p>old shell</p> }))
 vi.mock('@/app/DaybookShell', () => ({ DaybookShell: () => <p>daybook shell</p> }))
 

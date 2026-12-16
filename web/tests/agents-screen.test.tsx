@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/auth', () => ({ signInAgeSeconds: async () => 10 })) // a fresh sign-in, as far as the browser knows
-vi.mock('@/features/settings/api', () => ({
+vi.mock('@/lib/me', () => ({
   useMe: () => ({ isPending: false, data: { helpers_enabled: true, daybook_ui: true } }),
 }))
 

@@ -1,4 +1,4 @@
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { DaybookToday } from './Daybook'
 import { TodayPage } from './TodayPage'
 
