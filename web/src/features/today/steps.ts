@@ -13,6 +13,7 @@ import type { Key } from '@/i18n'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { useAssistantLines, useWaitingReviews } from '@/lib/inbox'
 import { followUps } from './followUps'
 
 export type Step = { label: Key; to: string; done: boolean }
@@ -102,23 +103,8 @@ type InboxItem = Pick<components['schemas']['InboxMeta'], 'kind' | 'link'> & {
 
 /** The newest inbox messages of the user's Assistant conversation (created on first call). */
 export function useInbox() {
-  const assistant = useQuery({
-    queryKey: ['assistant'],
-    retry: false, // a failure leaves the inbox empty, not an error page
-    queryFn: async () => unwrap(await api.GET('/api/v1/coach/assistant')),
-  })
-  const id = assistant.data?.id
-  const latest = useQuery({
-    queryKey: ['messages', id, 'latest'],
-    enabled: !!id,
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/coach/conversations/{conversation_id}/messages', {
-          params: { path: { conversation_id: id ?? '' }, query: { limit: 30, latest: true } },
-        }),
-      ),
-  })
-  const items: InboxItem[] = (latest.data ?? []).flatMap((m) =>
+  const { id, data } = useAssistantLines()
+  const items: InboxItem[] = (data ?? []).flatMap((m) =>
     m.meta?.inbox
       ? [
           {
@@ -134,19 +120,7 @@ export function useInbox() {
   return { id, items: items.slice(-5).reverse() }
 }
 
-/** Runs stopped until the user decides (ADR 0052), for "Needs you".
- *  ponytail: among the 50 newest waiting runs; the backend has no review filter. */
-export const useWaitingReviews = (enabled: boolean) =>
-  useQuery({
-    queryKey: ['helper-runs', 'reviews'],
-    enabled,
-    refetchInterval: 30_000,
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/flow-runs', { params: { query: { status: 'waiting', limit: 50 } } }),
-      ),
-    select: (runs) => runs.filter((r) => r.awaiting_review),
-  })
+export { useWaitingReviews } // the masthead and Home read it from here
 
 /** Live runs, the same query (key and request) as the sidebar's Running now, so they share the cache. */
 export const useRunningNow = () =>
