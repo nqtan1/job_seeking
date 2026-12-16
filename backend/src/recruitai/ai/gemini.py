@@ -7,8 +7,9 @@ versioned prompt id (``cv_extract@3``): the full string is ``prompt_version``, t
 
 import asyncio
 import random
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
+from functools import partial
 from typing import Literal
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from google.genai.errors import ClientError, ServerError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import (
+    EMBED_DIM,
     BackendCapabilities,
     ChatEvent,
     FilePart,
@@ -45,6 +47,9 @@ from recruitai.core.errors import UpstreamUnavailable
 _RETRYABLE_CODES = frozenset({429, 500, 502, 503, 504})
 # What this SDK (and its HTTP layer) raises: all of it becomes a clean ``ai_unavailable``.
 _SDK_ERRORS = (ClientError, ServerError, httpx.HTTPError)
+# Texts per embedding request. ponytail: Vertex's predict for gemini-embedding-001 is taken as one
+# text a request (its documented limit has moved); raise it once a live batch call is verified.
+_EMBED_BATCH = {"vertex": 1, "api_key": 100}
 
 
 def _contents(turns: list[Turn]) -> list[types.Content]:
@@ -128,16 +133,21 @@ class GeminiGateway:
         contents: list[types.Part],
         config: types.GenerateContentConfig,
     ) -> types.GenerateContentResponse:
+        return await self._retrying(
+            lambda: self._client.aio.models.generate_content(
+                model=model_name,
+                contents=contents,  # type: ignore[arg-type]  # list[Part] is a valid member of the SDK's contents union; mypy's list invariance rejects it anyway
+                config=config,
+            )
+        )
+
+    async def _retrying[R](self, make: Callable[[], Awaitable[R]]) -> R:
+        """One provider request with a timeout, retried with backoff on transient failures."""
         delay = 1.0
         for attempt in range(self._settings.ai_max_retries + 1):
             try:
                 return await asyncio.wait_for(
-                    self._client.aio.models.generate_content(
-                        model=model_name,
-                        contents=contents,  # type: ignore[arg-type]  # list[Part] is a valid member of the SDK's contents union; mypy's list invariance rejects it anyway
-                        config=config,
-                    ),
-                    timeout=self._settings.ai_call_timeout_s,
+                    make(), timeout=self._settings.ai_call_timeout_s
                 )
             except (ClientError, ServerError, httpx.TransportError) as exc:
                 # A dropped connection is as transient as a 503; both back off and retry.
@@ -202,6 +212,33 @@ class GeminiGateway:
                     code="ai_response_invalid",
                 )
             return without_nul(parsed)
+
+    async def embed(
+        self, texts: list[str], *, feature: str, model: str | None = None
+    ) -> list[list[float]]:
+        model_name = model or self._settings.embed_model
+        size = _EMBED_BATCH[self._settings.gemini_auth]
+        config = types.EmbedContentConfig(output_dimensionality=EMBED_DIM)
+        vectors: list[list[float]] = []
+        async with self._tracked(feature, model_name):
+            with provider_errors(*_SDK_ERRORS):
+                for i in range(0, len(texts), size):
+                    batch: list[types.ContentUnion] = [*texts[i : i + size]]
+                    response = await self._retrying(
+                        partial(
+                            self._client.aio.models.embed_content,
+                            model=model_name,
+                            contents=batch,
+                            config=config,
+                        )
+                    )
+                    vectors += [list(e.values or []) for e in response.embeddings or []]
+            if len(vectors) != len(texts) or any(len(v) != EMBED_DIM for v in vectors):
+                raise UpstreamUnavailable(
+                    "The AI provider returned an unparseable response.",
+                    code="ai_response_invalid",
+                )
+        return vectors
 
     async def stream(
         self,

@@ -122,6 +122,8 @@ class Settings(BaseSettings):
     google_cloud_location: str | None = None
     gemini_flash_lite: str = "gemini-2.5-flash-lite"
     gemini_flash: str = "gemini-2.5-flash"
+    # The library's knowledge index (ADR 0058): a change re-indexes beside the old index, then switches.
+    embed_model: str = "gemini-embedding-001"
     ai_daily_quota_per_user: int = 50
     # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
     ai_daily_quota_unverified: int = Field(5, ge=0)

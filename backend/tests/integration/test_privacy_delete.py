@@ -35,6 +35,7 @@ ORG_TABLES = (
     "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
     "permissions", "authority_events", "secrets", "tool_settings", "run_events",
     "document_pages", "collections", "collection_items", "doc_links", "tidy_suggestions",
+    "knowledge_sources", "chunks",
 )  # fmt: skip
 
 
@@ -353,6 +354,15 @@ async def _fill_account(
             (
                 "INSERT INTO tidy_suggestions (id, org_id, doc_id, other_doc_id, reason)"
                 " VALUES (gen_random_uuid(), :o, :d1, :d2, 'same_title')"
+            ),
+            (
+                "INSERT INTO knowledge_sources (id, org_id, document_id, embed_model, chunker_version)"
+                " VALUES (gen_random_uuid(), :o, :d1, 'm', 1)"
+            ),
+            (
+                "INSERT INTO chunks (id, org_id, document_id, embed_model, chunker_version, n, page,"
+                " chunk_hash, text, embedding) VALUES (gen_random_uuid(), :o, :d1, 'm', 1, 0, 1,"
+                " repeat('0', 64), 't', array_fill(0.1, ARRAY[768])::vector)"
             ),
         ):
             await conn.execute(text(sql), library)
