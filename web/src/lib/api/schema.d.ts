@@ -1538,6 +1538,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Work
+         * @description Start a piece of work: a title, and a group to file it under.
+         */
+        post: operations["create_work_api_v1_works_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Session
+         * @description Ask an agent to work on it: your message starts a session that runs step by step in the
+         *     background. Watch its steps live with the session's events.
+         */
+        post: operations["start_session_api_v1_works__work_id__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/run": {
         parameters: {
             query?: never;
@@ -6216,6 +6257,16 @@ export interface components {
             /** External Id */
             external_id: string;
         };
+        /** SessionIn */
+        SessionIn: {
+            /** Message */
+            message: string;
+            /**
+             * Agent Id
+             * @description The agent that works on it; none = you, at level 3.
+             */
+            agent_id?: string | null;
+        };
         /**
          * SessionPolicyOut
          * @description What the web app enforces on the client (ADR 0024); the server enforces the rest.
@@ -6229,6 +6280,19 @@ export interface components {
             absolute_days: number;
             /** Stepup Max Age Seconds */
             stepup_max_age_seconds: number;
+        };
+        /** SessionStarted */
+        SessionStarted: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** SettingsIn */
         SettingsIn: {
@@ -6920,6 +6984,35 @@ export interface components {
              * @default false
              */
             run_tools: boolean;
+        };
+        /** WorkIn */
+        WorkIn: {
+            /** Title */
+            title: string;
+            /** Group */
+            group?: string | null;
+        };
+        /** WorkOut */
+        WorkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Group */
+            group: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "archived";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -12758,6 +12851,107 @@ export interface operations {
             };
         };
     };
+    create_work_api_v1_works_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_api_v1_works__work_id__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStarted"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_api_v1_demo_run_post: {
         parameters: {
             query?: never;
@@ -12973,7 +13167,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` or `session`; a session is not found until agent sessions exist. */
+            /** @description Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` (a flow run) or `session` (an agent session on a work). */
             200: {
                 headers: {
                     [name: string]: unknown;
