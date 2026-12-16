@@ -1,0 +1,124 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router'
+import { DaybookToday } from '@/features/today/Daybook'
+import { pathOf, type TodayItem } from '@/features/today/lib'
+import { renderWithApp } from './utils'
+
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+
+const W = '00000000-0000-4000-8000-00000000000'
+const item = (kind: TodayItem['kind'], title: string, link: TodayItem['link'], more = {}) => ({
+  kind,
+  title,
+  detail: '',
+  at: new Date(Date.now() - 36e5).toISOString(),
+  link,
+  ...more,
+})
+const NEEDS = [
+  item(
+    'flow_review',
+    'Weekly digest',
+    {
+      route: 'flow_run',
+      ids: { run_id: `${W}2`, node_id: 'n7' },
+    },
+    { expires_at: new Date(Date.now() + 2.5 * 864e5).toISOString() },
+  ),
+  item('session_review', 'Lease reply', {
+    route: 'work',
+    ids: { work_id: `${W}1`, session_id: `${W}3`, step_id: `${W}4` },
+  }),
+]
+const BRIEF = {
+  needs_you: NEEDS,
+  running: [
+    item('work_running', 'Long-context methods', { route: 'work', ids: { work_id: `${W}1` } }),
+  ],
+  results: [item('result', 'EU AI Act summary', { route: 'result', ids: { result_id: `${W}5` } })],
+  calendar: [
+    item(
+      'calendar_block',
+      'Deep work',
+      { route: 'calendar', ids: { block_id: `${W}6` } },
+      {
+        ends_at: new Date().toISOString(),
+      },
+    ),
+  ],
+}
+
+let today: { data?: unknown; error?: unknown }
+beforeEach(() => {
+  vi.clearAllMocks()
+  today = { data: BRIEF }
+  mocks.GET.mockImplementation(async () => today)
+})
+
+test('every kind of line opens exactly its thing', () => {
+  const cases: [TodayItem['link'], string][] = [
+    [NEEDS[1].link, `/work/${W}1?session=${W}3&step=${W}4`],
+    [{ route: 'work', ids: { work_id: `${W}1` } }, `/work/${W}1`],
+    [NEEDS[0].link, `/automations/runs/${W}2`],
+    [
+      { route: 'flow_run', ids: { flow_id: 'f1', run_id: `${W}2`, node_id: 'n7' } },
+      `/automate?flow=f1&run=${W}2&step=n7`,
+    ],
+    [BRIEF.results[0].link, `/automations/runs/${W}5`],
+    [BRIEF.calendar[0].link, `/?block=${W}6`],
+  ]
+  for (const [link, path] of cases) expect(pathOf(link)).toBe(path)
+})
+
+test('the board: needs you first by expiry, lines are links, the chosen block is marked', async () => {
+  renderWithApp(<DaybookToday />, { at: `/?block=${W}6`, path: '/' })
+  const needs = await screen.findByRole('region', { name: /Needs you/ })
+  const links = within(needs).getAllByRole('link')
+  expect(links.map((a) => a.getAttribute('href'))).toEqual([
+    `/automations/runs/${W}2`,
+    `/work/${W}1?session=${W}3&step=${W}4`,
+  ])
+  expect(links[0]).toHaveTextContent('expires in 3 days')
+  expect(links[1]).not.toHaveTextContent('expires')
+  expect(screen.getByRole('link', { name: /EU AI Act summary/ })).toBeInTheDocument()
+  const block = within(screen.getByRole('region', { name: /The day/ })).getByRole('link')
+  expect(block).toHaveAttribute('aria-current', 'true')
+})
+
+test('loading, empty and error states', async () => {
+  today = { data: { needs_you: [], running: [], results: [], calendar: [] } }
+  const { unmount } = renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  expect(screen.getByRole('status', { name: /Loading/ })).toBeInTheDocument() // the skeleton while it loads
+  expect(await screen.findByText('Nothing waits for you.')).toBeInTheDocument()
+  expect(screen.getByText('Nothing is running.')).toBeInTheDocument()
+  expect(screen.getByText('No block planned.')).toBeInTheDocument()
+  unmount()
+
+  today = { error: { title: 'Server down', status: 500 } }
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Server down|went wrong/i)
+})
+
+test('the ask box creates a work and opens it', async () => {
+  mocks.POST.mockResolvedValue({ data: { id: 'w9', title: 'Plan my week' } })
+  renderWithApp(
+    <>
+      <DaybookToday />
+      <WorkPath />
+    </>,
+    { at: '/', path: '*' },
+  )
+  await userEvent.type(
+    screen.getByRole('textbox', { name: 'Ask the Assistant' }),
+    '  Plan my week ',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/works', { body: { title: 'Plan my week' } })
+  expect(await screen.findByText('at /work/w9')).toBeInTheDocument()
+})
+
+function WorkPath() {
+  return <p>at {useLocation().pathname}</p>
+}
