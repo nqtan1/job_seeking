@@ -19,8 +19,8 @@ export type RunEvent = {
     reason: string
   }
 }
-/** A step as last seen; `review` = it waits for the person's decision. While polling, `id` is the
- *  graph node id (the run read has no step ids) and `tool_id` is unknown. */
+/** A step as last seen; `review` = it waits for the person's decision. While polling a flow, `id`
+ *  is the graph node id (the run read has no step ids) and `tool_id` is unknown. */
 export type RunStep = RunEvent['step'] & { review: boolean }
 export type RunKind = 'flow' | 'session'
 export type RunState = 'connecting' | 'running' | 'waiting' | 'done' | 'failed'
@@ -30,6 +30,15 @@ export const POLL_MS = 3000
 const MAX_FAILS = 2 // failed connects in a row before polling instead
 const START: RunView = { steps: [], state: 'connecting', error: null }
 const STEP_STATE = { running: 'running', waiting: 'waiting', done: 'ok', failed: 'failed' } as const
+const SESSION_STEP = {
+  queued: 'running',
+  planning: 'running',
+  planned: 'running',
+  acting: 'running',
+  ok: 'ok',
+  failed: 'failed',
+  waiting: 'waiting',
+} as const
 const RUN_STATE = {
   queued: 'running',
   running: 'running',
@@ -43,7 +52,7 @@ type Set = (v: RunView) => void
 
 /** A run's live steps (contracts §4): the event stream read with `fetch` (EventSource cannot send
  *  the token), reconnected at once with `Last-Event-ID` when the server closes it (~50 s); after
- *  two failed connects in a row, the run is read every 3 s instead. Nothing runs without an id. */
+ *  two failed connects in a row, the run (a flow) or its steps (a session) are read every 3 s instead. Nothing runs without an id. */
 export function useRunEvents(kind: RunKind, id: string | null | undefined): RunView {
   const [view, setView] = useState<RunView & { of?: string }>(START)
   useEffect(() => {
@@ -79,9 +88,9 @@ async function follow(kind: RunKind, id: string, signal: AbortSignal, set: Set) 
     try {
       if (await connect(kind, id, seq, signal, apply)) return
       fails = 0
-    } catch (error) {
+    } catch {
       if (signal.aborted) return
-      if (++fails >= MAX_FAILS) return poll(kind, id, signal, set, error)
+      if (++fails >= MAX_FAILS) return poll(kind, id, signal, set)
     }
   }
 }
@@ -123,21 +132,60 @@ async function connect(
   return false
 }
 
-async function poll(kind: RunKind, id: string, signal: AbortSignal, set: Set, error: unknown) {
-  // ponytail: only flow runs can be read today; F5 adds the session read when B9's route lands.
-  if (kind !== 'flow') return set({ ...START, state: 'failed', error })
+async function poll(kind: RunKind, id: string, signal: AbortSignal, set: Set) {
   while (!signal.aborted) {
     try {
-      const run = unwrap(
-        await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id } }, signal }),
-      )
-      set(fromRun(run))
-      if (run.status === 'done' || run.status === 'failed' || run.status === 'cancelled') return
+      const view = kind === 'flow' ? await readFlow(id, signal) : await readSession(id, signal)
+      set(view)
+      if (view.state === 'done' || view.state === 'failed') return
     } catch (e) {
       if (signal.aborted) return
       set({ ...START, error: e })
     }
     await new Promise((ok) => setTimeout(ok, POLL_MS))
+  }
+}
+
+const readFlow = async (id: string, signal: AbortSignal) =>
+  fromRun(
+    unwrap(
+      await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id } }, signal }),
+    ),
+  )
+
+const readSession = async (id: string, signal: AbortSignal) =>
+  fromSession(
+    unwrap(
+      await api.GET('/api/v1/sessions/{session_id}/steps', {
+        params: { path: { session_id: id } },
+        signal,
+      }),
+    ),
+  )
+
+/** A session's steps as stored. It ended when its last step is the answer (done) or failed (a
+ *  failed step the session goes on from already has its next step queued). */
+function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
+  const last = rows.at(-1)
+  const steps = rows.map((s): RunStep => ({
+    id: s.id,
+    node_id: null,
+    title: s.title,
+    state: SESSION_STEP[s.state],
+    tool_id: s.tool_id,
+    reason: s.reason ?? 'ok',
+    review: s.state === 'waiting',
+  }))
+  const state: RunState =
+    last?.title === 'answer' && last.state === 'ok'
+      ? 'done'
+      : last?.state === 'failed' || last?.state === 'waiting'
+        ? last.state
+        : 'running'
+  return {
+    steps: steps.filter((s) => s.title !== 'answer'),
+    state,
+    error: state === 'failed' ? { code: last?.reason ?? 'failed' } : null,
   }
 }
 

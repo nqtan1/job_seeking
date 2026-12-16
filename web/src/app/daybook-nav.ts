@@ -4,7 +4,11 @@ import type { Lang } from '@/i18n'
  *  ponytail: kept here so the shell needs no change in the typed message catalog; move to messages with F-cards. */
 export const PLACES = [
   { to: '/', key: 'today', on: (p: string) => p === '/' },
-  { to: '/jobs', key: 'work', on: (p: string) => /^\/(jobs|radar|tracker|cv|letters)/.test(p) },
+  {
+    to: '/jobs',
+    key: 'work',
+    on: (p: string) => /^\/(work|jobs|radar|tracker|cv|letters)/.test(p),
+  },
   { to: '/library', key: 'library', on: (p: string) => /^\/(library|results)/.test(p) },
   { to: '/agents', key: 'agents', on: (p: string) => /^\/(agents|helpers)/.test(p) },
   { to: '/automate', key: 'automate', on: (p: string) => p.startsWith('/automat') },
