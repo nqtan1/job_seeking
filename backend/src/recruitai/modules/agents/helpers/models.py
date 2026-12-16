@@ -103,7 +103,7 @@ class AgentVersion(Base):
 
 
 class Skill(Base):
-    """A named way of working (migration 0062): for one agent, or every agent when ``agent_id``
+    """A named way of working (migration 0063): for one agent, or every agent when ``agent_id``
     is null. Each edit is a new ``skill_versions`` row; a session reads the current one.
     Row-level security (ADR 0055)."""
 
@@ -154,7 +154,7 @@ class SkillVersion(Base):
 
 
 class Lesson(Base):
-    """A short note the next session reads: about an agent, a work, or both (migration 0062)."""
+    """A short note the next session reads: about an agent, a work, or both (migration 0063)."""
 
     __tablename__ = "lessons"
     __table_args__ = (

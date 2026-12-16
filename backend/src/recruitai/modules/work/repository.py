@@ -9,7 +9,14 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import rows_affected
-from recruitai.modules.work.models import SessionStep, Work, WorkMessage, WorkSession
+from recruitai.modules.work.models import (
+    Claim,
+    Evidence,
+    SessionStep,
+    Work,
+    WorkMessage,
+    WorkSession,
+)
 
 MESSAGES_READ = 50  # newest messages read for a prompt (the window keeps what fits)
 
@@ -183,6 +190,36 @@ async def set_step(
         .where(SessionStep.org_id == org_id, SessionStep.id == step_id)
         .values(**values)
     )
+
+
+async def acting_step(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> UUID | None:
+    """The step whose tool is running now (a session runs one step at a time)."""
+    return await db.scalar(
+        select(SessionStep.id)
+        .where(
+            SessionStep.org_id == org_id,
+            SessionStep.session_id == session_id,
+            SessionStep.state == "acting",
+        )
+        .order_by(SessionStep.n.desc())
+        .limit(1)
+    )
+
+
+async def add_proof(db: AsyncSession, row: Evidence | Claim) -> None:
+    db.add(row)
+    await db.flush()
+
+
+async def evidence(
+    db: AsyncSession, *, org_id: UUID, ids: list[UUID]
+) -> list[Evidence]:
+    rows = await db.scalars(
+        select(Evidence).where(Evidence.org_id == org_id, Evidence.id.in_(ids))
+    )
+    return list(rows)
 
 
 async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:

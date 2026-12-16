@@ -1,12 +1,18 @@
-"""SQL for connections (ADR 0036)."""
+"""SQL for connections (ADR 0036), MCP servers and tool checks. The last two have row-level
+security: their callers bind the org first (``core.db.bind_org``)."""
 
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.modules.agents.connections.models import Connection
+from recruitai.modules.agents.connections.models import (
+    Connection,
+    McpServer,
+    ToolCheck,
+)
 
 
 async def list_for_user(
@@ -95,3 +101,64 @@ async def delete_by_chat(session: AsyncSession, *, provider: str, chat_id: int) 
         )
     )
     return int(getattr(result, "rowcount", 0))
+
+
+async def servers(session: AsyncSession, *, org_id: UUID) -> list[McpServer]:
+    rows = await session.execute(
+        select(McpServer)
+        .where(McpServer.org_id == org_id)
+        .order_by(McpServer.created_at)
+    )
+    return list(rows.scalars())
+
+
+async def server(
+    session: AsyncSession, *, org_id: UUID, server_id: UUID
+) -> McpServer | None:
+    return (
+        await session.execute(
+            select(McpServer).where(
+                McpServer.org_id == org_id, McpServer.id == server_id
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def delete_server(session: AsyncSession, *, org_id: UUID, server_id: UUID) -> int:
+    result = await session.execute(
+        delete(McpServer).where(McpServer.org_id == org_id, McpServer.id == server_id)
+    )
+    return int(getattr(result, "rowcount", 0))
+
+
+async def latest_checks(session: AsyncSession, *, org_id: UUID) -> list[ToolCheck]:
+    """The newest check of each tool of the org."""
+    rows = await session.execute(
+        select(ToolCheck)
+        .where(ToolCheck.org_id == org_id)
+        .ext(distinct_on(ToolCheck.tool_id))
+        .order_by(ToolCheck.tool_id, ToolCheck.at.desc(), ToolCheck.id.desc())
+    )
+    return list(rows.scalars())
+
+
+async def checks_for_org(session: AsyncSession, *, org_id: UUID) -> list[ToolCheck]:
+    rows = await session.execute(
+        select(ToolCheck).where(ToolCheck.org_id == org_id).order_by(ToolCheck.at)
+    )
+    return list(rows.scalars())
+
+
+async def delete_checks_older_than(session: AsyncSession, *, cutoff: datetime) -> int:
+    """Retention, across every org (the caller bypasses row-level security)."""
+    result = await session.execute(delete(ToolCheck).where(ToolCheck.at < cutoff))
+    return int(getattr(result, "rowcount", 0))
+
+
+async def count_servers(session: AsyncSession, *, org_id: UUID) -> int:
+    return int(
+        await session.scalar(
+            select(func.count(McpServer.id)).where(McpServer.org_id == org_id)
+        )
+        or 0
+    )

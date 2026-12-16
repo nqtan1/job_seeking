@@ -107,6 +107,7 @@ class Tool:
     pauses: bool = False  # parks the run until it is woken (the engine owns this state)
     chat: bool = False  # an agent may call it in chat
     chat_only: bool = False  # acts on flows or memory itself: never a flow step
+    flow_only: bool = False  # needs a flow run's effect ledger: not for sessions yet
     page: str | None = None  # web route of its own screen
     # its output is text written by outsiders (web pages, search results)
     untrusted: bool = False
@@ -169,3 +170,43 @@ async def read(source: str, call: Call) -> dict[str, Any] | None:
     """None too when no module registered ``source`` (its pack is not loaded)."""
     reader = _READERS.get(source)
     return None if reader is None else await reader(call)
+
+
+# Tools that belong to one org (a person's own MCP servers), known by an id prefix. The module
+# that owns them registers how to list an org's usable ones and how to run one, so ``tool_calls``
+# can gate and run them like any tool (core imports no module).
+OrgLister = Callable[[AsyncSession, UUID], Awaitable[list[Tool]]]
+OrgRunner = Callable[[Call, Tool], Awaitable[dict[str, str]]]
+_ORG_TOOLS: dict[str, tuple[OrgLister, OrgRunner]] = {}
+
+
+def register_org_tools(prefix: str, lister: OrgLister, runner: OrgRunner) -> None:
+    if prefix in _ORG_TOOLS:
+        raise RuntimeError(f"org tools {prefix} are registered twice")
+    _ORG_TOOLS[prefix] = (lister, runner)
+
+
+def org_prefix(id: str) -> str | None:
+    return next((p for p in _ORG_TOOLS if id.startswith(p)), None)
+
+
+async def org_tools(db: AsyncSession, org_id: UUID) -> list[Tool]:
+    """Every usable org tool of this org (an agent's menu adds these to the registry's)."""
+    return [t for lister, _ in _ORG_TOOLS.values() for t in await lister(db, org_id)]
+
+
+async def org_tool(db: AsyncSession, org_id: UUID, id: str) -> Tool | None:
+    """The org's own usable tool with this id, or None (unknown, another org's, not approved)."""
+    prefix = org_prefix(id)
+    if prefix is None:
+        return None
+    return next(
+        (t for t in await _ORG_TOOLS[prefix][0](db, org_id) if t.id == id), None
+    )
+
+
+async def run_org_tool(call: Call, tool: Tool) -> dict[str, str]:
+    prefix = org_prefix(tool.id)
+    if prefix is None:
+        raise KeyError(tool.id)
+    return await _ORG_TOOLS[prefix][1](call, tool)

@@ -6,7 +6,7 @@ The part before ``@`` picks the model route: all three use the grounded search's
 
 PLAN_FEATURE = "flow_web_search@research_plan_1"
 SEARCH_FEATURE = "flow_web_search@research_search_1"
-WRITE_FEATURE = "flow_web_search@research_write_1"
+WRITE_FEATURE = "flow_web_search@research_write_2"
 
 # the name of the block that carries the user's ratings of earlier runs
 LESSONS_BLOCK = "Feedback from you on earlier runs"
@@ -50,4 +50,9 @@ Rules:
 - When the pages do not answer the question (or part of it), say that it was not found.
 - Say so when pages disagree.
 - Plain text with short paragraphs; headings and "- " lists are fine. At most 800 words.
+
+Also return claims: up to 8 key facts of the report. For each: "text" (the fact, one sentence),
+"page" (the number of the page it comes from) and "quote" (the sentence of that page that states
+it, copied character for character, at most 300 characters). Code checks every quote against the
+page: never shorten, fix or translate one.
 """

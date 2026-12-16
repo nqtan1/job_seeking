@@ -109,3 +109,21 @@ async def run_flow(task_run_id: str, org_id: str, user_id: str, run_id: str) -> 
             await mark_failed(session, task_id, error_code="flow_failed")
             return
         await mark_done(session, task_id, result_ref=run_id)
+
+
+@blueprint.task(name="check_tools")
+async def check_tools(task_run_id: str, org_id: str, user_id: str) -> None:
+    """Health of one org's outside tools (MCP servers, Google), on demand. Not retried: the
+    person asks again; running twice only adds rows."""
+    from recruitai.modules.agents.connections import servers
+    from recruitai.worker import session_factory
+
+    task_id = UUID(task_run_id)
+    async with session_factory() as session:
+        try:
+            await servers.check_org(session, org_id=UUID(org_id), user_id=UUID(user_id))
+        except AppError as exc:
+            await session.rollback()
+            await mark_failed(session, task_id, error_code=exc.code)
+            return
+        await mark_done(session, task_id, result_ref=org_id)

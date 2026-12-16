@@ -2,8 +2,8 @@
 `skill_versions` (each edit is a new immutable version) and `lessons` (short notes the next session
 of an agent or a work reads). Row-level security (ADR 0055).
 
-Revision ID: 0062
-Revises: 0060
+Revision ID: 0063
+Revises: 0062
 """
 
 import importlib.util
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0062"
-down_revision: str | None = "0060"  # lead: repoint to "0061" at merge
+revision: str = "0063"
+down_revision: str | None = "0062"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
