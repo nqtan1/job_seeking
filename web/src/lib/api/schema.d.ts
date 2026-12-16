@@ -1798,7 +1798,13 @@ export interface paths {
         };
         /** Read Flow */
         get: operations["read_flow_api_v1_flows__flow_id__get"];
-        put?: never;
+        /**
+         * Save Flow
+         * @description Save the steps as a new version and answer the flow as it now is, with its problems.
+         *     409 when ``based_on`` is not the current version; 422 names the step and field key of each
+         *     setting that is not valid.
+         */
+        put: operations["save_flow_api_v1_flows__flow_id__put"];
         post?: never;
         /** Archive Flow */
         delete: operations["archive_flow_api_v1_flows__flow_id__delete"];
@@ -3863,7 +3869,10 @@ export interface components {
             /** Note */
             note: string | null;
         };
-        /** FieldOut */
+        /**
+         * FieldOut
+         * @description One setting a person can edit (contracts §6); ``label_key`` is an i18n key.
+         */
         FieldOut: {
             /** Key */
             key: string;
@@ -4279,14 +4288,18 @@ export interface components {
             /** Offers */
             offers: number;
         };
-        /** Graph */
+        /**
+         * Graph
+         * @description The steps in the order the editor lists them; a Condition's true/false exits are its
+         *     branches. Schema 1 graphs are read as schema 2 (``ToolNode._upgrade``) and answered as 2.
+         */
         Graph: {
             /**
              * Schema Version
-             * @default 1
-             * @constant
+             * @default 2
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
             /** Nodes */
             nodes: (components["schemas"]["InputNode"] | components["schemas"]["OutputNode"] | components["schemas"]["AgentNode"] | components["schemas"]["ConditionNode"] | components["schemas"]["TransformNode"] | components["schemas"]["ToolNode"])[];
             /**
@@ -6520,12 +6533,27 @@ export interface components {
             type: "tool";
             /** Tool */
             tool: string;
-            /** Minutes */
+            /**
+             * Settings
+             * @description What is set on the step, by the keys of the tool's ``settings`` fields: text typed for an input (used only when no link maps it; a link, even on a branch not taken, owns the input) and the block's own settings, such as a wait's minutes.
+             * @default {}
+             */
+            settings: {
+                [key: string]: string | number | boolean;
+            };
+            /**
+             * Minutes
+             * @description Old editor only: a copy of ``settings.minutes``.
+             */
             minutes?: number | null;
-            /** Flow Id */
+            /**
+             * Flow Id
+             * @description Old editor only: a copy of ``settings.flow_id``.
+             */
             flow_id?: string | null;
             /**
              * Fixed
+             * @description Old editor only: a copy of the typed inputs in ``settings``.
              * @default {}
              */
             fixed: {
@@ -6559,6 +6587,8 @@ export interface components {
             page: string | null;
             /** Mcp */
             mcp: boolean;
+            /** Settings */
+            settings: components["schemas"]["FieldOut"][];
         };
         /**
          * ToolTryIn
@@ -13462,6 +13492,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_flow_api_v1_flows__flow_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                flow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
