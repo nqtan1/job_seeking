@@ -1668,7 +1668,8 @@ export interface paths {
         put?: never;
         /**
          * Create Work
-         * @description Start a piece of work: a title, and a group to file it under.
+         * @description Start a piece of work: a title, and a group to file it under. With a first `message`, an
+         *     agent session starts on it at once (as with a message on the work).
          */
         post: operations["create_work_api_v1_works_post"];
         delete?: never;
@@ -1793,8 +1794,8 @@ export interface paths {
         put?: never;
         /**
          * Approve Step
-         * @description Approve the step waiting for you: it runs now, then the session goes on. Only the person
-         *     who started the session or an owner may decide; a step is decided once
+         * @description Approve the step waiting for you: it runs next, as yours, then the session goes on. Only
+         *     the person who started the session or an owner may decide; a step is decided once
          *     (`session_not_waiting`).
          */
         post: operations["approve_step_api_v1_sessions__session_id__approve_post"];
@@ -7885,6 +7886,11 @@ export interface components {
             title: string;
             /** Group */
             group?: string | null;
+            /**
+             * Message
+             * @description A first message: an agent session starts on the work at once.
+             */
+            message?: string | null;
         };
         /** WorkMessageOut */
         WorkMessageOut: {
@@ -14193,8 +14199,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Org-Id"?: string | null;
+                "X-Firebase-AppCheck"?: string | null;
                 authorization?: string | null;
+                "X-Org-Id"?: string | null;
             };
             path?: never;
             cookie?: never;

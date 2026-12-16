@@ -7,7 +7,7 @@ from uuid import UUID
 import procrastinate
 
 from recruitai.core.tasks import mark_done, mark_failed
-from recruitai.modules.work import loop, service
+from recruitai.modules.work import loop, review, service
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,6 @@ async def session_step(task_run_id: str, org_id: str, session_id: str) -> None:
                 not finished
             ):  # a bug or a lost database: end the session, let the error surface
                 logger.error("session step failed", extra={"task_run_id": task_run_id})
-                await loop.fail(db, org_id=org, session_id=sid, code="session_failed")
+                await review.fail(db, org_id=org, session_id=sid, code="session_failed")
                 await mark_failed(db, task_id, error_code="session_failed")
         await mark_done(db, task_id, result_ref=session_id)

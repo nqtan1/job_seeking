@@ -8,12 +8,19 @@ import manifest from '../public/manifest.webmanifest?raw'
 import { HeroDemo } from '@/features/landing/HeroDemo'
 import { TryDemo } from '@/features/landing/TryDemo'
 import { registerMessages } from '@/i18n'
+import { preloadRoutes } from './utils'
 import { landing } from '@/i18n/messages/landing'
 
 vi.mock('@/lib/auth', () => ({ useAuthUser: () => null, signOut: vi.fn() }))
 const api = vi.hoisted(() => ({ POST: vi.fn(), GET: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api }))
 vi.mock('@/features/auth/SignIn', () => ({ SignIn: () => <h1>Sign in page</h1> }))
+
+// pages are lazy chunks: compile them once, so a cold transform never eats a test's 1 s wait
+beforeAll(
+  () => Promise.all([preloadRoutes(routes), import('@/features/landing/LandingPage')]),
+  60_000,
+)
 
 const open = (path: string, status = { enabled: true, results: true }) => {
   api.GET.mockResolvedValue({ data: status })

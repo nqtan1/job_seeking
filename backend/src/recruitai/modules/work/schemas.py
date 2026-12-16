@@ -12,9 +12,16 @@ MESSAGE_CHARS = 8_000
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+Message = Annotated[Text, StringConstraints(max_length=MESSAGE_CHARS)]
+
+
 class WorkIn(BaseModel):
     title: Annotated[Text, StringConstraints(max_length=200)]
     group: Annotated[Text, StringConstraints(max_length=64)] | None = None
+    message: Message | None = Field(
+        None,
+        description="A first message: an agent session starts on the work at once.",
+    )
 
 
 class WorkOut(BaseModel):
@@ -26,7 +33,7 @@ class WorkOut(BaseModel):
 
 
 class SessionIn(BaseModel):
-    message: Annotated[Text, StringConstraints(max_length=MESSAGE_CHARS)]
+    message: Message
     agent_id: UUID | None = Field(
         None, description="The agent that works on it; none = you, at level 3."
     )

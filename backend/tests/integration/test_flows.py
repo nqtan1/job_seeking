@@ -604,7 +604,8 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
         for s in await repo.list_steps(db_session, org_id=org, run_id=run_id)
         if str(s.node_id) == a["id"]
     )
-    slow = await repo.claim_step(db_session, org_id=org, step_id=step.id)
+    node = ("agent", None)  # the step's node (type, tool): its live events' title
+    slow = await repo.claim_step(db_session, org_id=org, step_id=step.id, label=node)
     assert slow == 1
     assert await repo.append_step_event(
         db_session, org_id=org, step_id=step.id, attempt=slow,
@@ -621,12 +622,13 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
         attempt=slow,
         event={"at": 1, "kind": "tool", "status": "running"},
     )  # fmt: skip  (refused already before the new claim: the reset ended the old one)
-    fresh = await repo.claim_step(db_session, org_id=org, step_id=step.id)
+    fresh = await repo.claim_step(db_session, org_id=org, step_id=step.id, label=node)
     assert fresh is not None and fresh > slow
     # ...so the slow worker's late answer, failure and events are refused, not written over it
     for late in ({"status": "done", "output": {"text": "late"}}, {"status": "failed"}):
         assert not await repo.set_step(
-            db_session, org_id=org, step_id=step.id, only_if=("running",), attempt=slow, **late
+            db_session, org_id=org, step_id=step.id, label=node, only_if=("running",),
+            attempt=slow, **late,
         )  # fmt: skip
     assert not await repo.append_step_event(
         db_session, org_id=org, step_id=step.id, attempt=slow,

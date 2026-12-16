@@ -359,14 +359,9 @@ async def announce_end(
         org_id=org_id,
         run_id=run_id,
         event_type="done" if ok else "error",
-        step={
-            "id": str(run_id),
-            "node_id": None,
-            "title": "run",
-            "state": "ok" if ok else "failed",
-            "tool_id": None,
-            "reason": code or "ok",
-        },
+        step=run_events.step_payload(
+            run_id, title="run", state="ok" if ok else "failed", reason=code
+        ),
     )
 
 
