@@ -65,7 +65,7 @@ async def test_stream_in_order_resume_and_other_org(
         3:
     ]  # resumes after that event
 
-    # tenancy: another org reads nothing and cannot tell the run exists; a session is not found yet
+    # tenancy: another org reads nothing and cannot tell the run exists; a flow id is no session
     assert (await client.get(url, headers=bob)).status_code == 404
     session_url = f"{BASE}/runs/session/{run['id']}/events"
     assert (await client.get(session_url, headers=ada)).status_code == 404

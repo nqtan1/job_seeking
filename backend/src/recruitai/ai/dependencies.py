@@ -96,6 +96,14 @@ class _RoutingGateway:
     def stream(self, **kwargs: Any) -> AsyncGenerator[str]:
         return self._for(kwargs["feature"]).stream(**kwargs)
 
+    async def embed(
+        self, texts: list[str], *, feature: str, model: str | None = None
+    ) -> list[list[float]]:
+        """Always Gemini, whatever the feature's provider: one embedding model per index."""
+        if "gemini" not in self._gateways:
+            self._gateways["gemini"] = self._build("gemini")
+        return await self._gateways["gemini"].embed(texts, feature=feature, model=model)
+
 
 def build_llm_gateway(
     settings: Settings, db: AsyncSession, *, org_id: UUID, user_id: UUID

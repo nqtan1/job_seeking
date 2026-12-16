@@ -3,8 +3,8 @@ join ``connections`` (with an ``expired`` state and
 the chosen calendar), ``mcp_servers`` (a person's own MCP servers) and ``tool_checks`` (health per
 org per tool, kept 7 days). Both new tables with row-level security (ADR 0055).
 
-Revision ID: 0063
-Revises: 0058
+Revision ID: 0061
+Revises: 0060
 """
 
 import importlib.util
@@ -17,8 +17,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from alembic import op
 
-revision: str = "0063"
-down_revision: str | None = "0058"
+revision: str = "0061"
+down_revision: str | None = "0060"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

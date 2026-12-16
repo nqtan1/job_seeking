@@ -122,6 +122,8 @@ class Settings(BaseSettings):
     google_cloud_location: str | None = None
     gemini_flash_lite: str = "gemini-2.5-flash-lite"
     gemini_flash: str = "gemini-2.5-flash"
+    # The library's knowledge index (ADR 0058): a change re-indexes beside the old index, then switches.
+    embed_model: str = "gemini-embedding-001"
     ai_daily_quota_per_user: int = 50
     # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
     ai_daily_quota_unverified: int = Field(5, ge=0)
@@ -210,6 +212,12 @@ class Settings(BaseSettings):
     # Daybook screens and masthead shell (docs/agent/daybook): off = the app looks and works as before.
     daybook_ui: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)
+    # Agent sessions on a piece of work (modules/work): checked before every step; the first one
+    # reached stops the session with its reason.
+    session_max_steps: int = Field(20, ge=1)
+    session_max_ai_uses: int = Field(30, ge=1)
+    session_max_minutes: int = Field(15, ge=1)
+    session_max_eur: float = Field(0.50, gt=0)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 
     # Session policy (ADR 0024). The server enforces the absolute lifetime and the step-up age

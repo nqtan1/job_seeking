@@ -35,6 +35,7 @@ from recruitai.modules.letters import service as letters
 from recruitai.modules.matching import service as matching
 from recruitai.modules.notes import service as notes
 from recruitai.modules.radar import service as radar
+from recruitai.modules.work import service as work
 
 EXPORT_TASK_KIND = "privacy.export_user_data"
 EXPORT_MAX_BYTES = 256 * 1024 * 1024
@@ -103,6 +104,7 @@ async def build_export(
         documents,
         radar,
         agents,
+        work,
     ):
         data.update(await module.export_data(db, org_id=org_id))
     data["ai_usage"] = rows_as_dicts(await usage.export_rows(db, org_id=org_id))
@@ -202,6 +204,12 @@ async def sweep_flow_runs(db: AsyncSession, *, now: datetime) -> int:
     await agents.sweep_authority_events(db, cutoff=now - AUTHORITY_EVENTS_KEPT)
     await run_events.sweep(db, cutoff=now - RUN_EVENTS_KEPT)
     return await agent_runs.sweep_old_runs(db, cutoff=now - FLOW_RUNS_KEPT)
+
+
+async def fail_stale_sessions(db: AsyncSession, *, now: datetime) -> int:
+    """Agent sessions whose worker died, across every org (ADR 0055)."""
+    await bypass_rls(db)
+    return await work.fail_stale(db, now=now)
 
 
 async def sweep_radar_runs(db: AsyncSession, *, now: datetime) -> int:

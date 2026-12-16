@@ -1538,6 +1538,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Work
+         * @description Start a piece of work: a title, and a group to file it under.
+         */
+        post: operations["create_work_api_v1_works_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Session
+         * @description Ask an agent to work on it: your message starts a session that runs step by step in the
+         *     background. Watch its steps live with the session's events.
+         */
+        post: operations["start_session_api_v1_works__work_id__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/run": {
         parameters: {
             query?: never;
@@ -1798,7 +1839,13 @@ export interface paths {
         };
         /** Read Flow */
         get: operations["read_flow_api_v1_flows__flow_id__get"];
-        put?: never;
+        /**
+         * Save Flow
+         * @description Save the steps as a new version and answer the flow as it now is, with its problems.
+         *     409 when ``based_on`` is not the current version; 422 names the step and field key of each
+         *     setting that is not valid.
+         */
+        put: operations["save_flow_api_v1_flows__flow_id__put"];
         post?: never;
         /** Archive Flow */
         delete: operations["archive_flow_api_v1_flows__flow_id__delete"];
@@ -3863,7 +3910,10 @@ export interface components {
             /** Note */
             note: string | null;
         };
-        /** FieldOut */
+        /**
+         * FieldOut
+         * @description One setting a person can edit (contracts §6); ``label_key`` is an i18n key.
+         */
         FieldOut: {
             /** Key */
             key: string;
@@ -4279,14 +4329,18 @@ export interface components {
             /** Offers */
             offers: number;
         };
-        /** Graph */
+        /**
+         * Graph
+         * @description The steps in the order the editor lists them; a Condition's true/false exits are its
+         *     branches. Schema 1 graphs are read as schema 2 (``ToolNode._upgrade``) and answered as 2.
+         */
         Graph: {
             /**
              * Schema Version
-             * @default 1
-             * @constant
+             * @default 2
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
             /** Nodes */
             nodes: (components["schemas"]["InputNode"] | components["schemas"]["OutputNode"] | components["schemas"]["AgentNode"] | components["schemas"]["ConditionNode"] | components["schemas"]["TransformNode"] | components["schemas"]["ToolNode"])[];
             /**
@@ -6203,6 +6257,16 @@ export interface components {
             /** External Id */
             external_id: string;
         };
+        /** SessionIn */
+        SessionIn: {
+            /** Message */
+            message: string;
+            /**
+             * Agent Id
+             * @description The agent that works on it; none = you, at level 3.
+             */
+            agent_id?: string | null;
+        };
         /**
          * SessionPolicyOut
          * @description What the web app enforces on the client (ADR 0024); the server enforces the rest.
@@ -6216,6 +6280,19 @@ export interface components {
             absolute_days: number;
             /** Stepup Max Age Seconds */
             stepup_max_age_seconds: number;
+        };
+        /** SessionStarted */
+        SessionStarted: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** SettingsIn */
         SettingsIn: {
@@ -6520,12 +6597,27 @@ export interface components {
             type: "tool";
             /** Tool */
             tool: string;
-            /** Minutes */
+            /**
+             * Settings
+             * @description What is set on the step, by the keys of the tool's ``settings`` fields: text typed for an input (used only when no link maps it; a link, even on a branch not taken, owns the input) and the block's own settings, such as a wait's minutes.
+             * @default {}
+             */
+            settings: {
+                [key: string]: string | number | boolean;
+            };
+            /**
+             * Minutes
+             * @description Old editor only: a copy of ``settings.minutes``.
+             */
             minutes?: number | null;
-            /** Flow Id */
+            /**
+             * Flow Id
+             * @description Old editor only: a copy of ``settings.flow_id``.
+             */
             flow_id?: string | null;
             /**
              * Fixed
+             * @description Old editor only: a copy of the typed inputs in ``settings``.
              * @default {}
              */
             fixed: {
@@ -6559,6 +6651,8 @@ export interface components {
             page: string | null;
             /** Mcp */
             mcp: boolean;
+            /** Settings */
+            settings: components["schemas"]["FieldOut"][];
         };
         /**
          * ToolTryIn
@@ -6890,6 +6984,35 @@ export interface components {
              * @default false
              */
             run_tools: boolean;
+        };
+        /** WorkIn */
+        WorkIn: {
+            /** Title */
+            title: string;
+            /** Group */
+            group?: string | null;
+        };
+        /** WorkOut */
+        WorkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Group */
+            group: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "archived";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -12728,6 +12851,107 @@ export interface operations {
             };
         };
     };
+    create_work_api_v1_works_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_api_v1_works__work_id__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStarted"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_api_v1_demo_run_post: {
         parameters: {
             query?: never;
@@ -12943,7 +13167,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` or `session`; a session is not found until agent sessions exist. */
+            /** @description Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` (a flow run) or `session` (an agent session on a work). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13462,6 +13686,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_flow_api_v1_flows__flow_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                flow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

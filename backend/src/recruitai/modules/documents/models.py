@@ -4,6 +4,7 @@
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Index,
     Integer,
     PrimaryKeyConstraint,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -21,6 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from recruitai.ai.gateway import EMBED_DIM
 from recruitai.core.db import Base
 from recruitai.core.ids import new_id
 
@@ -155,3 +158,52 @@ class TidySuggestion(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class KnowledgeSource(Base):
+    """A library item fully indexed under one (embedding model, chunker version): written in the same
+    transaction as its chunks, so present = searchable. Row-level security (ADR 0055)."""
+
+    __tablename__ = "knowledge_sources"
+    __table_args__ = (
+        UniqueConstraint("document_id", "embed_model", "chunker_version"),
+        Index("ix_knowledge_sources_org_id", "org_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    document_id: Mapped[uuid.UUID] = _doc_fk()
+    embed_model: Mapped[str] = mapped_column(String(80), nullable=False)
+    chunker_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Chunk(Base):
+    """About 500 words of an item's text with its vector. ``chunk_hash`` (sha256 of ``text``) lets an
+    identical text reuse a vector of the same model instead of a new model call. Row-level security."""
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        UniqueConstraint("document_id", "embed_model", "chunker_version", "n"),
+        # ponytail: exact cosine scan of one org's index; add HNSW (with iterative scans, for the
+        # org filter) once an org holds ~100k chunks
+        Index("ix_chunks_org_id_index", "org_id", "embed_model", "chunker_version"),
+        Index("ix_chunks_org_id_chunk_hash", "org_id", "chunk_hash"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    document_id: Mapped[uuid.UUID] = _doc_fk()
+    embed_model: Mapped[str] = mapped_column(String(80), nullable=False)
+    chunker_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    n: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )  # order in the item, 0-based
+    page: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )  # where it starts, 1-based
+    chunk_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIM), nullable=False)

@@ -229,6 +229,7 @@ export function StepAdder({
         insert(id, (n) => ({
           type: 'tool',
           fixed: {},
+          settings: {},
           id,
           tool,
           position: place(n),

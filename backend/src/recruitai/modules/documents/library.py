@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.storage import Storage
+from recruitai.modules.documents import knowledge
 from recruitai.modules.documents import library_repository as repo
 from recruitai.modules.documents import pages as page_tools
 from recruitai.modules.documents.library_schemas import (
@@ -167,7 +168,8 @@ async def extract_pages(
     db: AsyncSession, storage: Storage, *, org_id: UUID, document_id: UUID
 ) -> None:
     """Idempotent and AI-free: pages are read once per file hash; a second copy of the same file
-    reuses them. Then the title / DOI are filled in and "merge?" suggestions opened."""
+    reuses them. Then the title / DOI are filled in, "merge?" suggestions opened and the item queued
+    for the knowledge index."""
     document = await repo.get_item(db, org_id=org_id, doc_id=document_id)
     if document is None:
         return
@@ -189,6 +191,7 @@ async def extract_pages(
         )
         await db.refresh(document)
         await repo.suggest_merges(db, org_id=org_id, doc=document)
+        await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
     await db.commit()
 
 

@@ -74,7 +74,7 @@ class Connection(Base):
 class McpServer(Base):
     """An MCP server a person added by URL. ``tools`` is the last list it gave (name, clipped
     description, inputs, read-only flag): text written by outsiders, fenced wherever a model reads
-    it. Its token, if any, is sealed in ``secrets``. Row-level security (0063)."""
+    it. Its token, if any, is sealed in ``secrets``. Row-level security (0061)."""
 
     __tablename__ = "mcp_servers"
     __table_args__ = (
@@ -95,7 +95,7 @@ class McpServer(Base):
 
 
 class ToolCheck(Base):
-    """One health check of one tool of an org: ok, or a reason code. Kept 7 days. RLS (0063)."""
+    """One health check of one tool of an org: ok, or a reason code. Kept 7 days. RLS (0061)."""
 
     __tablename__ = "tool_checks"
     __table_args__ = (

@@ -268,8 +268,15 @@ export function researchGraph(t: Translate): Graph {
           field('language', 'helpers.pages.tpl.research.language'),
         ],
       },
-      { type: 'tool', id: research, position: at(340), tool: 'research_report', fixed: {} },
-      { type: 'tool', id: review, position: at(680), tool: 'review', fixed: {} },
+      {
+        type: 'tool',
+        id: research,
+        position: at(340),
+        tool: 'research_report',
+        fixed: {},
+        settings: {},
+      },
+      { type: 'tool', id: review, position: at(680), tool: 'review', fixed: {}, settings: {} },
       {
         type: 'output',
         id: end,

@@ -16,7 +16,12 @@ from recruitai.core.export import rows_as_dicts
 from recruitai.core.filenames import safe_filename
 from recruitai.core.storage import ObjectNotFound, Storage, object_key
 from recruitai.core.tasks import enqueue
-from recruitai.modules.documents import library_repository, repository, signature
+from recruitai.modules.documents import (
+    knowledge_repository,
+    library_repository,
+    repository,
+    signature,
+)
 from recruitai.modules.documents.docx import docx_to_text, is_docx
 from recruitai.modules.documents.models import (
     Collection,
@@ -256,6 +261,7 @@ async def export_data(
         "tidy_suggestions": rows_as_dicts(
             await rows(db, org_id=org_id, model=TidySuggestion)
         ),
+        **await knowledge_repository.export(db, org_id=org_id),
     }
 
 
