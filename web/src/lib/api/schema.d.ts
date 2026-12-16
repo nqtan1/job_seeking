@@ -1718,6 +1718,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/works/{work_id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Claims
+         * @description What the work's agent stated from its sources, oldest first. Each claim lists the sources it
+         *     quotes; `verified` is false when a quote was not found in its source (shown as not checked).
+         */
+        get: operations["list_claims_api_v1_works__work_id__claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/works/{work_id}/sources": {
         parameters: {
             query?: never;
@@ -3740,6 +3761,47 @@ export interface components {
              * @description The quote's line boxes on that page, for the reader's highlight.
              */
             boxes: components["schemas"]["BoxOut"][];
+        };
+        /**
+         * ClaimOut
+         * @description A sentence the agent stated, with the quotes it rests on. ``verified`` is set by code: every
+         *     quote was found in its stored source. An unverified claim is kept and shown as not checked.
+         */
+        ClaimOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Verified */
+            verified: boolean;
+            /**
+             * Evidence Ids
+             * @description The sources (ids) it quotes.
+             */
+            evidence_ids: string[];
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ClaimsOut */
+        ClaimsOut: {
+            /** Items */
+            items: components["schemas"]["ClaimOut"][];
+            /**
+             * Next
+             * @description Cursor for the next page, or null at the end.
+             */
+            next: string | null;
         };
         /** CollectionIn */
         CollectionIn: {
@@ -14251,6 +14313,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_claims_api_v1_works__work_id__claims_get: {
+        parameters: {
+            query?: {
+                /** @description The previous answer's `next`. */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimsOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

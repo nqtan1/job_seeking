@@ -25,6 +25,8 @@ from recruitai.modules.work.models import (
     WorkSession,
 )
 from recruitai.modules.work.schemas import (
+    ClaimOut,
+    ClaimsOut,
     ReviewOut,
     SessionOut,
     SessionStepOut,
@@ -151,12 +153,39 @@ async def sources(
     await bind_org(db, org_id)
     if await repo.get_work(db, org_id=org_id, work_id=work_id) is None:
         raise NotFound("Work not found.")
-    rows = await repo.sources(
-        db, org_id=org_id, work_id=work_id, after=cursor, limit=limit + 1
+    rows = await repo.proofs(
+        db, Evidence, org_id=org_id, work_id=work_id, after=cursor, limit=limit + 1
     )
     page = rows[:limit]
     return SourcesOut(
         items=[_source_out(e, session_id) for e, session_id in page],
+        next=page[-1][0].id if len(rows) > limit else None,
+    )
+
+
+async def claims(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, cursor: UUID | None, limit: int
+) -> ClaimsOut:
+    """What the work's sessions stated from their sources, oldest first, each checked by code."""
+    await bind_org(db, org_id)
+    if await repo.get_work(db, org_id=org_id, work_id=work_id) is None:
+        raise NotFound("Work not found.")
+    rows = await repo.proofs(
+        db, Claim, org_id=org_id, work_id=work_id, after=cursor, limit=limit + 1
+    )
+    page = rows[:limit]
+    return ClaimsOut(
+        items=[
+            ClaimOut(
+                id=c.id,
+                text=c.text,
+                verified=c.verified,
+                evidence_ids=c.evidence_ids,
+                session_id=session_id,
+                created_at=c.created_at,
+            )
+            for c, session_id in page
+        ],
         next=page[-1][0].id if len(rows) > limit else None,
     )
 
