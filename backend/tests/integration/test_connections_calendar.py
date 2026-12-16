@@ -1,0 +1,224 @@
+"""Calendar blocks (Daybook B13): planning only proposes (nothing reaches Google before the person
+approves), approving writes each block once, and without a working Google connection the gate
+says ``not_connected``. Google is a fake transport: no real call."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, unquote, urlsplit
+from uuid import UUID
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.prompts.session import FEATURE
+from recruitai.config import get_settings
+from recruitai.core import tool_calls
+from recruitai.core import tools as registry
+from recruitai.core.authority import Actor, Denied
+from recruitai.modules.agents.connections import google
+from recruitai.modules.calendar.service import CalendarInvalid
+from recruitai.modules.work import loop
+from tests.integration.test_connections_mcp import user_of
+from tests.integration.test_work_sessions import pick, start, state
+
+CALENDAR = "work@example.test"
+CONNECTIONS = "/api/v1/connections/google"
+TOKENS = {"access_token": "a1", "refresh_token": "r1", "scope": google.SCOPE}
+
+
+class FakeGoogle:
+    """Google's token, free/busy and events endpoints. The next 24 hours are busy."""
+
+    def __init__(self) -> None:
+        self.events: list[dict[str, str]] = []
+        self.refused = False  # the refresh token was revoked at Google
+        self.busy_until = datetime.now(UTC) + timedelta(days=1)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "oauth2.googleapis.com":
+            if self.refused:
+                return httpx.Response(400, json={"error": "invalid_grant"})
+            return httpx.Response(200, json=TOKENS)
+        body = json.loads(request.content)
+        if request.url.path.endswith("/freeBusy"):
+            busy = {
+                "start": datetime.now(UTC).isoformat(),
+                "end": self.busy_until.isoformat(),
+            }
+            return httpx.Response(200, json={"calendars": {CALENDAR: {"busy": [busy]}}})
+        assert unquote(request.url.path.split("/")[4]) == CALENDAR
+        if any(e["id"] == body["id"] for e in self.events):
+            return httpx.Response(409, json={"error": {"code": 409}})
+        self.events.append(body)
+        return httpx.Response(200, json={"id": body["id"]})
+
+
+@pytest.fixture
+def fake_google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
+    settings = get_settings().model_copy(
+        update={
+            "google_oauth_client_id": "client-123",
+            "google_oauth_client_secret": "synthetic-secret",
+        }
+    )
+    monkeypatch.setattr(google, "get_settings", lambda: settings)
+    fake = FakeGoogle()
+    transport = httpx.MockTransport(fake.handle)
+    monkeypatch.setattr(
+        google, "http_client", lambda: httpx.AsyncClient(transport=transport)
+    )
+    return fake
+
+
+async def connect(client, who) -> None:
+    started = await client.post(
+        f"{CONNECTIONS}/authorize", headers=who, json={"calendar_id": CALENDAR}
+    )
+    state_ = parse_qs(urlsplit(started.json()["url"]).query)["state"][0]
+    done = await client.post(
+        f"{CONNECTIONS}/callback", headers=who, json={"code": "c", "state": state_}
+    )
+    assert done.status_code == 200, done.text
+
+
+async def blocks(db: AsyncSession, org: UUID) -> list[tuple]:
+    rows = await db.execute(
+        text(
+            "SELECT id, starts_at, ends_at, status FROM calendar_blocks WHERE org_id = :o ORDER BY starts_at"
+        ),
+        {"o": org},
+    )
+    return [tuple(r) for r in rows]
+
+
+async def waiting_for_approval(client, db, llm: FakeLLMGateway, who, fake: FakeGoogle):
+    """A session that planned two blocks and now asks to write them to Google."""
+    await connect(client, who)
+    org, sid = await start(client, who, "Plan my week")
+    llm.queue(
+        FEATURE,
+        pick(
+            "calendar_plan_week",
+            tasks="Write report | 90\nRead papers",
+            timezone="Europe/Paris",
+        ),
+    )
+    assert await loop.step(db, llm, org_id=org, session_id=sid)
+    ids = ",".join(str(b[0]) for b in await blocks(db, org))
+    llm.queue(FEATURE, pick("calendar_add_blocks", block_ids=ids, calendar_id=CALENDAR))
+    assert not await loop.step(db, llm, org_id=org, session_id=sid)
+    return org, sid, ids
+
+
+async def test_a_plan_proposes_free_time_and_nothing_reaches_google_before_approve(
+    client, db_session, fake_llm, task_app, fake_google, ada, bob
+):
+    org, sid, ids = await waiting_for_approval(
+        client, db_session, fake_llm, ada, fake_google
+    )
+
+    planned = await blocks(db_session, org)
+    assert [b[3] for b in planned] == ["proposed", "proposed"]
+    assert all(
+        b[1] >= fake_google.busy_until for b in planned
+    )  # the busy day is left alone
+    assert sorted(b[2] - b[1] for b in planned) == [
+        timedelta(hours=1),
+        timedelta(minutes=90),
+    ]
+    assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
+    assert fake_google.events == []
+    # another org cannot write ada's blocks, even into its own connected calendar
+    await connect(client, bob)
+    bob_org, bob_user = await state_of(client, bob)
+    call = registry.Call(
+        db_session,
+        fake_llm,
+        bob_org,
+        bob_user,
+        None,
+        {"block_ids": ids, "calendar_id": CALENDAR},
+    )
+    with pytest.raises(CalendarInvalid):
+        await tool_calls.invoke(
+            registry.get("calendar_add_blocks"), call,
+            actor=tool_calls.person_actor(bob_org, bob_user, "confirm"),
+        )  # fmt: skip
+    assert fake_google.events == []
+
+
+async def state_of(client, who) -> tuple[UUID, UUID]:
+    me = (await client.get("/api/v1/me", headers=who)).json()
+    return UUID(me["active_org_id"]), UUID(me["user"]["id"])
+
+
+async def test_approving_writes_each_block_once(
+    client, db_session, fake_llm, task_app, fake_google, ada
+):
+    org, sid, ids = await waiting_for_approval(
+        client, db_session, fake_llm, ada, fake_google
+    )
+    user = await user_of(client, ada)
+
+    assert await loop.approve(
+        db_session, fake_llm, org_id=org, user_id=user, session_id=sid
+    )
+    with pytest.raises(loop.SessionNotWaiting):
+        await loop.approve(
+            db_session, fake_llm, org_id=org, user_id=user, session_id=sid
+        )
+    assert sorted(e["id"] for e in fake_google.events) == sorted(
+        UUID(i).hex for i in ids.split(",")
+    )
+    assert [b[3] for b in await blocks(db_session, org)] == ["written", "written"]
+    # the write used one slot of the daily cap in the effects ledger
+    used = await db_session.scalar(
+        text(
+            "SELECT count(*) FROM flow_effects WHERE org_id = :o AND kind = 'calendar_add_blocks'"
+        ),
+        {"o": org},
+    )
+    assert used == 1
+    # asked again (a resumed step, a second flow run): nothing is written twice
+    call = registry.Call(
+        db_session,
+        fake_llm,
+        org,
+        user,
+        None,
+        {"block_ids": ids, "calendar_id": CALENDAR},
+    )
+    again = await tool_calls.invoke(
+        registry.get("calendar_add_blocks"),
+        call,
+        actor=tool_calls.person_actor(org, user, "confirm"),
+    )
+    assert again == {"status": "already done"} and len(fake_google.events) == 2
+
+
+async def test_without_a_working_google_connection_the_gate_says_not_connected(
+    client, db_session, fake_llm, fake_google, ada
+):
+    org, user = await state_of(client, ada)
+    call = registry.Call(
+        db_session, fake_llm, org, user, None, {"tasks": "Write report"}
+    )
+    agent = Actor(org, user, "owner", "session")
+    plan = registry.get("calendar_plan_week")
+
+    with pytest.raises(Denied) as never:  # never connected
+        await tool_calls.invoke(plan, call, actor=agent)
+    await connect(client, ada)
+    fake_google.refused = (
+        True  # revoked at Google: the first call finds out and marks it expired
+    )
+    with pytest.raises(google.NotConnected):
+        await tool_calls.invoke(plan, call, actor=agent)
+    with pytest.raises(Denied) as expired:
+        await tool_calls.invoke(plan, call, actor=agent)
+    assert never.value.reason == expired.value.reason == "not_connected"
+    assert fake_google.events == []
+    assert await blocks(db_session, org) == []

@@ -15,3 +15,23 @@ export async function ensureRecentAuth(maxAgeSeconds: number): Promise<boolean> 
   if ((await signInAgeSeconds()) <= maxAgeSeconds - SAFETY_S) return true
   return new Promise((resolve) => (opener ? opener(resolve) : resolve(false)))
 }
+
+const isReauth = (e: unknown) => (e as { code?: string } | null)?.code === 'reauth_required'
+
+async function askRecent(maxAgeSeconds: number) {
+  if (!(await ensureRecentAuth(maxAgeSeconds))) throw { code: 'reauth_required' }
+}
+
+/** A call that needs a recent sign-in (level 4, permissions, resume): asks first when the sign-in
+ *  looks old; if the server still answers `reauth_required` (its clock decides), asks for sure
+ *  and retries once. Cancelling fails with `reauth_required`, shown as "sign in again". */
+export async function withStepUp<T>(maxAgeSeconds: number, call: () => Promise<T>): Promise<T> {
+  await askRecent(maxAgeSeconds)
+  try {
+    return await call()
+  } catch (e) {
+    if (!isReauth(e)) throw e
+    await askRecent(0)
+    return call()
+  }
+}

@@ -131,3 +131,10 @@ def test_deployed_envs_serve_no_api_docs(monkeypatch):
         client = TestClient(main.create_app())
         for path in ("/openapi.json", "/docs", "/redoc"):
             assert client.get(path).status_code == 404, (env, path)
+
+
+def test_schema_names_are_unique_across_modules():
+    """Two response models with one class name get module-qualified names in the OpenAPI document,
+    which renames the type the web already reads (``S['StepOut']`` disappears). Name them apart."""
+    schemas = create_app().openapi()["components"]["schemas"]
+    assert [name for name in schemas if "__" in name] == []
