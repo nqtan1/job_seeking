@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { Rule } from '@/components/type/Rule'
 import { Toaster } from '@/components/Toaster'
+import { PauseControl } from '@/features/agents/PauseControl'
 import { SessionGuard } from '@/features/auth/SessionGuard'
 import { useRadarTitle } from '@/features/radar/useRadarTitle'
 import { useMe } from '@/features/settings/api'
@@ -75,6 +76,7 @@ export function DaybookShell() {
             </ul>
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-3 font-ui text-[13px] max-md:ml-auto">
+            {me?.helpers_enabled && <PauseControl />}
             <Link
               to="/"
               className={cn(inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink', FOCUS)}

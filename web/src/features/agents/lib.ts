@@ -1,0 +1,43 @@
+import type { components } from '@/lib/api/schema'
+
+type S = components['schemas']
+
+export const MAX_TOOLS = 12 // backend helpers/schemas.MAX_TOOLS
+export const SOURCES = ['profile', 'job', 'fit', 'memory', 'situation'] as const
+export const PERMISSION_MAX_DAYS = 90 // backend helpers/authority.PERMISSION_MAX_DAYS
+
+/** A tool that can get a standing permission: it acts outside and has a daily limit. */
+export const grantable = (t: S['ToolOut']) => t.effect === 'outside' && !!t.daily_cap
+
+/** `YYYY-MM-DD` of a local day, `days` after `from`. */
+export function day(from: Date, days = 0): string {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export type PermissionDraft = { tool: string; target: string; cap: string; expiry: string }
+export type PermissionProblem = 'target' | 'cap' | 'expiry'
+
+/** What is wrong with a permission before it is sent (the server checks the same rules), or null. */
+export function permissionProblem(
+  d: PermissionDraft,
+  tool: S['ToolOut'] | undefined,
+  now = new Date(),
+): PermissionProblem | null {
+  if (!d.target.trim()) return 'target'
+  const cap = Number(d.cap)
+  if (!Number.isInteger(cap) || cap < 1 || cap > (tool?.daily_cap ?? 0)) return 'cap'
+  if (d.expiry && (d.expiry < day(now, 1) || d.expiry > day(now, PERMISSION_MAX_DAYS)))
+    return 'expiry'
+  return null
+}
+
+/** The request body: the end day at local midnight (inside the 90 days), none = the server's 90 days. */
+export const permissionBody = (d: PermissionDraft, agentId: string): S['PermissionIn'] => ({
+  tool_id: d.tool,
+  target: d.target.trim(),
+  agent_id: agentId,
+  daily_cap: Number(d.cap),
+  expires_at: d.expiry ? new Date(`${d.expiry}T00:00:00`).toISOString() : null,
+})

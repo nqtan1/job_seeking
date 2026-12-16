@@ -34,6 +34,10 @@ const shellPages: RouteObject[] = [
     lazy: () => import('@/features/helpers/StudioPage').then((m) => ({ Component: m.StudioPage })),
   },
   {
+    path: '/agents', // Daybook: the Agents screen (`?agent=` opens one)
+    lazy: () => import('@/features/agents/AgentsPage').then((m) => ({ Component: m.AgentsPage })),
+  },
+  {
     path: '/helpers',
     lazy: () =>
       import('@/features/helpers/HelpersPage').then((m) => ({ Component: m.HelpersPage })),
