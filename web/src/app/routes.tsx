@@ -19,15 +19,64 @@ const shellPages: RouteObject[] = [
     lazy: () => import('@/features/coach/ChatPage').then((m) => ({ Component: m.ChatPage })),
   },
   {
-    path: '/profile',
+    // the job search group: with Daybook, one frame (kicker, tabs) around its old pages
     lazy: () =>
-      import('@/features/candidate/ProfilePage').then((m) => ({
-        Component: m.ProfilePage,
+      import('@/features/job-search/JobSearchFrame').then((m) => ({
+        Component: m.JobSearchFrame,
       })),
-  },
-  {
-    path: '/jobs',
-    lazy: () => import('@/features/job-search/JobsPage').then((m) => ({ Component: m.JobsPage })),
+    children: [
+      {
+        path: '/profile',
+        lazy: () =>
+          import('@/features/candidate/ProfilePage').then((m) => ({
+            Component: m.ProfilePage,
+          })),
+      },
+      {
+        path: '/jobs',
+        lazy: () =>
+          import('@/features/job-search/JobsPage').then((m) => ({ Component: m.JobsPage })),
+      },
+      {
+        path: '/radar',
+        lazy: () => import('@/features/radar/RadarPage').then((m) => ({ Component: m.RadarPage })),
+      },
+      {
+        path: '/tracker',
+        lazy: () =>
+          import('@/features/tracker/TrackerPage').then((m) => ({ Component: m.TrackerPage })),
+      },
+      {
+        path: '/tracker/proof',
+        lazy: () =>
+          import('@/features/tracker/ProofPage').then((m) => ({ Component: m.ProofPage })),
+      },
+      {
+        path: '/tracker/:applicationId/prep',
+        lazy: () => import('@/features/tracker/PrepPage').then((m) => ({ Component: m.PrepPage })),
+      },
+      {
+        path: '/cv-review/:reviewId?',
+        lazy: () =>
+          import('@/features/cv-review/CvReviewPage').then((m) => ({
+            Component: m.CvReviewPage,
+          })),
+      },
+      {
+        path: '/letters',
+        lazy: () =>
+          import('@/features/letters/LettersPage').then((m) => ({ Component: m.LettersPage })),
+      },
+      {
+        path: '/letters/:letterId',
+        lazy: () =>
+          import('@/features/letters/LetterPage').then((m) => ({ Component: m.LetterPage })),
+      },
+      {
+        path: '/jobs/:jobId/fit',
+        lazy: () => import('@/features/fit/FitPage').then((m) => ({ Component: m.FitPage })),
+      },
+    ],
   },
   {
     path: '/studio',
@@ -121,23 +170,6 @@ const shellPages: RouteObject[] = [
       import('@/features/results/ResultsPage').then((m) => ({ Component: m.ResultsPage })),
   },
   {
-    path: '/radar',
-    lazy: () => import('@/features/radar/RadarPage').then((m) => ({ Component: m.RadarPage })),
-  },
-  {
-    path: '/tracker',
-    lazy: () =>
-      import('@/features/tracker/TrackerPage').then((m) => ({ Component: m.TrackerPage })),
-  },
-  {
-    path: '/tracker/proof',
-    lazy: () => import('@/features/tracker/ProofPage').then((m) => ({ Component: m.ProofPage })),
-  },
-  {
-    path: '/tracker/:applicationId/prep',
-    lazy: () => import('@/features/tracker/PrepPage').then((m) => ({ Component: m.PrepPage })),
-  },
-  {
     path: '/inbox', // Daybook: reviews, run results and reminders (without Daybook, back to Home)
     lazy: () => import('@/features/inbox/InboxPage').then((m) => ({ Component: m.InboxPage })),
   },
@@ -158,26 +190,6 @@ const shellPages: RouteObject[] = [
   {
     path: '/admin/ai',
     lazy: () => import('@/features/admin/AdminAiPage').then((m) => ({ Component: m.AdminAiPage })),
-  },
-  {
-    path: '/cv-review/:reviewId?',
-    lazy: () =>
-      import('@/features/cv-review/CvReviewPage').then((m) => ({
-        Component: m.CvReviewPage,
-      })),
-  },
-  {
-    path: '/letters',
-    lazy: () =>
-      import('@/features/letters/LettersPage').then((m) => ({ Component: m.LettersPage })),
-  },
-  {
-    path: '/letters/:letterId',
-    lazy: () => import('@/features/letters/LetterPage').then((m) => ({ Component: m.LetterPage })),
-  },
-  {
-    path: '/jobs/:jobId/fit',
-    lazy: () => import('@/features/fit/FitPage').then((m) => ({ Component: m.FitPage })),
   },
   ...(import.meta.env.DEV
     ? [
