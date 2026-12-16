@@ -40,7 +40,7 @@ test('Daybook automate: build a step list, save versions, run it, approve the re
   await page.getByLabel(/Start with/).fill('Three offers to read')
   await page.getByRole('button', { name: 'Run now' }).click()
   await expect(page.getByText('waiting for you', { exact: true })).toBeVisible({ timeout: 60_000 })
-  const review = page.getByRole('region', { name: 'Review this step' })
+  const review = page.getByRole('region', { name: 'Review', exact: true })
   await expect(review).toContainText('Three offers to read')
   await expectNoA11yViolations(page)
   await review.getByRole('button', { name: 'Approve' }).click()
