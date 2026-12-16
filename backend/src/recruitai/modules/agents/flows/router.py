@@ -351,6 +351,22 @@ async def add_flow_version(
     )
 
 
+@router.put(
+    "/flows/{flow_id}",
+    response_model=FlowDetail,
+    responses=problem_responses(Unauthorized, NotFound, Conflict, ValidationFailed),
+)
+async def save_flow(
+    flow_id: UUID, body: FlowVersionCreate, ctx: Ctx, db: Db
+) -> FlowDetail:
+    """Save the steps as a new version and answer the flow as it now is, with its problems.
+    409 when ``based_on`` is not the current version; 422 names the step and field key of each
+    setting that is not valid."""
+    await flows.add_version(db, org_id=ctx.org_id, flow_id=flow_id, data=body)
+    f, v = await flows.get_detail(db, org_id=ctx.org_id, flow_id=flow_id)
+    return await _flow_detail(db, ctx, f, v)
+
+
 @router.post(
     "/flows/{flow_id}/runs",
     status_code=202,

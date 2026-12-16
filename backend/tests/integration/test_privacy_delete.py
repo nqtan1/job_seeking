@@ -35,6 +35,7 @@ ORG_TABLES = (
     "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
     "permissions", "authority_events", "secrets", "tool_settings", "run_events",
     "document_pages", "collections", "collection_items", "doc_links", "tidy_suggestions",
+    "works", "work_messages", "sessions", "session_steps",
     "knowledge_sources", "chunks",
 )  # fmt: skip
 
@@ -366,6 +367,17 @@ async def _fill_account(
             ),
         ):
             await conn.execute(text(sql), library)
+        work = {**org2, "u": me["user"]["id"], "w": uuid4(), "s": uuid4()}
+        for sql in (
+            "INSERT INTO works (id, org_id, user_id, title) VALUES (:w, :o, :u, 'W')",
+            "INSERT INTO sessions (id, org_id, work_id, user_id) VALUES (:s, :o, :w, :u)",
+            (
+                "INSERT INTO work_messages (id, org_id, work_id, session_id, role, text)"
+                " VALUES (gen_random_uuid(), :o, :w, :s, 'person', 'private words')"
+            ),
+            "INSERT INTO session_steps (id, org_id, session_id, n) VALUES (gen_random_uuid(), :o, :s, 1)",
+        ):
+            await conn.execute(text(sql), work)
     return me["active_org_id"], me["user"]["id"]
 
 

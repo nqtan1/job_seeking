@@ -18,7 +18,8 @@ MAX_LIST = 50
 
 
 def _tool(tool_id: str) -> registry.Tool:
-    if tool_id not in registry.all():
+    # "core" blocks (for_each, wait, review) keep their settings on each flow step, not per org
+    if tool_id not in registry.all() or registry.get(tool_id).pack == "core":
         raise NotFound("Not found.")
     return registry.get(tool_id)
 
@@ -54,6 +55,23 @@ def _check(field: registry.Field, value: Any) -> Any:
     return value
 
 
+def check_values(
+    fields: tuple[registry.Field, ...], values: dict[str, Any]
+) -> list[dict[str, str]]:
+    """What is wrong with ``values`` against ``fields`` (unknown key, invalid value), by field key
+    only, never the value. Shared by tool settings and flow step settings."""
+    by_key = {f.key: f for f in fields}
+    errors: list[dict[str, str]] = []
+    for key, value in values.items():
+        try:
+            _check(by_key[key], value)
+        except KeyError:
+            errors.append({"field": key, "code": "unknown"})
+        except ValueError:
+            errors.append({"field": key, "code": "invalid"})
+    return errors
+
+
 async def read(db: AsyncSession, *, org_id: UUID, tool_id: str) -> dict[str, Any]:
     tool = _tool(tool_id)
     stored = await repo.get_values(db, org_id=org_id, tool_id=tool_id)
@@ -76,20 +94,18 @@ async def write(
     fields = {f.key: f for f in tool.settings}
     stored = await repo.get_values(db, org_id=org_id, tool_id=tool_id)
     sealed = set(await secrets.names(db, org_id, f"{tool_id}."))
-    errors = [{"field": k, "code": "unknown"} for k in values if k not in fields]
+    errors = check_values(tool.settings, values)
+    bad = {e["field"] for e in errors}
     plain: dict[str, Any] = {}
     secret_values: dict[str, str] = {}
     for key, f in fields.items():
+        if key in bad:
+            continue
         if key in values:
-            try:
-                v = _check(f, values[key])
-            except ValueError:
-                errors.append({"field": key, "code": "invalid"})
-                continue
             if f.kind == "secret":
-                secret_values[key] = v
+                secret_values[key] = values[key]
             else:
-                plain[key] = v
+                plain[key] = values[key]
         elif f.kind != "secret" and key in stored:
             plain[key] = stored[key]
         if f.required and not _present(f, key, plain, secret_values, sealed, tool_id):

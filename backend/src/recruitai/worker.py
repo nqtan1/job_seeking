@@ -19,6 +19,7 @@ from recruitai.modules.identity import tasks as identity_tasks
 from recruitai.modules.letters import tasks as letters_tasks
 from recruitai.modules.privacy import tasks as privacy_tasks
 from recruitai.modules.radar import tasks as radar_tasks
+from recruitai.modules.work import tasks as work_tasks
 
 settings = get_settings()
 configure_logging(
@@ -40,6 +41,7 @@ app.add_tasks_from(agents_tasks.blueprint, namespace="agents")
 app.add_tasks_from(cvreview_tasks.blueprint, namespace="cvreview")
 app.add_tasks_from(documents_tasks.blueprint, namespace="documents")
 app.add_tasks_from(coach_inbox.blueprint, namespace="coach")
+app.add_tasks_from(work_tasks.blueprint, namespace="work")
 # Bound to ``app`` now: these are the Task objects API code enqueues.
 render_pdf = letters_tasks.render_pdf
 export_user_data = privacy_tasks.export_user_data

@@ -107,3 +107,54 @@ async def test_text_typed_on_a_step_is_its_input_and_a_link_wins_over_it(
         },
     )
     assert bad.status_code == 422
+
+
+async def test_a_saved_step_list_round_trips_and_a_bad_setting_names_its_field(
+    client, ada, bob
+):
+    i, search, o = input_node("q"), tool_node("job_search"), output_node("n")
+    flow = await make_flow(
+        client, ada, [i, search, o],
+        [edge(i, search, {}), edge(search, o, {"n": "{{count}}"})],
+    )  # fmt: skip
+    # the step editor sends schema 2: the steps in list order, what is set on each in settings
+    nap = tool_node("wait") | {"settings": {"minutes": 30}}
+    search["settings"] = {"query": "AI engineer Paris"}
+    steps = [i, nap, search, o]
+    edges = [
+        edge(i, nap, {"value": "{{q}}"}),
+        edge(nap, search, {}),
+        edge(search, o, {"n": "{{count}}"}),
+    ]
+    body = {
+        "based_on": 1,
+        "graph": {"schema_version": 2, "nodes": steps, "edges": edges},
+    }
+    url = f"{BASE}/flows/{flow['id']}"
+    saved = await client.put(url, headers=ada, json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["current_version"] == 2
+    read = (await client.get(url, headers=ada)).json()
+    assert (
+        read["graph"] == saved.json()["graph"] and read["graph"]["schema_version"] == 2
+    )
+    got = read["graph"]["nodes"]
+    assert [n["id"] for n in got] == [n["id"] for n in steps]
+    assert [n.get("settings") for n in got] == [
+        None,
+        nap["settings"],
+        search["settings"],
+        None,
+    ]
+
+    # a setting that is not valid is refused with the step and the field key, nothing is saved
+    nap["settings"] = {"minutes": 0, "colour": "red"}
+    bad = await client.put(url, headers=ada, json=body | {"based_on": 2})
+    assert bad.status_code == 422
+    assert {(e["node_id"], e["field"], e["code"]) for e in bad.json()["errors"]} == {
+        (nap["id"], "minutes", "invalid"),
+        (nap["id"], "colour", "unknown"),
+    }
+    assert (await client.get(url, headers=ada)).json()["current_version"] == 2
+    # another account cannot save over it
+    assert (await client.put(url, headers=bob, json=body)).status_code == 404

@@ -20,19 +20,10 @@ from recruitai.core.errors import (
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.tenancy import OrgContext, require_role
 from recruitai.modules.agents import tool_settings as service
+from recruitai.modules.agents.blocks.schemas import FieldOut
 
 router = APIRouter()
 Owner = Annotated[OrgContext, Depends(require_role("owner"))]
-
-
-class FieldOut(BaseModel):
-    key: str
-    kind: str
-    label_key: str
-    required: bool
-    choices: list[str]
-    min: int | None
-    max: int | None
 
 
 class SettingsOut(BaseModel):
@@ -46,18 +37,7 @@ class SettingsIn(BaseModel):
 
 def _out(data: dict[str, Any]) -> SettingsOut:
     return SettingsOut(
-        fields=[
-            FieldOut(
-                key=f.key,
-                kind=f.kind,
-                label_key=f.label_key,
-                required=f.required,
-                choices=list(f.choices),
-                min=f.min,
-                max=f.max,
-            )
-            for f in data["fields"]
-        ],
+        fields=[FieldOut.of(f) for f in data["fields"]],
         values=data["values"],
     )
 
