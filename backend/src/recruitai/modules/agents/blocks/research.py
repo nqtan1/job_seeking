@@ -8,7 +8,7 @@ calls are never retried (``MAX_AI_CALLS`` is the true maximum of one run)."""
 import asyncio
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import zip_longest
 from typing import Any
@@ -23,7 +23,14 @@ from recruitai.core.tools import one_line, visible
 from recruitai.modules.agents.blocks.errors import SearchUnavailable
 from recruitai.modules.agents.helpers.runner import data_block
 
-__all__ = ["Report", "Source", "check_citations", "research"]
+__all__ = [
+    "QuotedClaim",
+    "Report",
+    "Source",
+    "check_citations",
+    "research",
+    "unchecked_note",
+]
 
 MAX_QUERIES = 3
 MAX_AI_CALLS = 2 + MAX_QUERIES  # plan, the searches, write
@@ -48,18 +55,21 @@ _ISSUES: dict[str, dict[str, str]] = {
         "url": "This address is not one of the sources: {}",
         "none": "The report cites no source.",
         "unread": "No page could be read.",
+        "unchecked": "Quotes not found in their page (claims kept, marked unchecked): {}.",
     },
     "fr": {
         "unknown": "La citation [{}] ne correspond à aucune source.",
         "url": "Cette adresse ne fait pas partie des sources : {}",
         "none": "Le rapport ne cite aucune source.",
         "unread": "Aucune page n'a pu être lue.",
+        "unchecked": "Citations introuvables dans leur page (affirmations gardées, marquées non vérifiées) : {}.",
     },
     "vi": {
         "unknown": "Trích dẫn [{}] không có nguồn tương ứng.",
         "url": "Địa chỉ này không nằm trong các nguồn: {}",
         "none": "Báo cáo không trích dẫn nguồn nào.",
         "unread": "Không đọc được trang nào.",
+        "unchecked": "Trích dẫn không tìm thấy trong trang (giữ lại, đánh dấu chưa kiểm chứng): {}.",
     },
 }
 _NOT_FOUND: dict[str, str] = {
@@ -77,12 +87,22 @@ async def _no_beat() -> None:
     pass
 
 
+class QuotedClaim(BaseModel):
+    text: str
+    page: int  # the page number cited, 1-based
+    quote: str  # copied from that page: checked by ``work.evidence``, never trusted
+
+
 @dataclass(frozen=True)
 class Report:
     report: str
     sources: list[Source]  # sources[i] is citation [i+1]
     notes: str  # what the checks found, one line each ("" = nothing)
     suggestions_html: str | None  # Google Search Suggestions, shown with the report
+    texts: list[str] = field(
+        default_factory=list
+    )  # texts[i] is the page read for sources[i]
+    claims: list[QuotedClaim] = field(default_factory=list)
 
 
 class ResearchQueries(BaseModel):
@@ -91,6 +111,15 @@ class ResearchQueries(BaseModel):
 
 class ResearchText(BaseModel):
     report: str
+    claims: list[QuotedClaim] = Field(default_factory=list)
+
+
+MAX_CLAIMS = 8
+
+
+def unchecked_note(count: int, language: str) -> str:
+    """The notes line for claims whose quote was not found in its page ("" when none)."""
+    return _ISSUES[language]["unchecked"].format(count) if count else ""
 
 
 def check_citations(report: str, sources: list[Source]) -> list[str]:
@@ -191,7 +220,9 @@ async def research(
     )
     report = visible(out.report).strip()[:MAX_REPORT]
     sources = [source for source, _ in pages]
-    return Report(report, sources, "\n".join(_check(report, sources, lang)), html)
+    notes = "\n".join(_check(report, sources, lang))
+    texts = [text for _, text in pages]
+    return Report(report, sources, notes, html, texts, out.claims[:MAX_CLAIMS])
 
 
 async def _search(

@@ -109,7 +109,7 @@ async def offered(
         t.id: t
         for t in registry.all().values()
         if registry.has_handler(t.id)
-        and not (t.chat_only or t.pauses or t.starts_runs or t.needs_job)
+        and not (t.chat_only or t.flow_only or t.pauses or t.starts_runs or t.needs_job)
         and (t.flag is None or getattr(settings, t.flag))
     }
     return built_in | {t.id: t for t in await registry.org_tools(db, org_id)}

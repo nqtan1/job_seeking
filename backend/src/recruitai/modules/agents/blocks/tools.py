@@ -42,13 +42,14 @@ from recruitai.modules.agents.blocks.errors import (
     SearchUnavailable,
     ToolFailed,
 )
-from recruitai.modules.agents.blocks.research import research
+from recruitai.modules.agents.blocks.research import Report, research, unchecked_note
 from recruitai.modules.agents.blocks.web import fetch_public_page
 from recruitai.modules.agents.connections import service as connections
 from recruitai.modules.agents.contacts import service as recipients
 from recruitai.modules.agents.flows import repository as flow_repo
 from recruitai.modules.agents.flows.models import FlowRun
 from recruitai.modules.identity import service as identity  # send_email's language
+from recruitai.modules.work import evidence
 
 if TYPE_CHECKING:  # graph imports the catalogue, which imports this module
     from recruitai.modules.agents.flows import graph as g
@@ -118,50 +119,81 @@ async def _web_search(c: Call) -> dict[str, str]:
     return out
 
 
-async def _read_page(c: Ctx) -> dict[str, str]:
+async def _read_page(c: Call) -> dict[str, str]:
+    kit = (
+        c.kit if isinstance(c, Ctx) else default_kit()
+    )  # a work session has no flow kit
     await c.db.commit()  # nothing held open (the effect lock) while the page is fetched
-    return {"text": await c.kit.fetch(c.get("url").strip())}
+    return {"text": await kit.fetch(c.get("url").strip())}
 
 
-async def _research_report(c: Ctx) -> dict[str, str]:
-    """The code-driven research pipeline (``research.py``), in the run's user's language unless
-    the step names another, with what that user said about earlier runs of this flow."""
+async def _research_report(c: Call) -> dict[str, str]:
+    """The code-driven research pipeline (``research.py``), in the user's language unless the step
+    names another; in a flow, with what that user said about earlier runs of this flow. Its quoted
+    claims go through ``work.evidence``: kept with the run or the session step, checked by code."""
+    run = c.run if isinstance(c, Ctx) else None  # None: a work session's call
     question = c.get("question").strip()
-    if not question or c.run.user_id is None:
+    if not question or c.user_id is None:
         raise ToolFailed()
     language = c.get("language").strip().lower()[:2]
     if language not in ("en", "fr", "vi"):
-        language = await identity.user_language(c.db, c.run.user_id)
-    values = {"flow_id": str(c.run.flow_id)}
-    past = await registry.read(
-        "lessons", Call(c.db, c.llm, c.org_id, c.user_id, c.job_id, values)
-    )
+        language = await identity.user_language(c.db, c.user_id)
+    past = None
+    if run is not None:
+        values = {"flow_id": str(run.flow_id)}
+        past = await registry.read(
+            "lessons", Call(c.db, c.llm, c.org_id, c.user_id, c.job_id, values)
+        )
     await c.db.commit()  # nothing held open across the model calls and page reads
-    org_id, run_id = c.run.org_id, c.run.id
 
     async def beat() -> None:
-        await flow_repo.touch_run(c.db, org_id=org_id, run_id=run_id)
-        await c.db.commit()
+        if run is not None:
+            await flow_repo.touch_run(c.db, org_id=run.org_id, run_id=run.id)
+            await c.db.commit()
 
     done = await research(
         c.llm,
-        c.kit.fetch,
+        c.kit.fetch if isinstance(c, Ctx) else default_kit().fetch,
         question=question,
         focus=c.get("focus"),
         language=language,
         lessons=(past or {}).get("lessons"),
         beat=beat,
     )
+    unchecked = unchecked_note(await _record_claims(c, done), language)
     out = {
         "report": done.report,
         "sources": "\n".join(
             f"{n}. {s.title}: {s.uri}" for n, s in enumerate(done.sources, 1)
         ),
-        "notes": done.notes,
+        "notes": "\n".join(line for line in (done.notes, unchecked) if line),
     }
     if done.suggestions_html:
         out[SUGGESTIONS] = done.suggestions_html
     return out
+
+
+async def _record_claims(c: Call, done: Report) -> int:
+    """Each quoted claim with its page as evidence, checked; how many failed the check. A claim
+    citing no page read is kept too, unverified."""
+    owner = await evidence.owner_of(c)
+    if (
+        owner is None
+    ):  # ponytail: a helper's call keeps no record; give it an owner if it must
+        return 0
+    failed = 0
+    for claim in done.claims:
+        ids = []
+        if 1 <= claim.page <= len(done.sources):
+            source = done.sources[claim.page - 1]
+            page = evidence.WebPage(
+                source.uri, source.title, done.texts[claim.page - 1]
+            )
+            ids.append(await evidence.add_evidence(c.db, owner, page, claim.quote))
+        kept = await evidence.check_claim(c.db, owner, claim.text, ids)
+        failed += not kept.verified
+    await c.db.commit()
+    return failed
 
 
 async def release_effect(db: AsyncSession, *, run: FlowRun, node: g.ToolNode) -> None:

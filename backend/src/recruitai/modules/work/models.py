@@ -1,5 +1,6 @@
 """A piece of work (``works``), what the person and the agent said on it (``work_messages``), the
-agent's runs on it (``sessions``) and the steps of a run (``session_steps``). Migration 0059,
+agent's runs on it (``sessions``), the steps of a run (``session_steps``), migration 0059; the
+evidence and claims of a run or step (``evidence``, ``claims``), migration 0062. Both with
 row-level security (ADR 0055): every query binds the org first."""
 
 import uuid
@@ -7,6 +8,8 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    ARRAY,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -15,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -148,3 +152,68 @@ class SessionStep(Base):
     reason: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = _created()
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# Evidence and claims (migration 0062) belong to one flow run or one session step and go with it.
+_ONE_OWNER = "num_nonnulls(run_id, step_id) = 1"
+
+
+def _run() -> Mapped[uuid.UUID | None]:
+    return mapped_column(ForeignKey("flow_runs.id", ondelete="CASCADE"), index=True)
+
+
+def _step() -> Mapped[uuid.UUID | None]:
+    return mapped_column(ForeignKey("session_steps.id", ondelete="CASCADE"), index=True)
+
+
+class Evidence(Base):
+    """One quote from one source: a web page read now (its text is kept here, pages change) or a
+    library document's page (``location`` = ``{page, boxes}``, the reader's cite point)."""
+
+    __tablename__ = "evidence"
+    __table_args__ = (
+        CheckConstraint(_ONE_OWNER, name="owner"),
+        CheckConstraint(
+            "(kind = 'web' AND url IS NOT NULL AND source_text IS NOT NULL)"
+            " OR (kind = 'library' AND document_id IS NOT NULL AND location IS NOT NULL)",
+            name="source",
+        ),
+        Index("ix_evidence_org_id", "org_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = _org()
+    run_id: Mapped[uuid.UUID | None] = _run()
+    step_id: Mapped[uuid.UUID | None] = _step()
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    url: Mapped[str | None] = mapped_column(String(2000))
+    title: Mapped[str | None] = mapped_column(String(300))
+    source_text: Mapped[str | None] = mapped_column(Text)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    quote: Mapped[str] = mapped_column(Text, nullable=False)
+    location: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created()
+
+
+class Claim(Base):
+    """A sentence the agent states, with the evidence it rests on. ``verified`` is set by code:
+    every quote was found in its stored source. Unverified claims are kept, marked."""
+
+    __tablename__ = "claims"
+    __table_args__ = (
+        CheckConstraint(_ONE_OWNER, name="owner"),
+        Index("ix_claims_org_id", "org_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = _org()
+    run_id: Mapped[uuid.UUID | None] = _run()
+    step_id: Mapped[uuid.UUID | None] = _step()
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    evidence_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid), nullable=False, server_default="{}"
+    )
+    created_at: Mapped[datetime] = _created()
