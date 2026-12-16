@@ -22,6 +22,7 @@ from recruitai.core.errors import (
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.agents.flows import repository as flow_repo
+from recruitai.modules.work import service as work
 
 HEARTBEAT_S = 15
 # Firebase Hosting cuts a request to Cloud Run at 60 s: end cleanly before that; the client resumes
@@ -30,9 +31,20 @@ MAX_STREAM_S = 50
 MAX_STREAMS_PER_ORG = 10  # open streams per process
 _open: dict[UUID, int] = {}
 ENDED = ("done", "failed", "cancelled")
+Kind = Literal["flow", "session"]
 
 router = APIRouter()
+
 limit_events = rate_limit("run_events", limit=30)
+
+
+async def _status(
+    db: AsyncSession, org_id: UUID, kind: Kind, run_id: UUID
+) -> str | None:
+    """The run's status, None when this org has no such run."""
+    if kind == "session":
+        return await work.session_status(db, org_id=org_id, session_id=run_id)
+    return await flow_repo.run_status(db, org_id=org_id, run_id=run_id)
 
 
 class TooManyStreams(RateLimited):
@@ -43,7 +55,7 @@ class TooManyStreams(RateLimited):
 async def _frames(
     db: AsyncSession,
     org_id: UUID,
-    kind: Literal["flow", "session"],
+    kind: Kind,
     run_id: UUID,
     seq: int,
 ) -> AsyncIterator[str]:
@@ -58,7 +70,7 @@ async def _frames(
 async def _loop(
     db: AsyncSession,
     org_id: UUID,
-    kind: Literal["flow", "session"],
+    kind: Kind,
     run_id: UUID,
     seq: int,
     began: float,
@@ -66,7 +78,7 @@ async def _loop(
     async with run_events.watch() as wake:
         while time.monotonic() - began < MAX_STREAM_S:
             wake.clear()
-            status = await flow_repo.run_status(db, org_id=org_id, run_id=run_id)
+            status = await _status(db, org_id, kind, run_id)
             events = await run_events.after(
                 db, org_id=org_id, kind=kind, run_id=run_id, seq=seq
             )
@@ -93,23 +105,20 @@ async def _loop(
     responses={
         **problem_responses(Unauthorized, NotFound, TooManyStreams),
         200: {
-            "description": "Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` or `session`; a session is not found until agent sessions exist.",
+            "description": "Server-Sent Events, one per change of the run: `{seq, at, type: step | review | done | error, step: {id, title, state, tool_id, reason}}`. Resume with the `Last-Event-ID` header; a comment line every 15 s keeps the stream open. The stream ends after `done` or `error`, and after about 50 s (reconnect with `Last-Event-ID`). `kind` is `flow` (a flow run) or `session` (an agent session on a work).",
             "content": {"text/event-stream": {}},
         },
     },
 )
 async def run_event_stream(
-    kind: Literal["flow", "session"],
+    kind: Kind,
     run_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
     last_event_id: Annotated[int, Header(alias="Last-Event-ID", ge=0)] = 0,
 ) -> StreamingResponse:
     """Watch a run live: its steps as they start, wait for you, finish or fail."""
-    # agent sessions arrive with B6: until then only flows are found
-    if kind != "flow" or (
-        await flow_repo.run_status(db, org_id=ctx.org_id, run_id=run_id) is None
-    ):
+    if await _status(db, ctx.org_id, kind, run_id) is None:
         raise NotFound("Run not found.")
     if _open.get(ctx.org_id, 0) >= MAX_STREAMS_PER_ORG:
         raise TooManyStreams()

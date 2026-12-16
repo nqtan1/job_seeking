@@ -18,6 +18,7 @@ from recruitai.modules.letters import models as _letters
 from recruitai.modules.matching import models as _matching
 from recruitai.modules.notes import models as _notes
 from recruitai.modules.radar import models as _radar
+from recruitai.modules.work import models as _work
 
 __all__ = [
     "_agents",
@@ -37,4 +38,5 @@ __all__ = [
     "_tasks",
     "_throttle",
     "_usage",
+    "_work",
 ]
