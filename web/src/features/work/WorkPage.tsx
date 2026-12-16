@@ -7,7 +7,7 @@ import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
-import { useSources, useWork } from './api'
+import { useClaims, useSources, useWork } from './api'
 import { Conversation } from './Conversation'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
@@ -33,14 +33,16 @@ function Board() {
   const [s, set] = useSearchState(KEYS)
   const work = useWork(id)
   const sources = useSources(id)
+  const claims = useClaims(id)
   const latest = work.data?.sessions[0]
   const liveId = latest?.status === 'running' || latest?.status === 'waiting' ? latest.id : null
   const live = useRunEvents('session', liveId)
   const qc = useQueryClient()
   const done = live.steps.filter((x) => x.state !== 'running').length
   useEffect(() => {
-    // a finished step may have kept quotes; the end brings the answer (a new message)
+    // a finished step may have kept quotes and claims; the end brings the answer (a new message)
     void qc.invalidateQueries({ queryKey: workKeys.sources(id) })
+    void qc.invalidateQueries({ queryKey: workKeys.claims(id) })
     if (live.state === 'done' || live.state === 'failed')
       void qc.invalidateQueries({ queryKey: workKeys.work(id) })
   }, [done, live.state, id, qc])
@@ -63,6 +65,7 @@ function Board() {
         <Conversation
           work={work.data}
           sources={sources.data ?? []}
+          claims={claims.data ?? []}
           live={liveId ? { id: liveId, view: live } : null}
           onCite={(src) => set({ pane: '', doc: src.document_id ?? '', cite: src.id })}
           onHow={(session) => set({ pane: 'steps', session })}

@@ -4,7 +4,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton, Skeleton } from '@/components/Skeleton'
 import { cn } from 'cn'
 import type { Source } from './api'
-import { READER_HEIGHT, sourceName } from './lib'
+import { READER_HEIGHT, safeLink, sourceName } from './lib'
 import { useWorkText } from './messages'
 
 // The viewer (and pdf.js behind it) loads only when a library source is opened.
@@ -15,7 +15,6 @@ const Frame = () => (
     <Skeleton className="size-full" />
   </div>
 )
-const safeLink = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : undefined)
 
 /** The quotes the work's agent kept; the chosen one opens in the reader at the quote (a library
  *  item) or is shown with a link to its page (a web page read then). */

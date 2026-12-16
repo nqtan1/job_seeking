@@ -1,5 +1,5 @@
 import type { RunView } from '@/lib/useRunEvents'
-import type { Source, Work } from './api'
+import type { Claim, Source, Work } from './api'
 import { Answer } from './Answer'
 import { LiveSteps } from './LiveSteps'
 import { MessageBox } from './MessageBox'
@@ -10,17 +10,20 @@ import { useWorkText } from './messages'
 export function Conversation({
   work,
   sources,
+  claims,
   live,
   onCite,
   onHow,
 }: {
   work: Work
   sources: Source[]
+  claims: Claim[]
   live: { id: string; view: RunView } | null
   onCite: (s: Source) => void
   onHow: (sessionId: string) => void
 }) {
   const t = useWorkText()
+  const byId = new Map(sources.map((s) => [s.id, s]))
   return (
     <section aria-label={t('work.conversation')} className="min-w-0 space-y-4">
       {!work.messages.length && !live && <p className="t-note">{t('work.start')}</p>}
@@ -35,7 +38,8 @@ export function Conversation({
             ) : (
               <Answer
                 text={m.text}
-                sources={sources.filter((s) => s.session_id === m.session_id)}
+                claims={claims.filter((c) => c.session_id === m.session_id)}
+                sources={byId}
                 onCite={onCite}
                 onHow={m.session_id ? () => onHow(m.session_id as string) : undefined}
               />

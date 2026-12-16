@@ -58,10 +58,16 @@ const msg = (id: string, role: string, text: string) => ({
   created_at: AT,
 })
 
-let db: { messages: object[]; sessions: object[]; sources: object[]; steps: object[] }
+let db: {
+  messages: object[]
+  sessions: object[]
+  sources: object[]
+  claims: object[]
+  steps: object[]
+}
 beforeEach(() => {
   vi.clearAllMocks()
-  db = { messages: [], sessions: [], sources: [], steps: [] }
+  db = { messages: [], sessions: [], sources: [], claims: [], steps: [] }
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/works/{work_id}')
       return {
@@ -76,6 +82,7 @@ beforeEach(() => {
       }
     if (url === '/api/v1/works/{work_id}/sources')
       return { data: { items: db.sources, next: null } }
+    if (url === '/api/v1/works/{work_id}/claims') return { data: { items: db.claims, next: null } }
     if (url === '/api/v1/sessions/{session_id}/steps') return { data: db.steps }
     return { data: null }
   })
@@ -153,18 +160,28 @@ test('ask, watch the steps live, approve the review, then the answer opens its c
     params: { path: { session_id: 's1' } },
   })
 
-  db.messages.push(
-    msg(
-      'm2',
-      'agent',
-      'Paper A cuts cache memory by 41% at 128k.\nPaper B was never tested past 64k [2].',
-    ),
-  )
+  db.messages.push(msg('m2', 'agent', 'Paper A runs on one GPU; B was not tested that far.'))
   db.sessions = [session('done')]
   db.sources = [source]
+  const claim = (id: string, text: string, verified: boolean, evidence_ids: string[]) => ({
+    id,
+    text,
+    verified,
+    evidence_ids,
+    session_id: 's1',
+    created_at: AT,
+  })
+  db.claims = [
+    claim('c1', 'Paper A cuts cache memory by 41%.', true, ['e1']),
+    claim('c2', 'Paper B stops at 64k.', false, []),
+  ]
   act(() => push(sse(ev(4, 'step', 'a', 'send_email', 'ok'), ev(5, 'done', 'b', 'answer', 'ok'))))
-  const cite = await screen.findByRole('button', { name: 'Source 1: Paper A' })
-  expect(screen.getByText('not checked')).toBeInTheDocument() // [2] has no kept quote
+  const found = await screen.findByRole('list', { name: 'What it found' })
+  const cite = within(found).getByRole('button', { name: 'Paper A cuts cache memory by 41%.' })
+  expect(within(found).getAllByRole('listitem')[1]).toHaveTextContent(
+    'Paper B stops at 64k.not checked',
+  )
+  expect(within(found).getAllByRole('listitem')[0]).not.toHaveTextContent('not checked')
   await user.click(cite)
   expect(screen.getByRole('status', { name: 'url' })).toHaveTextContent('?doc=d1&cite=e1')
   expect(await screen.findByText('reader d1 page 7')).toBeInTheDocument()

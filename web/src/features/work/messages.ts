@@ -4,7 +4,8 @@ import { toolText } from '@/lib/toolText'
 
 const work = defineMessages({
   en: {
-    'work.unchecked_short': 'not checked',
+    'work.unchecked': 'not checked',
+    'work.found': 'What it found',
     'work.step.answer': 'Wrote the answer',
     'work.title': 'Work',
     'work.lead': 'Questions you hand to an agent, with what it found and how.',
@@ -51,7 +52,6 @@ const work = defineMessages({
     'work.no_sources': 'No sources yet: the quotes the agent keeps show here.',
     'work.pick_source': 'Pick a source to read it here.',
     'work.source_n': 'Source {n}: {name}',
-    'work.unchecked': 'Not checked: no kept quote holds this',
     'work.open_page': 'Open the page',
     'work.kind.web': 'Web page',
     'work.kind.library': 'Library',
@@ -60,7 +60,8 @@ const work = defineMessages({
     'work.result': 'Result',
   },
   fr: {
-    'work.unchecked_short': 'non vérifié',
+    'work.unchecked': 'non vérifié',
+    'work.found': 'Ce qu’il a trouvé',
     'work.step.answer': 'A rédigé la réponse',
     'work.title': 'Travail',
     'work.lead': 'Les questions confiées à un agent, avec ce qu’il a trouvé et comment.',
@@ -109,7 +110,6 @@ const work = defineMessages({
     'work.no_sources': 'Pas encore de source : les citations que l’agent garde s’affichent ici.',
     'work.pick_source': 'Choisissez une source pour la lire ici.',
     'work.source_n': 'Source {n} : {name}',
-    'work.unchecked': 'Non vérifié : aucune citation gardée ne le contient',
     'work.open_page': 'Ouvrir la page',
     'work.kind.web': 'Page web',
     'work.kind.library': 'Bibliothèque',
@@ -118,7 +118,8 @@ const work = defineMessages({
     'work.result': 'Résultat',
   },
   vi: {
-    'work.unchecked_short': 'chưa kiểm chứng',
+    'work.unchecked': 'chưa kiểm chứng',
+    'work.found': 'Những gì nó tìm được',
     'work.step.answer': 'Đã viết câu trả lời',
     'work.title': 'Công việc',
     'work.lead': 'Những câu hỏi bạn giao cho agent, cùng những gì nó tìm được và cách làm.',
@@ -165,7 +166,6 @@ const work = defineMessages({
     'work.no_sources': 'Chưa có nguồn: các trích dẫn agent giữ lại sẽ hiện ở đây.',
     'work.pick_source': 'Chọn một nguồn để đọc tại đây.',
     'work.source_n': 'Nguồn {n}: {name}',
-    'work.unchecked': 'Chưa kiểm chứng: không trích dẫn nào chứa điều này',
     'work.open_page': 'Mở trang',
     'work.kind.web': 'Trang web',
     'work.kind.library': 'Thư viện',
