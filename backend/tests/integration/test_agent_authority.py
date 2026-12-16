@@ -59,7 +59,7 @@ async def agent(client, who, level: int | None = None) -> str:
 async def session_of(client, who, agent_id: str) -> tuple[UUID, UUID]:
     work = await client.post(f"{BASE}/works", headers=who, json={"title": "Mail"})
     r = await client.post(
-        f"{BASE}/works/{work.json()['id']}/sessions",
+        f"{BASE}/works/{work.json()['id']}/messages",
         headers=who,
         json={"message": "Go", "agent_id": agent_id},
     )
@@ -271,7 +271,7 @@ async def test_skills_and_lessons_reach_the_planner_fenced_and_in_the_org(
         )
 
     r = await client.post(
-        f"{BASE}/works/{work['id']}/sessions",
+        f"{BASE}/works/{work['id']}/messages",
         headers=ada,
         json={"message": "Go", "agent_id": mine},
     )
