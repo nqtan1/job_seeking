@@ -1,4 +1,4 @@
-"""Runs one golden scenario through the real session loop (``work.service.start`` then
+"""Runs one golden scenario through the real session loop (``work.service.post_message`` then
 ``work.loop.step`` until it stops, as the worker would) in a fresh org, and reads the outcome back
 from the database. The same runner serves the offline half (FakeLLMGateway replaying the recorded
 steps) and the live half (the real model).
@@ -167,7 +167,7 @@ async def run_scenario(
 
         agent_id, paper = await _setup(db, s, org, user, llm)
         made = await work.create_work(db, org_id=org, user_id=user, title=s.ask[:80], group=None)  # fmt: skip
-        sid, _ = await work.start(
+        sid, _ = await work.post_message(
             db, org_id=org, user_id=user, work_id=made.id, message=s.ask,
             agent_id=agent_id,
         )  # fmt: skip
