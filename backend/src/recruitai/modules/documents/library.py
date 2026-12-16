@@ -147,17 +147,6 @@ async def detail(
     )
 
 
-async def file_url(
-    db: AsyncSession, storage: Storage, *, org_id: UUID, doc_id: UUID
-) -> str:
-    document = await _item(db, org_id, doc_id)
-    if document.kind == "web":  # saved HTML is never served from the storage origin
-        raise NotFound(
-            "A saved web page has no file; read it in the reader.", code="not_a_file"
-        )
-    return await storage.signed_url(document.storage_key, expires_in_s=FILE_URL_TTL_S)
-
-
 async def patch(
     db: AsyncSession, *, org_id: UUID, doc_id: UUID, fields: dict[str, str | None]
 ) -> ItemOut:
