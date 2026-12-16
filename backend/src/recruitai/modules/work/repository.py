@@ -31,10 +31,22 @@ async def add_work(
     return work
 
 
-async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> Work | None:
-    return await db.scalar(
-        select(Work).where(Work.org_id == org_id, Work.id == work_id)
-    )
+async def get_work(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, lock: bool = False
+) -> Work | None:
+    """``lock``: hold the row until commit (one message at a time on a work)."""
+    query = select(Work).where(Work.org_id == org_id, Work.id == work_id)
+    return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def list_works(
+    db: AsyncSession, *, org_id: UUID, before: UUID | None, limit: int
+) -> list[Work]:
+    """Newest first; ids are time-ordered (UUIDv7), so the last id is the cursor."""
+    query = select(Work).where(Work.org_id == org_id)
+    if before is not None:
+        query = query.where(Work.id < before)
+    return list(await db.scalars(query.order_by(Work.id.desc()).limit(limit)))
 
 
 async def add_message(
@@ -93,6 +105,20 @@ async def get_session(
         .where(WorkSession.org_id == org_id, WorkSession.id == session_id)
         .execution_options(populate_existing=True)
     )
+
+
+async def sessions_of(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, limit: int
+) -> list[WorkSession]:
+    """Newest first."""
+    rows = await db.scalars(
+        select(WorkSession)
+        .where(WorkSession.org_id == org_id, WorkSession.work_id == work_id)
+        .order_by(WorkSession.id.desc())
+        .limit(limit)
+        .execution_options(populate_existing=True)
+    )
+    return list(rows)
 
 
 async def session_status(
@@ -220,6 +246,22 @@ async def evidence(
         select(Evidence).where(Evidence.org_id == org_id, Evidence.id.in_(ids))
     )
     return list(rows)
+
+
+async def sources(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, after: UUID | None, limit: int
+) -> list[tuple[Evidence, UUID]]:
+    """The evidence the work's sessions kept, with its session id, oldest first."""
+    query = (
+        select(Evidence, SessionStep.session_id)
+        .join(SessionStep, SessionStep.id == Evidence.step_id)
+        .join(WorkSession, WorkSession.id == SessionStep.session_id)
+        .where(Evidence.org_id == org_id, WorkSession.work_id == work_id)
+    )
+    if after is not None:
+        query = query.where(Evidence.id > after)
+    rows = await db.execute(query.order_by(Evidence.id).limit(limit))
+    return [(e, s) for e, s in rows.all()]
 
 
 async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:

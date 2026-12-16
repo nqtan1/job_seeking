@@ -22,7 +22,7 @@ from recruitai.core import run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
-from recruitai.core.errors import AppError, Conflict, NotFound
+from recruitai.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.work import repository as repo
@@ -373,30 +373,89 @@ async def _wait(
     await db.commit()
 
 
-async def approve(
-    db: AsyncSession, llm: LLMGateway, *, org_id: UUID, user_id: UUID, session_id: UUID
-) -> bool:
-    """The person approved the waiting step: its tool runs now as theirs (``via="confirm"``), then
-    the session goes on from the next step. Approving twice runs it once."""
+async def _waiting(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> tuple[WorkSession, SessionStep]:
+    """The session and its step waiting for the person (404 if none such, 409 if not waiting)."""
     await bind_org(db, org_id)
     session = await repo.get_session(db, org_id=org_id, session_id=session_id)
     if session is None:
         raise NotFound("Session not found.")
     current = await repo.last_step(db, org_id=org_id, session_id=session_id)
-    if current is None or not await repo.claim_step(
-        db, org_id=org_id, step_id=current.id, before="waiting", after="acting"
+    if current is None or current.state != "waiting":
+        raise SessionNotWaiting()
+    return session, current
+
+
+async def _resume(
+    db: AsyncSession, session: WorkSession, current: SessionStep, after: str
+) -> None:
+    """Claim the waiting step (moving it to ``after``, once: 409 for a second caller) and let the
+    session run again. The minutes limit is the agent's working time: the person's wait is added
+    to its start."""
+    org = session.org_id
+    if not await repo.claim_step(
+        db, org_id=org, step_id=current.id, before="waiting", after=after
     ):
         raise SessionNotWaiting()
-    # the minutes limit is the agent's working time: the person's wait is added to its start
     waited = datetime.now(UTC) - (current.ended_at or datetime.now(UTC))
     await repo.set_session(
-        db, org_id=org_id, session_id=session_id, status="running", reason=None,
+        db, org_id=org, session_id=session.id, status="running", reason=None,
         started_at=session.started_at + waited,
     )  # fmt: skip
-    await repo.set_step(db, org_id=org_id, step_id=current.id, ended_at=None)
+
+
+def _edited(plan: Next, tool: registry.Tool | None, inputs: dict[str, str]) -> Next:
+    """The plan with the person's inputs: only the tool's declared names, its required ones
+    present (422 otherwise)."""
+    names = {n for n, _ in tool.inputs} if tool else set()
+    required = {n for n, req in tool.inputs if req} if tool else set()
+    if not inputs.keys() <= names or not required <= inputs.keys():
+        raise ValidationFailed("These inputs do not match the step's tool.")
+    return plan.model_copy(
+        update={"inputs": [Arg(name=k, value=v) for k, v in inputs.items()]}
+    )
+
+
+async def approve(
+    db: AsyncSession,
+    llm: LLMGateway,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    session_id: UUID,
+    inputs: dict[str, str] | None = None,
+) -> bool:
+    """The person approved the waiting step, as planned or with their own ``inputs``: its tool
+    runs now as theirs (``via="confirm"``), then the session goes on from the next step. Approving
+    twice runs it once."""
+    session, current = await _waiting(db, org_id=org_id, session_id=session_id)
     plan = Next.model_validate(current.plan)
+    if inputs is not None:
+        tool = (await offered(db, org_id, get_settings())).get(plan.tool)
+        plan = _edited(plan, tool, inputs)
+    await _resume(db, session, current, "acting")
+    stored = {"schema_version": 1, **plan.model_dump()}
+    await repo.set_step(
+        db, org_id=org_id, step_id=current.id, ended_at=None, plan=stored
+    )
     actor = tool_calls.person_actor(org_id, user_id, "confirm")
     return await _run_tool(db, llm, session, current, plan, actor)
+
+
+async def reject(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID, note: str | None
+) -> None:
+    """The person said no: the step ends ``failed`` with ``needs_review`` and its effect never
+    happens; the model sees the refusal (and the person's note) and the session goes on."""
+    session, current = await _waiting(db, org_id=org_id, session_id=session_id)
+    await _resume(db, session, current, "failed")
+    await repo.set_step(
+        db, org_id=org_id, step_id=current.id, reason="needs_review",
+        ended_at=datetime.now(UTC), result={"rejected": note or "The person said no."},
+    )  # fmt: skip
+    tool = current.tool_id or "plan"
+    await _next(db, session, current, "failed", tool, "needs_review")
 
 
 async def stale(db: AsyncSession, *, now: datetime) -> list[tuple[UUID, UUID]]:

@@ -1,5 +1,6 @@
 """Agent sessions on a work (Daybook B6): the step loop with the fake model, review and resume,
-the limits, a crash between steps, and tenancy."""
+the limits, a crash between steps, and tenancy. The work API (B9): messages, the person's
+decision on a waiting step, steps and sources, each `{id}` route private to its org."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -67,7 +68,7 @@ async def start(client, who, message: str = "Summarise the paper") -> tuple[UUID
     work = await client.post(f"{BASE}/works", headers=who, json={"title": "Paper"})
     assert work.status_code == 201, work.text
     r = await client.post(
-        f"{BASE}/works/{work.json()['id']}/sessions",
+        f"{BASE}/works/{work.json()['id']}/messages",
         headers=who,
         json={"message": message},
     )
@@ -146,7 +147,7 @@ async def test_three_steps_to_done_streamed_and_private(
         text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
     )
     other = await client.post(
-        f"{BASE}/works/{work_id}/sessions", headers=bob, json={"message": "hi"}
+        f"{BASE}/works/{work_id}/messages", headers=bob, json={"message": "hi"}
     )
     assert other.status_code == 404
     assert (await client.post(f"{BASE}/works", json={"title": "x"})).status_code == 401
@@ -299,12 +300,12 @@ async def test_a_crash_never_repeats_a_paid_call(
 
 async def test_unknown_work_or_agent_is_not_found(client, ada, task_app):
     missing = await client.post(
-        f"{BASE}/works/{uuid4()}/sessions", headers=ada, json={"message": "hi"}
+        f"{BASE}/works/{uuid4()}/messages", headers=ada, json={"message": "hi"}
     )
     assert missing.status_code == 404
     work = (await client.post(f"{BASE}/works", headers=ada, json={"title": "T"})).json()
     other_agent = await client.post(
-        f"{BASE}/works/{work['id']}/sessions", headers=ada,
+        f"{BASE}/works/{work['id']}/messages", headers=ada,
         json={"message": "hi", "agent_id": str(uuid4())},
     )  # fmt: skip
     assert other_agent.status_code == 404
@@ -366,3 +367,137 @@ async def test_a_session_is_offered_only_tools_it_can_run_and_reads_a_page(
         {"s": sid},
     )
     assert got == "text of https://example.test/a"
+
+
+async def _waiting_send(client, db_session, fake_llm, who) -> tuple[UUID, UUID]:
+    """A session stopped at an outside step (send_test) waiting for the person."""
+    org, sid = await start(client, who, "Send it")
+    fake_llm.queue(FEATURE, pick("send_test", to="x@example.test"))
+    await run(db_session, fake_llm, org, sid)
+    assert (await state(db_session, sid))[0][0] == "waiting"
+    return org, sid
+
+
+async def test_a_message_starts_a_session_once_the_last_one_has_finished(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await _waiting_send(client, db_session, fake_llm, ada)
+    work_id = str(
+        await db_session.scalar(
+            text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
+        )
+    )
+    url = f"{BASE}/works/{work_id}/messages"
+    pending = await client.post(url, headers=ada, json={"message": "And?"})
+    assert (pending.status_code, pending.json()["code"]) == (409, "review_pending")
+    rejected = await client.post(f"{BASE}/sessions/{sid}/reject", headers=ada, json={})
+    assert rejected.json() == {"session_id": str(sid), "status": "running"}
+    busy = await client.post(url, headers=ada, json={"message": "And?"})
+    assert (busy.status_code, busy.json()["code"]) == (409, "session_running")
+    fake_llm.queue(FEATURE, answer("Not sent."))
+    await run(db_session, fake_llm, org, sid)
+
+    again = await client.post(url, headers=ada, json={"message": "Thanks"})
+    assert again.status_code == 202 and again.json()["task_id"]
+    assert again.json()["session_id"] != str(sid)
+    work = (await client.get(f"{BASE}/works/{work_id}", headers=ada)).json()
+    assert [(m["role"], m["text"]) for m in work["messages"]] == [
+        ("person", "Send it"), ("agent", "Not sent."), ("person", "Thanks"),
+    ]  # fmt: skip
+    assert [s["status"] for s in work["sessions"]] == ["running", "done"]
+    # the list, newest first, a page at a time
+    await client.post(f"{BASE}/works", headers=ada, json={"title": "Newer"})
+    page = (await client.get(f"{BASE}/works?limit=1", headers=ada)).json()
+    assert [w["title"] for w in page["items"]] == ["Newer"] and page["next"]
+    rest = await client.get(f"{BASE}/works?limit=1&cursor={page['next']}", headers=ada)
+    assert [w["id"] for w in rest.json()["items"]] == [work_id]
+
+
+async def test_approve_or_edit_runs_the_step_once_and_only_for_its_person_or_an_owner(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, bob
+):
+    org, sid = await _waiting_send(client, db_session, fake_llm, ada)
+    # bob joins ada's org as a member: he may read her session, not decide on it
+    await client.get(f"{BASE}/me", headers=bob)
+    await db_session.execute(
+        text(
+            "INSERT INTO memberships (id, org_id, user_id, role) SELECT gen_random_uuid(),"
+            " :o, id, 'member' FROM users WHERE email = 'bob@example.com'"
+        ),
+        {"o": org},
+    )
+    member = {**bob, "X-Org-Id": str(org)}
+    steps = await client.get(f"{BASE}/sessions/{sid}/steps", headers=member)
+    assert [(s["title"], s["state"], s["inputs"]) for s in steps.json()] == [
+        ("send_test", "waiting", {"to": "x@example.test"})
+    ]
+    denied = await client.post(f"{BASE}/sessions/{sid}/approve", headers=member)
+    assert denied.status_code == 403
+
+    edit = f"{BASE}/sessions/{sid}/edit"
+    wrong = [{"name": "cc", "value": "y@example.test"}]
+    bad = await client.post(edit, headers=ada, json={"inputs": wrong})
+    assert bad.status_code == 422  # not one of the tool's inputs
+    mine = [{"name": "to", "value": "me@example.test"}]
+    ok = await client.post(edit, headers=ada, json={"inputs": mine})
+    assert ok.status_code == 202 and ok.json()["status"] == "running"
+    for again in ("approve", "edit", "reject"):
+        r = await client.post(
+            f"{BASE}/sessions/{sid}/{again}", headers=ada, json={"inputs": mine}
+        )
+        assert (r.status_code, r.json()["code"]) == (409, "session_not_waiting"), again
+    assert sent == [{"to": "me@example.test"}]  # one effect, with the person's input
+
+
+async def test_a_rejected_step_never_runs_and_the_session_goes_on_without_it(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await _waiting_send(client, db_session, fake_llm, ada)
+    r = await client.post(
+        f"{BASE}/sessions/{sid}/reject", headers=ada, json={"note": "Not to them."}
+    )
+    assert r.status_code == 202
+    fake_llm.queue(FEATURE, answer("I did not send it."))
+    assert await run(db_session, fake_llm, org, sid) == 1
+
+    assert sent == []
+    session, steps = await state(db_session, sid)
+    assert session[:2] == ("done", "ok")
+    assert steps == [(1, "failed", "send_test", "needs_review"), (2, "ok", None, "ok")]
+    assert "Not to them." in " ".join(p.text for p in fake_llm.calls[-1].parts)
+    shown = (await client.get(f"{BASE}/sessions/{sid}/steps", headers=ada)).json()
+    assert [(s["title"], s["state"], s["reason"]) for s in shown] == [
+        ("send_test", "failed", "needs_review"), ("answer", "ok", "ok"),
+    ]  # fmt: skip
+    events = await db_session.execute(
+        text(
+            "SELECT type, step->>'state' FROM run_events WHERE run_id = :s ORDER BY id"
+        ),
+        {"s": sid},
+    )
+    assert [tuple(e) for e in events][-4:] == [
+        ("review", "waiting"), ("step", "failed"), ("step", "running"), ("done", "ok"),
+    ]  # fmt: skip
+
+
+async def test_every_work_and_session_route_is_private_to_its_org(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, bob
+):
+    _, sid = await _waiting_send(client, db_session, fake_llm, ada)
+    work = await db_session.scalar(
+        text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
+    )
+    edit = {"inputs": [{"name": "to", "value": "bob@example.test"}]}
+    for method, path, body in (
+        ("GET", f"/works/{work}", None),
+        ("POST", f"/works/{work}/messages", {"message": "hi"}),
+        ("GET", f"/works/{work}/sources", None),
+        ("GET", f"/sessions/{sid}/steps", None),
+        ("POST", f"/sessions/{sid}/approve", None),
+        ("POST", f"/sessions/{sid}/edit", edit),
+        ("POST", f"/sessions/{sid}/reject", {}),
+    ):
+        r = await client.request(method, f"{BASE}{path}", headers=bob, json=body)
+        assert r.status_code == 404, path
+    assert (await client.get(f"{BASE}/works", headers=bob)).json()["items"] == []
+    assert sent == [] and (await state(db_session, sid))[0][0] == "waiting"
