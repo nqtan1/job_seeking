@@ -53,7 +53,9 @@ async def _announce(
         event_type="review" if status == "waiting" and tool == "review" else "step",
         step={
             "id": str(step_id),
-            "node_id": str(node_id),  # the graph step it belongs to: the editor places it exactly
+            "node_id": str(
+                node_id
+            ),  # the graph step it belongs to: the editor places it exactly
             "title": tool or node.get("type", "step"),
             "state": state,
             "tool_id": tool,
