@@ -22,11 +22,11 @@ export type RunEvent = {
 /** A step as last seen; `review` = it waits for the person's decision. While polling a flow, `id`
  *  is the graph node id (the run read has no step ids) and `tool_id` is unknown. */
 export type RunStep = RunEvent['step'] & { review: boolean }
-export type RunKind = 'flow' | 'session'
+type RunKind = 'flow' | 'session'
 export type RunState = 'connecting' | 'running' | 'waiting' | 'done' | 'failed'
 export type RunView = { steps: RunStep[]; state: RunState; error: unknown }
 
-export const POLL_MS = 3000
+const POLL_MS = 3000
 const MAX_FAILS = 2 // failed connects in a row before polling instead
 const START: RunView = { steps: [], state: 'connecting', error: null }
 const STEP_STATE = { running: 'running', waiting: 'waiting', done: 'ok', failed: 'failed' } as const

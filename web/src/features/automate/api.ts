@@ -1,30 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMe } from '@/features/settings/api'
-import { type Key, catalogs, registerMessages, type useT } from '@/i18n'
+import { registerMessages } from '@/i18n'
 import { helpers } from '@/i18n/messages/helpers'
 import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import type { Tool } from '@/lib/tools'
 import { automateKeys as K } from './keys'
-import type { Graph, Tool } from './lib'
+import type { Graph } from './lib'
 
 // Tool names (steps) and the step fields' labels and issue texts (the Studio catalog).
 registerMessages(steps, helpers)
 
 type S = components['schemas']
 export type FlowDetail = S['FlowDetail']
-
-/** The tools of the packs that are on (the list steps are added from, with their `settings`). */
-export const useTools = () => {
-  const on = !!useMe().data?.helpers_enabled
-  return useQuery({
-    queryKey: K.tools,
-    enabled: on,
-    staleTime: Infinity, // code, not data: it changes with a deploy
-    queryFn: async () => unwrap(await api.GET('/api/v1/tools')),
-  })
-}
 
 export const useFlows = () =>
   useQuery({ queryKey: K.flows, queryFn: async () => unwrap(await api.GET('/api/v1/flows')) })
@@ -78,37 +67,5 @@ export const useStartRun = (flowId: string) =>
         }),
       ),
   })
-
-/** The run as stored, read when a step starts waiting for a review (what to approve). */
-export const useRun = (id: string, at: string) =>
-  useQuery({
-    queryKey: K.run(id, at),
-    enabled: !!id && !!at,
-    queryFn: async () =>
-      unwrap(await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id } } })),
-  })
-
-export const useReview = (runId: string) =>
-  useMutation({
-    mutationFn: async (body: S['ReviewIn']) =>
-      unwrap(
-        await api.POST('/api/v1/flow-runs/{run_id}/review', {
-          params: { path: { run_id: runId } },
-          body,
-        }),
-      ),
-  })
-
-/** A tool's name, or its id when a new pack ships without one yet. */
-export const toolName = (t: ReturnType<typeof useT>, id: string) => {
-  const key = `helpers.tool.${id}.name`
-  return key in catalogs.en ? t(key as Key) : id
-}
-
-/** A save problem in the interface language (the server's message is English). */
-export const issueText = (t: ReturnType<typeof useT>, code: string) => {
-  const key = `helpers.issue.${code}`
-  return t((key in catalogs.en ? key : 'helpers.issue.generic') as Key)
-}
 
 export const toolMap = (list: Tool[] | undefined) => new Map((list ?? []).map((x) => [x.id, x]))

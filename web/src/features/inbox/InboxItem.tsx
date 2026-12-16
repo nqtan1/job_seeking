@@ -6,7 +6,7 @@ import { relTime, when } from '@/lib/time'
 import { cn } from 'cn'
 import { FOCUS, type Item, KIND_COLOUR } from './lib'
 import { useInboxText } from './messages'
-import { FlowReview, SessionReviewDetail } from './ReviewDetail'
+import { FlowReviewDetail, SessionReviewDetail } from './ReviewDetail'
 
 function Ago({ iso }: { iso: string }) {
   const { locale } = useI18n()
@@ -62,7 +62,7 @@ export function Detail({ item, onDone }: { item: Item; onDone: () => void }) {
       <h2 id="inbox-item" className="t-display-m break-words">
         {item.title}
       </h2>
-      {item.source === 'flow' && <FlowReview runId={item.runId} onDone={onDone} />}
+      {item.source === 'flow' && <FlowReviewDetail runId={item.runId} onDone={onDone} />}
       {item.source === 'session' && (
         <SessionReviewDetail sessionId={item.sessionId} onDone={onDone} />
       )}

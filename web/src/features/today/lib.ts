@@ -1,7 +1,7 @@
 import type { components } from '@/lib/api/schema'
 
 export type TodayItem = components['schemas']['TodayItem']
-export type TodayLink = components['schemas']['Link']
+type TodayLink = components['schemas']['Link']
 
 const query = (pairs: Record<string, string | undefined>) => {
   const q = new URLSearchParams()
@@ -17,11 +17,7 @@ export function pathOf({ route, ids }: TodayLink): string {
     case 'work':
       return `/work/${ids.work_id}${query({ session: ids.session_id, step: ids.step_id })}`
     case 'flow_run':
-      // ponytail: Automate opens a run only inside its flow (`?flow=`); until the brief sends
-      // `flow_id`, the run's own page (with its review) is the exact place.
-      return ids.flow_id
-        ? `/automate${query({ flow: ids.flow_id, run: ids.run_id, step: ids.node_id })}`
-        : `/automations/runs/${ids.run_id}`
+      return `/automate${query({ flow: ids.flow_id, run: ids.run_id, step: ids.node_id })}`
     case 'result':
       return `/automations/runs/${ids.result_id}` // a result is a flow run's answer (as in Results)
     case 'calendar':

@@ -9,10 +9,19 @@ import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { type RunStep, useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
-import { type FlowDetail, issueText, useSaveFlow } from './api'
+import { issueText, type Tool } from '@/lib/tools'
+import { type FlowDetail, useSaveFlow } from './api'
 import { automateKeys } from './keys'
-import { applySettings, graphOf, type Line, lineOf, move, placeSteps, type Step } from './lib'
-import type { Tool, Tools } from './lib'
+import {
+  applySettings,
+  graphOf,
+  type Line,
+  lineOf,
+  move,
+  placeSteps,
+  type Step,
+  type Tools,
+} from './lib'
 import { useAutomateText } from './messages'
 import { RunBar } from './RunBar'
 import { StepList } from './StepList'

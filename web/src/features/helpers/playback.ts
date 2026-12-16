@@ -1,4 +1,4 @@
-import { type Mood, moodOf } from './avatar'
+import { type Mood, moodOf } from '@/components/agent/lib'
 import { useEffect, useRef, useState } from 'react'
 import { type Key, catalogs, useT } from '@/i18n'
 

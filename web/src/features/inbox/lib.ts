@@ -53,10 +53,6 @@ export function inboxItems(needs: TodayItem[], messages: Message[]): Item[] {
 export const shows = (filter: Filter, item: Item) =>
   filter === 'all' || item.kind === filter || (filter === 'result' && item.kind === 'problem')
 
-/** A long text cut for a one-line summary. */
-export const clip = (text: string, max = 280) =>
-  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
-
 /** A row's kind colour: what needs you or failed is vermilion. */
 export const KIND_COLOUR = {
   review: 'text-vermilion',

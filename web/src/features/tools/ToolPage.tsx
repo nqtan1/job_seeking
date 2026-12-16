@@ -8,7 +8,7 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { buttonVariants } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { track } from '@/lib/analytics'
-import { toolText, useTools } from './api'
+import { toolText, useTools } from '@/lib/tools'
 
 /** One tool: what it does, takes and gives. No direct run: it is used in a flow or by an agent. */
 export function ToolPage() {

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { InstructionsField, SpecForm } from '@/features/helpers/HelperForm'
+import { InstructionsField, AgentSpecForm } from '@/features/helpers/HelperForm'
 import type { VersionSpec } from '@/features/helpers/graph'
 
 const custom: VersionSpec = {
@@ -18,7 +18,7 @@ test('a built-in role keeps its own prompt and format: only extra preferences ar
   const onChange = vi.fn()
   const user = userEvent.setup()
   const client = new QueryClient() // the tool picker asks for /tools (off here: no /me)
-  const { rerender } = render(<SpecForm spec={custom} onChange={onChange} />, {
+  const { rerender } = render(<AgentSpecForm spec={custom} onChange={onChange} />, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
@@ -34,10 +34,10 @@ test('a built-in role keeps its own prompt and format: only extra preferences ar
     }),
   )
 
-  rerender(<SpecForm spec={{ ...custom, role: 'letter', inputs: [] }} onChange={onChange} />)
+  rerender(<AgentSpecForm spec={{ ...custom, role: 'letter', inputs: [] }} onChange={onChange} />)
   expect(screen.queryByText('What you give it')).not.toBeInTheDocument() // locked by the role
   rerender(<InstructionsField spec={{ ...custom, role: 'letter' }} onChange={onChange} />)
   expect(screen.getByLabelText('Your extra preferences')).toBeInTheDocument()
-  rerender(<SpecForm spec={{ ...custom, role: 'letter', inputs: [] }} onChange={onChange} />)
+  rerender(<AgentSpecForm spec={{ ...custom, role: 'letter', inputs: [] }} onChange={onChange} />)
   expect(screen.getByText(/writes a cover letter of about 200 words/)).toBeInTheDocument()
 })

@@ -6,7 +6,7 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
-vi.mock('@/lib/stepup', () => ({ ensureRecentAuth: vi.fn().mockResolvedValue(true) }))
+vi.mock('@/lib/stepup', () => ({ useStepUp: () => ({ recent: async () => true }) }))
 
 beforeEach(() => {
   vi.clearAllMocks()

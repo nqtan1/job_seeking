@@ -18,7 +18,7 @@ const BRIEF = {
       'flow_review',
       'Weekly digest',
       'flow_run',
-      { run_id: ID(2), node_id: 'n1' },
+      { flow_id: ID(7), run_id: ID(2), node_id: 'n1' },
       {
         expires_at: new Date(Date.now() + 3 * 864e5 - 6e5).toISOString(),
       },
@@ -54,7 +54,7 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
     'expires in 3 days',
   )
   const hrefs = {
-    'Weekly digest': `/automations/runs/${ID(2)}`,
+    'Weekly digest': `/automate?flow=${ID(7)}&run=${ID(2)}&step=n1`,
     'Lease reply': `/work/${ID(1)}?session=${ID(3)}&step=${ID(4)}`,
     'Long-context methods': `/work/${ID(1)}?session=${ID(3)}`,
     'EU AI Act summary': `/automations/runs/${ID(5)}`,
@@ -74,7 +74,7 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
   )
 
   await page.getByRole('link', { name: /Weekly digest/ }).click()
-  await expect(page).toHaveURL(new RegExp(`/automations/runs/${ID(2)}$`))
+  await expect(page).toHaveURL(new RegExp(`/automate\\?flow=${ID(7)}&run=${ID(2)}&step=n1$`))
   await page.goBack()
 
   await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')

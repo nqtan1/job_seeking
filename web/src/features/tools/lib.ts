@@ -14,7 +14,7 @@ export type State = { tone: Tone; reason?: ReasonCode }
 type Settings = S['SettingsOut']
 
 /** A required setting without a value (the server's rule: empty text, list or unset secret). */
-export function missingSetting(settings: Settings | undefined) {
+function missingSetting(settings: Settings | undefined) {
   return !!settings?.fields.some((f) => {
     if (!f.required) return false
     const v = settings.values[f.key]

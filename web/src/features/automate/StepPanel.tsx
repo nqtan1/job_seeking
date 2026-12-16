@@ -1,7 +1,7 @@
 import { SpecForm } from '@/components/forms/SpecForm'
 import { Kicker } from '@/components/type/Kicker'
 import { useT } from '@/i18n'
-import { toolName } from './api'
+import { toolText } from '@/lib/tools'
 import { ACT, type Step, type Tools } from './lib'
 import { useAutomateText } from './messages'
 
@@ -35,7 +35,7 @@ export function StepPanel({
     <section aria-labelledby="automate-step" className="space-y-2">
       <Kicker>{t('a.step_n', n)}</Kicker>
       <h2 id="automate-step" className="t-display-m">
-        {toolName(tt, step.tool)}
+        {toolText(tt, step.tool, 'name')}
       </h2>
       <div className="flex flex-wrap gap-x-4">
         <button type="button" className={ACT} disabled={n === 1} onClick={() => onMove(-1)}>

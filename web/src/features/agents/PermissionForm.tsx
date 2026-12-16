@@ -5,8 +5,8 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
-import { toolText } from '@/lib/toolText'
-import { useAddPermission, useTools } from './api'
+import { toolText, useTools } from '@/lib/tools'
+import { useAddPermission } from './api'
 import {
   day,
   grantable,

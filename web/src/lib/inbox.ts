@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
+import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 
 /** An app path only: a link from the server never leaves the app. */
@@ -33,7 +34,20 @@ export function useAssistantLines() {
   }
 }
 
-/** Runs stopped until the user decides (ADR 0052): the masthead count, Home's "Needs you", the Inbox.
+type Today = components['schemas']['TodayOut']
+
+/** The whole day in one request (`GET /today`): needs you (flow and session reviews), running,
+ *  results, calendar. Today, the Inbox and the masthead count share it; refreshed every 30 s so a
+ *  run that ends or a review that arrives shows without a reload. */
+export const useToday = <T = Today>(select?: (today: Today) => T) =>
+  useQuery({
+    queryKey: ['today'],
+    refetchInterval: 30_000,
+    queryFn: async () => unwrap(await api.GET('/api/v1/today')),
+    select,
+  })
+
+/** Flow runs stopped until the user decides (ADR 0052), for the old Home's "Needs you".
  *  ponytail: among the 50 newest waiting runs; the backend has no review filter. */
 export const useWaitingReviews = (enabled: boolean) =>
   useQuery({

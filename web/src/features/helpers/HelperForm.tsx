@@ -18,10 +18,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { toolText, useTools, useToolsStatus } from '@/lib/tools'
 import { MAX_FIELDS, MAX_INPUTS, type VersionSpec, freeName } from './graph'
-import { toolText, useTools } from '@/features/tools/api'
 import { ChoiceCard } from './ui'
-import { useToolsStatus } from './api'
 import { ToolHealth } from './AgentToolsPage'
 
 export { Receives, TryPanel } from './TryPanel'
@@ -417,7 +416,7 @@ function QualityBlock({ spec, set }: Part) {
 }
 
 /** The technical part of a helper, for "Advanced": type, inputs, sources, result shape, quality. */
-export function SpecForm({
+export function AgentSpecForm({
   spec,
   onChange,
 }: {

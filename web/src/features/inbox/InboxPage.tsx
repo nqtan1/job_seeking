@@ -5,10 +5,10 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { useMe } from '@/features/settings/api'
-import { useAssistantLines } from '@/lib/inbox'
+import { useAssistantLines, useToday } from '@/lib/inbox'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
-import { useNeedsYou, useTelegramLinked } from './api'
+import { useTelegramLinked } from './api'
 import { Detail, Row } from './InboxItem'
 import { FILTERS, FOCUS, type Filter, inboxItems, shows } from './lib'
 import { useInboxText } from './messages'
@@ -31,7 +31,7 @@ function Board({ studio }: { studio: boolean }) {
   const t = useInboxText()
   const [s, set] = useSearchState(KEYS)
   const [notice, setNotice] = useState(false)
-  const needs = useNeedsYou()
+  const needs = useToday((today) => today.needs_you)
   const lines = useAssistantLines()
   const loading = needs.isPending || lines.isPending
   const error = needs.error ?? lines.error

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { useI18n, useT } from '@/i18n'
 import { useTask } from '@/lib/api/tasks'
 import { signOut } from '@/lib/auth'
-import { ensureRecentAuth } from '@/lib/stepup'
+import { useStepUp } from '@/lib/stepup'
 import {
   useAiCalls,
   useDeleteAccount,
@@ -24,12 +24,12 @@ import {
 // The settings cards, shared by the old Settings page and the Daybook one (same logic, two layouts).
 
 /** Runs `action` after a recent sign-in (asks again only when the last one is too old). */
-function useStepUp() {
-  const me = useMe()
+function useGuard() {
+  const stepUp = useStepUp()
   const [denied, setDenied] = useState(false)
   const guard = async (action: () => void) => {
     setDenied(false)
-    if (await ensureRecentAuth(me.data?.session.stepup_max_age_seconds ?? 300)) action()
+    if (await stepUp.recent()) action()
     else setDenied(true)
   }
   return { guard, denied }
@@ -111,7 +111,7 @@ export function AiActivityCard() {
 export function ExportCard() {
   const t = useT()
   const start = useStartExport()
-  const step = useStepUp()
+  const step = useGuard()
   const task = useTask(start.data?.task_id)
   const running = start.isPending || task.data?.status === 'queued'
   return (
@@ -139,7 +139,7 @@ export function ExportCard() {
 export function SessionsCard() {
   const t = useT()
   const revoke = useRevokeSessions()
-  const step = useStepUp()
+  const step = useGuard()
   const qc = useQueryClient()
   return (
     <Panel title={t('settings.sessions.title')} description={t('settings.sessions.desc')}>
@@ -168,7 +168,7 @@ export function SessionsCard() {
 export function DeleteCard() {
   const t = useT()
   const del = useDeleteAccount()
-  const step = useStepUp()
+  const step = useGuard()
   const qc = useQueryClient()
   const [typed, setTyped] = useState('')
   return (

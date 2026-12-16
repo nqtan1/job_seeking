@@ -1,75 +1,27 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { Outcome, TextDraft } from '@/components/agent/Draft'
+import { FlowReview } from '@/components/agent/FlowReview'
+import { clip, MAX_NOTE } from '@/components/agent/lib'
 import { ReviewCard } from '@/components/agent/ReviewCard'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
-import { useDecideFlow, useDecideSession, useRun, useSessionSteps } from './api'
-import { InputsDraft, TextDraft } from './Draft'
-import { clip, FOCUS } from './lib'
+import { useReviewRun } from '@/lib/flowRun'
+import { useDecideSession, useSessionSteps } from './api'
+import { InputsDraft } from './Draft'
+import { FOCUS } from './lib'
 import { useInboxText } from './messages'
 
-const MAX_VALUE = 20_000 // backend flows.schemas.ReviewIn.value
-const MAX_NOTE = 500 // backend flows ReviewIn.note and work ReviewReject.note
 const LINK = `t-ui font-semibold text-vermilion hover:underline ${FOCUS}`
 
-type Mode = 'read' | 'edit' | 'reject'
-
-/** While the decision is sent, and if the server refused it. */
-function Outcome({ pending, error }: { pending: boolean; error: unknown }) {
+/** A flow run stopped on a review step: the shared flow review, and a way to its run. */
+export function FlowReviewDetail({ runId, onDone }: { runId: string; onDone: () => void }) {
   const t = useInboxText()
-  return pending ? (
-    <p role="status" className="t-ui text-soft">
-      {t('inbox.sending')}
-    </p>
-  ) : (
-    <ErrorMessage error={error} />
-  )
-}
-
-/** A flow run stopped on a review step (ADR 0052): read the text, then approve, correct or reject it. */
-export function FlowReview({ runId, onDone }: { runId: string; onDone: () => void }) {
-  const t = useInboxText()
-  const run = useRun(runId)
-  const decide = useDecideFlow(onDone)
-  const [mode, setMode] = useState<Mode>('read')
-  if (run.error) return <ErrorMessage error={run.error} />
-  if (!run.data) return <ListSkeleton rows={3} />
-  const step = run.data.steps.find((s) => s.status === 'waiting' && s.output?.kind === 'review')
-  if (!step) return <p className="t-note">{t('inbox.gone')}</p>
-  const value = String(step.output?.value ?? '')
-  const send = (decision: 'approve' | 'reject', extra?: { value?: string; note?: string }) =>
-    decide.mutate({ runId, body: { node_id: step.node_id, decision, ...extra } })
+  const review = useReviewRun(onDone)
   return (
     <div className="space-y-3">
       <p className="t-ui text-soft">{t('inbox.flow_lead')}</p>
-      {mode === 'read' ? (
-        <ReviewCard
-          title={t('inbox.kind.review')}
-          summary={clip(value)}
-          onApprove={() => send('approve')}
-          onEdit={() => setMode('edit')}
-          onReject={() => setMode('reject')}
-        />
-      ) : (
-        <TextDraft
-          key={mode}
-          label={t(mode === 'edit' ? 'inbox.edit_value' : 'inbox.note')}
-          initial={mode === 'edit' ? value : ''}
-          max={mode === 'edit' ? MAX_VALUE : MAX_NOTE}
-          rows={mode === 'edit' ? 10 : 3}
-          confirm={t(mode === 'edit' ? 'inbox.approve_edited' : 'inbox.reject_confirm')}
-          destructive={mode === 'reject'}
-          required={mode === 'edit'}
-          pending={decide.isPending}
-          onConfirm={(text) =>
-            mode === 'edit'
-              ? send('approve', { value: text })
-              : send('reject', { note: text.trim() || undefined })
-          }
-          onBack={() => setMode('read')}
-        />
-      )}
-      <Outcome pending={decide.isPending} error={decide.error} />
+      <FlowReview runId={runId} review={review} />
       <Link to={`/automations/runs/${runId}`} className={LINK}>
         {t('inbox.open_run')}
       </Link>
@@ -88,7 +40,7 @@ export function SessionReviewDetail({
   const t = useInboxText()
   const steps = useSessionSteps(sessionId)
   const decide = useDecideSession(onDone)
-  const [mode, setMode] = useState<Mode>('read')
+  const [mode, setMode] = useState<'read' | 'edit' | 'reject'>('read')
   if (steps.error) return <ErrorMessage error={steps.error} />
   if (!steps.data) return <ListSkeleton rows={3} />
   const step = steps.data.find((s) => s.state === 'waiting')
@@ -102,6 +54,7 @@ export function SessionReviewDetail({
           title={step.title}
           summary={clip(inputs.map(([k, v]) => `${k}: ${v}`).join(' · ') || t('inbox.no_inputs'))}
           reason={step.reason ?? 'needs_review'}
+          pending={decide.isPending}
           onApprove={() => decide.mutate({ sessionId, decision: 'approve' })}
           onEdit={() => setMode('edit')}
           onReject={() => setMode('reject')}

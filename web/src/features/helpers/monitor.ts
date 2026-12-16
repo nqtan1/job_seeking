@@ -1,5 +1,5 @@
 import type { useT } from '@/i18n'
-import { toolText } from '@/features/tools/api'
+import { toolText } from '@/lib/tools'
 import type { Handoff, Run, Step } from './api'
 import { type Graph, type GraphNode, mappedInputs } from './graph'
 import { seconds } from './lib'

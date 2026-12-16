@@ -1,47 +1,18 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useMe } from '@/features/settings/api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { registerMessages } from '@/i18n'
 import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
-import { ensureRecentAuth } from '@/lib/stepup'
-export { toolText } from '@/lib/toolText'
+import { useStepUp } from '@/lib/stepup'
 import { toolKeys as K } from './keys'
 
 registerMessages(steps) // tool names, step events and step errors (not the Studio catalog)
 
 type S = components['schemas']
-export type Tool = S['ToolOut']
 export type McpServer = S['McpServerOut']
 export type ToolCheck = S['ToolCheckOut']
-
-/** The tools of the packs that are on. The endpoint lives with helpers: off means it does not exist. */
-export function useTools() {
-  const on = !!useMe().data?.helpers_enabled
-  return useQuery({
-    queryKey: K.tools,
-    enabled: on,
-    staleTime: Infinity, // code, not data: it changes with a deploy
-    queryFn: async () => unwrap(await api.GET('/api/v1/tools')),
-  })
-}
-
-/** Settings, connections and MCP writes need a recent sign-in: ask first, the server's
- *  `reauth_required` stays the backstop. */
-async function stepUp(qc: QueryClient) {
-  const me = qc.getQueryData<S['MeResponse']>(['me'])
-  if (!(await ensureRecentAuth(me?.session.stepup_max_age_seconds ?? 300)))
-    throw { code: 'reauth_required' }
-}
-
-export const useToolsStatus = () =>
-  useQuery({
-    queryKey: K.status,
-    staleTime: Infinity,
-    queryFn: async () => unwrap(await api.GET('/api/v1/tools/status')),
-  })
 
 export const useToolSettings = (id: string, enabled = true) =>
   useQuery({
@@ -53,18 +24,21 @@ export const useToolSettings = (id: string, enabled = true) =>
       ),
   })
 
-/** Save changed settings; a secret among them needs a recent sign-in. */
+/** Save changed settings; a secret among them needs a recent sign-in (the server's
+ *  `reauth_required` stays the backstop: asked once more, then retried). */
 export function useSaveToolSettings(id: string, fields: S['FieldOut'][]) {
   const qc = useQueryClient()
+  const stepUp = useStepUp()
   return useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
-      if (fields.some((f) => f.kind === 'secret' && f.key in values)) await stepUp(qc)
-      return unwrap(
-        await api.PUT('/api/v1/tools/{tool_id}/settings', {
-          params: { path: { tool_id: id } },
-          body: { values },
-        }),
-      )
+      const put = async () =>
+        unwrap(
+          await api.PUT('/api/v1/tools/{tool_id}/settings', {
+            params: { path: { tool_id: id } },
+            body: { values },
+          }),
+        )
+      return fields.some((f) => f.kind === 'secret' && f.key in values) ? stepUp.run(put) : put()
     },
     onSuccess: (data) => {
       qc.setQueryData(K.settings(id), data)
@@ -81,16 +55,16 @@ export const useConnections = () =>
 
 /** Start connecting Google: a recent sign-in, then off to Google's consent page. */
 export function useConnectGoogle() {
-  const qc = useQueryClient()
+  const stepUp = useStepUp()
   return useMutation({
-    mutationFn: async () => {
-      await stepUp(qc)
-      return unwrap(
-        await api.POST('/api/v1/connections/google/authorize', {
-          body: { calendar_id: 'primary' },
-        }),
-      )
-    },
+    mutationFn: () =>
+      stepUp.run(async () =>
+        unwrap(
+          await api.POST('/api/v1/connections/google/authorize', {
+            body: { calendar_id: 'primary' },
+          }),
+        ),
+      ),
     onSuccess: ({ url }) => window.location.assign(url),
   })
 }
@@ -119,11 +93,10 @@ export const useMcpServers = () =>
 
 export function useAddMcpServer() {
   const qc = useQueryClient()
+  const stepUp = useStepUp()
   return useMutation({
-    mutationFn: async (body: S['McpServerIn']) => {
-      await stepUp(qc)
-      return unwrap(await api.POST('/api/v1/connections/mcp-servers', { body }))
-    },
+    mutationFn: (body: S['McpServerIn']) =>
+      stepUp.run(async () => unwrap(await api.POST('/api/v1/connections/mcp-servers', { body }))),
     onSuccess: () => qc.invalidateQueries({ queryKey: K.mcp }),
   })
 }

@@ -13,9 +13,9 @@ import {
   type AgentDetail,
   useInstallJobHunter,
 } from './api'
-import { Avatar } from './Avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { LIFT, PANEL } from '@/lib/ui'
-import { PALETTES, avatarFromSeed } from './avatar'
+import { PALETTES, avatarFromSeed } from '@/components/agent/lib'
 import { MAX_HELPERS } from './graph'
 import {
   STARTERS,
@@ -36,7 +36,7 @@ export function AvatarChip({ seed }: { seed: string }) {
       className="grid size-10 shrink-0 place-items-center rounded-xl"
       style={{ background: `color-mix(in oklab, ${c} 14%, transparent)` }}
     >
-      <Avatar spec={av} size={30} />
+      <AgentAvatar spec={av} size={30} />
     </span>
   )
 }

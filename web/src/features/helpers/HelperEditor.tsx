@@ -20,12 +20,12 @@ import {
   useFetchAgent,
   usePatchAgent,
 } from './api'
-import { Avatar } from './Avatar'
-import { InstructionsField, Receives, SpecForm, ToolPicker, TryPanel } from './HelperForm'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import { InstructionsField, Receives, AgentSpecForm, ToolPicker, TryPanel } from './HelperForm'
 import { relTime } from '@/lib/time'
 import { clearDraft, loadDraft, saveDraft } from './lib'
 import { ConflictBanner, LeaveGuard } from './ui'
-import { type AvatarSpec, safe } from './avatar'
+import { type AvatarSpec, safe } from '@/components/agent/lib'
 import type { VersionSpec } from './graph'
 
 type Fields = { name: string; description: string; avatar: AvatarSpec; spec: VersionSpec }
@@ -198,7 +198,7 @@ function NameRow({ draft, setDraft }: { draft: Fields; setDraft: (f: Fields) => 
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
-        <Avatar spec={draft.avatar} size={56} />
+        <AgentAvatar spec={draft.avatar} size={56} />
         <div className="min-w-48 flex-1 space-y-1.5">
           <Label htmlFor="h-name">{t('helpers.name')}</Label>
           <Input
@@ -251,7 +251,7 @@ function Advanced({
             onChange={(e) => setDraft({ ...draft, description: e.target.value })}
           />
         </div>
-        <SpecForm spec={draft.spec} onChange={setSpec} />
+        <AgentSpecForm spec={draft.spec} onChange={setSpec} />
         <Receives spec={draft.spec} />
         <div className="space-y-1.5">
           <Label htmlFor="h-note">{t('helpers.note')}</Label>

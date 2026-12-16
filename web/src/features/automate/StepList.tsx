@@ -1,10 +1,11 @@
+import { FlowReview } from '@/components/agent/FlowReview'
 import { useT } from '@/i18n'
 import type { RunStep } from '@/lib/useRunEvents'
-import { toolName } from './api'
+import { type Tool, toolText } from '@/lib/tools'
+import { useReviewRun } from '@/lib/flowRun'
 import { AddStep } from './AddStep'
-import type { Line, Step, Tool } from './lib'
+import type { Line, Step } from './lib'
 import { useAutomateText } from './messages'
-import { RunReview } from './RunReview'
 import { StepRow } from './StepRow'
 
 /** Start, the numbered steps, Result, with each one's live state in a run; a step waiting for a
@@ -30,6 +31,7 @@ export function StepList({
 }) {
   const t = useAutomateText()
   const tt = useT()
+  const reviewRun = useReviewRun() // one waiting review at a time; refreshes the run, Today, Inbox
   const end = (kind: string, node: Line['input'] | Line['output']) => (
     <StepRow
       n={null}
@@ -49,14 +51,18 @@ export function StepList({
         key={x.id}
         n={i + 1}
         kind={t('a.step_n', i + 1)}
-        title={toolName(tt, x.tool)}
+        title={toolText(tt, x.tool, 'name')}
         live={at}
         review={review}
         selected={x.id === selected}
         problems={problems(x.id)}
         onSelect={() => onSelect(x.id)}
       >
-        {review && <RunReview runId={runId} nodeId={x.id} at={at.id} />}
+        {review && (
+          <div className="mt-2">
+            <FlowReview key={at.id} runId={runId} nodeId={x.id} review={reviewRun} />
+          </div>
+        )}
       </StepRow>
     )
   }

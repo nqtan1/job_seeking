@@ -7,8 +7,9 @@ import { Rule } from '@/components/type/Rule'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
+import { useToday } from '@/lib/inbox'
 import { useSearchState } from '@/lib/useSearchState'
-import { useBrief, useStartWork } from './api'
+import { useStartWork } from './api'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
 
@@ -21,7 +22,7 @@ export function DaybookToday() {
   const { locale } = useI18n()
   const [now] = useState(Date.now) // once per visit: render stays pure
   const [s] = useSearchState(['block'] as const)
-  const brief = useBrief()
+  const brief = useToday()
   const date = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',

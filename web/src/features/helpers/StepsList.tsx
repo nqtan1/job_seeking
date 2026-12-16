@@ -1,10 +1,10 @@
 import { Copy, Trash2 } from 'lucide-react'
 import { useRef } from 'react'
 import { useT } from '@/i18n'
-import { Avatar } from './Avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { type AvatarSpec, type Mood, PALETTES } from './avatar'
+import { type AvatarSpec, type Mood, PALETTES } from '@/components/agent/lib'
 import { KIND } from './nodeKind'
 import {
   type Graph,
@@ -103,7 +103,7 @@ function StepHeader({
         {i + 1}
       </span>
       {av ? (
-        <Avatar spec={av} mood={moods?.get(id)} size={36} />
+        <AgentAvatar spec={av} mood={moods?.get(id)} size={36} />
       ) : (
         <span
           aria-hidden

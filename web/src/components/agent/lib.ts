@@ -1,5 +1,4 @@
 import type { components } from '@/lib/api/schema'
-import type { Lang } from '@/i18n'
 
 export type AvatarSpec = components['schemas']['Avatar']
 
@@ -91,25 +90,11 @@ export const PREVIEW_AGENTS: { name: string; spec: AvatarSpec }[] = [
 }))
 
 export type Level = 0 | 1 | 2 | 3 | 4
-export const LEVEL_NAMES: Record<Level, Record<Lang, string>> = {
-  0: { en: 'Read only', fr: 'Lecture seule', vi: 'Chỉ đọc' },
-  1: { en: 'Research', fr: 'Recherche', vi: 'Nghiên cứu' },
-  2: { en: 'Draft', fr: 'Brouillon', vi: 'Soạn thảo' },
-  3: {
-    en: 'Act with my OK',
-    fr: 'Agir avec mon accord',
-    vi: 'Hành động khi tôi đồng ý',
-  },
-  4: {
-    en: 'Act within my permissions',
-    fr: 'Agir dans mes autorisations',
-    vi: 'Hành động trong phạm vi quyền của tôi',
-  },
-}
+/** What a review sends, at most (backend `flows.schemas.ReviewIn.value`). */
+export const MAX_VALUE = 20_000
+/** A rejection note, at most (backend flows `ReviewIn.note` and work `ReviewReject.note`). */
+export const MAX_NOTE = 500
 
-export const REVIEW_TEXT: Record<'what' | 'approve' | 'edit' | 'reject', Record<Lang, string>> = {
-  what: { en: 'What will happen', fr: 'Ce qui va se passer', vi: 'Điều sẽ xảy ra' },
-  approve: { en: 'Approve', fr: 'Approuver', vi: 'Phê duyệt' },
-  edit: { en: 'Edit', fr: 'Modifier', vi: 'Chỉnh sửa' },
-  reject: { en: 'Reject', fr: 'Rejeter', vi: 'Từ chối' },
-}
+/** A long text cut for a one-line summary. */
+export const clip = (text: string, max = 280) =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text

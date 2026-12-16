@@ -6,10 +6,10 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from 'cn'
-import { toolText, useTools } from '@/features/tools/api'
 import { PANEL } from '@/lib/ui'
+import { toolText, useTools, useToolsStatus } from '@/lib/tools'
 import { ToolHealth } from './AgentToolsPage'
-import { useConnections, useContacts, useToolsStatus } from './api'
+import { useConnections, useContacts } from './api'
 
 /** Studio overview side panel: are the tools working, and where can flows send. */
 export function StudioSide() {
