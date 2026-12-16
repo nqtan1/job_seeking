@@ -125,6 +125,10 @@ const shellPages: RouteObject[] = [
     lazy: () => import('@/features/tracker/PrepPage').then((m) => ({ Component: m.PrepPage })),
   },
   {
+    path: '/inbox', // Daybook: reviews, run results and reminders (without Daybook, back to Home)
+    lazy: () => import('@/features/inbox/InboxPage').then((m) => ({ Component: m.InboxPage })),
+  },
+  {
     path: '/settings',
     lazy: () =>
       import('@/features/settings/SettingsPage').then((m) => ({
