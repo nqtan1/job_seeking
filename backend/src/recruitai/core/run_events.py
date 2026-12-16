@@ -64,6 +64,27 @@ class RunEvent(Base):
     )
 
 
+def step_payload(
+    step: uuid.UUID,
+    *,
+    title: str,
+    state: str,
+    tool: str | None = None,
+    node: uuid.UUID | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """An event's ``step`` in the wire shape of the contract (01-contracts §4): ``step`` is the
+    step's id (the run's for its end), ``node`` its graph node (a flow's only)."""
+    return {
+        "id": str(step),
+        "node_id": None if node is None else str(node),
+        "title": title,
+        "state": state,
+        "tool_id": tool,
+        "reason": reason or "ok",
+    }
+
+
 async def emit(
     db: AsyncSession,
     *,
@@ -157,9 +178,10 @@ class _Hub:
                     self.wake_all()  # events announced while we were away
                     async for _ in conn.notifies():
                         self.wake_all()
-            except (psycopg.Error, OSError):
-                pass
-            logger.error("run event listener stopped")
+                error_type = None  # the server ended the notifications
+            except (psycopg.Error, OSError) as exc:
+                error_type = type(exc).__name__
+            logger.error("run event listener stopped", extra={"error_type": error_type})
             self.ready.set()  # never hold a new stream back on a dead listener
             await asyncio.sleep(delay)
             delay = min(delay * 2, MAX_RETRY_S)

@@ -258,9 +258,9 @@ async def test_a_missing_run_never_fails_the_step_write(db_session: AsyncSession
     run = uuid4()
     await steps._announce(
         db_session, org_id=org, run_id=run, step_id=uuid4(), node_id=uuid4(),
-        status="running", reason=None,
+        status="running", reason=None, label=("agent", None),
     )  # fmt: skip
     (event,) = await run_events.after(
         db_session, org_id=org, kind="flow", run_id=run, seq=0
     )
-    assert event["step"]["title"] == "step" and event["step"]["state"] == "running"
+    assert event["step"]["title"] == "agent" and event["step"]["state"] == "running"

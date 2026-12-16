@@ -440,7 +440,7 @@ async def decide_review(
             db, org_id=org_id, run_id=run_id, only_if=("waiting",), **change
         )
         and await repo.set_step(
-            db, org_id=org_id, step_id=step.id, only_if=("waiting",),
+            db, org_id=org_id, step_id=step.id, label=("tool", "review"), only_if=("waiting",),
             status="done", output=output, finished_at=func.now(),
         )
     ):  # fmt: skip

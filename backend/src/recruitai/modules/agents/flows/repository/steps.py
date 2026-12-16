@@ -11,14 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.core import run_events
 from recruitai.core.db import rows_affected
 from recruitai.modules.agents.flows.models import (
-    FlowRun,
     FlowRunHandoff,
     FlowRunStep,
-    FlowVersion,
 )
 
 # step status -> the state the live stream shows (skipped and pending are not events)
 _STATES = {"running": "running", "waiting": "waiting", "done": "ok", "failed": "failed"}
+
+
+# (node type, tool id) of a step's graph node: the engine passes it, the event's title comes from it
+NodeLabel = tuple[str, str | None]
 
 
 async def _announce(
@@ -30,37 +32,20 @@ async def _announce(
     node_id: UUID,
     status: str,
     reason: str | None,
+    label: NodeLabel,
 ) -> None:
     """One live event for a step that changed state, in the same transaction as the change."""
     state = _STATES.get(status)
     if state is None:
         return
-    # tolerant: a missing run or version only costs the title, never the step write
-    graph: dict[str, Any] | None = (
-        await session.execute(
-            select(FlowVersion.graph)
-            .join(FlowRun, FlowRun.flow_version_id == FlowVersion.id)
-            .where(FlowRun.id == run_id, FlowRun.org_id == org_id)
-        )
-    ).scalar_one_or_none()
-    nodes = (graph or {}).get("nodes", [])
-    node: dict[str, Any] = next((n for n in nodes if n["id"] == str(node_id)), {})
-    tool = node.get("tool")
+    node_type, tool = label
+    step = run_events.step_payload(  # node_id: the editor places it on its graph step
+        step_id, title=tool or node_type, state=state, tool=tool, node=node_id,
+        reason=reason,
+    )  # fmt: skip
+    kind = "review" if status == "waiting" and tool == "review" else "step"
     await run_events.emit(
-        session,
-        org_id=org_id,
-        run_id=run_id,
-        event_type="review" if status == "waiting" and tool == "review" else "step",
-        step={
-            "id": str(step_id),
-            "node_id": str(
-                node_id
-            ),  # the graph step it belongs to: the editor places it exactly
-            "title": tool or node.get("type", "step"),
-            "state": state,
-            "tool_id": tool,
-            "reason": reason or "ok",
-        },
+        session, org_id=org_id, run_id=run_id, event_type=kind, step=step
     )
 
 
@@ -92,7 +77,7 @@ async def list_steps(
 
 
 async def claim_step(
-    session: AsyncSession, *, org_id: UUID, step_id: UUID
+    session: AsyncSession, *, org_id: UUID, step_id: UUID, label: NodeLabel
 ) -> int | None:
     """Pending → running; returns this claim's ``attempt`` (pass it to every later write), or None
     if another worker has the step."""
@@ -113,7 +98,7 @@ async def claim_step(
         return None
     await _announce(
         session, org_id=org_id, run_id=row.run_id, step_id=step_id,
-        node_id=row.node_id, status="running", reason=None,
+        node_id=row.node_id, status="running", reason=None, label=label,
     )  # fmt: skip
     return int(row.attempt)
 
@@ -123,6 +108,7 @@ async def set_step(
     *,
     org_id: UUID,
     step_id: UUID,
+    label: NodeLabel,
     only_if: tuple[str, ...] | None = None,
     attempt: int | None = None,
     **values: Any,
@@ -148,6 +134,7 @@ async def set_step(
         await _announce(
             session, org_id=org_id, run_id=row.run_id, step_id=step_id,
             node_id=row.node_id, status=values["status"], reason=values.get("error_code"),
+            label=label,
         )  # fmt: skip
     return True
 
