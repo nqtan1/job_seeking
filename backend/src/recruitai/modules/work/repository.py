@@ -9,7 +9,6 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import rows_affected
-from recruitai.modules.documents.models import Document, DocumentPage
 from recruitai.modules.work.models import (
     Claim,
     Evidence,
@@ -221,27 +220,6 @@ async def evidence(
         select(Evidence).where(Evidence.org_id == org_id, Evidence.id.in_(ids))
     )
     return list(rows)
-
-
-async def library_page(
-    db: AsyncSession, *, org_id: UUID, document_id: UUID, n: int
-) -> DocumentPage | None:
-    """Page ``n`` of one of the org's library items (pages are stored once per file hash).
-    ponytail: reads the documents tables directly; move behind ``documents.library`` if it grows."""
-    return await db.scalar(
-        select(DocumentPage)
-        .join(
-            Document,
-            (Document.org_id == DocumentPage.org_id)
-            & (Document.sha256 == DocumentPage.sha256),
-        )
-        .where(
-            Document.org_id == org_id,
-            Document.id == document_id,
-            DocumentPage.org_id == org_id,
-            DocumentPage.n == n,
-        )
-    )
 
 
 async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:

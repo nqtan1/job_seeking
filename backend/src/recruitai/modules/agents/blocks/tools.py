@@ -119,9 +119,12 @@ async def _web_search(c: Call) -> dict[str, str]:
     return out
 
 
-async def _read_page(c: Ctx) -> dict[str, str]:
+async def _read_page(c: Call) -> dict[str, str]:
+    kit = (
+        c.kit if isinstance(c, Ctx) else default_kit()
+    )  # a work session has no flow kit
     await c.db.commit()  # nothing held open (the effect lock) while the page is fetched
-    return {"text": await c.kit.fetch(c.get("url").strip())}
+    return {"text": await kit.fetch(c.get("url").strip())}
 
 
 async def _research_report(c: Call) -> dict[str, str]:

@@ -123,6 +123,19 @@ async def pages_of(
     return list(rows.scalars())
 
 
+async def page(
+    db: AsyncSession, *, org_id: UUID, sha256: str, n: int
+) -> DocumentPage | None:
+    await bind_org(db, org_id)
+    return await db.scalar(
+        select(DocumentPage).where(
+            DocumentPage.org_id == org_id,
+            DocumentPage.sha256 == sha256,
+            DocumentPage.n == n,
+        )
+    )
+
+
 async def add_pages(
     db: AsyncSession, *, org_id: UUID, sha256: str, pages: list[dict[str, Any]]
 ) -> None:

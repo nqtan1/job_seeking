@@ -16,6 +16,7 @@ from recruitai.ai.text import fold, locate
 from recruitai.core.db import bind_org
 from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.tools import Call
+from recruitai.modules.documents import library
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.models import Claim, Evidence
 
@@ -100,7 +101,7 @@ async def add_evidence(
         if location is None:
             raise ValidationFailed("A quote from a library item needs its page.")
         n = location
-        page = await repo.library_page(db, org_id=owner.org_id, document_id=source, n=n)
+        page = await library.page_of(db, org_id=owner.org_id, doc_id=source, n=n)
         if page is None:
             raise NotFound("Library item not found.")
         row.kind, row.document_id = "library", source
@@ -112,8 +113,8 @@ async def add_evidence(
 async def _source_text(db: AsyncSession, row: Evidence) -> str:
     if row.document_id is None or row.location is None:  # web: the "source" check holds
         return row.source_text or ""
-    page = await repo.library_page(
-        db, org_id=row.org_id, document_id=row.document_id, n=row.location["page"]
+    page = await library.page_of(
+        db, org_id=row.org_id, doc_id=row.document_id, n=row.location["page"]
     )
     return page.text if page else ""
 

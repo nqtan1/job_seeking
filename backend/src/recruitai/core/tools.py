@@ -107,6 +107,7 @@ class Tool:
     pauses: bool = False  # parks the run until it is woken (the engine owns this state)
     chat: bool = False  # an agent may call it in chat
     chat_only: bool = False  # acts on flows or memory itself: never a flow step
+    flow_only: bool = False  # needs a flow run's effect ledger: not for sessions yet
     page: str | None = None  # web route of its own screen
     # its output is text written by outsiders (web pages, search results)
     untrusted: bool = False

@@ -107,7 +107,7 @@ def offered(settings: Settings) -> dict[str, registry.Tool]:
         t.id: t
         for t in registry.all().values()
         if registry.has_handler(t.id)
-        and not (t.chat_only or t.pauses or t.starts_runs or t.needs_job)
+        and not (t.chat_only or t.flow_only or t.pauses or t.starts_runs or t.needs_job)
         and (t.flag is None or getattr(settings, t.flag))
     }
 

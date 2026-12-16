@@ -108,6 +108,17 @@ def _page_out(p: DocumentPage) -> PageOut:
     )
 
 
+async def page_of(
+    db: AsyncSession, *, org_id: UUID, doc_id: UUID, n: int
+) -> DocumentPage | None:
+    """Page ``n`` (1-based) of one of the org's library items, None if it has no such item or page
+    (pages exist once ``extract_pages`` has run): what evidence quotes are checked against."""
+    document = await repo.get_item(db, org_id=org_id, doc_id=doc_id)
+    if document is None:
+        return None
+    return await repo.page(db, org_id=org_id, sha256=document.sha256, n=n)
+
+
 async def reader(
     db: AsyncSession, storage: Storage, *, org_id: UUID, doc_id: UUID
 ) -> ReaderOut:
