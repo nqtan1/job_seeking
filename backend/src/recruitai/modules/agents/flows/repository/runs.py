@@ -361,6 +361,7 @@ async def announce_end(
         event_type="done" if ok else "error",
         step={
             "id": str(run_id),
+            "node_id": None,
             "title": "run",
             "state": "ok" if ok else "failed",
             "tool_id": None,
