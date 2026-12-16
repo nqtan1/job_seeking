@@ -284,6 +284,14 @@ class QwenGateway:
                     code="ai_response_invalid",
                 ) from exc
 
+    async def embed(
+        self, texts: list[str], *, feature: str, model: str | None = None
+    ) -> list[list[float]]:
+        """Never reached: the routing gateway sends every embedding to Gemini (one model per index)."""
+        raise UpstreamUnavailable(
+            "This AI provider does not embed text.", code="ai_unavailable"
+        )
+
     async def stream(
         self,
         *,

@@ -1,20 +1,30 @@
 """HTTP for connections (ADR 0036). The web app asks "check" while the person is in Telegram, so
-linking finishes in seconds; the worker polls too, for the case where the page was closed."""
+linking finishes in seconds; the worker polls too, for the case where the page was closed. Google
+Calendar: authorize, then the web page Google returns to posts the answer back. MCP servers and
+tool health live in ``mcp_router``, included here."""
 
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import Settings, get_settings
+from recruitai.core.auth import require_recent_auth
 from recruitai.core.db import get_db
-from recruitai.core.errors import Conflict, NotFound, Unauthorized, problem_responses
+from recruitai.core.errors import (
+    Conflict,
+    Forbidden,
+    NotFound,
+    Unauthorized,
+    problem_responses,
+)
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.telegram import Telegram, get_telegram
-from recruitai.core.tenancy import OrgContext, get_org_context
-from recruitai.modules.agents.connections import service
+from recruitai.core.tenancy import OrgContext, get_org_context, require_role
+from recruitai.modules.agents.connections import google, service
+from recruitai.modules.agents.connections.mcp_router import router as mcp_router
 from recruitai.modules.agents.deps import require_enabled
 
 router = APIRouter(
@@ -23,17 +33,29 @@ router = APIRouter(
     dependencies=[Depends(require_enabled)],
 )
 limit_connections = rate_limit("connections", limit=30)
+Owner = Annotated[OrgContext, Depends(require_role("owner"))]
 
 
 class ConnectionOut(BaseModel):
     provider: str
-    status: str
+    status: str  # pending | active | expired
     connected_at: datetime | None
+    fix: str | None = None  # where to connect again when it no longer works
 
 
 class ConnectionsOut(BaseModel):
     items: list[ConnectionOut]
     telegram_available: bool  # the platform has a bot configured
+    google_available: bool  # the platform has a Google OAuth client configured
+
+
+class GoogleStartIn(BaseModel):
+    calendar_id: str = Field("primary", min_length=1, max_length=255)
+
+
+class GoogleAnswerIn(BaseModel):
+    code: str = Field(min_length=1, max_length=2048)
+    state: str = Field(min_length=1, max_length=256)
 
 
 class LinkOut(BaseModel):
@@ -51,11 +73,17 @@ async def _all(
     return ConnectionsOut(
         items=[
             ConnectionOut(
-                provider=c.provider, status=c.status, connected_at=c.connected_at
+                provider=c.provider,
+                status=c.status,
+                connected_at=c.connected_at,
+                fix=google.FIX
+                if (c.provider, c.status) == ("google", "expired")
+                else None,
             )
             for c in await service.list_connections(db, ctx)
         ],
         telegram_available=tg is not None,
+        google_available=google.available(),
     )
 
 
@@ -115,3 +143,64 @@ async def disconnect_telegram(
 ) -> Response:
     await service.disconnect(db, ctx, "telegram")
     return Response(status_code=204)
+
+
+@router.post(
+    "/google/authorize",
+    response_model=LinkOut,
+    dependencies=[Depends(limit_connections), Depends(require_recent_auth)],
+    responses=problem_responses(
+        Unauthorized, Forbidden, NotFound, service.NotAvailable
+    ),
+)
+async def authorize_google(
+    body: GoogleStartIn,
+    ctx: Owner,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> LinkOut:
+    """Start connecting Google Calendar (events of one calendar only). Needs a recent sign-in.
+    Send the person to ``url``; Google brings them back to the web app, which posts the answer to
+    ``/google/callback``. Valid 10 minutes."""
+    start = await google.start(
+        db, ctx, calendar_id=body.calendar_id, now=datetime.now(UTC)
+    )
+    return LinkOut(url=start.url, expires_at=start.expires_at)
+
+
+@router.post(
+    "/google/callback",
+    response_model=ConnectionsOut,
+    dependencies=[Depends(limit_connections)],
+    responses=problem_responses(
+        Unauthorized, Forbidden, NotFound, google.LinkExpired, google.NotConnected
+    ),
+)
+async def google_callback(
+    body: GoogleAnswerIn,
+    ctx: Owner,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    tg: Annotated[Telegram | None, Depends(bot)],
+) -> ConnectionsOut:
+    """Finish connecting Google with the ``code`` and ``state`` Google sent back. Only the person
+    who started it, once, within 10 minutes (``expired`` otherwise)."""
+    await google.finish(
+        db, ctx, code=body.code, state=body.state, now=datetime.now(UTC)
+    )
+    return await _all(db, ctx, tg)
+
+
+@router.delete(
+    "/google",
+    status_code=204,
+    responses=problem_responses(Unauthorized, Forbidden, NotFound),
+)
+async def disconnect_google(
+    ctx: Owner, db: Annotated[AsyncSession, Depends(get_db)]
+) -> Response:
+    """Disconnect Google Calendar: the token is forgotten here and revoked at Google."""
+    if not await google.disconnect(db, ctx):
+        raise NotFound("Not found.")
+    return Response(status_code=204)
+
+
+router.include_router(mcp_router)

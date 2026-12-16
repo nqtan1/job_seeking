@@ -6,6 +6,7 @@ import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -100,7 +101,13 @@ async def invoke(
     await bind_org(
         call.db, actor.org_id
     )  # row-level security (ADR 0055): every caller, one place
-    await _gate(tool, call, actor)
+    known = True
+    if registry.org_prefix(
+        tool.id
+    ):  # a tool of the actor's own org, never the caller's copy
+        found = await registry.org_tool(call.db, actor.org_id, tool.id)
+        tool, known = found or tool, found is not None
+    await _gate(tool, call, actor, known=known)
     try:
         out = await _invoke(tool, call, local=local)
     except AppError as exc:
@@ -118,13 +125,16 @@ def person_actor(org_id: UUID, user_id: UUID | None, via: Via) -> Actor:
     return Actor(org_id, user_id, "owner", via, person_present=True)
 
 
-async def _gate(tool: Tool, call: Call, actor: Actor) -> None:
+async def _gate(tool: Tool, call: Call, actor: Actor, *, known: bool = True) -> None:
     """Read the facts, decide, claim the cap (allowed only), then write one audit row for every
     non-read call and every refusal, so a refusal after the claim never leaves an ``allow`` row.
     A refusal is committed: the caller ends there."""
     if _facts is None or _record is None:
         raise RuntimeError("authority facts are not registered")
-    decision = decide(actor, tool, await _facts(actor, tool, call))
+    facts = await _facts(actor, tool, call)
+    if not known:  # not this org's, or not approved: refused as not set up
+        facts = replace(facts, enabled=False)
+    decision = decide(actor, tool, facts)
     if decision.outcome == "allow" and tool.cap and _claim is not None:
         try:
             await _claim(actor, tool, call)
@@ -170,6 +180,8 @@ async def _count(call: Call, tool_id: str, *, ok: bool) -> None:
 
 
 async def _invoke(tool: Tool, call: Call, *, local: bool = False) -> dict[str, str]:
+    if registry.org_prefix(tool.id):
+        return await registry.run_org_tool(call, tool)
     url = get_settings().tools_url
     if local or not (tool.mcp and url):
         return await registry.handler(tool.id)(call)

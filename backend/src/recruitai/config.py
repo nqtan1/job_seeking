@@ -122,6 +122,8 @@ class Settings(BaseSettings):
     google_cloud_location: str | None = None
     gemini_flash_lite: str = "gemini-2.5-flash-lite"
     gemini_flash: str = "gemini-2.5-flash"
+    # The library's knowledge index (ADR 0058): a change re-indexes beside the old index, then switches.
+    embed_model: str = "gemini-embedding-001"
     ai_daily_quota_per_user: int = 50
     # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
     ai_daily_quota_unverified: int = Field(5, ge=0)
@@ -172,6 +174,16 @@ class Settings(BaseSettings):
     # The platform's Telegram bot (core/telegram.py, ADR 0036). Without both, Telegram is "not available".
     telegram_bot_token: str | None = None
     telegram_bot_username: str | None = None
+
+    # People's own MCP servers (connections/mcp.py): only hosts listed here may be added (empty =
+    # none); every call has this time limit and answer size limit.
+    mcp_allowed_hosts: list[str] = []
+    mcp_call_timeout_s: float = Field(10.0, gt=0, le=60)
+    mcp_max_response_bytes: int = Field(512 * 1024, ge=1024)
+    mcp_calls_per_day: int = Field(100, ge=1)  # per person, per MCP tool
+    # Google Calendar connection (connections/google.py). No client id = the feature is off.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
 
     # Platform admins: verified emails, e.g. ADMIN_EMAILS='["me@example.com"]'. Everyone else who
     # signs up is a normal user with a personal org (core/auth.py ``is_admin``).

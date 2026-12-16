@@ -1,6 +1,6 @@
 """A piece of work (``works``), what the person and the agent said on it (``work_messages``), the
 agent's runs on it (``sessions``), the steps of a run (``session_steps``), migration 0059; the
-evidence and claims of a run or step (``evidence``, ``claims``), migration 0061. Both with
+evidence and claims of a run or step (``evidence``, ``claims``), migration 0062. Both with
 row-level security (ADR 0055): every query binds the org first."""
 
 import uuid
@@ -154,7 +154,7 @@ class SessionStep(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-# Evidence and claims (migration 0061) belong to one flow run or one session step and go with it.
+# Evidence and claims (migration 0062) belong to one flow run or one session step and go with it.
 _ONE_OWNER = "num_nonnulls(run_id, step_id) = 1"
 
 

@@ -1,8 +1,8 @@
 """Evidence and claims (Daybook B7): `evidence`, `claims`, each owned by one flow run or one session
 step and deleted with it. Row-level security (ADR 0055).
 
-Revision ID: 0061
-Revises: 0060
+Revision ID: 0062
+Revises: 0061
 """
 
 import importlib.util
@@ -16,8 +16,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from alembic import op
 
-revision: str = "0061"
-down_revision: str | None = "0059"  # lead: repoint to "0060" at merge
+revision: str = "0062"
+down_revision: str | None = "0061"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

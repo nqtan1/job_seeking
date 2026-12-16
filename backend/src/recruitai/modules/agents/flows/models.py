@@ -320,7 +320,7 @@ class FlowEffect(Base):
         ForeignKey("flow_runs.id", ondelete="CASCADE")
     )
     node_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
-    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

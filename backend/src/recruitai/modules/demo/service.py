@@ -49,6 +49,9 @@ class _Budget:
     def stream(self, **kwargs: Any) -> Any:
         raise NotImplementedError
 
+    async def embed(self, *args: Any, **kwargs: Any) -> Any:
+        raise NotImplementedError  # the try has no library
+
 
 async def run(
     db: AsyncSession, llm: LLMGateway, *, text: str, on_event: OnEvent

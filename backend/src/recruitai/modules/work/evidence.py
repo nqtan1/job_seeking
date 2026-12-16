@@ -1,4 +1,4 @@
-"""Evidence and claims (ADR 0059, migration 0061): every claim an agent makes points at quotes, and
+"""Evidence and claims (ADR 0059, migration 0062): every claim an agent makes points at quotes, and
 code (never the model) checks that each quote is in the stored source text, whitespace- and
 unicode-tolerant (``ai.text.locate``, the one verbatim checker). A claim that fails the check is
 kept and marked ``verified=False``, never dropped.
