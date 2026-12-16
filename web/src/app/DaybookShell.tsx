@@ -78,7 +78,7 @@ export function DaybookShell() {
           <div className="ml-auto flex shrink-0 items-center gap-3 font-ui text-[13px] max-md:ml-auto">
             {me?.helpers_enabled && <PauseControl />}
             <Link
-              to="/"
+              to="/inbox"
               className={cn(inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink', FOCUS)}
             >
               {inbox > 0 ? w.needYou.replace('{n}', String(inbox)) : w.inbox}

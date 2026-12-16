@@ -86,3 +86,31 @@ test('memory: editing a fact saves the full list with PUT', async () => {
   expect(await screen.findByText('Lives in Paris')).toBeInTheDocument()
   expect(screen.getByText('1/30')).toBeInTheDocument()
 })
+
+test('Daybook settings: the privacy section (from the URL) still downloads the export', async () => {
+  const user = userEvent.setup()
+  const plain = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string) =>
+    url === '/api/v1/me'
+      ? {
+          data: {
+            daybook_ui: true,
+            user: { email: 'a@b.co' },
+            session: { stepup_max_age_seconds: 300 },
+          },
+        }
+      : plain(url),
+  )
+  mocks.POST.mockResolvedValue({ data: { task_id: 't1' } })
+  renderWithApp(<SettingsPage />, { at: '/settings?sec=privacy', path: '/settings' })
+  expect(
+    await screen.findByRole('heading', { level: 2, name: 'Privacy and data' }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Privacy and data' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await user.click(screen.getByRole('button', { name: 'Request export' }))
+  const link = await screen.findByRole('link', { name: /Download your export/ })
+  expect(link).toHaveAttribute('href', '/dl/export.zip')
+})

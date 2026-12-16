@@ -295,6 +295,18 @@ async def reject(
     return await _after(db, org_id, session_id)
 
 
+async def live_sessions(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, limit: int
+) -> list[tuple[UUID, str, UUID, str, datetime, UUID | None, str | None]]:
+    """Sessions running now or waiting for a review, for the Today brief (one query after the
+    bind). A waiting one shows only to whoever may decide it: its person or an owner (the rule
+    of ``approve`` and ``reject``)."""
+    await bind_org(db, org_id)
+    return await repo.live_sessions(
+        db, org_id=org_id, user_id=None if role == "owner" else user_id, limit=limit
+    )
+
+
 async def session_status(
     db: AsyncSession, *, org_id: UUID, session_id: UUID
 ) -> str | None:

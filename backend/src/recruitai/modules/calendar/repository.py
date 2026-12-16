@@ -1,6 +1,7 @@
 """All SQL for calendar blocks. Every query filters by ``org_id``."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -26,6 +27,24 @@ async def of_user(
             CalendarBlock.id.in_(ids),
         )
         .order_by(CalendarBlock.starts_at)
+    )
+    return list(rows.scalars())
+
+
+async def upcoming(
+    session: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
+) -> list[CalendarBlock]:
+    """The person's blocks not over yet (proposed or written), soonest first."""
+    rows = await session.execute(
+        select(CalendarBlock)
+        .where(
+            CalendarBlock.org_id == org_id,
+            CalendarBlock.user_id == user_id,
+            CalendarBlock.status.in_(("proposed", "written")),
+            CalendarBlock.ends_at > now,
+        )
+        .order_by(CalendarBlock.starts_at)
+        .limit(limit)
     )
     return list(rows.scalars())
 

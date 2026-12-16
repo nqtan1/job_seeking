@@ -3,9 +3,10 @@
 Both need an active Google connection, which the authority gate checks (``google.NEEDS``)."""
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
-from recruitai.core.tools import Call, Cap, Tool, register
+from recruitai.core.tools import Call, Cap, Tool, register, register_reader
 from recruitai.modules.agents.connections import google
 from recruitai.modules.calendar import service
 from recruitai.modules.calendar.service import CalendarInvalid
@@ -80,3 +81,31 @@ register(
     ),
     _add_blocks,
 )
+
+
+async def _next_blocks(c: Call) -> dict[str, Any] | None:
+    """The Today brief's ``calendar_next`` source: the person's next blocks, soonest first, in one
+    query (the caller has bound the org). None without a person."""
+    if c.user_id is None:
+        return None
+    try:
+        limit = max(1, min(int(c.get("limit", "5")), service.MAX_BLOCKS))
+    except ValueError:
+        limit = 5
+    blocks = await service.upcoming(
+        c.db, org_id=c.org_id, user_id=c.user_id, now=datetime.now(UTC), limit=limit
+    )
+    return {
+        "blocks": [
+            {
+                "id": b.id,
+                "title": b.title,
+                "starts_at": b.starts_at,
+                "ends_at": b.ends_at,
+            }
+            for b in blocks
+        ]
+    }
+
+
+register_reader("calendar_next", _next_blocks)
