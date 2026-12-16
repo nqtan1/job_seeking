@@ -63,8 +63,8 @@ async def result_counts(
 
 async def live_runs(
     session: AsyncSession, *, org_id: UUID, limit: int
-) -> list[tuple[UUID, str, str, datetime, UUID | None]]:
-    """(run id, flow name, status, last change, waiting review node id) of the runs that run now
+) -> list[tuple[UUID, UUID, str, str, datetime, UUID | None]]:
+    """(run id, flow id, flow name, status, last change, waiting review node id) of the runs that run now
     or wait for a person's review (waiting without a wake time), newest first, in one query."""
     review = (
         (FlowRunStep.run_id == FlowRun.id)
@@ -75,6 +75,7 @@ async def live_runs(
     stmt = (
         select(
             FlowRun.id,
+            FlowRun.flow_id,
             Flow.name,
             FlowRun.status,
             FlowRun.updated_at,
@@ -92,5 +93,6 @@ async def live_runs(
         .limit(limit)
     )
     return [
-        (i, n, s, at, node) for i, n, s, at, node in (await session.execute(stmt)).all()
+        (i, f, n, s, at, node)
+        for i, f, n, s, at, node in (await session.execute(stmt)).all()
     ]

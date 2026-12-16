@@ -24,6 +24,7 @@ from recruitai.core.ratelimit import limit_ai
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.work import service
 from recruitai.modules.work.schemas import (
+    ClaimsOut,
     ReviewEdit,
     ReviewOut,
     ReviewReject,
@@ -105,6 +106,21 @@ async def post_message(
         agent_id=body.agent_id,
     )
     return SessionStarted(session_id=session_id, task_id=task_id)
+
+
+@router.get(
+    "/works/{work_id}/claims",
+    response_model=ClaimsOut,
+    responses=problem_responses(Unauthorized, NotFound, ValidationFailed),
+)
+async def list_claims(
+    work_id: UUID, ctx: Ctx, db: Db, cursor: Cursor = None, limit: Limit = 20
+) -> ClaimsOut:
+    """What the work's agent stated from its sources, oldest first. Each claim lists the sources it
+    quotes; `verified` is false when a quote was not found in its source (shown as not checked)."""
+    return await service.claims(
+        db, org_id=ctx.org_id, work_id=work_id, cursor=cursor, limit=limit
+    )
 
 
 @router.get(

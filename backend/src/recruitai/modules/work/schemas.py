@@ -121,6 +121,25 @@ class SourcesOut(BaseModel):
     )
 
 
+class ClaimOut(BaseModel):
+    """A sentence the agent stated, with the quotes it rests on. ``verified`` is set by code: every
+    quote was found in its stored source. An unverified claim is kept and shown as not checked."""
+
+    id: UUID
+    text: str
+    verified: bool
+    evidence_ids: list[UUID] = Field(description="The sources (ids) it quotes.")
+    session_id: UUID
+    created_at: datetime
+
+
+class ClaimsOut(BaseModel):
+    items: list[ClaimOut]
+    next: UUID | None = Field(
+        description="Cursor for the next page, or null at the end."
+    )
+
+
 class ReviewEdit(BaseModel):
     inputs: list[Arg] = Field(
         max_length=10, description="The tool's inputs, as you want them sent."

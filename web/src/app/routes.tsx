@@ -7,8 +7,8 @@ import { Shell } from './Shell'
 // The signed-in pages, inside the shell.
 const shellPages: RouteObject[] = [
   {
-    index: true,
-    lazy: () => import('@/features/today/TodayPage').then((m) => ({ Component: m.TodayPage })),
+    index: true, // Daybook Today with `/me.daybook_ui`, else the old Home
+    lazy: () => import('@/features/today/HomeRoute').then((m) => ({ Component: m.HomeRoute })),
   },
   {
     path: '/chat',
@@ -151,6 +151,14 @@ const shellPages: RouteObject[] = [
       import('@/features/helpers/HelperEditor').then((m) => ({
         Component: m.HelperEditor,
       })),
+  },
+  {
+    path: '/work', // Daybook: works, each a conversation with an agent
+    lazy: () => import('@/features/work/WorksPage').then((m) => ({ Component: m.WorksPage })),
+  },
+  {
+    path: '/work/:id',
+    lazy: () => import('@/features/work/WorkPage').then((m) => ({ Component: m.WorkPage })),
   },
   {
     path: '/library',

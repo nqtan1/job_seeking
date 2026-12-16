@@ -4,7 +4,7 @@ import type { Lang } from '@/i18n'
  *  ponytail: kept here so the shell needs no change in the typed message catalog; move to messages with F-cards. */
 export const PLACES = [
   { to: '/', key: 'today', on: (p: string) => p === '/' },
-  { to: '/jobs', key: 'work', on: (p: string) => /^\/(jobs|radar|tracker|cv|letters)/.test(p) },
+  { to: '/work', key: 'work', on: (p: string) => /^\/work/.test(p) },
   {
     to: '/jobs',
     key: 'jobs',
