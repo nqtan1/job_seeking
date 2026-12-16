@@ -4,7 +4,8 @@ export const inboxKeys = {
   runs: ['helper-runs'],
   run: (id: string) => ['helper-run', id],
   results: ['results'],
-  sessionReviews: ['inbox', 'sessions'],
+  /** `GET /today`: its `needs_you` are the reviews (Today reads it too). */
+  today: ['today'],
   steps: (sessionId: string) => ['sessions', sessionId, 'steps'],
   /** Every work query (list and each work): a decision moves the work on. */
   works: ['works'],

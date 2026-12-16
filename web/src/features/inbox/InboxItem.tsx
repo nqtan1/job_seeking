@@ -63,7 +63,9 @@ export function Detail({ item, onDone }: { item: Item; onDone: () => void }) {
         {item.title}
       </h2>
       {item.source === 'flow' && <FlowReview runId={item.runId} onDone={onDone} />}
-      {item.source === 'session' && <SessionReviewDetail review={item.review} onDone={onDone} />}
+      {item.source === 'session' && (
+        <SessionReviewDetail sessionId={item.sessionId} onDone={onDone} />
+      )}
       {link && (
         <Link to={link} className={cn('t-ui font-semibold text-vermilion hover:underline', FOCUS)}>
           {t('inbox.open')}

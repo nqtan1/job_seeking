@@ -18,7 +18,6 @@ const line = (id: string, kind: string, content: string) => ({
   created_at: at,
   meta: { inbox: { kind, link: '/automations/runs/r1' } },
 })
-const work = { id: 'w1', title: 'Lease renewal', group: null, status: 'open', created_at: at }
 let waiting: boolean
 
 beforeEach(() => {
@@ -33,16 +32,16 @@ beforeEach(() => {
           line('m2', 'reminder', 'Reminders: 1 follow-up(s) or interview(s) today.'),
         ],
       }
-    if (url === '/api/v1/works') return { data: { items: [work], next: null } }
-    if (url === '/api/v1/works/{work_id}') {
-      const session = { id: 's1', agent_id: null, reason: 'needs_review', stopped_by: null }
-      const status = waiting ? 'waiting' : 'running'
+    if (url === '/api/v1/today') {
+      const review = {
+        kind: 'session_review',
+        title: 'Lease renewal',
+        detail: 'send_email',
+        at,
+        link: { route: 'work', ids: { work_id: 'w1', session_id: 's1', step_id: 'st1' } },
+      }
       return {
-        data: {
-          ...work,
-          messages: [],
-          sessions: [{ ...session, status, ai_uses: 1, created_at: at, ended_at: null }],
-        },
+        data: { needs_you: waiting ? [review] : [], running: [], results: [], calendar: [] },
       }
     }
     if (url === '/api/v1/sessions/{session_id}/steps')

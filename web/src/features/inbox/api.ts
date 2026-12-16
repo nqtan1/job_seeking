@@ -6,9 +6,8 @@ import { inboxKeys as K } from './keys'
 
 type S = components['schemas']
 export type Run = S['RunOut']
-export type RunListItem = S['RunListItem']
+export type TodayItem = S['TodayItem']
 export type SessionStep = S['SessionStepOut']
-export type SessionReview = { work: Pick<S['WorkOut'], 'id' | 'title'>; session: S['SessionOut'] }
 
 export const useRun = (id: string) =>
   useQuery({
@@ -17,27 +16,13 @@ export const useRun = (id: string) =>
       unwrap(await api.GET('/api/v1/flow-runs/{run_id}', { params: { path: { run_id: id } } })),
   })
 
-/** Agent sessions waiting for the person: a work has one live session at most, its newest.
- *  ponytail: reads the 20 newest works one by one; a "waiting sessions" endpoint would replace it. */
-export const useSessionReviews = () =>
+/** The reviews waiting for you, flow runs and agent sessions, soonest expiry first (one request). */
+export const useNeedsYou = () =>
   useQuery({
-    queryKey: K.sessionReviews,
+    queryKey: K.today,
     refetchInterval: 30_000,
-    queryFn: async (): Promise<SessionReview[]> => {
-      const works = unwrap(await api.GET('/api/v1/works', { params: { query: { limit: 20 } } }))
-      const open = works.items.filter((w) => w.status === 'open')
-      const details = await Promise.all(
-        open.map(async (w) =>
-          unwrap(await api.GET('/api/v1/works/{work_id}', { params: { path: { work_id: w.id } } })),
-        ),
-      )
-      return details.flatMap((w) => {
-        const session = w.sessions[0]
-        return session?.status === 'waiting'
-          ? [{ work: { id: w.id, title: w.title }, session }]
-          : []
-      })
-    },
+    queryFn: async () => unwrap(await api.GET('/api/v1/today')),
+    select: (today) => today.needs_you,
   })
 
 export const useSessionSteps = (sessionId: string) =>
@@ -89,7 +74,7 @@ export const useDecideFlow = (onDone: () => void) =>
           body: v.body,
         }),
       ),
-    () => [K.runs, ['helper-run'], K.results],
+    () => [K.runs, ['helper-run'], K.results, K.today],
     onDone,
   )
 
@@ -119,6 +104,6 @@ export const useDecideSession = (onDone: () => void) =>
         }),
       )
     },
-    (v) => [K.sessionReviews, K.steps(v.sessionId), K.works],
+    (v) => [K.today, K.steps(v.sessionId), K.works],
     onDone,
   )

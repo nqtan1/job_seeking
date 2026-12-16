@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ReviewCard } from '@/components/agent/ReviewCard'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
-import { useDecideFlow, useDecideSession, useRun, useSessionSteps, type SessionReview } from './api'
+import { useDecideFlow, useDecideSession, useRun, useSessionSteps } from './api'
 import { InputsDraft, TextDraft } from './Draft'
 import { clip, FOCUS } from './lib'
 import { useInboxText } from './messages'
@@ -79,14 +79,13 @@ export function FlowReview({ runId, onDone }: { runId: string; onDone: () => voi
 
 /** An agent session waiting at a step (Daybook work): approving runs the step and the work goes on. */
 export function SessionReviewDetail({
-  review,
+  sessionId,
   onDone,
 }: {
-  review: SessionReview
+  sessionId: string
   onDone: () => void
 }) {
   const t = useInboxText()
-  const sessionId = review.session.id
   const steps = useSessionSteps(sessionId)
   const decide = useDecideSession(onDone)
   const [mode, setMode] = useState<Mode>('read')
@@ -102,7 +101,7 @@ export function SessionReviewDetail({
         <ReviewCard
           title={step.title}
           summary={clip(inputs.map(([k, v]) => `${k}: ${v}`).join(' · ') || t('inbox.no_inputs'))}
-          reason={step.reason ?? review.session.reason ?? 'needs_review'}
+          reason={step.reason ?? 'needs_review'}
           onApprove={() => decide.mutate({ sessionId, decision: 'approve' })}
           onEdit={() => setMode('edit')}
           onReject={() => setMode('reject')}

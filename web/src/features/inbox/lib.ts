@@ -1,5 +1,5 @@
 import type { components } from '@/lib/api/schema'
-import type { RunListItem, SessionReview } from './api'
+import type { TodayItem } from './api'
 
 type Message = components['schemas']['MessageOut']
 
@@ -11,37 +11,25 @@ export type Kind = 'review' | 'result' | 'problem' | 'reminder'
  *  app posted to the Assistant conversation (a run's result or failure, a reminder). */
 export type Item = { id: string; kind: Kind; title: string; at: string } & (
   | { source: 'flow'; runId: string }
-  | { source: 'session'; review: SessionReview }
+  | { source: 'session'; sessionId: string }
   | { source: 'line'; link: string | null }
 )
 
 const LINE_KIND = { run_done: 'result', run_failed: 'problem', reminder: 'reminder' } as const
 
-/** Reviews first (they need the person), then the newest lines. A posted "waiting for your review"
- *  line is left out: the live review stands for it, and is gone once decided. Pure. */
-export function inboxItems(
-  flows: RunListItem[],
-  sessions: SessionReview[],
-  messages: Message[],
-): Item[] {
-  const reviews: Item[] = [
-    ...flows.map((r) => ({
-      id: `flow-${r.id}`,
-      kind: 'review' as const,
-      title: r.flow_name,
-      at: r.created_at,
-      source: 'flow' as const,
-      runId: r.id,
-    })),
-    ...sessions.map((s) => ({
-      id: `session-${s.session.id}`,
-      kind: 'review' as const,
-      title: s.work.title,
-      at: s.session.created_at,
-      source: 'session' as const,
-      review: s,
-    })),
-  ]
+/** Reviews first (they need the person, soonest expiry first as `/today` sends them), then the
+ *  newest lines. A posted "waiting for your review" line is left out: the live review stands for it,
+ *  and is gone once decided. Pure. */
+export function inboxItems(needs: TodayItem[], messages: Message[]): Item[] {
+  const reviews: Item[] = needs.flatMap((n): Item[] => {
+    const { run_id, session_id } = n.link.ids
+    const base = { kind: 'review' as const, title: n.title, at: n.at }
+    if (n.kind === 'flow_review' && run_id)
+      return [{ ...base, id: `flow-${run_id}`, source: 'flow', runId: run_id }]
+    if (n.kind === 'session_review' && session_id)
+      return [{ ...base, id: `session-${session_id}`, source: 'session', sessionId: session_id }]
+    return []
+  })
   const lines: Item[] = messages.flatMap((m) => {
     const inbox = m.meta?.inbox
     if (!inbox || inbox.kind === 'review_needed') return []
@@ -58,7 +46,7 @@ export function inboxItems(
     ]
   })
   const newest = (a: Item, b: Item) => b.at.localeCompare(a.at)
-  return [...reviews.sort(newest), ...lines.sort(newest)]
+  return [...reviews, ...lines.sort(newest)]
 }
 
 /** Results show failures too: both are how a run ended. */

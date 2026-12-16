@@ -5,10 +5,10 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { useMe } from '@/features/settings/api'
-import { useAssistantLines, useWaitingReviews } from '@/lib/inbox'
+import { useAssistantLines } from '@/lib/inbox'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
-import { useSessionReviews, useTelegramLinked } from './api'
+import { useNeedsYou, useTelegramLinked } from './api'
 import { Detail, Row } from './InboxItem'
 import { FILTERS, FOCUS, type Filter, inboxItems, shows } from './lib'
 import { useInboxText } from './messages'
@@ -31,12 +31,11 @@ function Board({ studio }: { studio: boolean }) {
   const t = useInboxText()
   const [s, set] = useSearchState(KEYS)
   const [notice, setNotice] = useState(false)
-  const flows = useWaitingReviews(studio)
-  const sessions = useSessionReviews()
+  const needs = useNeedsYou()
   const lines = useAssistantLines()
-  const loading = (studio && flows.isPending) || sessions.isPending || lines.isPending
-  const error = flows.error ?? sessions.error ?? lines.error
-  const items = inboxItems(flows.data ?? [], sessions.data ?? [], lines.data ?? [])
+  const loading = needs.isPending || lines.isPending
+  const error = needs.error ?? lines.error
+  const items = inboxItems(needs.data ?? [], lines.data ?? [])
   const filter: Filter = (FILTERS as readonly string[]).includes(s.show)
     ? (s.show as Filter)
     : 'all'
