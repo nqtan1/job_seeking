@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.config import get_settings
 from recruitai.core import http_fetch, tool_calls
 from recruitai.core.authority import Actor, Denied, tool_level
+from recruitai.core.errors import Conflict
 from recruitai.core.tools import Call, Tool
 from recruitai.modules.agents.connections import google, mcp, servers
 from recruitai.modules.agents.connections.models import McpServer
@@ -207,6 +208,28 @@ async def test_limits_and_health_checks(
     assert (await client.get(f"{BASE}/connections/checks", headers=ada)).json()[
         "items"
     ] == []
+
+
+async def test_a_racing_add_cannot_pass_the_server_limit(
+    client, ada, db_session: AsyncSession, allow, monkeypatch
+):
+    org = await org_of(client, ada)
+    for n in range(servers.MAX_SERVERS - 1):
+        db_session.add(McpServer(org_id=org, name="s", url=f"{URL}/{n}", tools=[]))
+    await db_session.commit()
+
+    async def racing(url: str, token: str | None) -> list[dict[str, object]]:
+        # another add takes the last slot while this one waits on the network
+        db_session.add(McpServer(org_id=org, name="s", url=f"{URL}/race", tools=[]))
+        await db_session.commit()
+        return []
+
+    monkeypatch.setattr(mcp, "list_tools", racing)
+    with pytest.raises(Conflict):
+        await servers.add_server(db_session, org_id=org, url=URL, name="P", token=None)
+    assert (
+        len(await servers.list_servers(db_session, org_id=org)) == servers.MAX_SERVERS
+    )
 
 
 def _google(answers: list[httpx.Response], sent: list[dict[str, list[str]]]):
