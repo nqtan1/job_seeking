@@ -122,6 +122,7 @@ def _event(
 ) -> dict[str, Any]:  # fmt: skip
     return {
         "id": str(step.id),
+        "node_id": None,  # sessions have no graph
         "title": title,
         "state": state,
         "tool_id": tool,

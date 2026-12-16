@@ -122,22 +122,11 @@ export function applySettings(step: Step, changed: Record<string, unknown>): Ste
   return { ...step, settings }
 }
 
-/** Live steps placed on the flow's nodes: by node id while polling, else in run order by tool
- *  (a line runs its steps one after the other, so the n-th search is the n-th search step). */
+/** Live steps placed on the flow's nodes by the graph step each event names (contracts §4). */
 export function placeSteps(chain: (Ends | Step)[], steps: RunStep[]): Map<string, RunStep> {
+  const ids = new Set(chain.map((n) => n.id))
   const out = new Map<string, RunStep>()
-  let at = 0
-  for (const s of steps) {
-    if (chain.some((n) => n.id === s.id)) {
-      out.set(s.id, s)
-      continue
-    }
-    const key = s.tool_id ?? s.title
-    const i = chain.findIndex((n, j) => j >= at && (n.type === 'tool' ? n.tool : n.type) === key)
-    if (i < 0) continue
-    out.set(chain[i].id, s)
-    at = i + 1
-  }
+  for (const s of steps) if (s.node_id && ids.has(s.node_id)) out.set(s.node_id, s)
   return out
 }
 

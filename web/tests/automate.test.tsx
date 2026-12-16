@@ -124,11 +124,12 @@ const ev = (
   id: string,
   tool_id: string | null,
   state: RunEvent['step']['state'],
+  node_id: string | null = null,
 ): RunEvent => ({
   seq,
   at: '2026-12-16T09:00:00Z',
   type,
-  step: { id, title: tool_id ?? 'run', state, tool_id, reason: 'ok' },
+  step: { id, node_id, title: tool_id ?? 'run', state, tool_id, reason: 'ok' },
 })
 
 test('useRunEvents reconnects with Last-Event-ID at the clean close, then polls after two failed connects', async () => {
@@ -226,10 +227,15 @@ test('a live run shows the running step, waits at the review, then finishes', as
   mocks.POST.mockResolvedValue({ data: {} })
   renderWithApp(<AutomatePage />, { at: '/automate?flow=f1&run=r1', path: '/automate' })
   await screen.findByRole('button', { name: /Your review/ })
-  act(() => push(sse(ev(1, 'step', 'a', 'web_search', 'running'))))
+  act(() => push(sse(ev(1, 'step', 'a', 'web_search', 'running', ID(1)))))
   expect(await screen.findByText('running')).toBeInTheDocument()
   act(() =>
-    push(sse(ev(2, 'step', 'a', 'web_search', 'ok'), ev(3, 'review', 'b', 'review', 'waiting'))),
+    push(
+      sse(
+        ev(2, 'step', 'a', 'web_search', 'ok', ID(1)),
+        ev(3, 'review', 'b', 'review', 'waiting', ID(2)),
+      ),
+    ),
   )
   expect(await screen.findByText('waiting for you')).toBeInTheDocument()
   expect(await screen.findByText('Three offers')).toBeInTheDocument()
@@ -238,6 +244,6 @@ test('a live run shows the running step, waits at the review, then finishes', as
     params: { path: { run_id: 'r1' } },
     body: { node_id: ID(2), decision: 'approve', value: null },
   })
-  act(() => push(sse(ev(4, 'step', 'b', 'review', 'ok'), ev(5, 'done', 'r1', null, 'ok'))))
+  act(() => push(sse(ev(4, 'step', 'b', 'review', 'ok', ID(2)), ev(5, 'done', 'r1', null, 'ok'))))
   expect(await screen.findByText(/Run finished/)).toBeInTheDocument()
 })

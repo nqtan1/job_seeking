@@ -12,6 +12,7 @@ export type RunEvent = {
   type: 'step' | 'review' | 'done' | 'error'
   step: {
     id: string
+    node_id: string | null // the flow's graph step (null for sessions and the run's end)
     title: string
     state: 'running' | 'ok' | 'failed' | 'waiting'
     tool_id: string | null
@@ -146,6 +147,7 @@ function fromRun(run: components['schemas']['RunOut']): RunView {
       ? [
           {
             id: s.node_id,
+            node_id: s.node_id,
             title: '',
             state: STEP_STATE[s.status as keyof typeof STEP_STATE],
             tool_id: null,
