@@ -25,6 +25,7 @@ from recruitai.core.authority import Actor, Denied, tool_level
 from recruitai.core.tools import Call, Tool
 from recruitai.modules.agents.connections import google, mcp, servers
 from recruitai.modules.agents.connections.models import McpServer
+from recruitai.modules.work import loop as work_loop
 from tests.integration.test_flows import BASE, org_of
 
 
@@ -317,6 +318,11 @@ async def test_mcp_tools_run_only_through_the_gate_and_new_ones_wait_for_approva
         events = text("SELECT tool_id, outcome, reason FROM authority_events")
         assert (await db_session.execute(events)).all() == [(stranger.id, "deny", "not_configured")]  # fmt: skip
 
+        async def menu() -> set[str]:
+            return set(await work_loop.offered(db_session, org, get_settings()))
+
+        assert stranger.id not in await menu()  # an agent session is not offered it yet
+
         approved = await client.post(f"{SERVERS}/{added['id']}/tools/fresh/approve", headers=ada)  # fmt: skip
         assert {t["name"]: (t["approved"], t["level"]) for t in approved.json()["tools"]} == {
             "search_papers": (True, 1), "delete_paper": (True, None), "fresh": (True, 1)
@@ -324,6 +330,7 @@ async def test_mcp_tools_run_only_through_the_gate_and_new_ones_wait_for_approva
         tool = next(
             t for t in await mcp.tools_for(db_session, org) if t.id == stranger.id
         )
+        assert stranger.id in await menu()  # approved: sessions may pick it
         out = await tool_calls.invoke(tool, fresh, actor=session(fresh))
     assert out["result"].startswith("‹result›")  # fenced
     # capped per day: the gate claimed one use for the session
