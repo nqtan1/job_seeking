@@ -223,6 +223,10 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "tool_settings",
         "user_memory",
         "users",
+        "works",
+        "work_messages",
+        "sessions",
+        "session_steps",
     }
 
 

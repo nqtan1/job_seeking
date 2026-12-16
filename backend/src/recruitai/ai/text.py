@@ -2,12 +2,28 @@
 
 import json
 import unicodedata
+from collections.abc import Callable, Sequence
 from typing import Any
 
 
 def fence(text: str) -> str:
     """Untrusted text goes between our markers: it must not be able to close one or open another."""
     return text.replace("<", "‹").replace(">", "›")
+
+
+def newest[T](
+    items: Sequence[T], size: Callable[[T], int], *, max_items: int, max_chars: int
+) -> list[T]:
+    """The newest ``items`` (oldest first in, oldest first out) that fit both limits: a prompt's
+    history window, so a long conversation or run never overflows a small model."""
+    kept: list[T] = []
+    used = 0
+    for item in reversed(items):
+        if len(kept) >= max_items or used + size(item) > max_chars:
+            break
+        kept.append(item)
+        used += size(item)
+    return kept[::-1]
 
 
 JOB_CHARS = 12_000  # an ad's free text beyond this is padding

@@ -96,15 +96,12 @@ def _clip(message: str) -> str:
 
 def window(messages: list[Message]) -> list[Message]:
     """The newest messages that fit both limits (each clipped), oldest first."""
-    kept: list[Message] = []
-    used = 0
-    for message in reversed(messages):
-        size = len(_clip(message.content))
-        if len(kept) >= HISTORY_MAX_MESSAGES or used + size > HISTORY_MAX_CHARS:
-            break
-        kept.append(message)
-        used += size
-    return list(reversed(kept))
+    return text.newest(
+        messages,
+        lambda m: len(_clip(m.content)),
+        max_items=HISTORY_MAX_MESSAGES,
+        max_chars=HISTORY_MAX_CHARS,
+    )
 
 
 def _transcript(messages: list[Message]) -> str:

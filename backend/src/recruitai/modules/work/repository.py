@@ -1,0 +1,177 @@
+"""All SQL of works and their agent sessions. Every query filters ``org_id``; the service binds the
+org for row-level security (ADR 0055) at each entry point."""
+
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.core.db import rows_affected
+from recruitai.modules.work.models import SessionStep, Work, WorkMessage, WorkSession
+
+MESSAGES_READ = 50  # newest messages read for a prompt (the window keeps what fits)
+
+
+async def add_work(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, title: str, group: str | None
+) -> Work:
+    work = Work(org_id=org_id, user_id=user_id, title=title, group_name=group)
+    db.add(work)
+    await db.flush()
+    await db.refresh(work)
+    return work
+
+
+async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> Work | None:
+    return await db.scalar(
+        select(Work).where(Work.org_id == org_id, Work.id == work_id)
+    )
+
+
+async def add_message(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    work_id: UUID,
+    session_id: UUID | None,
+    role: str,
+    text: str,
+) -> None:
+    db.add(
+        WorkMessage(
+            org_id=org_id, work_id=work_id, session_id=session_id, role=role, text=text
+        )
+    )
+    await db.flush()
+
+
+async def messages(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID
+) -> list[WorkMessage]:
+    """The newest messages of a work, oldest first."""
+    rows = await db.scalars(
+        select(WorkMessage)
+        .where(WorkMessage.org_id == org_id, WorkMessage.work_id == work_id)
+        .order_by(WorkMessage.created_at.desc(), WorkMessage.id.desc())
+        .limit(MESSAGES_READ)
+    )
+    return list(rows)[::-1]
+
+
+async def add_session(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    work_id: UUID,
+    user_id: UUID,
+    agent_id: UUID | None,
+) -> WorkSession:
+    session = WorkSession(
+        org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id
+    )
+    db.add(session)
+    await db.flush()
+    await db.refresh(session)
+    return session
+
+
+async def get_session(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> WorkSession | None:
+    """Always read fresh: another worker may have moved it on."""
+    return await db.scalar(
+        select(WorkSession)
+        .where(WorkSession.org_id == org_id, WorkSession.id == session_id)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def session_status(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> str | None:
+    return await db.scalar(
+        select(WorkSession.status).where(
+            WorkSession.org_id == org_id, WorkSession.id == session_id
+        )
+    )
+
+
+async def set_session(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    session_id: UUID,
+    ai_uses: int = 0,
+    **values: Any,
+) -> None:
+    """Change the session's columns and add ``ai_uses`` to its count. Ending it stamps ``ended_at``."""
+    if values.get("status") in ("done", "failed"):
+        values["ended_at"] = datetime.now(UTC)
+    await db.execute(
+        update(WorkSession)
+        .where(WorkSession.org_id == org_id, WorkSession.id == session_id)
+        .values(ai_uses=WorkSession.ai_uses + ai_uses, **values)
+    )
+
+
+async def add_step(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> None:
+    db.add(SessionStep(org_id=org_id, session_id=session_id, n=n))
+    await db.flush()
+
+
+async def steps(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> list[SessionStep]:
+    rows = await db.scalars(
+        select(SessionStep)
+        .where(SessionStep.org_id == org_id, SessionStep.session_id == session_id)
+        .order_by(SessionStep.n)
+        .execution_options(populate_existing=True)
+    )
+    return list(rows)
+
+
+async def last_step(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> SessionStep | None:
+    return await db.scalar(
+        select(SessionStep)
+        .where(SessionStep.org_id == org_id, SessionStep.session_id == session_id)
+        .order_by(SessionStep.n.desc())
+        .limit(1)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def claim_step(
+    db: AsyncSession, *, org_id: UUID, step_id: UUID, before: str, after: str
+) -> bool:
+    """Move a step on from ``before``: True for the one caller that did (safe to run twice)."""
+    moved = await db.execute(
+        update(SessionStep)
+        .where(
+            SessionStep.org_id == org_id,
+            SessionStep.id == step_id,
+            SessionStep.state == before,
+        )
+        .values(state=after)
+    )
+    return rows_affected(moved) == 1
+
+
+async def set_step(
+    db: AsyncSession, *, org_id: UUID, step_id: UUID, **values: Any
+) -> None:
+    if values.get("state") in ("ok", "failed"):
+        values["ended_at"] = func.now()
+    await db.execute(
+        update(SessionStep)
+        .where(SessionStep.org_id == org_id, SessionStep.id == step_id)
+        .values(**values)
+    )
+
+
+async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:
+    return list(await db.scalars(select(model).where(model.org_id == org_id)))
