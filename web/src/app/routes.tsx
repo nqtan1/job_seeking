@@ -73,6 +73,11 @@ const shellPages: RouteObject[] = [
       })),
   },
   {
+    path: '/automate', // Daybook: flows as a step list with live runs
+    lazy: () =>
+      import('@/features/automate/AutomatePage').then((m) => ({ Component: m.AutomatePage })),
+  },
+  {
     path: '/automations',
     lazy: () =>
       import('@/features/helpers/AutomationsPage').then((m) => ({
