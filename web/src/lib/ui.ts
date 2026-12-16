@@ -22,3 +22,7 @@ export const PILL =
  *  `<ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />` first. */
 export const SUMMARY =
   'flex cursor-pointer list-none items-center gap-2 rounded-lg font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden'
+
+/** Old cards inside a Daybook screen: they keep their logic and markup, their surface names map to Daybook tokens. */
+export const DAYBOOK_SKIN =
+  'space-y-6 [--accent-foreground:var(--ink)] [--accent:var(--paper)] [--border:var(--rule)] [--card-foreground:var(--ink)] [--card:var(--sheet)] [--input:var(--rule)] [--muted-foreground:var(--soft)] [--muted:var(--paper)] [--panel-shadow:none] [--primary-foreground:var(--paper)] [--primary:var(--ink)] [--radius:var(--control-radius)] [--ring:var(--vermilion)]'

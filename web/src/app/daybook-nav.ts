@@ -5,6 +5,11 @@ import type { Lang } from '@/i18n'
 export const PLACES = [
   { to: '/', key: 'today', on: (p: string) => p === '/' },
   { to: '/jobs', key: 'work', on: (p: string) => /^\/(jobs|radar|tracker|cv|letters)/.test(p) },
+  {
+    to: '/jobs',
+    key: 'jobs',
+    on: (p: string) => /^\/(jobs|radar|tracker|profile|cv-review|letters)/.test(p),
+  },
   { to: '/library', key: 'library', on: (p: string) => /^\/(library|results)/.test(p) },
   { to: '/agents', key: 'agents', on: (p: string) => /^\/(agents|helpers)/.test(p) },
   { to: '/automate', key: 'automate', on: (p: string) => p.startsWith('/automat') },
@@ -21,6 +26,7 @@ export const WORDS: Record<Lang, Words> = {
   en: {
     today: 'Today',
     work: 'Work',
+    jobs: 'Job search',
     library: 'Library',
     agents: 'Agents',
     automate: 'Automate',
@@ -35,6 +41,7 @@ export const WORDS: Record<Lang, Words> = {
   fr: {
     today: "Aujourd'hui",
     work: 'Travail',
+    jobs: "Recherche d'emploi",
     library: 'Bibliothèque',
     agents: 'Agents',
     automate: 'Automatiser',
@@ -49,6 +56,7 @@ export const WORDS: Record<Lang, Words> = {
   vi: {
     today: 'Hôm nay',
     work: 'Công việc',
+    jobs: 'Tìm việc',
     library: 'Thư viện',
     agents: 'Agent',
     automate: 'Tự động hóa',
