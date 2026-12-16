@@ -424,26 +424,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/library/{doc_id}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read File
-         * @description A short-lived signed link to the original file.
-         */
-        get: operations["read_file_api_v1_library__doc_id__file_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/signature": {
         parameters: {
             query?: never;
@@ -4462,14 +4442,6 @@ export interface components {
             source: "file";
             /** Document Ids */
             document_ids: string[];
-        };
-        /** FileOut */
-        FileOut: {
-            /**
-             * Url
-             * @description Short-lived signed link to the original file.
-             */
-            url: string;
         };
         /** FitAnalysisIn */
         FitAnalysisIn: {
@@ -9265,58 +9237,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReaderOut"];
-                };
-            };
-            /** @description Authentication is required or the provided credentials are invalid. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description The requested resource was not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_file_api_v1_library__doc_id__file_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Org-Id"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                doc_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileOut"];
                 };
             };
             /** @description Authentication is required or the provided credentials are invalid. */

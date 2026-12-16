@@ -241,3 +241,36 @@ async def test_secrets_and_tool_settings_obey_rls_as_the_app_role(
             ),
             {"i": uuid4(), "o": org_b},
         )
+
+
+async def test_set_config_once_per_transaction(
+    db_session: AsyncSession, db_engine, two_orgs: tuple[UUID, UUID]
+):
+    """Repository calls in one transaction set the org once; a new transaction or a rolled-back
+    savepoint sets it again, so row-level security is never skipped."""
+    from sqlalchemy import event
+
+    org_a, org_b = two_orgs
+    sent: list[str] = []
+
+    def spy(_conn, _cur, statement, *_args) -> None:
+        if "set_config" in statement:
+            sent.append(statement)
+
+    event.listen(db_engine.sync_engine, "before_cursor_execute", spy)
+    try:
+        await bind_org(db_session, org_a)
+        await bind_org(db_session, org_a)  # a second repository call
+        assert len(sent) == 1
+        assert (await db_session.execute(COUNT)).scalar_one() == 2
+        await db_session.commit()  # the next transaction sets it again, once
+        await bind_org(db_session, org_a)
+        assert len(sent) == 2
+        savepoint = await db_session.begin_nested()
+        await bind_org(db_session, org_b)
+        await savepoint.rollback()  # undoes B in Postgres; the session still says B
+        await bind_org(db_session, org_b)
+        assert len(sent) == 4  # B, then B again after the rollback
+        assert (await db_session.execute(COUNT)).scalar_one() == 1
+    finally:
+        event.remove(db_engine.sync_engine, "before_cursor_execute", spy)

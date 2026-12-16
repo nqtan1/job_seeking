@@ -156,6 +156,10 @@ async def delete_checks_older_than(session: AsyncSession, *, cutoff: datetime) -
 
 
 async def count_servers(session: AsyncSession, *, org_id: UUID) -> int:
+    """After a per-org lock (released at commit): two adds cannot both take the last slot."""
+    await session.execute(
+        select(func.pg_advisory_xact_lock(func.hashtextextended(f"mcp:{org_id}", 0)))
+    )
     return int(
         await session.scalar(
             select(func.count(McpServer.id)).where(McpServer.org_id == org_id)
