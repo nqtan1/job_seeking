@@ -198,6 +198,8 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "flow_schedules",
         "flow_effects",
         "email_recipients",
+        "mcp_servers",
+        "tool_checks",
         "connections",
         "cv_reviews",
         "notes",

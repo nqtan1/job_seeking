@@ -20,6 +20,7 @@ from recruitai.core.export import rows_as_dicts
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue, find_queued
 from recruitai.modules.agents import tool_settings
+from recruitai.modules.agents.connections import servers as outside_tools
 from recruitai.modules.agents.flows import runs as agent_runs
 from recruitai.modules.agents.flows import service as agent_flows
 from recruitai.modules.agents.helpers import service as agents
@@ -89,6 +90,7 @@ async def build_export(
     }
     data.update(await agent_flows.export_data(db, org_id=org_id))
     data.update(await tool_settings.export_data(db, org_id=org_id))
+    data.update(await outside_tools.export_data(db, org_id=org_id))
     for module in (
         candidates,
         jobs,
@@ -181,6 +183,7 @@ RADAR_RUNS_KEPT = timedelta(days=90)
 FLOW_RUNS_KEPT = timedelta(days=30)  # helper run content (ADR 0031)
 AUTHORITY_EVENTS_KEPT = timedelta(days=90)
 RUN_EVENTS_KEPT = timedelta(days=30)  # live run steps (ADR 0057)
+TOOL_CHECKS_KEPT = timedelta(days=7)  # health of outside tools (MCP servers, Google)
 SWEEP_BATCH = 200
 
 
@@ -195,6 +198,7 @@ async def sweep_ai_calls(db: AsyncSession, *, now: datetime) -> int:
 async def sweep_flow_runs(db: AsyncSession, *, now: datetime) -> int:
     # the authority audit trail rides this daily sweep (ADR 0054), across every org (ADR 0055)
     await bypass_rls(db)
+    await outside_tools.sweep_checks(db, cutoff=now - TOOL_CHECKS_KEPT)
     await agents.sweep_authority_events(db, cutoff=now - AUTHORITY_EVENTS_KEPT)
     await run_events.sweep(db, cutoff=now - RUN_EVENTS_KEPT)
     return await agent_runs.sweep_old_runs(db, cutoff=now - FLOW_RUNS_KEPT)
