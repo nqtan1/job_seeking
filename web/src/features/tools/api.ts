@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMe } from '@/features/settings/api'
-import { type Key, catalogs, registerMessages, type useT } from '@/i18n'
+import { registerMessages } from '@/i18n'
 import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
 import { ensureRecentAuth } from '@/lib/stepup'
+export { toolText } from '@/lib/toolText'
 import { toolKeys as K } from './keys'
 
 registerMessages(steps) // tool names, step events and step errors (not the Studio catalog)
@@ -25,16 +26,6 @@ export function useTools() {
     staleTime: Infinity, // code, not data: it changes with a deploy
     queryFn: async () => unwrap(await api.GET('/api/v1/tools')),
   })
-}
-
-/** A tool's text, or its id when a new pack ships without one yet. */
-export const toolText = (
-  t: ReturnType<typeof useT>,
-  id: string,
-  part: 'name' | 'short' | 'about',
-) => {
-  const key = `helpers.tool.${id}.${part}`
-  return key in catalogs.en ? t(key as Key) : part === 'name' ? id : ''
 }
 
 /** Settings, connections and MCP writes need a recent sign-in: ask first, the server's

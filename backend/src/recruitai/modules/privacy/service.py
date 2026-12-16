@@ -25,6 +25,7 @@ from recruitai.modules.agents.flows import runs as agent_runs
 from recruitai.modules.agents.flows import service as agent_flows
 from recruitai.modules.agents.helpers import service as agents
 from recruitai.modules.applications import service as applications
+from recruitai.modules.calendar import service as calendar
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.coach import service as coach
 from recruitai.modules.cvreview import service as cvreview
@@ -98,6 +99,7 @@ async def build_export(
         matching,
         letters,
         applications,
+        calendar,
         coach,
         cvreview,
         notes,
