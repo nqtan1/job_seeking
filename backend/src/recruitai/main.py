@@ -46,6 +46,7 @@ from recruitai.modules.privacy.router import router as privacy_router
 from recruitai.modules.radar.public_router import router as radar_public_router
 from recruitai.modules.radar.router import router as radar_router
 from recruitai.modules.results.router import router as results_router
+from recruitai.modules.today.router import router as today_router
 from recruitai.modules.work.router import router as work_router
 
 
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(cvreview_router)
     app.include_router(notes_router)
     app.include_router(results_router)
+    app.include_router(today_router)
     app.include_router(coach_router)
     app.include_router(applications_router)
     app.include_router(privacy_router)

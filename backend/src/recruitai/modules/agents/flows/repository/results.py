@@ -1,4 +1,5 @@
-"""Finished top-level runs that produced a result, for the results library (ADR 0046)."""
+"""Read-only views of runs: finished top-level runs with a result (the results library, ADR 0046)
+and the live runs of the Today brief."""
 
 from datetime import datetime
 from typing import Any
@@ -7,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import String, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.modules.agents.flows.models import Flow, FlowRun
+from recruitai.modules.agents.flows.models import Flow, FlowRun, FlowRunStep
 
 
 def _kept() -> Any:
@@ -58,3 +59,38 @@ async def result_counts(
         .order_by(Flow.name)
     )
     return list((await session.execute(stmt)).all())
+
+
+async def live_runs(
+    session: AsyncSession, *, org_id: UUID, limit: int
+) -> list[tuple[UUID, str, str, datetime, UUID | None]]:
+    """(run id, flow name, status, last change, waiting review node id) of the runs that run now
+    or wait for a person's review (waiting without a wake time), newest first, in one query."""
+    review = (
+        (FlowRunStep.run_id == FlowRun.id)
+        & (FlowRunStep.org_id == org_id)
+        & (FlowRunStep.status == "waiting")
+        & (FlowRunStep.output["kind"].astext == "review")
+    )
+    stmt = (
+        select(
+            FlowRun.id,
+            Flow.name,
+            FlowRun.status,
+            FlowRun.updated_at,
+            FlowRunStep.node_id,
+        )
+        .join(Flow, Flow.id == FlowRun.flow_id)
+        .outerjoin(FlowRunStep, review)
+        .where(
+            FlowRun.org_id == org_id,
+            Flow.org_id == org_id,
+            (FlowRun.status == "running")
+            | ((FlowRun.status == "waiting") & FlowRun.wake_at.is_(None)),
+        )
+        .order_by(FlowRun.id.desc())
+        .limit(limit)
+    )
+    return [
+        (i, n, s, at, node) for i, n, s, at, node in (await session.execute(stmt)).all()
+    ]

@@ -121,6 +121,43 @@ async def sessions_of(
     return list(rows)
 
 
+async def live_sessions(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID | None, limit: int
+) -> list[tuple[UUID, str, UUID, str, datetime, UUID | None, str | None]]:
+    """(work id, work title, session id, status, started at, waiting step id, its tool) of the
+    sessions running now or waiting for a review, newest first, in one query. ``user_id`` set:
+    only that person's waiting sessions (running ones are the whole org's)."""
+    waiting = WorkSession.status == "waiting"
+    if user_id is not None:
+        waiting &= WorkSession.user_id == user_id
+    step = (
+        (SessionStep.session_id == WorkSession.id)
+        & (SessionStep.org_id == org_id)
+        & (SessionStep.state == "waiting")
+    )
+    rows = await db.execute(
+        select(
+            Work.id,
+            Work.title,
+            WorkSession.id,
+            WorkSession.status,
+            WorkSession.started_at,
+            SessionStep.id,
+            SessionStep.tool_id,
+        )
+        .join(Work, Work.id == WorkSession.work_id)
+        .outerjoin(SessionStep, step)
+        .where(
+            WorkSession.org_id == org_id,
+            Work.org_id == org_id,
+            (WorkSession.status == "running") | waiting,
+        )
+        .order_by(WorkSession.id.desc())
+        .limit(limit)
+    )
+    return [(w, t, i, st, at, sp, tool) for w, t, i, st, at, sp, tool in rows.all()]
+
+
 async def session_status(
     db: AsyncSession, *, org_id: UUID, session_id: UUID
 ) -> str | None:

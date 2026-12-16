@@ -7,7 +7,7 @@ export const PLACES = [
   { to: '/jobs', key: 'work', on: (p: string) => /^\/(jobs|radar|tracker|cv|letters)/.test(p) },
   { to: '/library', key: 'library', on: (p: string) => /^\/(library|results)/.test(p) },
   { to: '/agents', key: 'agents', on: (p: string) => /^\/(agents|helpers)/.test(p) },
-  { to: '/automations', key: 'automate', on: (p: string) => p.startsWith('/automations') },
+  { to: '/automate', key: 'automate', on: (p: string) => p.startsWith('/automat') },
   { to: '/tools', key: 'tools', on: (p: string) => /^\/(tools|agent-tools)/.test(p) },
 ] as const
 

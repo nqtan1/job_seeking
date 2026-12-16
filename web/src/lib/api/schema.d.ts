@@ -1127,6 +1127,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today
+         * @description Your day in one view: the reviews that wait for you (soonest expiry first), the works and
+         *     flows running now, the results that came in this week, and your next calendar blocks. Each
+         *     line has a `link` (`route` + `ids`) that opens exactly its work, review, result or block.
+         */
+        get: operations["get_today_api_v1_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coach/conversations": {
         parameters: {
             query?: never;
@@ -5351,6 +5373,22 @@ export interface components {
              */
             level: number;
         };
+        /**
+         * Link
+         * @description Where a line leads: the screen and the ids that open exactly this thing (a work with its
+         *     session and step, a flow run with its review step, a result, a calendar block).
+         */
+        Link: {
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "work" | "flow_run" | "result" | "calendar";
+            /** Ids */
+            ids: {
+                [key: string]: string;
+            };
+        };
         /** LinkIn */
         LinkIn: {
             /** Token */
@@ -7280,6 +7318,42 @@ export interface components {
             reason: string;
             first: components["schemas"]["TidyItemOut"];
             second: components["schemas"]["TidyItemOut"];
+        };
+        /** TodayItem */
+        TodayItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "session_review" | "flow_review" | "work_running" | "flow_running" | "result" | "calendar_block";
+            /** Title */
+            title: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            link: components["schemas"]["Link"];
+        };
+        /** TodayOut */
+        TodayOut: {
+            /** Needs You */
+            needs_you: components["schemas"]["TodayItem"][];
+            /** Running */
+            running: components["schemas"]["TodayItem"][];
+            /** Results */
+            results: components["schemas"]["TodayItem"][];
+            /** Calendar */
+            calendar: components["schemas"]["TodayItem"][];
         };
         /** ToolCheckOut */
         ToolCheckOut: {
@@ -11875,6 +11949,47 @@ export interface operations {
             };
             /** @description The requested resource was not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_api_v1_today_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,251 @@
+"""Calendar blocks (Daybook B13): plan a week of tasks into the free time of the person's Google
+Calendar (blocks stay ``proposed``, inside the app), then write chosen blocks to Google.
+
+Writing is safe to repeat: a block already ``written`` is skipped, and Google's event id is the
+block's id, so Google itself refuses a second copy (409). Nothing that overlaps the person's busy
+time is ever written: the time is checked again just before. Logs carry ids and counts only,
+never titles or calendar ids."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, time, timedelta
+from typing import Any
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.core.export import rows_as_dicts
+from recruitai.core.tools import ToolFailed, one_line
+from recruitai.modules.agents.connections import google
+from recruitai.modules.calendar import repository as repo
+from recruitai.modules.calendar.models import CalendarBlock
+
+DAYS = 7  # a week from now
+DAY_HOURS = (time(9), time(18))  # local working hours, Monday to Friday
+STEP = timedelta(minutes=15)  # blocks start on a quarter hour
+MINUTES = (15, 240, 60)  # a block's length: least, most, when the task names none
+MAX_BLOCKS = 20
+
+Span = tuple[datetime, datetime]
+
+
+class CalendarInvalid(ToolFailed):
+    status_code = 422
+    code = "calendar_invalid"
+    default_detail = (
+        "Give the tasks (one per line), a known time zone and your own blocks."
+    )
+
+
+class CalendarBusy(ToolFailed):
+    status_code = 409
+    code = "calendar_busy"
+    default_detail = "That time is no longer free in your calendar. Plan again."
+
+
+class BlockExpired(ToolFailed):
+    status_code = 409
+    code = "expired"
+    default_detail = "A block's time has passed. Plan again."
+
+
+@dataclass(frozen=True)
+class Plan:
+    blocks: list[CalendarBlock]
+    unplaced: list[str]  # titles with no free time left this week
+    calendar_id: str
+
+
+def zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name.strip() or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        raise CalendarInvalid() from None
+
+
+def tasks(text: str) -> list[tuple[str, int]]:
+    """One task per line, ``title`` or ``title | minutes``."""
+    out = []
+    for line in text.splitlines():
+        title, _, length = line.partition("|")
+        title = one_line(title)[:200]
+        if not title:
+            continue
+        low, high, default = MINUTES
+        minutes = int(length) if length.strip().isdigit() else default
+        out.append((title, min(max(minutes, low), high)))
+    if not 1 <= len(out) <= MAX_BLOCKS:
+        raise CalendarInvalid()
+    return out
+
+
+def windows(now: datetime, tz: ZoneInfo) -> list[Span]:
+    """The working hours of the next ``DAYS`` days, in UTC, from the next quarter hour."""
+    start = now + (datetime.min.replace(tzinfo=UTC) - now) % STEP
+    today = start.astimezone(tz).date()
+    out = []
+    for n in range(DAYS):
+        day = today + timedelta(days=n)
+        if day.weekday() >= 5:
+            continue
+        begin, end = (datetime.combine(day, t, tz).astimezone(UTC) for t in DAY_HOURS)
+        if end > start:
+            out.append((max(begin, start), end))
+    return out
+
+
+def first_free(
+    free: list[Span], busy: list[Span], length: timedelta
+) -> datetime | None:
+    for start, end in free:
+        at = start
+        for b_start, b_end in sorted(busy):
+            if b_end <= at or b_start >= end:
+                continue
+            if b_start - at >= length:
+                break
+            at = max(at, b_end)
+        if end - at >= length:
+            return at
+    return None
+
+
+def _overlap(a: Span, b: Span) -> bool:
+    return a[0] < b[1] and b[0] < a[1]
+
+
+def _instant(value: Any) -> datetime:
+    try:
+        return datetime.fromisoformat(str(value)).astimezone(UTC)
+    except ValueError:
+        raise google.GoogleUnavailable() from None
+
+
+async def _busy(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, calendar: str, span: Span
+) -> list[Span]:
+    """The person's busy times in ``span`` (Google's free/busy: times only, never titles)."""
+    body = {
+        "timeMin": span[0].isoformat(),
+        "timeMax": span[1].isoformat(),
+        "items": [{"id": calendar}],
+    }
+    data = await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path="/freeBusy", body=body
+    )
+    found = ((data or {}).get("calendars") or {}).get(calendar)
+    if not isinstance(found, dict) or found.get("errors"):
+        raise google.GoogleUnavailable()
+    return [
+        (_instant(b.get("start")), _instant(b.get("end")))
+        for b in found.get("busy") or []
+    ]
+
+
+async def _calendar(db: AsyncSession, org_id: UUID, user_id: UUID) -> str:
+    found = await google.calendar_id(db, org_id=org_id, user_id=user_id)
+    if found is None:
+        raise google.NotConnected()
+    return found
+
+
+async def plan_week(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    todo: str,
+    tz_name: str,
+    now: datetime,
+) -> Plan:
+    """Each task into the first free working time of the week, in order; stored ``proposed``."""
+    tz, wanted = zone(tz_name), tasks(todo)
+    calendar = await _calendar(db, org_id, user_id)
+    free = windows(now, tz)
+    busy = (
+        await _busy(
+            db, org_id=org_id, user_id=user_id, calendar=calendar,
+            span=(free[0][0], free[-1][1]),
+        )
+        if free
+        else []
+    )  # fmt: skip
+    blocks, unplaced = [], []
+    for title, minutes in wanted:
+        length = timedelta(minutes=minutes)
+        at = first_free(free, busy, length)
+        if at is None:
+            unplaced.append(title)
+            continue
+        busy.append((at, at + length))
+        blocks.append(
+            CalendarBlock(
+                org_id=org_id, user_id=user_id, title=title, starts_at=at,
+                ends_at=at + length, status="proposed",
+            )
+        )  # fmt: skip
+    await repo.add(db, blocks)
+    return Plan(blocks, unplaced, calendar)
+
+
+async def write_blocks(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    ids: Sequence[UUID],
+    calendar_id: str,
+    now: datetime,
+) -> int:
+    """Write the person's ``proposed`` blocks among ``ids`` to their calendar; the number written
+    now (0: all were written already). Refuses all of them if one is gone, past or overlaps."""
+    calendar = await _calendar(db, org_id, user_id)
+    if calendar_id.strip() != calendar:
+        raise CalendarInvalid()  # only the calendar the person connected
+    blocks = await repo.of_user(db, org_id=org_id, user_id=user_id, ids=ids)
+    if len(blocks) != len(set(ids)):
+        raise CalendarInvalid()  # unknown, or another person's
+    todo = [
+        (b.id, b.title, b.starts_at, b.ends_at)
+        for b in blocks
+        if b.status == "proposed"
+    ]
+    if not todo:
+        return 0
+    if todo[0][2] <= now:
+        raise BlockExpired()
+    spans = [(start, end) for _, _, start, end in todo]
+    busy = await _busy(
+        db, org_id=org_id, user_id=user_id, calendar=calendar,
+        span=(spans[0][0], max(end for _, end in spans)),
+    )  # fmt: skip
+    if any(_overlap(s, b) for i, s in enumerate(spans) for b in busy + spans[i + 1 :]):
+        raise CalendarBusy()
+    for block_id, title, start, end in todo:
+        event = {
+            "id": block_id.hex,  # Google's event id: a second insert is refused (409)
+            "summary": title,
+            "start": {"dateTime": start.isoformat()},
+            "end": {"dateTime": end.isoformat()},
+        }
+        await google.calendar_call(
+            db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
+            body=event,
+        )  # fmt: skip
+        await repo.mark_written(db, org_id=org_id, block_id=block_id)
+        await db.commit()
+    return len(todo)
+
+
+async def upcoming(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
+) -> list[CalendarBlock]:
+    """The person's blocks not over yet, soonest first. One query: the caller binds the org."""
+    return await repo.upcoming(db, org_id=org_id, user_id=user_id, now=now, limit=limit)
+
+
+async def export_data(
+    db: AsyncSession, *, org_id: UUID
+) -> dict[str, list[dict[str, Any]]]:
+    return {"calendar_blocks": rows_as_dicts(await repo.all_for_org(db, org_id=org_id))}

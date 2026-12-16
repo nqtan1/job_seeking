@@ -69,7 +69,7 @@ async def test_get_tools_lists_the_packs_that_are_on(
     off = get_settings().model_copy(update={"radar_enabled": False})
     client._transport.app.dependency_overrides[get_settings] = lambda: off  # type: ignore[attr-defined]
     r = await client.get("/api/v1/tools", headers=ada)
-    assert {t["pack"] for t in r.json()} == {"career", "core", "messages"}
+    assert {t["pack"] for t in r.json()} == {"calendar", "career", "core", "messages"}
     client._transport.app.dependency_overrides.pop(get_settings)  # type: ignore[attr-defined]
 
 

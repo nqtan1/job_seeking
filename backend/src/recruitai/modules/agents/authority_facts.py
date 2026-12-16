@@ -12,6 +12,7 @@ from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core.authority import Actor, Decision, Denied, Facts
 from recruitai.core.tools import Call, Tool
+from recruitai.modules.agents.connections import google
 from recruitai.modules.agents.contacts.service import normalize as email_address
 from recruitai.modules.agents.flows.repository.effects import claim_effect
 from recruitai.modules.agents.models import AuthorityEvent, Permission
@@ -80,12 +81,32 @@ async def _permission(actor: Actor, tool: Tool, call: Call) -> UUID | None:
     return None
 
 
+def _gate_claims(actor: Actor, call: Call) -> bool:
+    """The callers that leave the ledger to the gate: a session's own step, and the step the
+    person approved in a session (``work.loop.approve``). Flows, confirmed chat cards and the
+    Tools page claim their own, with their own run and node."""
+    in_session = getattr(call, "session_id", None) is not None
+    return actor.via == "session" or (actor.via == "confirm" and in_session)
+
+
+async def _connected(actor: Actor, tool: Tool, call: Call) -> bool:
+    """A tool that needs Google's settings acts on the person's Google connection: it must be
+    active (calendar scope granted, token not refused). Other tools: their handlers check."""
+    if not set(google.NEEDS) <= set(tool.needs):
+        return True
+    if actor.user_id is None:
+        return False
+    found = await google.calendar_id(
+        call.db, org_id=actor.org_id, user_id=actor.user_id
+    )
+    return found is not None
+
+
 async def _cap_left(actor: Actor, tool: Tool, call: Call) -> bool:
-    """Would a claim succeed? Asked by claiming inside a savepoint that is rolled back. Only for
-    callers that leave the ledger to the gate (``session``): flows, confirmed cards and the Tools
-    page claim their own, with their own run and node. The ledger's locks are taken first,
-    outside the savepoint, so they are still held when the real claim follows."""
-    if tool.cap is None or actor.via != "session":
+    """Would a claim succeed? Asked by claiming inside a savepoint that is rolled back, only for
+    the callers that leave the ledger to the gate (``_gate_claims``). The ledger's locks are taken
+    first, outside the savepoint, so they are still held when the real claim follows."""
+    if tool.cap is None or not _gate_claims(actor, call):
         return True
     if actor.user_id is None:
         return False
@@ -120,9 +141,8 @@ async def facts(actor: Actor, tool: Tool, call: Call) -> Facts:
     return Facts(
         paused=paused_at is not None,
         enabled=_enabled(tool),
-        # ponytail: the handlers still check their own connection (Telegram, e-mail); a scope-aware
-        # check arrives with the Google and MCP connections (B12/B13)
-        connected=True,
+        # Telegram and e-mail handlers still check their own connection
+        connected=await _connected(actor, tool, call),
         permission_id=await _permission(actor, tool, call),
         cap_left=await _cap_left(actor, tool, call),
     )
@@ -131,7 +151,7 @@ async def facts(actor: Actor, tool: Tool, call: Call) -> Facts:
 async def claim(actor: Actor, tool: Tool, call: Call) -> None:
     """The cap use of an allowed call; the ledger's locks of the check are still held (see
     ``_cap_left``), so this cannot fail unless the check was skipped."""
-    if actor.via != "session" or actor.user_id is None:
+    if not _gate_claims(actor, call) or actor.user_id is None:
         return
     if await _claim_row(actor, tool, call.db, actor.user_id) == "capped":
         raise Denied("cap_reached")
