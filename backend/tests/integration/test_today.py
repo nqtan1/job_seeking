@@ -3,7 +3,7 @@ member boundaries of the reviews, and the query budget of the request."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from fastapi import FastAPI
@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.config import get_settings
-from recruitai.core import tools as registry
 from recruitai.core.db import bind_org
 from recruitai.modules.agents.flows.runs import REVIEW_TTL
+from recruitai.modules.calendar.models import CalendarBlock
 from recruitai.modules.today import service as today
 from recruitai.modules.work.models import SessionStep, WorkSession
 from tests.integration.test_flow_review import node_of, parked, review_flow
@@ -28,8 +28,6 @@ from tests.integration.test_flows import (
     run_now,
 )
 
-BLOCK = uuid4()
-
 
 @pytest.fixture(autouse=True)
 def _on(app: FastAPI) -> None:
@@ -38,21 +36,18 @@ def _on(app: FastAPI) -> None:
     )
 
 
-@pytest.fixture(autouse=True)
-def calendar(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stands in for the calendar module's reader (card B13): one query, one block."""
-
-    async def next_blocks(call: registry.Call) -> dict[str, Any]:
-        await call.db.execute(text("SELECT 1"))
-        start = datetime(2026, 12, 17, 9, tzinfo=UTC)
-        return {
-            "blocks": [
-                {"id": BLOCK, "title": "Deep work", "starts_at": start,
-                 "ends_at": start + timedelta(hours=2)},
-            ]
-        }  # fmt: skip
-
-    monkeypatch.setitem(registry._READERS, today.CALENDAR_SOURCE, next_blocks)
+async def _blocks(db: AsyncSession, org: UUID, user: UUID) -> UUID:
+    """A block coming up and one already over; only the first is next."""
+    soon = datetime.now(UTC) + timedelta(days=1)
+    past = soon - timedelta(days=3)
+    blocks = [
+        CalendarBlock(org_id=org, user_id=user, title=t, starts_at=at,
+                      ends_at=at + timedelta(hours=2))
+        for t, at in (("Deep work", soon), ("Done already", past))
+    ]  # fmt: skip
+    db.add_all(blocks)
+    await db.flush()
+    return blocks[0].id
 
 
 async def _session(db: AsyncSession, client, who, org: UUID, status: str) -> dict:
@@ -86,8 +81,12 @@ async def _session(db: AsyncSession, client, who, org: UUID, status: str) -> dic
 
 async def _day(client, db: AsyncSession, who) -> dict[str, Any]:
     """One of every kind: a work waiting for a review, a work running, a flow run waiting at a
-    review step, a flow run running, a finished flow result."""
+    review step, a flow run running, a finished flow result, a calendar block."""
     org = await org_of(client, who)
+    await bind_org(db, org)
+    ada_user = await db.scalar(
+        text("SELECT user_id FROM memberships WHERE org_id = :o"), {"o": org}
+    )
     review = await review_flow(client, who)
     i, o = input_node("n"), output_node("r")
     plain = await make_flow(client, who, [i, o], [edge(i, o, {"r": "{{n}}"})])
@@ -105,6 +104,7 @@ async def _day(client, db: AsyncSession, who) -> dict[str, Any]:
         "node": node_of(review),
         "running": live["id"],
         "result": done["id"],
+        "block": str(await _blocks(db, org, ada_user)),
     }
 
 
@@ -137,7 +137,7 @@ async def test_each_kind_of_line_comes_with_the_link_that_opens_it(
         "work_running": [{"route": "work", "ids": day["working"]}],
         "flow_running": [{"route": "flow_run", "ids": {"run_id": day["running"]}}],
         "result": [{"route": "result", "ids": {"result_id": day["result"]}}],
-        "calendar_block": [{"route": "calendar", "ids": {"block_id": str(BLOCK)}}],
+        "calendar_block": [{"route": "calendar", "ids": {"block_id": day["block"]}}],
     }
     review = lines["flow_review"][0]
     since = datetime.fromisoformat(review["at"])
@@ -158,6 +158,7 @@ async def test_reviews_of_another_org_never_appear_and_a_member_sees_only_shared
 
     other = (await client.get(f"{BASE}/today", headers=bob)).json()
     assert other["needs_you"] == other["running"] == other["results"] == []
+    assert other["calendar"] == []
 
     # bob joins ada's org as a member: her flow's review is the org's, her session's is hers
     await db_session.execute(
@@ -170,7 +171,7 @@ async def test_reviews_of_another_org_never_appear_and_a_member_sees_only_shared
     member = {**bob, "X-Org-Id": str(day["org"])}
     lines = _lines((await client.get(f"{BASE}/today", headers=member)).json())
     assert [i["kind"] for i in lines.get("flow_review", [])] == ["flow_review"]
-    assert "session_review" not in lines
+    assert "session_review" not in lines and "calendar_block" not in lines
     assert len(lines["work_running"]) == 1  # running works are the org's
 
 

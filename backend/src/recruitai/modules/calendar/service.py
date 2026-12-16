@@ -238,6 +238,13 @@ async def write_blocks(
     return len(todo)
 
 
+async def upcoming(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
+) -> list[CalendarBlock]:
+    """The person's blocks not over yet, soonest first. One query: the caller binds the org."""
+    return await repo.upcoming(db, org_id=org_id, user_id=user_id, now=now, limit=limit)
+
+
 async def export_data(
     db: AsyncSession, *, org_id: UUID
 ) -> dict[str, list[dict[str, Any]]]:
