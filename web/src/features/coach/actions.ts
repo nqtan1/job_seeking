@@ -11,8 +11,7 @@ export const INBOX_KIND: Record<InboxMeta['kind'], { icon: typeof Bell; color: s
 }
 
 /** A server-built app path, or null: never an outside or protocol-relative URL. */
-export const appPath = (link: string | null | undefined) =>
-  link?.startsWith('/') && !link.startsWith('//') ? link : null
+export { appPath } from '@/lib/inbox'
 
 /** A write the assistant proposed: it runs only when the user clicks "Confirm". */
 export type ActionCardData = {
