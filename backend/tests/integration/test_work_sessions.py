@@ -17,7 +17,7 @@ from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
 from recruitai.modules.agents.blocks import tools
 from recruitai.modules.privacy import service as privacy
-from recruitai.modules.work import loop
+from recruitai.modules.work import loop, review
 from recruitai.modules.work.loop import Arg, Next
 from tests.integration.test_flows import org_of
 
@@ -65,15 +65,14 @@ def answer(text: str) -> Next:
 
 
 async def start(client, who, message: str = "Summarise the paper") -> tuple[UUID, UUID]:
-    work = await client.post(f"{BASE}/works", headers=who, json={"title": "Paper"})
+    """One request makes the work and starts its first session (the ask box)."""
+    body = {"title": "Paper", "message": message}
+    work = await client.post(f"{BASE}/works", headers=who, json=body)
     assert work.status_code == 201, work.text
-    r = await client.post(
-        f"{BASE}/works/{work.json()['id']}/messages",
-        headers=who,
-        json={"message": message},
-    )
-    assert r.status_code == 202, r.text
-    return await org_of(client, who), UUID(r.json()["session_id"])
+    detail = (await client.get(f"{BASE}/works/{work.json()['id']}", headers=who)).json()
+    assert [m["text"] for m in detail["messages"]] == [message]
+    assert [s["status"] for s in detail["sessions"]] == ["running"]
+    return await org_of(client, who), UUID(detail["sessions"][0]["id"])
 
 
 async def run(db: AsyncSession, llm, org: UUID, sid: UUID) -> int:
@@ -181,19 +180,19 @@ async def test_review_pauses_and_approve_continues_from_step_4(
         {"s": sid, "t": now - timedelta(hours=1)},
     )
 
-    assert await loop.approve(
-        db_session, fake_llm, org_id=org, user_id=user, session_id=sid
-    )
-    with pytest.raises(loop.SessionNotWaiting):  # approving twice sends once
-        await loop.approve(
-            db_session, fake_llm, org_id=org, user_id=user, session_id=sid
-        )
+    await review.approve(db_session, org_id=org, user_id=user, session_id=sid)
+    with pytest.raises(review.SessionNotWaiting):  # approving twice sends once
+        await review.approve(db_session, org_id=org, user_id=user, session_id=sid)
+    assert sent == []  # approving only queues the step: its job runs the tool
+    fake_llm.queue(FEATURE, answer("Sent."))
+    assert await run(db_session, fake_llm, org, sid) == 2
     assert sent == [{"to": "x@example.test"}]
     began = await db_session.scalar(
         text("SELECT started_at FROM sessions WHERE id = :s"), {"s": sid}
     )
     assert timedelta(minutes=4) < datetime.now(UTC) - began < timedelta(minutes=6)
-    # every decision on the outside step (review, then the person's approval) names the session
+    # every decision on the outside step (review, then the person's approval) names the session:
+    # the queued step ran as the person (via "confirm"), not as the agent
     audit = await db_session.execute(
         text(
             "SELECT outcome, reason FROM authority_events WHERE session_id = :s ORDER BY at"
@@ -204,9 +203,6 @@ async def test_review_pauses_and_approve_continues_from_step_4(
         ("review", "needs_review"),
         ("allow", "by_person"),
     ]
-
-    fake_llm.queue(FEATURE, answer("Sent."))
-    assert await run(db_session, fake_llm, org, sid) == 1
     session, steps = await state(db_session, sid)
     assert session[0] == "done" and [s[:3] for s in steps] == [
         (1, "ok", "echo_test"), (2, "ok", "echo_test"), (3, "ok", "send_test"), (4, "ok", None),
@@ -343,6 +339,36 @@ async def test_a_session_left_by_a_killed_worker_is_ended_by_the_sweep(
     assert error == "timeout"
 
 
+async def test_a_session_failed_by_the_sweep_stays_failed_when_its_slow_step_ends(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+):
+    org, sid = await start(client, ada)
+    real = loop.generate_retrying_invalid
+
+    async def slow(
+        *args, **kwargs
+    ):  # the sweep (another worker) ends it mid-model-call
+        async with AsyncSession(
+            bind=db_session.bind, join_transaction_mode="create_savepoint"
+        ) as sweep:
+            later = datetime.now(UTC) + timedelta(days=1)
+            assert await privacy.fail_stale_sessions(sweep, now=later) == 1
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(loop, "generate_retrying_invalid", slow)
+    fake_llm.queue(FEATURE, answer("Done."))
+
+    assert not await loop.step(db_session, fake_llm, org_id=org, session_id=sid)
+    assert await state(db_session, sid) == (
+        ("failed", "timeout", None, 1),  # the paid call counts, its answer is dropped
+        [(1, "failed", None, "timeout")],
+    )
+    said = await db_session.scalar(
+        text("SELECT count(*) FROM work_messages WHERE session_id = :s"), {"s": sid}
+    )
+    assert said == 1  # the person's message only
+
+
 async def test_a_session_is_offered_only_tools_it_can_run_and_reads_a_page(
     client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
 ):
@@ -446,6 +472,8 @@ async def test_approve_or_edit_runs_the_step_once_and_only_for_its_person_or_an_
             f"{BASE}/sessions/{sid}/{again}", headers=ada, json={"inputs": mine}
         )
         assert (r.status_code, r.json()["code"]) == (409, "session_not_waiting"), again
+    assert sent == []  # answered before the tool ran: its queued step runs it
+    assert await loop.step(db_session, fake_llm, org_id=org, session_id=sid)
     assert sent == [{"to": "me@example.test"}]  # one effect, with the person's input
 
 

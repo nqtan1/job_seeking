@@ -60,7 +60,7 @@ def build_context(
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
     result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
-    ``agents.helpers.authority.guidance``. The newest messages and steps that fit are kept; older
+    ``agents.helpers.service.guidance``. The newest messages and steps that fit are kept; older
     ones are left out."""
     said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
     said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)

@@ -22,8 +22,6 @@ logger = logging.getLogger(__name__)
 
 PERMISSION_MAX_DAYS = 90
 MAX_PERMISSIONS = 50  # live ones per org: the list is one page
-SKILLS_READ = 5  # per session step: the context builder clips them again
-LESSONS_READ = 10
 
 
 async def set_level(
@@ -137,17 +135,3 @@ async def revoke_permission(
         raise NotFound("Permission not found.")
     await db.commit()
     logger.info("permission_revoked", extra={"permission_id": str(permission_id)})
-
-
-async def guidance(
-    db: AsyncSession, *, org_id: UUID, agent_id: UUID | None, work_id: UUID | None
-) -> tuple[list[tuple[str, str]], list[str]]:
-    """What a session step reads besides its work: the current version of the skills of this
-    agent (and of every agent), and the newest lessons about the agent or the work."""
-    skills = await repository.current_skills(
-        db, org_id=org_id, agent_id=agent_id, limit=SKILLS_READ
-    )
-    lessons = await repository.recent_lessons(
-        db, org_id=org_id, agent_id=agent_id, work_id=work_id, limit=LESSONS_READ
-    )
-    return skills, lessons

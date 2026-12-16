@@ -8,8 +8,6 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.dependencies import get_llm_gateway
-from recruitai.ai.gateway import LLMGateway
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import get_db
 from recruitai.core.errors import (
@@ -42,7 +40,6 @@ router = APIRouter(prefix="/api/v1", tags=["work"])
 
 Ctx = Annotated[OrgContext, Depends(get_org_context)]
 Db = Annotated[AsyncSession, Depends(get_db)]
-Llm = Annotated[LLMGateway, Depends(get_llm_gateway)]
 Cursor = Annotated[UUID | None, Query(description="The previous answer's `next`.")]
 Limit = Annotated[int, Query(ge=1, le=50)]
 _404 = problem_responses(Unauthorized, NotFound)
@@ -67,13 +64,16 @@ async def list_works(
     "/works",
     status_code=status.HTTP_201_CREATED,
     response_model=WorkOut,
+    dependencies=_SPENDS,
     responses=problem_responses(Unauthorized),
 )
 async def create_work(body: WorkIn, ctx: Ctx, db: Db) -> WorkOut:
-    """Start a piece of work: a title, and a group to file it under."""
+    """Start a piece of work: a title, and a group to file it under. With a first `message`, an
+    agent session starts on it at once (as with a message on the work)."""
     work = await service.create_work(
-        db, org_id=ctx.org_id, user_id=ctx.user_id, title=body.title, group=body.group
-    )
+        db, org_id=ctx.org_id, user_id=ctx.user_id, title=body.title, group=body.group,
+        message=body.message,
+    )  # fmt: skip
     return service.work_out(work)
 
 
@@ -153,12 +153,12 @@ async def list_steps(session_id: UUID, ctx: Ctx, db: Db) -> list[SessionStepOut]
     dependencies=_SPENDS,
     responses=_REVIEW,
 )
-async def approve_step(session_id: UUID, ctx: Ctx, db: Db, llm: Llm) -> ReviewOut:
-    """Approve the step waiting for you: it runs now, then the session goes on. Only the person
-    who started the session or an owner may decide; a step is decided once
+async def approve_step(session_id: UUID, ctx: Ctx, db: Db) -> ReviewOut:
+    """Approve the step waiting for you: it runs next, as yours, then the session goes on. Only
+    the person who started the session or an owner may decide; a step is decided once
     (`session_not_waiting`)."""
     return await service.approve(
-        db, llm, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
+        db, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
         session_id=session_id,
     )  # fmt: skip
 
@@ -172,12 +172,10 @@ async def approve_step(session_id: UUID, ctx: Ctx, db: Db, llm: Llm) -> ReviewOu
         Unauthorized, Forbidden, NotFound, Conflict, ValidationFailed
     ),
 )
-async def edit_step(
-    session_id: UUID, body: ReviewEdit, ctx: Ctx, db: Db, llm: Llm
-) -> ReviewOut:
+async def edit_step(session_id: UUID, body: ReviewEdit, ctx: Ctx, db: Db) -> ReviewOut:
     """Change what the waiting step gives its tool (only the tool's own inputs), then approve it."""
     return await service.approve(
-        db, llm, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
+        db, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
         session_id=session_id, inputs={a.name: a.value for a in body.inputs},
     )  # fmt: skip
 

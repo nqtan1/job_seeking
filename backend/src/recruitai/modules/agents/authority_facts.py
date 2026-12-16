@@ -83,7 +83,7 @@ async def _permission(actor: Actor, tool: Tool, call: Call) -> UUID | None:
 
 def _gate_claims(actor: Actor, call: Call) -> bool:
     """The callers that leave the ledger to the gate: a session's own step, and the step the
-    person approved in a session (``work.loop.approve``). Flows, confirmed chat cards and the
+    person approved in a session (``work.review.approve``). Flows, confirmed chat cards and the
     Tools page claim their own, with their own run and node."""
     in_session = getattr(call, "session_id", None) is not None
     return actor.via == "session" or (actor.via == "confirm" and in_session)

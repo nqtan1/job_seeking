@@ -179,21 +179,27 @@ def _log_end(run_id: UUID, began: float, status: str | None = None) -> None:
     )
 
 
+def _label(node: Any) -> tuple[str, str | None]:
+    """(node type, tool id): what a step's live event is titled with."""
+    return node.type, getattr(node, "tool", None)
+
+
 async def _fail(
     db: AsyncSession,
     run: FlowRun,
-    step: FlowRunStep | None,
+    at: tuple[FlowRunStep, Any] | None,
     code: str,
     *,
     attempt: int | None = None,
 ) -> NoReturn:
-    """End the run as failed at ``step``. With the ``attempt`` of a claimed step, a worker that
-    lost that step (resumed and claimed again under it) records nothing."""
+    """End the run as failed at ``at`` (a step and its node). With the ``attempt`` of a claimed
+    step, a worker that lost that step (resumed and claimed again under it) records nothing."""
     org_id, run_id = run.org_id, run.id  # a rollback expires the ORM rows
-    step_id = step.id if step is not None else None
+    step_id = at[0].id if at is not None else None
+    label = _label(at[1]) if at is not None else ("step", None)
     await db.rollback()
     if step_id is not None and not await flow_repo.set_step(
-        db, org_id=org_id, step_id=step_id,
+        db, org_id=org_id, step_id=step_id, label=label,
         only_if=None if attempt is None else ("running",), attempt=attempt,
         status="failed", error_code=code,
     ):  # fmt: skip
@@ -260,7 +266,7 @@ async def _advance(
         if status[nid] == "waiting":  # the run was woken: this wait is over
             output = {"value": (step.output or {}).get("value", "")}
             await flow_repo.set_step(
-                db, org_id=org_id, step_id=step.id, only_if=("waiting",),
+                db, org_id=org_id, step_id=step.id, label=_label(node), only_if=("waiting",),
                 status="done", output=output, finished_at=func.now(),
             )  # fmt: skip
             await db.commit()
@@ -291,7 +297,7 @@ async def _advance(
                 org_id=org_id, run_id=run_id, nid=nid,
             )  # fmt: skip
         except AppError as exc:
-            await _fail(db, run, step, exc.code)
+            await _fail(db, run, (step, node), exc.code)
 
         # A step whose required input comes only from a branch that was not taken has nothing to
         # work on: it is skipped like the branch, not failed.
@@ -305,7 +311,7 @@ async def _advance(
             try:
                 await tool_step.park(db, run, step, node, values)
             except AppError as exc:
-                await _fail(db, run, step, exc.code)
+                await _fail(db, run, (step, node), exc.code)
             raise _Stop
 
         output = await _execute_step(
@@ -349,7 +355,9 @@ async def _skip(
     status: dict[UUID, str],
     nid: UUID,
 ) -> None:
-    await flow_repo.set_step(db, org_id=org_id, step_id=step.id, status="skipped")
+    await flow_repo.set_step(
+        db, org_id=org_id, step_id=step.id, label=("step", None), status="skipped"
+    )  # skipped: no live event
     status[nid] = "skipped"
     await db.commit()
 
@@ -369,7 +377,9 @@ async def _execute_step(
 ) -> dict[str, Any]:
     """Claim the step, run it, store its output. Raises ``_Stop`` if another worker has it. Every
     write checks this claim's ``attempt``: a worker that lost the step changes nothing."""
-    attempt = await flow_repo.claim_step(db, org_id=org_id, step_id=step.id)
+    attempt = await flow_repo.claim_step(
+        db, org_id=org_id, step_id=step.id, label=_label(node)
+    )
     if attempt is None:
         raise _Stop  # another worker holds it
     await db.commit()
@@ -379,9 +389,10 @@ async def _execute_step(
             db, llm, kit, run, step, node, agents, values, attempt
         )
     except AppError as exc:
-        await _fail(db, run, step, exc.code, attempt=attempt)
+        await _fail(db, run, (step, node), exc.code, attempt=attempt)
     if not await flow_repo.set_step(
-        db, org_id=org_id, step_id=step.id, only_if=("running",), attempt=attempt,
+        db, org_id=org_id, step_id=step.id, label=_label(node), only_if=("running",),
+        attempt=attempt,
         status="done", output=output, model=model, latency_ms=latency, finished_at=func.now(),
     ):  # fmt: skip
         await db.rollback()

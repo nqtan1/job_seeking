@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { inPlace, navFor, tabsFor } from '@/app/nav'
 import { routes } from '@/app/routes'
+import { preloadRoutes } from './utils'
 
 const state = vi.hoisted(() => ({ user: undefined as unknown, me: { is_admin: false } as object }))
 vi.mock('@/lib/auth', () => ({ useAuthUser: () => state.user, signOut: vi.fn() }))
@@ -39,6 +40,8 @@ vi.mock('@/features/letters/LettersPage', () => ({ LettersPage: () => <h1>Letter
 vi.mock('@/features/letters/LetterPage', () => ({ LetterPage: () => <h1>Letter</h1> }))
 vi.mock('@/features/fit/FitPage', () => ({ FitPage: () => <h1>Fit</h1> }))
 vi.mock('@/features/helpers/AutomationsPage', () => ({ AutomationsPage: () => <h1>Flows</h1> }))
+
+beforeAll(() => preloadRoutes(routes), 60_000)
 
 const open = (path: string) =>
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />)

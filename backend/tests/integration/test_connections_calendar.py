@@ -20,7 +20,7 @@ from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied
 from recruitai.modules.agents.connections import google
 from recruitai.modules.calendar.service import CalendarInvalid
-from recruitai.modules.work import loop
+from recruitai.modules.work import loop, review
 from tests.integration.test_connections_mcp import user_of
 from tests.integration.test_work_sessions import pick, start, state
 
@@ -163,13 +163,11 @@ async def test_approving_writes_each_block_once(
     )
     user = await user_of(client, ada)
 
-    assert await loop.approve(
-        db_session, fake_llm, org_id=org, user_id=user, session_id=sid
-    )
-    with pytest.raises(loop.SessionNotWaiting):
-        await loop.approve(
-            db_session, fake_llm, org_id=org, user_id=user, session_id=sid
-        )
+    await review.approve(db_session, org_id=org, user_id=user, session_id=sid)
+    with pytest.raises(review.SessionNotWaiting):
+        await review.approve(db_session, org_id=org, user_id=user, session_id=sid)
+    assert fake_google.events == []  # approving queues the step; its job writes
+    assert await loop.step(db_session, fake_llm, org_id=org, session_id=sid)
     assert sorted(e["id"] for e in fake_google.events) == sorted(
         UUID(i).hex for i in ids.split(",")
     )

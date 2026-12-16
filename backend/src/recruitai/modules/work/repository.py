@@ -174,16 +174,22 @@ async def set_session(
     org_id: UUID,
     session_id: UUID,
     ai_uses: int = 0,
+    only_from: tuple[str, ...] | None = None,
     **values: Any,
-) -> None:
-    """Change the session's columns and add ``ai_uses`` to its count. Ending it stamps ``ended_at``."""
+) -> int:
+    """Change the session's columns and add ``ai_uses`` to its count; with ``only_from``, only
+    while its status is one of those. Ending it stamps ``ended_at``. Returns the rows changed."""
     if values.get("status") in ("done", "failed"):
         values["ended_at"] = datetime.now(UTC)
-    await db.execute(
-        update(WorkSession)
-        .where(WorkSession.org_id == org_id, WorkSession.id == session_id)
-        .values(ai_uses=WorkSession.ai_uses + ai_uses, **values)
+    query = update(WorkSession).where(
+        WorkSession.org_id == org_id, WorkSession.id == session_id
     )
+    if only_from is not None:
+        query = query.where(WorkSession.status.in_(only_from))
+    changed = await db.execute(
+        query.values(ai_uses=WorkSession.ai_uses + ai_uses, **values)
+    )
+    return rows_affected(changed)
 
 
 async def stale_running(
