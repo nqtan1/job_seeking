@@ -92,6 +92,21 @@ def page_text(markup: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", text).strip()[:MAX_TEXT]
 
 
+async def pin(url: str) -> tuple[str, str]:
+    """The one outbound address check for user-given URLs: https on 443, no user info, a host
+    that resolves only to public addresses. Returns the URL with the host replaced by the checked
+    IP (connect there, send ``Host`` and SNI as the name) and the host name. Every hop of a
+    redirect goes through it again."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if parts.scheme != "https" or parts.port not in (None, 443) or parts.username:
+        raise UrlNotAllowed()
+    if not host:
+        raise UrlNotAllowed()
+    ip = await _public_address(host)
+    return parts._replace(netloc=f"[{ip}]" if ":" in ip else ip).geturl(), host
+
+
 async def fetch(url: str) -> Page:
     """GET a public https page and return its text. https on 443 only, every hop (redirects too)
     re-checked, the connection pinned to the checked IP, 1 MiB and 10 s at most. Anything the
@@ -107,17 +122,7 @@ async def _fetch(url: str) -> Page:
     async with asyncio.timeout(FETCH_TIMEOUT_S):
         async with httpx.AsyncClient(follow_redirects=False) as client:
             for _ in range(MAX_REDIRECTS + 1):
-                parts = urlsplit(url)
-                host = parts.hostname or ""
-                if (
-                    parts.scheme != "https"
-                    or parts.port not in (None, 443)
-                    or parts.username
-                    or not host
-                ):
-                    raise UrlNotAllowed()
-                ip = await _public_address(host)
-                pinned = parts._replace(netloc=f"[{ip}]" if ":" in ip else ip).geturl()
+                pinned, host = await pin(url)
                 async with (
                     client.stream(
                         "GET",

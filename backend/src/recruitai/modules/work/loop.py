@@ -100,16 +100,19 @@ class SessionCall(registry.Call):
     session_id: UUID | None = None
 
 
-def offered(settings: Settings) -> dict[str, registry.Tool]:
-    """The tools a session may pick: runnable alone, no job, not the engine's own. The authority
-    gate still decides each call."""
-    return {
+async def offered(
+    db: AsyncSession, org_id: UUID, settings: Settings
+) -> dict[str, registry.Tool]:
+    """The tools a session may pick: runnable alone, no job, not the engine's own, plus the org's
+    own approved tools (its MCP servers). The authority gate still decides each call."""
+    built_in = {
         t.id: t
         for t in registry.all().values()
         if registry.has_handler(t.id)
         and not (t.chat_only or t.pauses or t.starts_runs or t.needs_job)
         and (t.flag is None or getattr(settings, t.flag))
     }
+    return built_in | {t.id: t for t in await registry.org_tools(db, org_id)}
 
 
 def _event(
@@ -207,7 +210,7 @@ async def _plan(
         title=work.title if work else "",
         messages=[(m.role, m.text) for m in said],
         steps=[s for s in earlier if s.n < current.n],
-        tools=list(offered(settings).values()),
+        tools=list((await offered(db, org, settings)).values()),
     )
     await db.commit()  # nothing held open across the model call
     try:
@@ -280,7 +283,8 @@ async def _run_tool(
 ) -> bool:
     """The step's one tool call through the gate (claimed ``acting`` by the caller). A tool's own
     failure is shown to the model at the next step; a refusal or an outage ends the session."""
-    org, tool = session.org_id, offered(get_settings()).get(plan.tool)
+    org = session.org_id
+    tool = (await offered(db, org, get_settings())).get(plan.tool)
     if tool is None:  # not a tool it was offered
         await repo.set_step(
             db, org_id=org, step_id=current.id, state="failed", reason="not_configured"

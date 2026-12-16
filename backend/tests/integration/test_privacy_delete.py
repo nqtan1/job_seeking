@@ -37,6 +37,7 @@ ORG_TABLES = (
     "document_pages", "collections", "collection_items", "doc_links", "tidy_suggestions",
     "works", "work_messages", "sessions", "session_steps",
     "knowledge_sources", "chunks",
+    "mcp_servers", "tool_checks",
 )  # fmt: skip
 
 
@@ -327,6 +328,17 @@ async def _fill_account(
             ),
             org2,
         )
+        for sql in (
+            (
+                "INSERT INTO mcp_servers (id, org_id, name, url, tools)"
+                " VALUES (gen_random_uuid(), :o, 'm', 'https://mcp.test/mcp', '[]')"
+            ),
+            (
+                "INSERT INTO tool_checks (id, org_id, tool_id, ok, reason, latency_ms)"
+                " VALUES (gen_random_uuid(), :o, 'google', true, 'ok', 1)"
+            ),
+        ):
+            await conn.execute(text(sql), org2)
         first, second = sorted(
             (uuid4(), uuid4())
         )  # the library: two items, one of each row
