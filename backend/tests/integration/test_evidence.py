@@ -166,6 +166,14 @@ async def test_a_library_quote_points_at_its_page_and_line_boxes(
     # the reader's cite point: page 2, the two lines the quote runs across
     assert location == {"page": 2, "boxes": lines[1:3]}
     assert (await evidence.check_claim(db_session, owner, "91%.", [eid])).verified
+    # the work's sources: the library item and where the reader highlights it (B9)
+    work = await db_session.scalar(
+        text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
+    )
+    got = (await client.get(f"/api/v1/works/{work}/sources", headers=ada)).json()
+    assert [(s["id"], s["document_id"], s["cite"]) for s in got["items"]] == [
+        (str(eid), str(doc), {"page": 2, "boxes": lines[1:3]})
+    ]
     # another org cannot quote this item
     _, other = await start(client, bob)
     stranger = await _step(db_session, other)
