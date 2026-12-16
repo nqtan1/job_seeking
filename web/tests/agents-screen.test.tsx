@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AgentsPage } from '@/features/agents/AgentsPage'
+import { PauseControl } from '@/features/agents/PauseControl'
 import { registerReauthDialog } from '@/lib/stepup'
 import { renderWithApp } from './utils'
 
@@ -124,7 +125,7 @@ test('pause all, then resume all, toggles the masthead state', async () => {
     state.paused = url.endsWith('pause-all') ? '2026-12-16T10:00:00Z' : null
     return { data: { paused_at: state.paused } }
   })
-  open()
+  renderWithApp(<PauseControl />) // mounted in the Daybook masthead
   await userEvent.click(await screen.findByRole('button', { name: 'Pause all agents' }))
   expect(await screen.findByRole('button', { name: 'Resume all agents' })).toBeInTheDocument()
   expect(screen.getByText(/All agents are paused/)).toBeInTheDocument()

@@ -13,7 +13,6 @@ import { cn } from 'cn'
 import { type AgentItem, useAgents } from './api'
 import { AgentPanel } from './AgentPanel'
 import { useAgentsText } from './messages'
-import { PauseControl } from './PauseControl'
 
 const KEYS = ['agent', 'tab'] as const
 const ROW =
@@ -45,7 +44,6 @@ function Board() {
           <h1 className="t-display-m">{t('agents.title')}</h1>
           <p className="t-note">{t('agents.lead')}</p>
         </div>
-        <PauseControl />
       </header>
       <Rule kind="double" />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
