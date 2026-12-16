@@ -26,6 +26,7 @@ async def test_get_tools_lists_the_packs_that_are_on(
     by_id = {t["id"]: t for t in r.json()}
     # chat only: no flow step
     assert set(by_id) == {i for i, t in tools.all().items() if not t.chat_only}
+    assert by_id["web_search"]["level"] == 1  # reads untrusted text: research level
     assert by_id["send_email"] == {
         "id": "send_email",
         "pack": "messages",
@@ -42,6 +43,7 @@ async def test_get_tools_lists_the_packs_that_are_on(
         "chat": False,
         "page": None,
         "mcp": False,
+        "level": 3,  # acts outside the app
         # what a flow step can have typed on it: one text field per input
         "settings": [
             {
