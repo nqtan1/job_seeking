@@ -14,6 +14,7 @@ from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.storage import Storage
 from recruitai.modules.documents import knowledge
 from recruitai.modules.documents import library_repository as repo
+from recruitai.modules.documents import library_sorting_repository as sorting
 from recruitai.modules.documents import pages as page_tools
 from recruitai.modules.documents.library_schemas import (
     CollectionOut,
@@ -143,7 +144,9 @@ async def detail(
         **item_out(document).model_dump(),
         **view.model_dump(),
         links=await repo.links_of(db, org_id=org_id, doc_id=doc_id),
-        collection_ids=await repo.collection_ids_of(db, org_id=org_id, doc_id=doc_id),
+        collection_ids=await sorting.collection_ids_of(
+            db, org_id=org_id, doc_id=doc_id
+        ),
     )
 
 
@@ -190,7 +193,7 @@ async def extract_pages(
             doi=page_tools.doi_of("\n".join(p.text for p in stored[:2])),
         )
         await db.refresh(document)
-        await repo.suggest_merges(db, org_id=org_id, doc=document)
+        await sorting.suggest_merges(db, org_id=org_id, doc=document)
         await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
     await db.commit()
 
@@ -227,7 +230,7 @@ async def save_web_page(
     )
     document.title = " ".join((title or parts.netloc).split())[: page_tools.MAX_TITLE]
     await repo.add_link(db, org_id=org_id, doc_id=document.id, url=url)
-    await repo.suggest_merges(db, org_id=org_id, doc=document)
+    await sorting.suggest_merges(db, org_id=org_id, doc=document)
     await db.commit()
     return document
 
@@ -238,14 +241,14 @@ async def save_web_page(
 async def list_collections(db: AsyncSession, *, org_id: UUID) -> list[CollectionOut]:
     return [
         CollectionOut(id=c.id, name=c.name, count=n)
-        for c, n in await repo.list_collections(db, org_id=org_id)
+        for c, n in await sorting.list_collections(db, org_id=org_id)
     ]
 
 
 async def create_collection(
     db: AsyncSession, *, org_id: UUID, name: str
 ) -> CollectionOut:
-    new_id = await repo.create_collection(db, org_id=org_id, name=name.strip())
+    new_id = await sorting.create_collection(db, org_id=org_id, name=name.strip())
     if new_id is None:
         raise Conflict("You already have a collection with this name.")
     await db.commit()
@@ -255,7 +258,9 @@ async def create_collection(
 async def delete_collection(
     db: AsyncSession, *, org_id: UUID, collection_id: UUID
 ) -> None:
-    if not await repo.delete_collection(db, org_id=org_id, collection_id=collection_id):
+    if not await sorting.delete_collection(
+        db, org_id=org_id, collection_id=collection_id
+    ):
         raise NotFound("Collection not found.")
     await db.commit()
 
@@ -263,10 +268,12 @@ async def delete_collection(
 async def add_to_collection(
     db: AsyncSession, *, org_id: UUID, collection_id: UUID, doc_id: UUID
 ) -> None:
-    if not await repo.collection_exists(db, org_id=org_id, collection_id=collection_id):
+    if not await sorting.collection_exists(
+        db, org_id=org_id, collection_id=collection_id
+    ):
         raise NotFound("Collection not found.")
     await _item(db, org_id, doc_id)
-    await repo.add_to_collection(
+    await sorting.add_to_collection(
         db, org_id=org_id, collection_id=collection_id, doc_id=doc_id
     )
     await db.commit()
@@ -275,9 +282,11 @@ async def add_to_collection(
 async def remove_from_collection(
     db: AsyncSession, *, org_id: UUID, collection_id: UUID, doc_id: UUID
 ) -> None:
-    if not await repo.collection_exists(db, org_id=org_id, collection_id=collection_id):
+    if not await sorting.collection_exists(
+        db, org_id=org_id, collection_id=collection_id
+    ):
         raise NotFound("Collection not found.")
-    await repo.remove_from_collection(
+    await sorting.remove_from_collection(
         db, org_id=org_id, collection_id=collection_id, doc_id=doc_id
     )
     await db.commit()
@@ -292,7 +301,7 @@ def _tidy_item(d: Document) -> TidyItemOut:
 
 async def list_tidy(db: AsyncSession, *, org_id: UUID) -> list[TidyOut]:
     out = []
-    for s in await repo.open_suggestions(db, org_id=org_id):
+    for s in await sorting.open_suggestions(db, org_id=org_id):
         first = await repo.get_item(db, org_id=org_id, doc_id=s.doc_id)
         second = await repo.get_item(db, org_id=org_id, doc_id=s.other_doc_id)
         if first and second:
@@ -310,7 +319,7 @@ async def list_tidy(db: AsyncSession, *, org_id: UUID) -> list[TidyOut]:
 async def _suggestion(
     db: AsyncSession, org_id: UUID, suggestion_id: UUID
 ) -> TidySuggestion:
-    found = await repo.get_suggestion(db, org_id=org_id, suggestion_id=suggestion_id)
+    found = await sorting.get_suggestion(db, org_id=org_id, suggestion_id=suggestion_id)
     if found is None:
         raise NotFound("Suggestion not found.")
     return found
@@ -318,7 +327,7 @@ async def _suggestion(
 
 async def dismiss_tidy(db: AsyncSession, *, org_id: UUID, suggestion_id: UUID) -> None:
     await _suggestion(db, org_id, suggestion_id)
-    await repo.dismiss_suggestion(db, org_id=org_id, suggestion_id=suggestion_id)
+    await sorting.dismiss_suggestion(db, org_id=org_id, suggestion_id=suggestion_id)
     await db.commit()
 
 
@@ -328,7 +337,7 @@ async def accept_tidy(
     """Merge the two items into the older one: collections and links of both stay with it, the
     other item and its file go. Returns the id of the item that stays."""
     # Claim the suggestion first: a second accept finds nothing and gets a 404.
-    pair_ids = await repo.claim_suggestion(
+    pair_ids = await sorting.claim_suggestion(
         db, org_id=org_id, suggestion_id=suggestion_id
     )
     if pair_ids is None:
@@ -340,7 +349,7 @@ async def accept_tidy(
             "A paper and a saved web page cannot be merged.", code="different_kinds"
         )
     keep, drop = sorted(pair, key=lambda d: (d.created_at, d.id))
-    await repo.move_relations(db, org_id=org_id, from_id=drop.id, to_id=keep.id)
+    await sorting.move_relations(db, org_id=org_id, from_id=drop.id, to_id=keep.id)
     await repo.fill_meta(
         db, org_id=org_id, doc_id=keep.id, title=drop.title, doi=drop.doi
     )

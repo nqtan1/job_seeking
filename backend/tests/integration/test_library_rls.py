@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
 from recruitai.modules.documents import library_repository as repo
+from recruitai.modules.documents import library_sorting_repository as sorting
 
 TABLES = (
     "document_pages",
@@ -78,8 +79,10 @@ async def test_library_tables_as_the_app_role(db_session: AsyncSession):
 
     # the repository functions bind the org themselves, on a session that has none
     db_session.info.clear()
-    assert [n for _, n in await repo.list_collections(db_session, org_id=org_a)] == [1]
-    assert len(await repo.open_suggestions(db_session, org_id=org_b)) == 1
+    assert [n for _, n in await sorting.list_collections(db_session, org_id=org_a)] == [
+        1
+    ]
+    assert len(await sorting.open_suggestions(db_session, org_id=org_b)) == 1
     assert len(await repo.pages_of(db_session, org_id=org_a, sha256="0" * 64)) == 1
     with pytest.raises(
         Exception, match="row-level security"
