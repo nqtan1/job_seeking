@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test'
+import fs from 'node:fs'
+import path from 'node:path'
 import { expectNoA11yViolations, signUp } from './support.ts'
+
+// The scripted worker's AI is off while this file exists (see radar-retry.spec.ts).
+const AI_OFF = path.resolve(import.meta.dirname, '../../backend/.e2e-run/fail-ai')
+test.afterEach(() => fs.rmSync(AI_OFF, { force: true }))
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
 const at = new Date().toISOString()
@@ -75,4 +81,25 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
   await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
+})
+
+test('a failed session is said on the work, and the next question is answered', async ({
+  page,
+}) => {
+  await signUp(page, 'failask')
+  await page.goto('/')
+  fs.mkdirSync(path.dirname(AI_OFF), { recursive: true })
+  fs.writeFileSync(AI_OFF, '')
+  await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
+  const note = page.getByText(/The session stopped/)
+  await expect(note).toBeVisible()
+  await expect(note.getByRole('button', { name: 'How I got this' })).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  fs.rmSync(AI_OFF, { force: true })
+  await page.getByLabel('Message').fill('Try again')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText(/Scripted answer/)).toBeVisible()
 })

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
@@ -30,17 +31,29 @@ export const useCreateAgent = () =>
   )
 
 /** Setup saved as a new version on top of the one the editor started from (a stale one gets 409). */
-export const useSaveSetup = (a: AgentDetail) =>
-  useInvalidating(
-    async (spec: Spec) =>
-      unwrap(
-        await api.POST('/api/v1/agents/{agent_id}/versions', {
-          params: { path: { agent_id: a.id } },
-          body: { based_on: a.current_version, spec, note: '' },
-        }),
-      ),
+/** One save at a time (a double click shares the request in flight), and `based_on` follows the
+ *  version just saved, so a later save is not stale while the agent is refetched. */
+export function useSaveSetup(a: AgentDetail) {
+  const version = useRef(a.current_version)
+  const flight = useRef<Promise<S['AgentVersionOut']> | null>(null)
+  const post = async (spec: Spec) => {
+    const v = unwrap(
+      await api.POST('/api/v1/agents/{agent_id}/versions', {
+        params: { path: { agent_id: a.id } },
+        body: { based_on: Math.max(version.current, a.current_version), spec, note: '' },
+      }),
+    )
+    version.current = v.version
+    return v
+  }
+  return useInvalidating(
+    (spec: Spec) => {
+      flight.current ??= post(spec).finally(() => (flight.current = null))
+      return flight.current
+    },
     [K.agents],
   )
+}
 
 export const usePatchLook = (id: string) =>
   useInvalidating(

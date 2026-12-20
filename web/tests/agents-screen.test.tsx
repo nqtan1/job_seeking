@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AgentsPage } from '@/features/agents/AgentsPage'
 import { PauseControl } from '@/features/agents/PauseControl'
@@ -135,6 +135,28 @@ test('pause all, then resume all, toggles the masthead state', async () => {
     '/api/v1/agents/pause-all',
     '/api/v1/agents/resume-all',
   ])
+})
+
+test('a double click on Save sends one request, and the next save is based on the saved version', async () => {
+  mocks.POST.mockImplementation(async () => {
+    state.version += 1
+    return {
+      data: { id: 'v', agent_id: 'a1', version: state.version, spec, note: '', created_at: '' },
+    }
+  })
+  open()
+  await userEvent.type(await screen.findByLabelText('Instructions'), ' More.')
+  const form = screen.getByRole('button', { name: 'Save' }).closest('form') as HTMLFormElement
+  act(() => {
+    fireEvent.submit(form)
+    fireEvent.submit(form) // before any re-render: the second click of a double click
+  })
+  expect(await screen.findByText('Saved as version 4')).toBeInTheDocument()
+  expect(mocks.POST).toHaveBeenCalledTimes(1)
+  await userEvent.type(screen.getByLabelText('Instructions'), ' Again.')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(mocks.POST).toHaveBeenCalledTimes(2))
+  expect(mocks.POST.mock.calls[1][1].body.based_on).toBe(4)
 })
 
 test('the list shows faces and levels; Save adds a version and says "Saved as version N"', async () => {

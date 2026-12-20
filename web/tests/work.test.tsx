@@ -187,6 +187,37 @@ test('ask, watch the steps live, approve the review, then the answer opens its c
   expect(await screen.findByText('reader d1 page 7')).toBeInTheDocument()
 })
 
+test('a failed session says why, with a way to its steps; a finished one adds nothing', async () => {
+  const user = userEvent.setup()
+  db.messages = [msg('m1', 'person', 'Does paper A run on one GPU?')]
+  db.sessions = [{ ...session('failed'), reason: 'timeout' }]
+  const view = renderWithApp(
+    <>
+      <WorkPage />
+      <Where />
+    </>,
+    { at: '/work/w1', path: '/work/:id' },
+  )
+  const note = await screen.findByText(/The session stopped/)
+  expect(note).toHaveAttribute('role', 'status')
+  expect(note).toHaveTextContent('The session stopped. It took too long.')
+  await user.click(within(note).getByRole('button', { name: 'How I got this' }))
+  expect(screen.getByLabelText('url')).toHaveTextContent('pane=steps&session=s1')
+  view.unmount()
+
+  db.sessions = [{ ...session('failed'), stopped_by: 'steps' }]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  expect(await screen.findByText(/reached its limit of steps/)).toHaveAttribute('role', 'status')
+})
+
+test('a finished session shows no stopped notice', async () => {
+  db.messages = [msg('m1', 'person', 'Q?'), msg('m2', 'agent', 'A.')]
+  db.sessions = [session('done')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await screen.findByText('A.')
+  expect(screen.queryByText(/The session stopped/)).not.toBeInTheDocument()
+})
+
 test('a 409 while the agent works or waits is said in words, not as an error', async () => {
   const user = userEvent.setup()
   mocks.POST.mockResolvedValue({ error: { status: 409, code: 'review_pending', detail: 'x' } })
