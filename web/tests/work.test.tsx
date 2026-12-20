@@ -2,6 +2,7 @@ import { act, renderHook, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { WorkPage } from '@/features/work/WorkPage'
+import { WorksPage } from '@/features/work/WorksPage'
 import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
 import { renderWithApp } from './utils'
 
@@ -250,4 +251,34 @@ test('a link from the API is only a link when it is http(s)', async () => {
   expect(safeLink('HTTP://example.org')).toBe('HTTP://example.org')
   for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.test', '', null, undefined])
     expect(safeLink(bad)).toBeUndefined()
+})
+
+test('the list puts open works first and filters by status; the session bar copies the answer and hides the side pane', async () => {
+  const user = userEvent.setup()
+  const w = (id: string, title: string, status: string) => ({
+    id,
+    title,
+    group: null,
+    status,
+    created_at: AT,
+  })
+  mocks.GET.mockResolvedValueOnce({
+    data: { items: [w('1', 'Old', 'done'), w('2', 'Fresh', 'open')], next: null },
+  })
+  const view = renderWithApp(<WorksPage />, { at: '/work', path: '/work' })
+  const list = await screen.findByRole('list', { name: 'Your works' })
+  expect(within(list).getAllByRole('link')[0]).toHaveTextContent('Fresh')
+  await user.click(screen.getByRole('button', { name: 'done' }))
+  expect(within(list).getAllByRole('link')).toHaveLength(1)
+  view.unmount()
+
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  db.messages = [msg('m1', 'person', 'Q?'), msg('m2', 'agent', 'The answer.')]
+  db.sessions = [session('done')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await user.click(await screen.findByRole('button', { name: 'Copy the answer' }))
+  expect(writeText).toHaveBeenCalledWith('The answer.')
+  await user.click(screen.getByRole('button', { name: 'Hide sources' }))
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 })

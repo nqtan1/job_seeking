@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { cn } from 'cn'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
-import { Kicker } from '@/components/type/Kicker'
-import { Rule } from '@/components/type/Rule'
+import { StatusBadge } from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
 import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
 import { useClaims, useSources, useWork } from './api'
 import { Conversation } from './Conversation'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
+import { SessionReview } from './SessionReview'
 import { SidePane } from './SidePane'
 
 const KEYS = ['pane', 'session', 'doc', 'cite'] as const
@@ -29,6 +31,12 @@ export function WorkPage() {
   const liveId = latest?.status === 'running' || latest?.status === 'waiting' ? latest.id : null
   const live = useRunEvents('session', liveId)
   const qc = useQueryClient()
+  const [side, setSide] = useState(true)
+  const [copied, setCopied] = useState(false)
+  const copy = async (text: string) => {
+    await navigator.clipboard?.writeText(text)
+    setCopied(true)
+  }
   const done = live.steps.filter((x) => x.state !== 'running').length
   useEffect(() => {
     // a finished step may have kept quotes and claims; the end brings the answer (a new message)
@@ -39,35 +47,71 @@ export function WorkPage() {
   }, [done, live.state, id, qc])
   if (work.error) return <ErrorMessage error={work.error} />
   if (!work.data) return <ListSkeleton />
+  const waiting = liveId ? live.steps.findLast((x) => x.review && x.state === 'waiting') : undefined
+  const answer = work.data.messages.findLast((m) => m.role !== 'person')?.text
+  const status = waiting ? 'waiting' : liveId ? 'running' : latest?.status
   return (
-    <div className="space-y-6">
-      <header>
+    <div className="space-y-4">
+      <header className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-paper px-1 py-2">
         <Link
           to="/work"
           className="t-ui text-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
         >
           {t('work.back')}
         </Link>
-        <Kicker className="mt-2">{t('work.title')}</Kicker>
-        <h1 className="t-display-l break-words">{work.data.title}</h1>
+        <h1 className="t-display-m min-w-0 flex-1 basis-48 break-words">{work.data.title}</h1>
+        {status && (
+          <StatusBadge tone={waiting ? 'warning' : 'neutral'}>
+            {t(`work.st.${status === 'done' ? 'ok' : status}`)}
+          </StatusBadge>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {latest && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => set({ pane: 'steps', session: latest.id })}
+            >
+              {t('work.how')}
+            </Button>
+          )}
+          {answer && (
+            <Button variant="outline" size="sm" onClick={() => void copy(answer)}>
+              {copied ? t('work.copied') : t('work.copy')}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" aria-expanded={side} onClick={() => setSide(!side)}>
+            {side ? t('work.hide_pane') : t('work.show_pane')}
+          </Button>
+        </div>
       </header>
-      <Rule kind="double" />
-      <div className="grid gap-8 lg:grid-cols-2">
+      {waiting && liveId && (
+        <SessionReview key={waiting.id} sessionId={liveId} stepId={waiting.id} />
+      )}
+      <div className={cn('grid gap-8', side && 'xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]')}>
         <Conversation
           work={work.data}
           sources={sources.data ?? []}
           claims={claims.data ?? []}
           live={liveId ? { id: liveId, view: live } : null}
-          onCite={(src) => set({ pane: '', doc: src.document_id ?? '', cite: src.id })}
-          onHow={(session) => set({ pane: 'steps', session })}
+          onCite={(src) => {
+            setSide(true)
+            set({ pane: '', doc: src.document_id ?? '', cite: src.id })
+          }}
+          onHow={(session) => {
+            setSide(true)
+            set({ pane: 'steps', session })
+          }}
         />
-        <SidePane
-          sources={sources}
-          view={s}
-          set={set}
-          session={s.session || latest?.id || ''}
-          at={s.session && s.session !== liveId ? '' : `${done}:${live.state}`}
-        />
+        {side && (
+          <SidePane
+            sources={sources}
+            view={s}
+            set={set}
+            session={s.session || latest?.id || ''}
+            at={s.session && s.session !== liveId ? '' : `${done}:${live.state}`}
+          />
+        )}
       </div>
     </div>
   )
