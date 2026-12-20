@@ -97,7 +97,8 @@ async def test_caps_names_and_agent_scope(client, db_session, ada, bob):
     )
     assert rename.status_code == 409
 
-    assert (await make(client, ada, instructions="x" * 801)).status_code == 422
+    assert (await make(client, ada, instructions="x" * 6001)).status_code == 422
+    assert (await make(client, ada, name="n" * 201)).status_code == 422
     assert (await make(client, ada, instructions="   ")).status_code == 422
     assert (await make(client, ada, name="Y", agent_id=theirs)).status_code == 404
     assert (await make(client, ada, name="Z", agent_id=str(uuid4()))).status_code == 404

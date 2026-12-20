@@ -351,10 +351,10 @@ class SkillCreate(Strict):
     """A new skill. Leave agent_id empty for one that every agent follows."""
 
     name: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
     ]
     instructions: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
     agent_id: UUID | None = None
     enabled: bool = True
@@ -366,14 +366,14 @@ class SkillPatch(Strict):
 
     name: (
         Annotated[
-            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
         ]
         | None
     ) = None
     enabled: bool | None = None
     instructions: (
         Annotated[
-            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
         ]
         | None
     ) = None
