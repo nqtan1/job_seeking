@@ -7,6 +7,7 @@ import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { cn } from 'cn'
 import { useAgent } from './api'
+import { ArchiveAgent } from './ArchiveAgent'
 import { LevelPicker } from './LevelPicker'
 import { LookPicker } from './LookPicker'
 import { useAgentsText } from './messages'
@@ -22,10 +23,12 @@ export function AgentPanel({
   id,
   tab,
   onTab,
+  onArchived,
 }: {
   id: string
   tab: string
   onTab: (tab: string) => void
+  onArchived: () => void
 }) {
   const t = useAgentsText()
   const agent = useAgent(id)
@@ -62,7 +65,13 @@ export function AgentPanel({
         ))}
       </div>
       <Rule kind="ink" />
-      {here === 'setup' && <SetupForm agent={a} />}
+      {here === 'setup' && (
+        <>
+          <SetupForm agent={a} />
+          <Rule kind="ink" />
+          <ArchiveAgent id={a.id} onDone={onArchived} />
+        </>
+      )}
       {here === 'level' && (
         <>
           <LevelPicker key={a.level} id={a.id} level={a.level as Level} />

@@ -275,3 +275,18 @@ test('a review in Automate: reject asks a note within the limit, and the decisio
   await waitFor(() => expect(refreshed).toHaveBeenCalledWith({ queryKey: ['today'] }))
   refreshed.mockRestore()
 })
+
+test('Archive flow calls DELETE after a confirm and leaves the flow (URL cleared)', async () => {
+  const user = userEvent.setup()
+  mocks.DELETE.mockResolvedValue({ data: null, response: { status: 204 } })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  await user.click(await screen.findByRole('button', { name: 'Archive this flow' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled() // two clicks
+  await user.click(screen.getByRole('button', { name: 'Yes, archive' }))
+  await waitFor(() =>
+    expect(mocks.DELETE).toHaveBeenCalledWith('/api/v1/flows/{flow_id}', {
+      params: { path: { flow_id: 'f1' } },
+    }),
+  )
+  expect(await screen.findByText('Pick a flow to see its steps.')).toBeInTheDocument()
+})

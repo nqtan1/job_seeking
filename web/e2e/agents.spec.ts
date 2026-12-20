@@ -25,6 +25,13 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
   await expect(page.getByRole('region', { name: 'Permissions' })).toBeVisible()
   await expectNoA11yViolations(page)
 
+  await page.getByRole('button', { name: 'Setup', exact: true }).click()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Archive this agent' }).click()
+  await page.getByRole('button', { name: 'Yes, archive' }).click()
+  await expect(page.getByText('Agent archived.')).toBeVisible()
+  await expect(page.getByText('No agents yet')).toBeVisible()
+
   await page.getByRole('button', { name: 'Pause all agents' }).click()
   await expect(page.getByRole('button', { name: 'Resume all agents' })).toBeVisible()
   await expect(page.getByText(/All agents are paused/)).toBeVisible()

@@ -28,6 +28,9 @@ test('Daybook tools: each tool with its level and state, its settings, and the c
   await expect(page).toHaveURL(/tool=job_search/)
   await expect(page.getByRole('heading', { level: 2, name: 'Search jobs' })).toBeVisible()
   await expect(page.getByText('Nothing to set up: this tool works as it is.')).toBeVisible()
+  const tryIt = page.getByRole('region', { name: 'Try it' })
+  await expect(tryIt.getByLabel('query')).toBeVisible() // inputs as boxes, Run disabled until filled
+  await expect(tryIt.getByRole('button', { name: 'Run it now' })).toBeDisabled()
   await expectNoA11yViolations(page)
 
   await index.getByRole('button', { name: 'MCP servers' }).click()

@@ -69,7 +69,13 @@ function Board() {
         </section>
         <div className={cn('min-w-0', chosen && 'max-lg:order-first')}>
           {chosen ? (
-            <AgentPanel key={chosen.id} id={chosen.id} tab={s.tab} onTab={(tab) => set({ tab })} />
+            <AgentPanel
+              key={chosen.id}
+              id={chosen.id}
+              tab={s.tab}
+              onTab={(tab) => set({ tab })}
+              onArchived={() => set({ agent: '', tab: '' })}
+            />
           ) : (
             <p className="t-note">{t('agents.pick')}</p>
           )}
