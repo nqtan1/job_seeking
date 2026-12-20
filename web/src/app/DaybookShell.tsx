@@ -23,7 +23,7 @@ const FOCUS =
 /** The one page frame: masthead and content share it (design system: 1240 px, margins 56, 24 on a phone). */
 const FRAME = 'mx-auto w-full max-w-[1240px] px-(--gutter) md:px-(--margin)'
 
-/** The Daybook shell (`/me.daybook_ui`): a paper page under a masthead, no sidebar. On a narrow screen the
+/** The Daybook shell: a paper page under a masthead, no sidebar. On a narrow screen the
  *  places scroll sideways in their own row. */
 export function DaybookShell() {
   const w = useShellWords()

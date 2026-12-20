@@ -24,11 +24,6 @@ test('Daybook tools: each tool with its level and state, its settings, and the c
   page,
 }) => {
   await signUp(page, 'dbtools')
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/tools')
   await expect(page.getByRole('heading', { level: 1, name: 'Tools' })).toBeVisible()
   const index = page.getByRole('region', { name: 'Tools and connections' })

@@ -19,8 +19,6 @@ demo_daily_cap: 200
 results_enabled: true
 # Draft a flow from a sentence (ADR 0048): one AI call, saved as a draft, never run or scheduled.
 flow_draft_enabled: true
-# Daybook screens and masthead shell (docs/agent/daybook): off = the app as before.
-daybook_ui: false
 # Two-step sign-in in Settings: on once TOTP MFA is enabled in Identity Platform (ADR 0050).
 totp_enabled: false
 # Admins need a second factor: on only after totp_enabled and every admin has enrolled.

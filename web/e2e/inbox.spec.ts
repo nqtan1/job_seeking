@@ -17,11 +17,6 @@ test('Daybook inbox: a waiting review approved from the Inbox; Settings by secti
   await dialog.getByRole('button', { name: 'Watch it run' }).click()
   await expect(page.getByText('Waiting', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
 
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/inbox')
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible()
   await page.getByRole('button', { name: /^Needs you/ }).click()

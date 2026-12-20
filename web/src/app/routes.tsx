@@ -2,13 +2,13 @@ import { data, type RouteObject } from 'react-router'
 import { ErrorScreen } from '@/components/ErrorScreen'
 import { tNow } from '@/i18n'
 import { RequireAuth } from './RequireAuth'
-import { Shell } from './Shell'
+import { DaybookShell } from './DaybookShell'
 
 // The signed-in pages, inside the shell.
 const shellPages: RouteObject[] = [
   {
-    index: true, // Daybook Today with `/me.daybook_ui`, else the old Home
-    lazy: () => import('@/features/today/HomeRoute').then((m) => ({ Component: m.HomeRoute })),
+    index: true, // Today
+    lazy: () => import('@/features/today/Daybook').then((m) => ({ Component: m.DaybookToday })),
   },
   {
     path: '/chat',
@@ -162,7 +162,8 @@ const shellPages: RouteObject[] = [
   },
   {
     path: '/library',
-    lazy: () => import('./LibraryRoute').then((m) => ({ Component: m.LibraryRoute })),
+    lazy: () =>
+      import('@/features/library/LibraryPage').then((m) => ({ Component: m.LibraryPage })),
   },
   {
     path: '/results',
@@ -237,7 +238,7 @@ const pages: RouteObject[] = [
     HydrateFallback: () => <p className="p-8 text-muted-foreground">{tNow('app.loading')}</p>, // while the first page chunk loads
     children: [
       {
-        element: <Shell />,
+        element: <DaybookShell />,
         children: [
           {
             // a page crash or an unknown address keeps the menu: only the page area shows the error

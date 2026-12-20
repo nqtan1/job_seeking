@@ -38,11 +38,6 @@ const BRIEF = {
 
 test('today: every line opens its thing, the ask box starts a work', async ({ page }) => {
   await signUp(page, 'today')
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/')
   await expect(page.getByText('Nothing waits for you.')).toBeVisible() // the real, empty brief
   await expectNoA11yViolations(page)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
@@ -16,15 +16,11 @@ import { useInboxText } from './messages'
 const KEYS = ['show', 'item'] as const
 
 /** `/inbox` (Daybook): reviews waiting for you (flows and agent sessions), run results and reminders,
- *  filtered by `?show=`; the chosen one (`?item=`) opens on the right. Without Daybook, Home has it. */
+ *  filtered by `?show=`; the chosen one (`?item=`) opens on the right. */
 export function InboxPage() {
   const me = useMe()
   if (me.isPending) return null
-  return me.data?.daybook_ui ? (
-    <Board studio={!!me.data.helpers_enabled} />
-  ) : (
-    <Navigate to="/" replace />
-  )
+  return <Board studio={!!me.data?.helpers_enabled} />
 }
 
 function Board({ studio }: { studio: boolean }) {

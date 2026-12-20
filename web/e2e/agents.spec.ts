@@ -5,11 +5,6 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
   page,
 }) => {
   await signUp(page, 'dbagents')
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/helpers') // create one the usual way: from a template
   await page.getByRole('button', { name: 'Use: Follow-up writer' }).click()
   await expect(page.getByLabel('Instructions')).toContainText('follow-up')

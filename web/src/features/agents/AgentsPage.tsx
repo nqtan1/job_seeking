@@ -23,11 +23,7 @@ const ROW =
 export function AgentsPage() {
   const me = useMe()
   if (me.isPending) return null
-  return me.data?.daybook_ui && me.data.helpers_enabled ? (
-    <Board />
-  ) : (
-    <Navigate to="/helpers" replace />
-  )
+  return me.data?.helpers_enabled ? <Board /> : <Navigate to="/" replace />
 }
 
 function Board() {

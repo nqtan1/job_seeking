@@ -1,6 +1,6 @@
 import { NotebookPen } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { useId, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -9,28 +9,12 @@ import { Rule } from '@/components/type/Rule'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useMe } from '@/lib/me'
 import { useI18n } from '@/i18n'
 import { useCreateWork, useWorks } from './api'
 import { useWorkText } from './messages'
 
-/** The Work screens exist only with `/me.daybook_ui`; without it, back to Home. */
-export function DaybookGate({ children }: { children: ReactNode }) {
-  const me = useMe()
-  if (me.isPending) return null
-  return me.data?.daybook_ui ? children : <Navigate to="/" replace />
-}
-
 /** `/work`: start a work (a title), and every work, newest first. */
 export function WorksPage() {
-  return (
-    <DaybookGate>
-      <Works />
-    </DaybookGate>
-  )
-}
-
-function Works() {
   const t = useWorkText()
   const { lang } = useI18n()
   const id = useId()

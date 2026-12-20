@@ -8,11 +8,6 @@ const JD = readFileSync(path.join(FIXTURES, 'live/jd_python_paris.txt'), 'utf8')
 test('Daybook job search: paste an ad → fit → letter (PDF) → tracker', async ({ page }) => {
   await signUp(page, 'jobsearch')
   await saveProfileFromCv(page) // the fit and the letter read the profile
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/jobs')
   const tabs = page.getByRole('navigation', { name: 'Job search' })
   await expect(tabs.getByRole('link', { name: 'Offers' })).toHaveAttribute('aria-current', 'page')

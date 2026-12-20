@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react'
-import { ErrorMessage } from '@/components/ErrorMessage'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
-import { H_SECTION } from '@/lib/ui'
-import { LanguageSelect } from '@/components/LanguageSelect'
-import { useT } from '@/i18n'
+import { Link } from 'react-router'
+import { Kicker } from '@/components/type/Kicker'
+import { Rule } from '@/components/type/Rule'
 import { SignInMethods } from '@/features/auth/SignInMethods'
 import { TwoStepCard } from '@/features/auth/TwoStep'
 import { ConsentSettings } from '@/features/radar/Consent'
+import { SignatureCard } from '@/features/signature/SignatureCard'
+import { useT } from '@/i18n'
+import { DAYBOOK_SKIN } from '@/lib/ui'
+import { useSearchState } from '@/lib/useSearchState'
+import { cn } from 'cn'
 import { AnalyticsCard } from './Analytics'
+import { useMe } from '@/lib/me'
 import {
   AccountCard,
   AiActivityCard,
@@ -17,61 +19,130 @@ import {
   RemindersCard,
   SessionsCard,
 } from './Cards'
-import { DaybookSettings } from './DaybookSettings'
+import { LanguageChoice, ThemeChoice } from './Choices'
 import { MemoryCard } from './Memory'
-import { useMe } from '@/lib/me'
-import { useSetLanguage } from './api'
+import { useSettingsText } from './messages'
 
-/** One group of settings: a heading, then its cards in two columns on wide screens. */
-function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+const SECTIONS = ['you', 'memory', 'notices', 'look', 'privacy', 'security'] as const
+type Section = (typeof SECTIONS)[number]
+const FOCUS =
+  'rounded-(--control-radius) outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
+const LINK = cn('text-vermilion underline underline-offset-2', FOCUS)
+
+/** `/settings`: one section at a time (`?sec=` in the URL), the same cards as before. */
+export function SettingsPage() {
+  const t = useSettingsText()
+  const tt = useT()
+  const [s, set] = useSearchState(['sec'] as const)
+  const here: Section = (SECTIONS as readonly string[]).includes(s.sec) ? (s.sec as Section) : 'you'
   return (
-    <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className={H_SECTION}>
-        {title}
-      </h2>
-      <div className="grid items-start gap-4 text-sm md:grid-cols-2">{children}</div>
-    </section>
+    <div className="space-y-6">
+      <header>
+        <Kicker>{tt('settings.title')}</Kicker>
+        <h1 className="t-display-m">{tt('settings.title')}</h1>
+        <p className="t-note">{t('set.lead')}</p>
+      </header>
+      <Rule kind="double" />
+      <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,1fr)_14rem]">
+        <nav aria-label={t('set.sections')}>
+          <ul className="flex flex-wrap gap-x-5 lg:block">
+            {SECTIONS.map((x) => (
+              <li key={x}>
+                <button
+                  type="button"
+                  aria-pressed={x === here}
+                  onClick={() => set({ sec: x === 'you' ? '' : x })}
+                  className={cn(
+                    't-body min-h-11 text-left',
+                    FOCUS,
+                    x === here ? 'font-semibold text-ink' : 'text-soft hover:text-ink',
+                  )}
+                >
+                  {t(`set.sec.${x}`)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <section aria-labelledby="set-title" className="min-w-0 space-y-4">
+          <h2 id="set-title" className="t-display-m">
+            {t(`set.sec.${here}`)}
+          </h2>
+          <Rule kind="ink" />
+          <div className={DAYBOOK_SKIN}>
+            <Body section={here} />
+          </div>
+        </section>
+        <aside className="t-note">
+          {t('set.accounts')}{' '}
+          <Link to="/tools" className={LINK}>
+            {t('set.accounts_link')}
+          </Link>
+          .
+        </aside>
+      </div>
+    </div>
   )
 }
 
-const WIDE = 'md:col-span-2'
-
-export function SettingsPage() {
-  const t = useT()
-  const setLanguage = useSetLanguage()
+function Body({ section }: { section: Section }) {
+  const t = useSettingsText()
   const me = useMe().data
-  if (me?.daybook_ui) return <DaybookSettings />
-  return (
-    <Page title={t('settings.title')} description={t('settings.description')}>
-      <div className="space-y-10">
-        <Group id="set-account" title={t('settings.sec.account')}>
+  switch (section) {
+    case 'you':
+      return (
+        <>
           <AccountCard />
-          <Panel title={t('lang.label')} description={t('lang.hint')}>
-            <LanguageSelect onChange={(l) => setLanguage.mutate(l)} />
-            {setLanguage.isError && <ErrorMessage error={setLanguage.error} />}
-          </Panel>
+          <p className="t-body">
+            {t('set.profile')}{' '}
+            <Link to="/profile" className={LINK}>
+              {t('set.profile_link')}
+            </Link>
+          </p>
+          <LanguageChoice />
+          <SignatureCard name={me?.user.display_name} />
+        </>
+      )
+    case 'memory':
+      return <MemoryCard />
+    case 'notices':
+      return (
+        <>
+          <RemindersCard />
+          {me?.helpers_enabled && (
+            <p className="t-body">
+              {t('set.telegram')}{' '}
+              <Link to="/tools?connect=telegram" className={LINK}>
+                {t('set.telegram_link')}
+              </Link>
+            </p>
+          )}
+        </>
+      )
+    case 'look':
+      return (
+        <>
+          <ThemeChoice />
+          <LanguageChoice />
+        </>
+      )
+    case 'privacy':
+      return (
+        <>
+          <ExportCard />
+          <ConsentSettings />
+          <AnalyticsCard />
+          <AiActivityCard />
+          <DeleteCard />
+        </>
+      )
+    case 'security':
+      return (
+        <>
           <SignInMethods />
           {me?.totp_enabled && <TwoStepCard maxAgeSeconds={me.session.stepup_max_age_seconds} />}
           <SessionsCard />
-        </Group>
-        <Group id="set-assistant" title={t('settings.sec.assistant')}>
-          <div className={WIDE}>
-            <MemoryCard />
-          </div>
-          <RemindersCard />
-          <AiActivityCard />
-        </Group>
-        <Group id="set-privacy" title={t('settings.sec.privacy')}>
-          <div className={WIDE}>
-            <ConsentSettings />
-          </div>
-          <AnalyticsCard />
-          <ExportCard />
-          <div className={WIDE}>
-            <DeleteCard />
-          </div>
-        </Group>
-      </div>
-    </Page>
-  )
+        </>
+      )
+  }
 }

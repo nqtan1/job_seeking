@@ -1,11 +1,9 @@
-import { Navigate } from 'react-router'
 import { LevelBadge } from '@/components/agent/LevelBadge'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { Button } from '@/components/ui/button'
-import { useMe } from '@/lib/me'
 import { useT } from '@/i18n'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
@@ -25,12 +23,6 @@ const ROW =
 /** `/tools` (Daybook): every tool with its level, state and settings, and the outside accounts and
  *  MCP servers they use. The chosen one opens on the right (`?tool=` or `?connect=` in the URL). */
 export function ToolsPage() {
-  const me = useMe()
-  if (me.isPending) return null
-  return me.data?.daybook_ui ? <Board /> : <Navigate to="/jobs" replace />
-}
-
-function Board() {
   const t = useToolsText()
   const [s, set] = useSearchState(KEYS)
   const tools = useTools()

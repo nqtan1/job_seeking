@@ -1,7 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router'
 import { Kicker } from '@/components/type/Kicker'
 import { Leader } from '@/components/type/Leader'
-import { useMe } from '@/lib/me'
 import { useApplications } from '@/features/tracker/api'
 import { type Key, useT } from '@/i18n'
 import { PageLook } from '@/lib/pageLook'
@@ -21,13 +20,9 @@ const TABS: { to: string; label: Key; on: RegExp }[] = [
 const FOCUS =
   'rounded-(--control-radius) outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
-/** Layout route of the job search pages. With `/me.daybook_ui`: the Daybook head (kicker, counts, the
- *  group's tabs) over the old page, whose `Page` draws a Daybook title and whose cards wear Daybook tokens. */
+/** Layout route of the job search pages: the Daybook head (kicker, counts, the group's tabs) over the
+ *  page, whose `Page` draws a Daybook title and whose cards wear Daybook tokens. */
 export function JobSearchFrame() {
-  return useMe().data?.daybook_ui ? <Framed /> : <Outlet />
-}
-
-function Framed() {
   const t = useT()
   const { pathname } = useLocation()
   const jobs = useJobs().data?.length

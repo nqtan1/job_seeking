@@ -7,7 +7,7 @@ import { renderWithApp } from './utils'
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/me', () => ({
-  useMe: () => ({ isPending: false, data: { daybook_ui: true, helpers_enabled: false } }),
+  useMe: () => ({ isPending: false, data: { helpers_enabled: false } }),
 }))
 
 const at = '2026-12-15T08:00:00Z'

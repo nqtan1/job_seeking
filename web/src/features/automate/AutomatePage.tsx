@@ -1,9 +1,7 @@
-import { Navigate } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
-import { useMe } from '@/lib/me'
 import { useSearchState } from '@/lib/useSearchState'
 import { useTools } from '@/lib/tools'
 import { toolMap, useFlow } from './api'
@@ -11,15 +9,8 @@ import { FlowList } from './FlowList'
 import { useAutomateText } from './messages'
 import { StepEditor } from './StepEditor'
 
-/** `/automate` (Daybook): the flows on the left, the chosen one (`?flow=`) as a list of steps.
- *  Without `/me.daybook_ui`, the Studio's flows page. */
+/** `/automate` (Daybook): the flows on the left, the chosen one (`?flow=`) as a list of steps. */
 export function AutomatePage() {
-  const me = useMe()
-  if (me.isPending) return null
-  return me.data?.daybook_ui ? <Board /> : <Navigate to="/automations" replace />
-}
-
-function Board() {
   const t = useAutomateText()
   const [s, set] = useSearchState(['flow', 'step', 'run'] as const)
   const flow = useFlow(s.flow)

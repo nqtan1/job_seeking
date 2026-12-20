@@ -5,11 +5,6 @@ import { expectNoA11yViolations, signUp } from './support.ts'
 // this covers creating a work, finding it in the list and opening it (live steps: vitest).
 test('Daybook work: start a work, find it in the list, open it', async ({ page }) => {
   await signUp(page, 'work')
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/work')
   await expect(page.getByRole('heading', { level: 1, name: 'Your works' })).toBeVisible()
   await expect(page.getByText('No work yet')).toBeVisible()
