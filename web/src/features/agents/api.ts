@@ -12,6 +12,7 @@ export type AgentItem = S['AgentListItem']
 export type AgentDetail = S['AgentDetail']
 export type Spec = S['VersionSpec']
 export type Permission = S['PermissionOut']
+export type Skill = S['SkillOut']
 
 export const useAgents = () =>
   useQuery({ queryKey: K.agents, queryFn: async () => unwrap(await api.GET('/api/v1/agents')) })
@@ -138,4 +139,36 @@ export const useRevokePermission = () =>
         }),
       ),
     [K.permissions],
+  )
+
+/** Every skill of the org (at most 30); each screen filters its own. */
+export const useSkills = () =>
+  useQuery({
+    queryKey: K.skills,
+    queryFn: async () => unwrap(await api.GET('/api/v1/skills')).items,
+  })
+
+export const useCreateSkill = () =>
+  useInvalidating(
+    async (body: S['SkillCreate']) => unwrap(await api.POST('/api/v1/skills', { body })),
+    [K.skills],
+  )
+
+/** New text goes with `based_on` (the version the editor opened); a name or on/off change does not. */
+export const usePatchSkill = () =>
+  useInvalidating(
+    async ({ id, ...body }: S['SkillPatch'] & { id: string }) =>
+      unwrap(
+        await api.PATCH('/api/v1/skills/{skill_id}', { params: { path: { skill_id: id } }, body }),
+      ),
+    [K.skills],
+  )
+
+export const useDeleteSkill = () =>
+  useInvalidating(
+    async (id: string) =>
+      void unwrap(
+        await api.DELETE('/api/v1/skills/{skill_id}', { params: { path: { skill_id: id } } }),
+      ),
+    [K.skills],
   )

@@ -41,3 +41,30 @@ export const permissionBody = (d: PermissionDraft, agentId: string): S['Permissi
   daily_cap: Number(d.cap),
   expires_at: d.expiry ? new Date(`${d.expiry}T00:00:00`).toISOString() : null,
 })
+
+export const SKILL_MAX = 800 // backend: instructions limit
+export const SKILL_NAME_MAX = 80
+export const SKILL_CAP = { agent: 3, all: 2 } as const // active skills per agent / for every agent
+
+/** The error codes of the skills routes that have their own sentence. */
+export const SKILL_ERRORS = [
+  'skill_stale',
+  'skill_name_taken',
+  'skills_limit',
+  'skills_active_limit',
+]
+export const skillErrorCode = (e: unknown): string | null => {
+  const code = (e as { code?: string } | null | undefined)?.code ?? ''
+  return SKILL_ERRORS.includes(code) ? code : null
+}
+
+/** Only what changed; new text goes with `based_on`, the version the editor opened. */
+export const skillPatch = (
+  s: S['SkillOut'],
+  d: { name: string; instructions: string; enabled: boolean },
+): S['SkillPatch'] & { id: string } => ({
+  id: s.id,
+  ...(d.name !== s.name && { name: d.name }),
+  ...(d.enabled !== s.enabled && { enabled: d.enabled }),
+  ...(d.instructions !== s.instructions && { instructions: d.instructions, based_on: s.version }),
+})

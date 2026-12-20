@@ -5,4 +5,5 @@ export const agentKeys = {
   agent: (id: string) => ['helpers', id],
   pause: ['agents-pause'],
   permissions: ['permissions'],
+  skills: ['skills'],
 }

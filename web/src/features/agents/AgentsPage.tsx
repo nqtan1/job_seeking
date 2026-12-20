@@ -13,6 +13,7 @@ import { cn } from 'cn'
 import { type AgentItem, useAgents, useCreateAgent } from './api'
 import { AgentPanel } from './AgentPanel'
 import { useAgentsText } from './messages'
+import { SkillList } from './SkillList'
 
 const KEYS = ['agent', 'tab'] as const
 const ROW =
@@ -81,6 +82,8 @@ function Board() {
           )}
         </div>
       </div>
+      <Rule kind="ink" />
+      <SkillList agentId={null} />
     </div>
   )
 }
