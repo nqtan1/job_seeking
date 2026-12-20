@@ -28,6 +28,14 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
   await page.getByRole('button', { name: 'Skills', exact: true }).click()
   const skills = page.getByRole('region', { name: 'Skills', exact: true })
   await expect(skills.getByText('0 of 3 on')).toBeVisible()
+  await skills.getByLabel('Skill files (.md)').setInputFiles({
+    name: 'tone.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Calm tone\nStay calm and kind.'),
+  })
+  await expect(page.getByLabel('Name')).toHaveValue('Calm tone')
+  await expect(page.getByLabel('Instructions')).toHaveValue('Stay calm and kind.')
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await skills.getByRole('button', { name: 'Add a skill' }).click()
   await page.getByLabel('Start from').selectOption({ label: 'Honest fit scoring' })
   await expect(page.getByLabel('Instructions')).toContainText('Name the gaps clearly')
