@@ -99,6 +99,8 @@ export default {
     'Xóa việc làm và báo cáo mức phù hợp của nó. Thư và đơn ứng tuyển đang theo dõi của bạn vẫn được giữ.',
   'jobs.ws_desc': 'Tìm việc, xem mức phù hợp và rủi ro, rồi hành động chỉ với một cú nhấp.',
   'jobs.every_morning': 'Tìm mỗi sáng',
+  'jobs.ad_text': 'Nội dung tin tuyển dụng',
+  'jobs.back_list': 'Quay lại danh sách',
   'jobs.more_options': 'Thêm tùy chọn tìm kiếm',
   'jobs.add_own': 'Tự thêm tin tuyển dụng (văn bản hoặc tệp)',
   'jobs.lists': 'Danh sách',

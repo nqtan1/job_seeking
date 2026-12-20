@@ -1,4 +1,5 @@
 import { SearchX } from 'lucide-react'
+import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { cn } from 'cn'
 import { EmptyState } from '@/components/EmptyState'
@@ -6,7 +7,8 @@ import { FitRing } from '@/components/FitRing'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { useT } from '@/i18n'
+import { useI18n, useT } from '@/i18n'
+import { relTime } from '@/lib/time'
 import {
   byCompany,
   chipsFor,
@@ -98,42 +100,54 @@ type ItemProps = {
 }
 
 function OfferItem({ o, selected, onSelect, fromRadar }: ItemProps & { o: Offer }) {
-  const t = useT()
+  const { t, locale } = useI18n()
+  const on = o.key === selected
   return (
     <li
       className={cn(
-        'flex items-center gap-3 rounded-xl border bg-card p-3 shadow-panel',
-        o.key === selected && 'ring-2 ring-primary/40',
+        'flex items-center gap-2 border-b border-l-2 px-2 py-1.5',
+        on ? 'border-l-primary bg-accent/60' : 'border-l-transparent hover:bg-muted/40',
       )}
     >
-      {o.fit && <FitRing value={o.fit.score} />}
+      {o.fit && <FitRing value={o.fit.score} size={34} />}
       <button
         type="button"
-        aria-pressed={o.key === selected}
+        data-offer={o.key}
+        aria-pressed={on}
         onClick={() => onSelect(o.key)}
-        className="min-w-0 flex-1 space-y-1 rounded-md text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="min-w-0 flex-1 rounded-md text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <span className="line-clamp-2 font-medium">{o.title}</span>
-        <span className="block truncate text-sm text-muted-foreground">
-          {metaLine(o) || t('jobs.company_unset')}
-        </span>
-        <span className="flex flex-wrap gap-1.5">
-          <RiskBadge offer={o} />
-          {o.job && fromRadar.has(o.job.id) && (
-            <StatusBadge tone="info">{t('jobs.from_radar')}</StatusBadge>
-          )}
+        <span className="block truncate text-sm font-medium">{o.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {metaLine(o, o.posted ? [relTime(o.posted, locale)] : []) || t('jobs.company_unset')}
         </span>
       </button>
+      <RiskBadge offer={o} />
+      {o.job && fromRadar.has(o.job.id) && (
+        <StatusBadge tone="info">{t('jobs.from_radar')}</StatusBadge>
+      )}
       {o.job && !o.fit && (
         <Link
           to={`/jobs/${o.job.id}/fit`}
-          className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
         >
           {t('jobs.check_my_fit')}
         </Link>
       )}
     </li>
   )
+}
+
+/** Arrow up/down move the selection (and focus) between the rows of the list. */
+function moveWithArrows(e: KeyboardEvent<HTMLUListElement>, select: (key: string) => void) {
+  const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+  if (!step) return
+  const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-offer]')]
+  const next = rows[rows.indexOf(document.activeElement as HTMLButtonElement) + step]
+  if (!next) return
+  e.preventDefault()
+  next.focus()
+  select(next.dataset.offer!)
 }
 
 /** The offers pane: a fit ring only when a fit exists, else "Check my fit" for a saved job.
@@ -162,22 +176,30 @@ export function OfferList({
     )
   if (!grouped)
     return (
-      <ul aria-label={t('jobs.offers')} className="space-y-2">
+      <ul
+        aria-label={t('jobs.offers')}
+        className="border-t"
+        onKeyDown={(e) => moveWithArrows(e, item.onSelect)}
+      >
         {offers.map((o) => (
           <OfferItem key={o.key} o={o} {...item} />
         ))}
       </ul>
     )
   return (
-    <ul aria-label={t('jobs.offers')} className="space-y-4">
+    <ul
+      aria-label={t('jobs.offers')}
+      className="space-y-3"
+      onKeyDown={(e) => moveWithArrows(e, item.onSelect)}
+    >
       {byCompany(offers).map((g) => {
         const name = g.label || t('jobs.unknown_employer')
         return (
           <li key={g.key} className="space-y-2">
-            <h3 className="text-sm font-semibold">
+            <h3 className="text-xs font-semibold">
               {name} <span className="font-normal text-muted-foreground">({g.offers.length})</span>
             </h3>
-            <ul aria-label={name} className="space-y-2">
+            <ul aria-label={name} className="border-t">
               {g.offers.map((o) => (
                 <OfferItem key={o.key} o={o} {...item} />
               ))}
