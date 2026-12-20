@@ -33,7 +33,11 @@ from recruitai.modules.candidates.schemas import (
 )
 from recruitai.modules.jobs.router import get_job_provider
 from recruitai.modules.jobs.schemas import JobPosition
-from recruitai.modules.letters.schemas import BlockText
+from recruitai.modules.letters.schemas import (
+    BlockText,
+    MotivationQuestion,
+    MotivationQuestions,
+)
 from recruitai.modules.matching.schemas import FitCheck
 from recruitai.modules.radar.router import get_provider as get_radar_provider
 from tests.e2e_canned import LETTER_DRAFT
@@ -94,6 +98,25 @@ CANNED: dict[str, Any] = {
     ),
     "LetterDraft": LETTER_DRAFT,
     "BlockText": BlockText(text="Un texte réécrit."),
+    "MotivationQuestions": MotivationQuestions(
+        questions=[
+            MotivationQuestion(question=q, hint=h)
+            for q, h in (
+                (
+                    "What draws you to this exact product or mission?",
+                    "A name or a reason.",
+                ),
+                (
+                    "Which moment made you want to work in this field?",
+                    "What happened, what you did.",
+                ),
+                (
+                    "What do you want to build or learn in this role?",
+                    "One concrete thing.",
+                ),
+            )
+        ]
+    ),
     "TextResult": TextResult(text="A canned helper answer."),
 }
 
