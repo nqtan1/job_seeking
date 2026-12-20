@@ -34,6 +34,7 @@ export default {
   'coach.stop': 'Dừng',
   'coach.send': 'Gửi',
   'coach.chats': 'Cuộc trò chuyện',
+  'coach.chats_close': 'Đóng',
   'coach.chats_empty': 'Chưa có cuộc trò chuyện. Đặt một câu hỏi để bắt đầu.',
   'coach.conversation': 'Hội thoại',
   'coach.composer_hint': 'Enter để gửi, Shift+Enter để xuống dòng.',

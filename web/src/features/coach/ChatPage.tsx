@@ -1,19 +1,20 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { useProfile } from '@/features/candidate/api'
-import { useAgent } from '@/features/helpers/api'
-import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import { Modal } from '@/components/Modal'
 import { useT } from '@/i18n'
 import { useConversation, useMessages, useSetFocus } from './api'
 import { Activity, Sources } from './Activity'
 import { ActionCard, ActionCards, InboxRow } from './ActionCard'
 import { stepsFromMeta, type Context } from './activity'
 import { ChatList } from './ChatList'
-import { AnswerTools, Bubble, ChatHome, Composer, DeleteChatButton } from './ChatParts'
+import { ChatBar } from './ChatBar'
+import { AnswerTools, Bubble, ChatHome, Composer } from './ChatParts'
+import { useWide } from './lib'
 import { useAskOnce, useChatTurn, type Pending } from './turn'
 
-/** The assistant chat: the chats | the open one. `/chat` starts a chat; `/chat/:conversationId`
+/** The assistant chat: the chats list | the open chat (top bar, transcript, message box). `/chat` starts a chat; `/chat/:conversationId`
  *  reopens one. */
 export function ChatPage() {
   const t = useT()
@@ -38,6 +39,10 @@ export function ChatPage() {
   )
   useAskOnce(send, !conversationId)
 
+  const wide = useWide()
+  // wide: the list sits beside the chat (open by default); narrow: a drawer, closed by default
+  const [listOpen, setListOpen] = useState(wide)
+
   const noCv = !profile.data && !profile.isPending && !profile.isError
 
   const all = history.data ?? []
@@ -46,30 +51,41 @@ export function ChatPage() {
   const empty = shown.length === 0 && !pending && !history.isLoading
 
   return (
-    <div className="flex h-full">
-      <ChatList />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <ChatHeader agentId={agentId} conversationId={conversationId} />
-        <section aria-label={t('coach.conversation')} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
-            {history.isError && <ErrorMessage error={history.error} />}
-            {empty && <ChatHome send={send} />}
-            {empty && noCv && <CvHint />}
-            <Transcript
-              conversationId={conversationId}
-              shown={shown}
-              pending={pending}
-              lastUser={lastUser}
-              regenerate={regenerate}
-            />
-            {error != null && <ErrorMessage error={error} />}
-            {/* The visible transcript is not live (streamed tokens and a reload of the history
-                would be read out piecemeal); each finished answer is announced once here. */}
-            <p role="log" aria-live="polite" className="sr-only">
-              {said}
-            </p>
-            <div ref={end} />
-          </div>
+    <div className="flex min-h-[calc(100dvh-9rem)] gap-8">
+      {wide && listOpen && (
+        <aside
+          aria-label={t('coach.chats')}
+          className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] w-64 shrink-0 self-start overflow-y-auto xl:block"
+        >
+          <ChatList />
+        </aside>
+      )}
+      {!wide && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
+      <div className="mx-auto flex min-w-0 max-w-[72ch] flex-1 flex-col">
+        <ChatBar
+          agentId={agentId}
+          conversationId={conversationId}
+          listOpen={listOpen}
+          onToggleList={() => setListOpen((o) => !o)}
+        />
+        <section aria-label={t('coach.conversation')} className="flex-1 space-y-5 pb-4">
+          {history.isError && <ErrorMessage error={history.error} />}
+          {empty && <ChatHome send={send} />}
+          {empty && noCv && <CvHint />}
+          <Transcript
+            conversationId={conversationId}
+            shown={shown}
+            pending={pending}
+            lastUser={lastUser}
+            regenerate={regenerate}
+          />
+          {error != null && <ErrorMessage error={error} />}
+          {/* The visible transcript is not live (streamed tokens and a reload of the history
+              would be read out piecemeal); each finished answer is announced once here. */}
+          <p role="log" aria-live="polite" className="sr-only">
+            {said}
+          </p>
+          <div ref={end} />
         </section>
         <Composer
           text={text}
@@ -93,43 +109,12 @@ export function ChatPage() {
 function CvHint() {
   const t = useT()
   return (
-    <p className="text-center text-sm text-muted-foreground">
+    <p className="t-note">
       {t('coach.cv.hint')}{' '}
-      <Link to="/profile" className="font-medium text-primary underline">
+      <Link to="/profile" className="text-vermilion underline underline-offset-2">
         {t('coach.cv.upload')}
       </Link>
     </p>
-  )
-}
-
-function ChatHeader({
-  agentId,
-  conversationId,
-}: {
-  agentId: string | null
-  conversationId: string | undefined
-}) {
-  const t = useT()
-  const navigate = useNavigate()
-  const agent = useAgent(agentId ?? undefined)
-  return (
-    // The `Page` header's scale (big title, no toolbar bar); the chat keeps its own full-height layout.
-    <header className="flex shrink-0 items-center gap-3 px-4 pt-6 pb-2 sm:px-6 sm:pt-8">
-      <h1 className="flex min-w-0 items-center gap-2 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
-        {agent.data && <AgentAvatar spec={agent.data.avatar} size={28} />}
-        <span className="truncate">
-          {agentId ? (agent.data?.name ?? t('coach.agent')) : t('coach.title')}
-        </span>
-      </h1>
-      {conversationId && (
-        <div className="ml-auto">
-          <DeleteChatButton
-            id={conversationId}
-            onDeleted={() => navigate('/chat', { replace: true })}
-          />
-        </div>
-      )}
-    </header>
   )
 }
 
@@ -204,5 +189,23 @@ function Transcript({
         </div>
       )}
     </>
+  )
+}
+
+function ChatsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT()
+  return (
+    <Modal side open={open} label={t('coach.chats')} onClose={onClose}>
+      <div className="p-5">
+        <button
+          type="button"
+          className="t-ui mb-3 ml-auto block hover:text-vermilion"
+          onClick={onClose}
+        >
+          {t('coach.chats_close')}
+        </button>
+        <ChatList onPick={onClose} />
+      </div>
+    </Modal>
   )
 }

@@ -32,6 +32,7 @@ export const coach = {
   'coach.stop': 'Stop',
   'coach.send': 'Send',
   'coach.chats': 'Chats',
+  'coach.chats_close': 'Close',
   'coach.chats_empty': 'No chat yet. Ask something to start one.',
   'coach.conversation': 'Conversation',
   'coach.composer_hint': 'Enter to send, Shift+Enter for a new line.',

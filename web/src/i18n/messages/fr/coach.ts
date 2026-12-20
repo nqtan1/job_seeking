@@ -34,6 +34,7 @@ export default {
   'coach.stop': 'Arrêter',
   'coach.send': 'Envoyer',
   'coach.chats': 'Conversations',
+  'coach.chats_close': 'Fermer',
   'coach.chats_empty': 'Aucune conversation. Posez une question pour en commencer une.',
   'coach.conversation': 'Conversation',
   'coach.composer_hint': 'Entrée pour envoyer, Maj+Entrée pour aller à la ligne.',

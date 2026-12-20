@@ -15,13 +15,12 @@ import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { Kicker } from '@/components/type/Kicker'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
-import { LIFT, PANEL_SOFT } from '@/lib/ui'
-import { cn } from 'cn'
 import { useDeleteConversation } from './api'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
@@ -36,10 +35,8 @@ const LINKS = [
   { icon: Briefcase, key: 'jobs', to: '/jobs' },
   { icon: FileText, key: 'letters', to: '/letters' },
 ] as const
-const card = cn(
-  'flex items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm shadow-panel hover:border-primary/40',
-  LIFT,
-)
+const row =
+  'flex w-full items-center gap-3 px-1 py-3 text-left text-base transition-colors hover:text-vermilion focus-visible:outline-2 focus-visible:outline-ring'
 
 /** Under an answer: Copy, and Regenerate on the last one; one quiet row. */
 export function AnswerTools({ text, onRegenerate }: { text: string; onRegenerate?: () => void }) {
@@ -71,53 +68,52 @@ export function AnswerTools({ text, onRegenerate }: { text: string; onRegenerate
   )
 }
 
+/** You: a light right-aligned note. The answer: plain serif prose, markdown kept. */
 export function Bubble({ role, children }: { role: 'user' | 'assistant'; children: string }) {
-  const user = role === 'user'
-  return (
-    <div className={cn('flex', user && 'justify-end')}>
-      <div
-        className={cn(
-          'max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed',
-          user
-            ? 'rounded-br-md bg-primary text-primary-foreground whitespace-pre-wrap'
-            : 'border bg-card shadow-panel',
-        )}
-      >
-        {user ? children : <Markdown>{children}</Markdown>}
+  if (role === 'user')
+    return (
+      <div className="flex justify-end">
+        <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+          {children}
+        </p>
       </div>
+    )
+  return (
+    <div className="text-base leading-relaxed break-words">
+      <Markdown>{children}</Markdown>
     </div>
   )
 }
 
-/** A new chat: what to ask, as a hero card of starters. */
+/** A new chat: a greeting and four starters, as ruled rows. */
 export function ChatHome({ send }: { send: (content: string) => Promise<void> }) {
   const t = useT()
   return (
-    <section className={cn(PANEL_SOFT, 'space-y-5 shadow-panel sm:mt-6 sm:p-8')}>
-      <div className="flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-primary">
-          <Sparkles className="size-5" aria-hidden />
-        </span>
-        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t('coach.home')}</h2>
+    <section className="space-y-4 pt-4 sm:pt-10">
+      <div className="space-y-1">
+        <Kicker>{t('coach.title')}</Kicker>
+        <h2 className="font-display text-3xl leading-tight">{t('coach.home')}</h2>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="divide-y divide-rule border-y border-rule">
         {PROMPTS.map(({ icon: Icon, key }) => (
           <button
             key={key}
-            className={card}
+            className={row}
             onClick={() => void send(t(`coach.prompt.${key}.send` as Key))}
           >
-            <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+            <Icon className="size-4 shrink-0 text-vermilion" aria-hidden />
             {t(`coach.prompt.${key}` as Key)}
           </button>
         ))}
+      </div>
+      <p className="t-ui flex flex-wrap gap-x-5 gap-y-1">
         {LINKS.map(({ icon: Icon, key, to }) => (
-          <Link key={key} to={to} className={card}>
-            <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+          <Link key={key} to={to} className="inline-flex items-center gap-1.5 hover:text-vermilion">
+            <Icon className="size-3.5" aria-hidden />
             {t(`coach.link.${key}` as Key)}
           </Link>
         ))}
-      </div>
+      </p>
     </section>
   )
 }
@@ -140,7 +136,7 @@ function JobFocus({ jobId, focus, onChange, disabled }: Focus) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
       {jobId ? (
-        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border bg-background py-0.5 pr-0.5 pl-2.5">
+        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper py-0.5 pr-0.5 pl-2.5">
           <Briefcase className="size-3.5 shrink-0 text-primary" aria-hidden />
           <span className="truncate">
             {t('coach.focus.on')} <strong>{title ?? t('coach.focus.this_job')}</strong>
@@ -206,8 +202,11 @@ export function Composer(props: {
     }
   }
   return (
-    <form onSubmit={submit} className="shrink-0 bg-background px-4 pt-2 pb-4">
-      <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-2 shadow-panel focus-within:ring-3 focus-within:ring-ring/40">
+    <form
+      onSubmit={submit}
+      className="sticky bottom-0 z-10 bg-paper pt-2 pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
+    >
+      <div className="rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40">
         <textarea
           aria-label={t('coach.message_aria')}
           aria-describedby="coach-hint"
@@ -240,7 +239,7 @@ export function Composer(props: {
           )}
         </div>
       </div>
-      <p id="coach-hint" className="mx-auto mt-1.5 max-w-3xl px-2 text-xs text-muted-foreground">
+      <p id="coach-hint" className="mt-1.5 px-1 text-xs text-soft max-md:sr-only">
         {t('coach.composer_hint')}
       </p>
     </form>

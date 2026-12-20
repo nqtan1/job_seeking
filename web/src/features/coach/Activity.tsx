@@ -1,7 +1,6 @@
 import { ChevronRight, CircleAlert, Loader2 } from 'lucide-react'
 import { useI18n, type Key, type Vars } from '@/i18n'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
-import { PILL } from '@/lib/ui'
 import { cn } from 'cn'
 import type { Citation } from './api'
 import { noticeText, stepLabel, type Context, type Step } from './activity'
@@ -65,8 +64,7 @@ export function Activity({
       <details open={running} className="group text-sm" aria-label={t('coach.activity.aria')}>
         <summary
           className={cn(
-            PILL,
-            'w-fit cursor-pointer gap-1.5 py-1 outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden',
+            't-ui flex w-fit cursor-pointer items-center gap-1.5 py-1 text-soft outline-none select-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden',
           )}
         >
           {running ? (
@@ -79,7 +77,7 @@ export function Activity({
           )}
           <span role={running ? 'status' : undefined}>{summary}</span>
         </summary>
-        <div className="mt-2 space-y-2 rounded-xl bg-muted/50 px-3 py-2.5">
+        <div className="t-ui mt-1 space-y-2 border-l border-rule pl-3">
           {steps.length > 0 && (
             <ol className="space-y-1">
               {steps.map((s) => (
