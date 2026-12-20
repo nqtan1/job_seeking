@@ -13,12 +13,13 @@ import { LookPicker } from './LookPicker'
 import { useAgentsText } from './messages'
 import { Permissions } from './Permissions'
 import { SetupForm } from './SetupForm'
+import { SkillList } from './SkillList'
 
-const TABS = ['setup', 'level', 'look'] as const
+const TABS = ['setup', 'level', 'skills', 'look'] as const
 const TAB =
   't-caps min-h-11 border-b-2 px-1 outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
 
-/** One agent: its face, level and version, then Setup, Level (with permissions) or Look. */
+/** One agent: its face, level and version, then Setup, Level (with permissions), Skills or Look. */
 export function AgentPanel({
   id,
   tab,
@@ -79,6 +80,7 @@ export function AgentPanel({
           <Permissions agentId={a.id} />
         </>
       )}
+      {here === 'skills' && <SkillList agentId={a.id} />}
       {here === 'look' && <LookPicker agent={a} />}
     </article>
   )

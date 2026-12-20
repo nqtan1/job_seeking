@@ -1,0 +1,151 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AgentsPage } from '@/features/agents/AgentsPage'
+import { STARTERS } from '@/features/agents/starters'
+import { SKILL_MAX } from '@/features/agents/lib'
+import { renderWithApp } from './utils'
+
+const mocks = vi.hoisted(() => ({
+  GET: vi.fn(),
+  POST: vi.fn(),
+  PATCH: vi.fn(),
+  DELETE: vi.fn(),
+}))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+vi.mock('@/lib/me', () => ({
+  useMe: () => ({ isPending: false, data: { helpers_enabled: true } }),
+}))
+
+const avatar = {
+  seed: '00000000-0000-7000-8000-000000000001',
+  body: 1,
+  palette: 2,
+  eyes: 0,
+  accessory: 0,
+}
+const spec = {
+  role: 'custom',
+  instructions: 'Be brief.',
+  model_tier: 'fast',
+  inputs: [],
+  context_sources: [],
+  output: { kind: 'text', fields: [] },
+  tools: [],
+  run_tools: false,
+}
+const skill = (id: string, agent_id: string | null, name: string, enabled = true) => ({
+  id,
+  agent_id,
+  name,
+  instructions: `Text of ${name}`,
+  version: 2,
+  enabled,
+  created_at: '2026-12-20T10:00:00Z',
+})
+const SKILLS = [
+  skill('s1', 'a1', 'Short letters'),
+  skill('s2', 'a1', 'Cite sources', false),
+  skill('s3', null, 'France terms'),
+  skill('s4', 'a2', 'Other agent skill'),
+]
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  const item = {
+    id: 'a1',
+    name: 'Scout',
+    description: '',
+    avatar,
+    archived: false,
+    level: 1,
+    current_version: 1,
+  }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/agents') return { data: [{ ...item, tools: [] }] }
+    if (url === '/api/v1/agents/{agent_id}') return { data: { ...item, version_id: 'v1', spec } }
+    if (url === '/api/v1/skills') return { data: { items: SKILLS } }
+    return { data: { items: [] } }
+  })
+})
+
+const open = () =>
+  renderWithApp(<AgentsPage />, { at: '/agents?agent=a1&tab=skills', path: '/agents' })
+
+test('the tab lists its own skills with the counter, and the all-agents ones read-only; the screen has its own block', async () => {
+  open()
+  const tab = await screen.findByRole('region', { name: 'Skills' })
+  expect(await within(tab).findByText('Short letters')).toBeInTheDocument()
+  expect(within(tab).getByText('1 of 3 on')).toBeInTheDocument()
+  expect(within(tab).getByText('France terms')).toBeInTheDocument()
+  expect(within(tab).getByText('All agents')).toBeInTheDocument()
+  expect(within(tab).queryByText('Other agent skill')).toBeNull()
+  expect(within(tab).queryByRole('button', { name: 'Edit: France terms' })).toBeNull()
+  expect(
+    within(tab).getByText(/The Assistant chat and flows do not use skills/),
+  ).toBeInTheDocument()
+  const all = screen.getByRole('region', { name: 'Skills for every agent' })
+  expect(within(all).getByText('1 of 2 on')).toBeInTheDocument()
+  expect(within(all).getByText('France terms')).toBeInTheDocument()
+})
+
+test('create from a starter, edit with based_on, toggle and delete after a confirm', async () => {
+  mocks.POST.mockResolvedValue({ data: SKILLS[0] })
+  mocks.PATCH.mockResolvedValue({ data: SKILLS[0] })
+  mocks.DELETE.mockResolvedValue({ data: null, response: { status: 204 } })
+  open()
+  const tab = await screen.findByRole('region', { name: 'Skills' })
+  await userEvent.click(await within(tab).findByRole('button', { name: 'Add a skill' }))
+  const starter = STARTERS.en[0]
+  await userEvent.selectOptions(screen.getByLabelText('Start from'), starter.id)
+  expect(screen.getByLabelText('Instructions')).toHaveValue(starter.instructions)
+  expect(screen.getByText(`${starter.instructions.length} / ${SKILL_MAX}`)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Save skill' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/skills', {
+      body: {
+        name: starter.name,
+        instructions: starter.instructions,
+        agent_id: 'a1',
+        enabled: true,
+      },
+    }),
+  )
+  expect(mocks.POST).toHaveBeenCalledTimes(1)
+
+  await userEvent.click(await within(tab).findByRole('button', { name: 'Edit: Short letters' }))
+  const text = screen.getByLabelText('Instructions')
+  await userEvent.clear(text)
+  await userEvent.type(text, 'New words')
+  await userEvent.click(screen.getByRole('button', { name: 'Save skill' }))
+  await waitFor(() => expect(mocks.PATCH).toHaveBeenCalledTimes(1))
+  expect(mocks.PATCH.mock.calls[0]).toEqual([
+    '/api/v1/skills/{skill_id}',
+    { params: { path: { skill_id: 's1' } }, body: { instructions: 'New words', based_on: 2 } },
+  ])
+
+  await userEvent.click(await within(tab).findByRole('button', { name: 'Cite sources: On' }))
+  await waitFor(() => expect(mocks.PATCH).toHaveBeenCalledTimes(2))
+  expect(mocks.PATCH.mock.calls[1][1].body).toEqual({ enabled: true })
+
+  await userEvent.click(within(tab).getByRole('button', { name: 'Delete: Short letters' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled()
+  await userEvent.click(within(tab).getByRole('button', { name: 'Yes, delete' }))
+  await waitFor(() =>
+    expect(mocks.DELETE).toHaveBeenCalledWith('/api/v1/skills/{skill_id}', {
+      params: { path: { skill_id: 's1' } },
+    }),
+  )
+})
+
+test.each([
+  ['skill_stale', 'This skill changed since you opened it. Reload it.'],
+  ['skill_name_taken', /already have a skill with this name/],
+  ['skills_limit', /reached 30 skills/],
+  ['skills_active_limit', /Turn one off first/],
+])('the %s error shows its own sentence', async (code, sentence) => {
+  mocks.PATCH.mockResolvedValue({ error: { status: 409, code } })
+  open()
+  const tab = await screen.findByRole('region', { name: 'Skills' })
+  await userEvent.click(await within(tab).findByRole('button', { name: 'Cite sources: On' }))
+  expect(await within(tab).findByRole('alert')).toHaveTextContent(sentence)
+})
