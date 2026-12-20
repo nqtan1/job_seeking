@@ -68,8 +68,9 @@ export const useArchiveFlow = (id: string) =>
     [K.flows, ['today']],
   )
 
-export const useStartRun = (flowId: string) =>
-  useMutation({
+export const useStartRun = (flowId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: async (inputs: Record<string, string>) =>
       unwrap(
         await api.POST('/api/v1/flows/{flow_id}/runs', {
@@ -77,6 +78,8 @@ export const useStartRun = (flowId: string) =>
           body: { inputs },
         }),
       ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['helper-flows', flowId, 'runs'] }),
   })
+}
 
 export const toolMap = (list: Tool[] | undefined) => new Map((list ?? []).map((x) => [x.id, x]))

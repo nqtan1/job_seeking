@@ -1,8 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { RunAnswer } from '@/features/helpers/RunAnswer'
-import { isLive, useRun } from '@/lib/flowRun'
+import { useFlowRuns, useSchedules } from '@/features/helpers/api'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
@@ -29,6 +28,7 @@ import {
 } from './lib'
 import { useAutomateText } from './messages'
 import { RunBar } from './RunBar'
+import { RunPane, ScheduleLine } from './RunPane'
 import { StepList } from './StepList'
 import { StepPanel } from './StepPanel'
 
@@ -68,7 +68,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
   const [line, setLine] = useState(p.saved)
   const [dirty, setDirty] = useState(false)
   const save = useSaveFlow(flow.id)
-  const live = useRunEvents('flow', s.run || null)
+  const runs = useFlowRuns(flow.id).data
+  const runId = s.run || runs?.[0]?.id || '' // the latest run shows until another is picked
+  const live = useRunEvents('flow', runId || null)
+  const cadence = useSchedules(flow.id).data?.find((x) => x.enabled)?.cadence
   const edit = (steps: Step[]) => {
     setLine({ ...line, steps })
     setDirty(true)
@@ -81,7 +84,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
         ? []
         : flow.issues.filter((i) => i.node_id === id).map((i) => issueText(tt, i.code))
   const i = line.steps.findIndex((x) => x.id === s.step)
-  const placed: ReadonlyMap<string, RunStep> = s.run
+  const placed: ReadonlyMap<string, RunStep> = runId
     ? placeSteps([line.input, ...line.steps, line.output], live.steps)
     : new Map()
   const submit = () =>
@@ -99,6 +102,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
     <div className="space-y-4">
       <EditorHead flow={flow} dirty={dirty} saving={save.isPending} onSave={submit} />
       <SaveProblem error={save.error} fields={bad.length > 0} flowId={flow.id} />
+      <ScheduleLine cadence={cadence} />
       <RunBar
         flowId={flow.id}
         fields={line.input.fields}
@@ -106,31 +110,31 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
         state={s.run ? live.state : null}
         onStarted={(run) => set({ run })}
       />
-      <RanAnswer runId={s.run} name={flow.name} />
       <Rule />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <StepList
-          line={line}
-          placed={placed}
-          runId={s.run}
-          selected={s.step}
-          problems={problems}
-          tools={p.list}
-          onSelect={(id) => set({ step: id === s.step ? '' : id })}
-          onReorder={(id, to) => edit(moveTo(line.steps, id, to))}
-          onAdd={(tool, at = line.steps.length) => {
-            const id = crypto.randomUUID()
-            edit(
-              insertAt(
-                line.steps,
-                { id, type: 'tool', tool, settings: {}, position: { x: 0, y: 0 } },
-                at,
-              ),
-            )
-            set({ step: id })
-          }}
-        />
-        <div className="min-w-0 max-lg:order-first">
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <RunPane flowId={flow.id} runId={runId} name={flow.name} onPick={(run) => set({ run })} />
+        <div className="min-w-0 space-y-6">
+          <StepList
+            line={line}
+            placed={placed}
+            runId={runId}
+            selected={s.step}
+            problems={problems}
+            tools={p.list}
+            onSelect={(id) => set({ step: id === s.step ? '' : id })}
+            onReorder={(id, to) => edit(moveTo(line.steps, id, to))}
+            onAdd={(tool, at = line.steps.length) => {
+              const id = crypto.randomUUID()
+              edit(
+                insertAt(
+                  line.steps,
+                  { id, type: 'tool', tool, settings: {}, position: { x: 0, y: 0 } },
+                  at,
+                ),
+              )
+              set({ step: id })
+            }}
+          />
           {i >= 0 && (
             <StepPanel
               step={line.steps[i]}
@@ -153,21 +157,6 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
       <Rule />
       <ArchiveFlow id={flow.id} />
     </div>
-  )
-}
-
-/** The answer of the run just made, once it is done, and the way to its full page. */
-function RanAnswer({ runId, name }: { runId: string; name: string }) {
-  const t = useAutomateText()
-  const run = useRun(runId || undefined).data
-  if (!run || isLive(run.status)) return null
-  return (
-    <>
-      <RunAnswer run={run} name={name} />
-      <Link to={`/automations/runs/${run.id}`} className="t-ui block pb-4 text-vermilion underline">
-        {t('a.open_run')}
-      </Link>
-    </>
   )
 }
 
