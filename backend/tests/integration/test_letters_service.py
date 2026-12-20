@@ -98,7 +98,7 @@ async def test_generate_argues_from_a_fit_it_runs_and_the_candidates_own_words(
     # No fit existed, so one was run first; the letter call then carries it and the user's words.
     assert [c.feature for c in fake_llm.calls] == [FIT_VERSION, PROMPT_VERSION]
     call = fake_llm.calls[1]
-    assert call.model == "smart" and "startup culture" in call.system
+    assert call.model == "smart" and "cover letters for startups" in call.system
     sent = " ".join(p.text for p in call.parts if isinstance(p, TextPart))
     assert "<candidate_profile>" in sent and "Lucas Martel" in sent
     assert FIT.strengths[0] in sent and "CI/CD et tests automatisés" in sent

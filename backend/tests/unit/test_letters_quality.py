@@ -148,3 +148,21 @@ def test_adjacent_numbers_stay_separate_and_a_cue_must_be_a_whole_word():
     assert [(c.kind, c.term) for c in unsupported_claims(cue, PROFILE, JOB)] == [
         ("name", "Google")
     ]
+
+
+def test_cv_recap_flags_a_cv_retelling_and_passes_a_motivation_letter():
+    recap = letter(
+        "Mon parcours m'a mené chez Brightwave SAS comme Software Development Intern.",
+        "Titulaire d'un Bachelor, j'ai corrigé 25 bugs sur Flask pendant 3 ans.",
+        closing="Cordialement.",
+    )
+    assert "cv_recap" in check(recap, PROFILE, JOB, "short").quality.cliches
+    pattern_only = letter("Avec 5 ans d'expérience, je postule.", "Texte.")
+    assert "cv_recap" in check(pattern_only, PROFILE, JOB, "short").quality.cliches
+    motivated = letter(
+        "Depuis la panne de la station météo de mon village, je veux des API fiables.",
+        "Vos données de capteurs à Lyon me parlent: c'est pour cela que j'ai corrigé 25 bugs.",
+    )
+    assert "cv_recap" not in check(motivated, PROFILE, JOB, "short").quality.cliches
+    stock = letter("Je suis passionné par vos produits.", "Texte.")
+    assert "passionne par" in check(stock, PROFILE, JOB, "short").quality.cliches
