@@ -3,7 +3,6 @@ import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
 import { cn } from 'cn'
 import { useStepName, useWorkText } from './messages'
-import { SessionReview } from './SessionReview'
 
 const STATE = {
   running: 'text-vermilion motion-safe:animate-pulse',
@@ -13,15 +12,14 @@ const STATE = {
 } as const
 
 /** The running session's steps as they arrive (a running step pulses unless motion is reduced),
- *  the review of the step that waits for the person, and the session's state in words. */
-export function LiveSteps({ sessionId, view }: { sessionId: string; view: RunView }) {
+ *  and the session's state in words. */
+export function LiveSteps({ view }: { view: RunView }) {
   const t = useWorkText()
   const name = useStepName()
   const { lang } = useI18n()
   const ended = view.state === 'done' || view.state === 'failed'
   // a step still "deciding" when the session ended was the one that wrote the answer
   const steps = view.steps.filter((s) => !(ended && s.state === 'running'))
-  const waiting = view.steps.findLast((s) => s.review && s.state === 'waiting')
   const code = (view.error as { code?: string } | null)?.code
   return (
     <section aria-label={t('work.live')} className="space-y-3 border-t border-rule pt-3">
@@ -35,7 +33,6 @@ export function LiveSteps({ sessionId, view }: { sessionId: string; view: RunVie
           </li>
         ))}
       </ol>
-      {waiting && <SessionReview key={waiting.id} sessionId={sessionId} stepId={waiting.id} />}
       <p
         role="status"
         className={cn('t-ui', view.state === 'failed' ? 'text-vermilion' : 'text-soft')}
