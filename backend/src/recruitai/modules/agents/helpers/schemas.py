@@ -354,7 +354,7 @@ class SkillCreate(Strict):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
     ]
     instructions: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)
     ]
     agent_id: UUID | None = None
     enabled: bool = True
@@ -373,7 +373,7 @@ class SkillPatch(Strict):
     enabled: bool | None = None
     instructions: (
         Annotated[
-            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)
         ]
         | None
     ) = None
