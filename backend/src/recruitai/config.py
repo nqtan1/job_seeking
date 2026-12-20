@@ -41,7 +41,11 @@ class AgentLLM(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        # ENV_FILE overrides the path ("" disables it: the e2e stack must behave as CI, which has no .env).
+        env_file=os.environ.get("ENV_FILE", ".env") or None,
+        extra="ignore",
+    )
 
     # Precedence: real env vars > .env (secrets) > config.yaml (non-secret settings) > defaults.
     # CONFIG_FILE overrides the path ("" disables it; tests do that).
