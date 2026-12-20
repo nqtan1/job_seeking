@@ -42,3 +42,18 @@ test('Daybook tools: each tool with its level and state, its settings, and the c
   await expect(page.getByRole('heading', { level: 2, name: 'Google Calendar' })).toBeVisible()
   await expectNoA11yViolations(page)
 })
+
+test('Tools: a connection that is not set up has a guide with the redirect address and key names', async ({
+  page,
+}) => {
+  await signUp(page, 'guide')
+  await page.goto('/tools?connect=google')
+  await page.getByRole('button', { name: 'How to set this up' }).click()
+  const guide = page.getByRole('dialog', { name: 'How to set this up' })
+  await expect(guide).toContainText('/connections/google')
+  await expect(guide).toContainText('GOOGLE_OAUTH_CLIENT_ID')
+  await expect(guide).toContainText('GOOGLE_OAUTH_CLIENT_SECRET')
+  await expectNoA11yViolations(page)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expectNoA11yViolations(page)
+})
