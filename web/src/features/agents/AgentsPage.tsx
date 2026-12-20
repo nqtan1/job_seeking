@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/lib/me'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
-import { type AgentItem, useAgents, useCreateAgent } from './api'
+import { type AgentItem, useAgents, useCreateAgent, useSkills } from './api'
+import { SKILL_CAP } from './lib'
 import { AgentPanel } from './AgentPanel'
 import { useAgentsText } from './messages'
 import { SkillList } from './SkillList'
@@ -44,6 +45,8 @@ function Board() {
         <NewAgent onMade={(id) => set({ agent: id, tab: '' })} />
       </header>
       <Rule kind="double" />
+      <SkillList agentId={null} />
+      <Rule kind="ink" />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section aria-label={t('agents.index')} className="min-w-0">
           {agents.error ? (
@@ -62,6 +65,7 @@ function Board() {
                     agent={a}
                     here={a.id === s.agent}
                     onOpen={() => set({ agent: a.id, tab: '' })}
+                    onSkills={() => set({ agent: a.id, tab: 'skills' })}
                   />
                 </li>
               ))}
@@ -82,8 +86,6 @@ function Board() {
           )}
         </div>
       </div>
-      <Rule kind="ink" />
-      <SkillList agentId={null} />
     </div>
   )
 }
@@ -92,31 +94,48 @@ function AgentRow({
   agent,
   here,
   onOpen,
+  onSkills,
 }: {
   agent: AgentItem
   here: boolean
   onOpen: () => void
+  onSkills: () => void
 }) {
   const t = useAgentsText()
+  const mine = (useSkills().data ?? []).filter((s) => s.agent_id === agent.id)
+  const on = mine.filter((s) => s.enabled).length
   return (
-    <button
-      type="button"
-      aria-current={here || undefined}
-      onClick={onOpen}
-      className={cn(ROW, here && 'bg-sheet')}
-    >
-      <AgentAvatar spec={agent.avatar} size={40} />
-      <span className="min-w-0 flex-1">
-        <span className="t-body block font-semibold">{agent.name}</span>
-        {agent.description && (
-          <span className="t-ui block truncate text-soft">{agent.description}</span>
-        )}
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <LevelBadge level={agent.level as Level} />
-        <span className="t-ui text-soft">{t('agents.version', { n: agent.current_version })}</span>
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        aria-current={here || undefined}
+        onClick={onOpen}
+        className={cn(ROW, here && 'bg-sheet')}
+      >
+        <AgentAvatar spec={agent.avatar} size={40} />
+        <span className="min-w-0 flex-1">
+          <span className="t-body block font-semibold">{agent.name}</span>
+          {agent.description && (
+            <span className="t-ui block truncate text-soft">{agent.description}</span>
+          )}
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <LevelBadge level={agent.level as Level} />
+          <span className="t-ui text-soft">
+            {t('agents.version', { n: agent.current_version })}
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onSkills}
+        className="t-ui mb-2 ml-13 min-h-11 rounded-(--control-radius) text-soft underline outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion sm:min-h-0"
+      >
+        {mine.length === 0
+          ? t('agents.skills_row_none')
+          : t('agents.skills_row', { n: on, max: SKILL_CAP.agent })}
+      </button>
+    </>
   )
 }
 
