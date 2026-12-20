@@ -31,7 +31,7 @@ export function Preview({ docId }: { docId: string }) {
           {t(`library.kind.${d.kind as 'paper' | 'web'}`)}
           {isGroup(d.group) && ` · ${t(`library.group.${d.group}`)}`}
         </Kicker>
-        <h2 className="t-display-m">{d.title || t('library.untitled')}</h2>
+        <h2 className="t-display-m break-words">{d.title || t('library.untitled')}</h2>
       </div>
       <Suspense fallback={<Frame />}>
         <Reader

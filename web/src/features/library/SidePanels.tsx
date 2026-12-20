@@ -7,6 +7,7 @@ import { Rule } from '@/components/type/Rule'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FileDrop } from '@/components/FileDrop'
+import { describeError } from '@/lib/problem'
 import { toast } from '@/lib/toast'
 import {
   useCollections,
@@ -18,10 +19,37 @@ import {
 } from './api'
 import { useLibraryText } from './messages'
 
+type Line = { name: string; state: 'waiting' | 'uploading' | 'done' | 'failed'; reason?: string }
+
 export function UploadPaper() {
   const t = useLibraryText()
   const up = useUploadPaper()
-  const [round, setRound] = useState(0) // a new drop zone after each upload forgets the old file name
+  const [lines, setLines] = useState<Line[]>([])
+  const [busy, setBusy] = useState(false)
+  const [round, setRound] = useState(0)
+  const set = (i: number, l: Partial<Line>) =>
+    setLines((all) => all.map((x, j) => (j === i ? { ...x, ...l } : x)))
+  // One POST per file, one after another: a failure is shown on its own line and the rest go on.
+  const run = async (files: File[]) => {
+    setBusy(true)
+    setLines(files.map((f) => ({ name: f.name, state: 'waiting' })))
+    let ok = 0
+    for (const [i, f] of files.entries()) {
+      set(i, { state: 'uploading' })
+      try {
+        await up.mutateAsync(f)
+        ok += 1
+        set(i, { state: 'done' })
+      } catch (e) {
+        set(i, { state: 'failed', reason: describeError(e) })
+      }
+    }
+    setBusy(false)
+    setRound((n) => n + 1) // a new drop zone forgets the old pick
+    if (ok === files.length)
+      toast(t(ok === 1 ? 'library.uploaded' : 'library.uploaded_n', { n: ok }))
+    else toast(t('library.upload_summary', { ok, failed: files.length - ok }))
+  }
   return (
     <div className="space-y-2">
       <FileDrop
@@ -31,17 +59,28 @@ export function UploadPaper() {
         prompt={t('library.upload_prompt')}
         hint={t('library.upload_hint')}
         accept="application/pdf,.pdf"
-        disabled={up.isPending}
-        onFiles={([f]) =>
-          up.mutate(f, {
-            onSuccess: () => {
-              toast(t('library.uploaded'))
-              setRound((n) => n + 1)
-            },
-          })
-        }
+        multiple
+        disabled={busy}
+        onFiles={run}
       />
-      <ErrorMessage error={up.error} />
+      {lines.length > 0 && (
+        <ul aria-label={t('library.upload_status')} className="t-ui space-y-1">
+          {lines.map((l, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="min-w-0 flex-1 truncate" title={l.name}>
+                {l.name}
+              </span>
+              <span
+                className={l.state === 'failed' ? 'text-destructive' : 'text-soft'}
+                role={l.state === 'failed' ? 'alert' : undefined}
+              >
+                {t(`library.upload_${l.state}`)}
+              </span>
+              {l.reason && <span className="basis-full text-destructive">{l.reason}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
