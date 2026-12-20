@@ -125,6 +125,11 @@ const shellPages: RouteObject[] = [
       import('@/features/automate/AutomatePage').then((m) => ({ Component: m.AutomatePage })),
   },
   {
+    path: '/automate/ready-made',
+    lazy: () =>
+      import('@/features/helpers/ReadyMade').then((m) => ({ Component: m.ReadyMadePage })),
+  },
+  {
     path: '/automations/:flowId',
     lazy: () => import('@/features/helpers/FlowEditor').then((m) => ({ Component: m.FlowEditor })),
   },

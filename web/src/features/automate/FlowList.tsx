@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -66,6 +67,12 @@ export function FlowList({ chosen, onPick }: { chosen: string; onPick: (id: stri
         </Button>
         <ErrorMessage error={create.error} />
       </form>
+      <Link
+        to="/automate/ready-made"
+        className="t-ui inline-flex min-h-11 items-center rounded-(--control-radius) text-vermilion underline underline-offset-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
+      >
+        {t('a.ready_made')}
+      </Link>
     </nav>
   )
 }
