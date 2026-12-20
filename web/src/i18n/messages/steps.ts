@@ -58,6 +58,20 @@ export const steps = defineMessages({
       'That address is not one you may email. Add it in Contacts and ask its owner to confirm.',
     'helpers.rerr.email_empty': 'The email needs a subject and some text.',
     'helpers.rerr.too_many_waiting': 'Too many flows are waiting. Let one finish first.',
+    'helpers.tool.calendar_plan_week.name': 'Plan my week',
+    'helpers.tool.calendar_plan_week.short': 'Plan a week',
+    'helpers.tool.calendar_plan_week.about':
+      'Proposes work blocks in the free time of your Google Calendar this week. Writes nothing yet.',
+    'helpers.tool.calendar_add_blocks.name': 'Add blocks to my calendar',
+    'helpers.tool.calendar_add_blocks.short': 'Writes blocks',
+    'helpers.tool.calendar_add_blocks.about': 'Writes the proposed blocks to your Google Calendar.',
+    'helpers.tool.run_routine.name': 'Run a flow',
+    'helpers.tool.run_routine.short': 'Starts a flow',
+    'helpers.tool.run_routine.about': 'Starts one of your flows now, by its name.',
+    'helpers.tool.set_up_job_hunter.name': 'Set up a job hunter',
+    'helpers.tool.set_up_job_hunter.short': 'Daily job hunt',
+    'helpers.tool.set_up_job_hunter.about':
+      'Sets up a daily flow that finds new job offers for a search and prepares the good ones.',
     'helpers.tool.job_search.name': 'Search jobs',
     'helpers.tool.job_search.short': 'Job offers',
     'helpers.tool.job_search.about':
@@ -112,7 +126,8 @@ export const steps = defineMessages({
     'helpers.fix.ai_unavailable': 'The AI service is busy or down; try again in a few minutes.',
     'helpers.fix.ai_timeout': 'The AI took too long; try again, or give this step less text.',
     'helpers.fix.rate_limited': 'Too many requests at once; wait a minute, then resume.',
-    'helpers.fix.too_many_waiting': 'Let a waiting run finish, or stop one in Activity.',
+    'helpers.fix.too_many_waiting':
+      'Let a waiting run finish, or open one in your Inbox and decline it.',
     'helpers.fix.no_job': 'Run the flow again and pick a job.',
     'helpers.fix.validation_failed':
       'Add what is missing (your profile, or a job when you run it), then run again.',
@@ -209,6 +224,21 @@ export const steps = defineMessages({
       'Vous ne pouvez pas écrire à cette adresse. Ajoutez-la dans Contacts et demandez à son propriétaire de confirmer.',
     'helpers.rerr.email_empty': 'L’e-mail a besoin d’un objet et d’un texte.',
     'helpers.rerr.too_many_waiting': 'Trop de flux sont en attente. Laissez-en finir un d’abord.',
+    'helpers.tool.calendar_plan_week.name': 'Planifier ma semaine',
+    'helpers.tool.calendar_plan_week.short': 'Planifie la semaine',
+    'helpers.tool.calendar_plan_week.about':
+      'Propose des plages de travail dans le temps libre de votre Google Agenda cette semaine. N’écrit encore rien.',
+    'helpers.tool.calendar_add_blocks.name': 'Ajouter des plages à mon agenda',
+    'helpers.tool.calendar_add_blocks.short': 'Écrit des plages',
+    'helpers.tool.calendar_add_blocks.about':
+      'Écrit les plages proposées dans votre Google Agenda.',
+    'helpers.tool.run_routine.name': 'Lancer un flux',
+    'helpers.tool.run_routine.short': 'Lance un flux',
+    'helpers.tool.run_routine.about': 'Lance maintenant un de vos flux, par son nom.',
+    'helpers.tool.set_up_job_hunter.name': 'Configurer une veille d’emploi',
+    'helpers.tool.set_up_job_hunter.short': 'Veille quotidienne',
+    'helpers.tool.set_up_job_hunter.about':
+      'Configure un flux quotidien qui trouve les nouvelles offres d’une recherche et prépare les bonnes.',
     'helpers.tool.job_search.name': 'Chercher des offres',
     'helpers.tool.job_search.short': 'Offres d’emploi',
     'helpers.tool.job_search.about':
@@ -276,7 +306,7 @@ export const steps = defineMessages({
       'L’IA a mis trop de temps ; réessayez, ou donnez moins de texte à cette étape.',
     'helpers.fix.rate_limited': 'Trop de demandes à la fois ; attendez une minute, puis reprenez.',
     'helpers.fix.too_many_waiting':
-      'Laissez finir une exécution en attente, ou arrêtez-en une dans Activité.',
+      'Laissez finir une exécution en attente, ou ouvrez-en une dans votre boîte de réception et rejetez-la.',
     'helpers.fix.no_job': 'Relancez le flux et choisissez une offre.',
     'helpers.fix.validation_failed':
       'Ajoutez ce qui manque (votre profil, ou une offre au lancement), puis relancez.',
@@ -372,6 +402,21 @@ export const steps = defineMessages({
       'Bạn không thể gửi email đến địa chỉ này. Hãy thêm vào Liên hệ và nhờ chủ địa chỉ xác nhận.',
     'helpers.rerr.email_empty': 'Email cần có tiêu đề và nội dung.',
     'helpers.rerr.too_many_waiting': 'Quá nhiều quy trình đang chờ. Hãy để một cái xong trước.',
+    'helpers.tool.calendar_plan_week.name': 'Lên kế hoạch tuần',
+    'helpers.tool.calendar_plan_week.short': 'Lên kế hoạch tuần',
+    'helpers.tool.calendar_plan_week.about':
+      'Đề xuất các khung giờ làm việc vào thời gian trống trong Google Calendar tuần này. Chưa ghi gì.',
+    'helpers.tool.calendar_add_blocks.name': 'Thêm khung giờ vào lịch',
+    'helpers.tool.calendar_add_blocks.short': 'Ghi khung giờ',
+    'helpers.tool.calendar_add_blocks.about':
+      'Ghi các khung giờ đã đề xuất vào Google Calendar của bạn.',
+    'helpers.tool.run_routine.name': 'Chạy một quy trình',
+    'helpers.tool.run_routine.short': 'Bắt đầu quy trình',
+    'helpers.tool.run_routine.about': 'Chạy ngay một trong các quy trình của bạn, theo tên.',
+    'helpers.tool.set_up_job_hunter.name': 'Thiết lập săn việc',
+    'helpers.tool.set_up_job_hunter.short': 'Săn việc hằng ngày',
+    'helpers.tool.set_up_job_hunter.about':
+      'Thiết lập quy trình hằng ngày tìm tin tuyển dụng mới cho một tìm kiếm và chuẩn bị những tin phù hợp.',
     'helpers.tool.job_search.name': 'Tìm việc làm',
     'helpers.tool.job_search.short': 'Tin tuyển dụng',
     'helpers.tool.job_search.about':
@@ -434,7 +479,7 @@ export const steps = defineMessages({
       'AI phản hồi quá lâu; hãy thử lại, hoặc đưa ít văn bản hơn cho bước này.',
     'helpers.fix.rate_limited': 'Quá nhiều yêu cầu cùng lúc; hãy đợi một phút rồi tiếp tục.',
     'helpers.fix.too_many_waiting':
-      'Hãy để một lần chạy đang chờ kết thúc, hoặc dừng một lần trong Hoạt động.',
+      'Hãy để một lần chạy đang chờ kết thúc, hoặc mở một lần trong Hộp thư rồi từ chối.',
     'helpers.fix.no_job': 'Hãy chạy lại quy trình và chọn một tin tuyển dụng.',
     'helpers.fix.validation_failed':
       'Hãy bổ sung phần còn thiếu (hồ sơ của bạn, hoặc tin tuyển dụng khi chạy), rồi chạy lại.',

@@ -1,3 +1,5 @@
+import { useI18n } from '@/i18n'
+import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
 import type { Claim, Source, Work } from './api'
 import { Answer } from './Answer'
@@ -23,6 +25,8 @@ export function Conversation({
   onHow: (sessionId: string) => void
 }) {
   const t = useWorkText()
+  const { lang } = useI18n()
+  const last = work.sessions[0]
   const byId = new Map(sources.map((s) => [s.id, s]))
   return (
     <section aria-label={t('work.conversation')} className="min-w-0 space-y-4">
@@ -48,6 +52,21 @@ export function Conversation({
         ))}
       </ol>
       {live && <LiveSteps sessionId={live.id} view={live.view} />}
+      {!live && last?.status === 'failed' && (
+        <p role="status" className="t-ui text-vermilion">
+          {t('work.live.failed')}{' '}
+          {last.reason
+            ? reasonText(last.reason, lang)
+            : last.stopped_by && t(`work.stopped.${last.stopped_by}`)}{' '}
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => onHow(last.id)}
+          >
+            {t('work.how')}
+          </button>
+        </p>
+      )}
       <MessageBox workId={work.id} />
     </section>
   )

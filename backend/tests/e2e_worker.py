@@ -38,6 +38,7 @@ from recruitai.modules.cvreview.schemas import (
 from recruitai.modules.jobs.providers import factory
 from recruitai.modules.letters.schemas import LetterDraft
 from recruitai.modules.matching.schemas import FitCheck
+from recruitai.modules.work.loop import Next
 from recruitai.worker import app  # noqa: F401  (the CLI reads ``app``)
 from tests.e2e_canned import LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider
@@ -113,6 +114,11 @@ class ScriptedFit(FakeLLMGateway):
             schema is TextResult
         ):  # a helper step in a flow (browser test of the helpers)
             return TextResult(text="A canned helper answer.")
+        if schema is Next:  # a work session (ask box, Work): one step, then the answer
+            return Next(
+                done=True,
+                answer="Scripted answer: this copy has no real AI, so it only shows how a finished piece of work looks.",
+            )
         if schema is ResearchQueries:  # the research report template
             return ResearchQueries(queries=["solar capacity 2025"])
         if schema is ResearchText:
