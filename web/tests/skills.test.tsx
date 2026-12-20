@@ -149,3 +149,9 @@ test.each([
   await userEvent.click(await within(tab).findByRole('button', { name: 'Cite sources: On' }))
   expect(await within(tab).findByRole('alert')).toHaveTextContent(sentence)
 })
+
+test('each agent row shows its skills count and opens the Skills tab', async () => {
+  renderWithApp(<AgentsPage />, { at: '/agents', path: '/agents' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Skills: 1 of 3 on' }))
+  expect(await screen.findByRole('region', { name: 'Skills' })).toBeInTheDocument()
+})

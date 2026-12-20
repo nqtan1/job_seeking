@@ -81,10 +81,12 @@ const agents = defineMessages({
       'Used when this agent works on a Work. The Assistant chat and flows do not use skills.',
     'agents.skills_all_note':
       'Skills for every agent also apply here. They are edited on the Agents screen.',
+    'agents.skills_row': 'Skills: {n} of {max} on',
+    'agents.skills_row_none': 'No skills yet. Add one',
     'agents.skills_counter': '{n} of {max} on',
     'agents.skills_all_tag': 'All agents',
     'agents.skills_empty':
-      'No skills yet. A skill is a short set of instructions this agent follows.',
+      'No skills yet. A skill is a short set of instructions this agent follows. Add one to pick from ready-made starters.',
     'agents.skills_add': 'Add a skill',
     'agents.skills_start': 'Start from',
     'agents.skills_blank': 'Blank skill',
@@ -194,10 +196,12 @@ const agents = defineMessages({
       'Utilisées quand cet agent travaille sur un Travail. Le chat Assistant et les flux n’utilisent pas les compétences.',
     'agents.skills_all_note':
       'Les compétences pour tous les agents s’appliquent aussi ici. Elles se modifient sur l’écran Agents.',
+    'agents.skills_row': 'Compétences : {n} sur {max} activées',
+    'agents.skills_row_none': 'Pas encore de compétence. En ajouter une',
     'agents.skills_counter': '{n} sur {max} activées',
     'agents.skills_all_tag': 'Tous les agents',
     'agents.skills_empty':
-      'Pas encore de compétence. Une compétence est un court ensemble de consignes que cet agent suit.',
+      'Pas encore de compétence. Une compétence est un court ensemble de consignes que cet agent suit. Ajoutez-en une pour choisir parmi des modèles prêts à l’emploi.',
     'agents.skills_add': 'Ajouter une compétence',
     'agents.skills_start': 'Partir de',
     'agents.skills_blank': 'Compétence vierge',
@@ -306,10 +310,12 @@ const agents = defineMessages({
       'Dùng khi agent này làm một Công việc. Trò chuyện với Trợ lý và các quy trình không dùng kỹ năng.',
     'agents.skills_all_note':
       'Kỹ năng cho mọi agent cũng áp dụng ở đây. Chúng được sửa trên màn hình Agent.',
+    'agents.skills_row': 'Kỹ năng: {n} trên {max} đang bật',
+    'agents.skills_row_none': 'Chưa có kỹ năng. Thêm một kỹ năng',
     'agents.skills_counter': '{n} trên {max} đang bật',
     'agents.skills_all_tag': 'Mọi agent',
     'agents.skills_empty':
-      'Chưa có kỹ năng nào. Kỹ năng là một bộ chỉ dẫn ngắn mà agent này làm theo.',
+      'Chưa có kỹ năng nào. Kỹ năng là một bộ chỉ dẫn ngắn mà agent này làm theo. Thêm một kỹ năng để chọn từ các mẫu có sẵn.',
     'agents.skills_add': 'Thêm kỹ năng',
     'agents.skills_start': 'Bắt đầu từ',
     'agents.skills_blank': 'Kỹ năng trống',
