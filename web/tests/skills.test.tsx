@@ -1,8 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AgentsPage } from '@/features/agents/AgentsPage'
 import { STARTERS } from '@/features/agents/starters'
-import { SKILL_MAX } from '@/features/agents/lib'
+import {
+  parseSkillMd,
+  SKILL_NAME_MAX,
+  SKILL_TEXT_MAX,
+  skillFileProblem,
+} from '@/features/agents/lib'
 import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({
@@ -98,7 +103,7 @@ test('create from a starter, edit with based_on, toggle and delete after a confi
   const starter = STARTERS.en[0]
   await userEvent.selectOptions(screen.getByLabelText('Start from'), starter.id)
   expect(screen.getByLabelText('Instructions')).toHaveValue(starter.instructions)
-  expect(screen.getByText(`${starter.instructions.length} / ${SKILL_MAX}`)).toBeInTheDocument()
+  expect(screen.getByText(`${starter.instructions.length} / ${SKILL_TEXT_MAX}`)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Save skill' }))
   await waitFor(() =>
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/skills', {
@@ -154,4 +159,69 @@ test('each agent row shows its skills count and opens the Skills tab', async () 
   renderWithApp(<AgentsPage />, { at: '/agents', path: '/agents' })
   await userEvent.click(await screen.findByRole('button', { name: 'Skills: 1 of 3 on' }))
   expect(await screen.findByRole('region', { name: 'Skills' })).toBeInTheDocument()
+})
+
+test('a .md file becomes a skill: front matter, heading, file name; binary and big files are refused', () => {
+  expect(
+    parseSkillMd(
+      '---\nname: "Brief"\ndescription: Be short.\nother: x\n---\n# Title\n\n\n\nBody',
+      'a.md',
+    ),
+  ).toEqual({ name: 'Brief', instructions: 'Be short.\n\nBody' })
+  expect(parseSkillMd('intro\n# My heading\nText', 'f.md')).toEqual({
+    name: 'My heading',
+    instructions: 'intro\nText',
+  })
+  expect(parseSkillMd('Just text', 'cite-sources.md')).toEqual({
+    name: 'cite-sources',
+    instructions: 'Just text',
+  })
+  expect(parseSkillMd(`# ${'n'.repeat(SKILL_NAME_MAX + 5)}\nx`, 'a.md').name).toHaveLength(
+    SKILL_NAME_MAX,
+  )
+  expect(skillFileProblem(10, 'a\0b')).toBe('binary')
+  expect(skillFileProblem(100_001, '')).toBe('big')
+  expect(skillFileProblem(10, 'ok')).toBeNull()
+})
+
+const file = (text: string, name: string) => new File([text], name, { type: 'text/markdown' })
+
+test('import: a short file opens the editor prefilled and Save posts; a long one keeps Save off with the counter', async () => {
+  mocks.POST.mockResolvedValue({ data: SKILLS[0] })
+  open()
+  const tab = await screen.findByRole('region', { name: 'Skills' })
+  const input = await within(tab).findByLabelText('Skill files (.md)')
+  fireEvent.change(input, { target: { files: [file('# Calm tone\nStay calm.', 'x.md')] } })
+  expect(await screen.findByLabelText('Name')).toHaveValue('Calm tone')
+  expect(screen.getByLabelText('Instructions')).toHaveValue('Stay calm.')
+  await userEvent.click(screen.getByRole('button', { name: 'Save skill' }))
+  await waitFor(() =>
+    expect(mocks.POST).toHaveBeenCalledWith('/api/v1/skills', {
+      body: { name: 'Calm tone', instructions: 'Stay calm.', agent_id: 'a1', enabled: true },
+    }),
+  )
+
+  const long = 'w'.repeat(SKILL_TEXT_MAX + 440)
+  fireEvent.change(await within(tab).findByLabelText('Skill files (.md)'), {
+    target: { files: [file(`# One\n${long}`, 'a.md'), file('# Two\nShort.', 'b.md')] },
+  })
+  expect(await screen.findByText(/File 1 of 2/)).toBeInTheDocument()
+  expect(screen.getByText(/shorten it by 440 characters/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save skill' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Skip this file' }))
+  expect(await screen.findByLabelText('Name')).toHaveValue('Two')
+})
+
+test('export downloads the skill as a .md with its name in the front matter', async () => {
+  const blobs: Blob[] = []
+  URL.createObjectURL = vi.fn((b: Blob) => (blobs.push(b), 'blob:x'))
+  URL.revokeObjectURL = vi.fn()
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  open()
+  const tab = await screen.findByRole('region', { name: 'Skills' })
+  await userEvent.click(
+    await within(tab).findByRole('button', { name: 'Export as .md: Short letters' }),
+  )
+  expect(click).toHaveBeenCalled()
+  expect(await blobs[0].text()).toBe('---\nname: Short letters\n---\n\nText of Short letters\n')
 })

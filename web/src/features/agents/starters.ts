@@ -2,7 +2,7 @@ import type { Lang } from '@/i18n'
 
 export type Starter = { id: string; name: string; instructions: string }
 
-/** Ready-made skills for job search (each text <= SKILL_MAX characters). Picking one only pre-fills
+/** Ready-made skills for job search (each text <= SKILL_TEXT_MAX characters). Picking one only pre-fills
  *  the editor: saving is the normal create, and the person edits their own copy. */
 export const STARTERS: Record<Lang, Starter[]> = {
   en: [
