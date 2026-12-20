@@ -59,7 +59,7 @@ test('consent, withdrawal, step-up before export, and the idle sign-out', async 
   await expect(page.getByRole('button', { name: 'Review and enable' })).toBeHidden()
 
   // Settings: granted, then withdrawn.
-  await page.goto('/settings')
+  await page.goto('/settings?sec=privacy')
   await expect(page.getByText('granted', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Withdraw consent' }).click()
   await expect(page.getByText('withdrawn', { exact: true })).toBeVisible()

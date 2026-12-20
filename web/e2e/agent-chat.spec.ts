@@ -1,20 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { expectNoA11yViolations, go, saveProfileFromCv, signUp } from './support.ts'
 
-test('agent chat: from the Studio Agents tab, chat with a helper and get a reply', async ({
+test('the Assistant chat: open it from the Menu, ask, get a streamed reply that is stored', async ({
   page,
 }) => {
   await signUp(page, 'chat')
   await saveProfileFromCv(page)
 
-  // A helper from a template, then back to the Agents tab.
-  await go(page, 'Agents')
-  await page.getByRole('button', { name: 'Use: Follow-up writer' }).click()
-  await expect(page).toHaveURL(/\/helpers\/[0-9a-f-]{36}/)
-  await page.goto('/helpers')
-
-  await page.getByRole('link', { name: 'Chat: Follow-up writer' }).click()
-  await expect(page).toHaveURL(/\/chat\?agent=/)
+  await go(page, 'Assistant') // in the Menu, on a phone and on a desktop
+  await expect(page).toHaveURL(/\/chat$/)
   await page.getByLabel('Message', { exact: true }).fill('Draft a follow-up for Acme.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   // the fake model's streamed reply (backend/tests/e2e_server.py)

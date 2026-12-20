@@ -7,9 +7,7 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { usePipeline } from '@/features/pipeline/api'
 import { useRadarJobIds } from '@/features/radar/api'
 import { useT } from '@/i18n'
-import { usePageLook } from '@/lib/pageLook'
 import { AddAd } from './AddAd'
-import { AddOffer } from './AddOffer'
 import { useAddJob, useJobs, useSearchJobs, type SearchParams } from './api'
 import { OfferDetail } from './OfferDetail'
 import { FilterChips, OfferList } from './OfferList'
@@ -101,8 +99,7 @@ export function JobsPage() {
   const [grouped, setGrouped] = useState(false)
   const [applied, setApplied] = useState(0) // remounts the search card on a saved view
   const [sel, setSel] = useState<string>()
-  const daybook = usePageLook() === 'daybook'
-  const [adding, setAdding] = useState(false) // Daybook: the add form takes the side column
+  const [adding, setAdding] = useState(false) // the add form takes the side column
   const { jobs, search, saved, found } = useOffers(params)
 
   const base = view === 'found' ? found : saved
@@ -129,13 +126,7 @@ export function JobsPage() {
     <Page
       title={t('nav.search')}
       description={t('jobs.ws_desc')}
-      actions={
-        <JobsActions
-          params={params}
-          adding={daybook ? adding : undefined}
-          onAdd={() => setAdding(!adding)}
-        />
-      }
+      actions={<JobsActions params={params} adding={adding} onAdd={() => setAdding(!adding)} />}
     >
       <SearchCard
         key={applied}
@@ -146,9 +137,7 @@ export function JobsPage() {
           setView('found')
           setSel(undefined)
         }}
-      >
-        {!daybook && <AddOffer add={add} onAdded={pick} />}
-      </SearchCard>
+      ></SearchCard>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <ListTabs

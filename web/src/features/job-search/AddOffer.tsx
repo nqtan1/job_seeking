@@ -9,7 +9,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { useT } from '@/i18n'
 import { FileDrop } from '@/components/FileDrop'
 import { MAX_FILES, type useAddJob, useAddJobFiles } from './api'
-import { Disclosure } from './SearchCard'
 
 type Added = (id: string) => void
 
@@ -187,21 +186,5 @@ function FileBatchList({
         </li>
       ))}
     </ul>
-  )
-}
-
-/** Add an offer that is not in the search: paste its text or upload its files. */
-export function AddOffer({ add, onAdded }: Entry) {
-  const t = useT()
-  const steps = useSteps()
-  return (
-    <Disclosure label={t('jobs.add_own')}>
-      {add.isError && <ErrorMessage error={add.error} />}
-      {add.isPending && <StepProgress steps={steps} />}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FileEntry onAdded={onAdded} />
-        <ManualEntry add={add} onAdded={onAdded} />
-      </div>
-    </Disclosure>
   )
 }

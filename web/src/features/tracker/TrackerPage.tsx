@@ -65,7 +65,6 @@ export function TrackerPage() {
     <Page
       title={t('tracker.title')}
       description={t('tracker.description')}
-      wide
       actions={
         <>
           <Link

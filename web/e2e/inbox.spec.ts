@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, signUp } from './support.ts'
+import { expectNoA11yViolations, researchFlow, signUp } from './support.ts'
 
 // A research flow stops on its review step (scripted worker, backend/tests/e2e_worker.py); the
 // Daybook Inbox shows it, approving lets the run go on. Settings: the privacy section.
@@ -7,10 +7,7 @@ test('Daybook inbox: a waiting review approved from the Inbox; Settings by secti
   page,
 }) => {
   await signUp(page, 'dbinbox')
-  await page.getByRole('link', { name: 'Or research a topic' }).click()
-  await page.getByRole('button', { name: 'Use: Research report' }).click()
-  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}/, { timeout: 30_000 })
-  await expect(page.getByText('Ready', { exact: true })).toBeVisible()
+  await researchFlow(page)
   await page.getByRole('button', { name: 'Run flow' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Question').fill('How fast did solar grow in 2025?')

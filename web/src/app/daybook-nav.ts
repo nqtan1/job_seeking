@@ -16,6 +16,22 @@ export const PLACES = [
   { to: '/tools', key: 'tools', on: (p: string) => /^\/(tools|agent-tools)/.test(p) },
 ] as const
 
+/** The phone's bottom bar (≤ 768 px); every other place is in the Menu. Ask focuses Today's ask box. */
+export const BAR = [
+  { to: '/', key: 'today', on: (p: string) => p === '/' },
+  { to: '/work', key: 'work', on: (p: string) => /^\/work/.test(p) },
+  { to: '/?ask=1', key: 'ask', on: () => false },
+  { to: '/inbox', key: 'inbox', on: (p: string) => p.startsWith('/inbox') },
+] as const
+
+/** The Menu: every place, then Chat (the Assistant), Settings and, for admins, Admin. */
+export const MENU = [
+  ...PLACES,
+  { to: '/inbox', key: 'inbox', on: (p: string) => p.startsWith('/inbox') },
+  { to: '/chat', key: 'chat', on: (p: string) => p.startsWith('/chat') },
+  { to: '/settings', key: 'settings', on: (p: string) => p.startsWith('/settings') },
+] as const
+
 const shell = defineMessages({
   en: {
     'shell.today': 'Today',
@@ -31,6 +47,13 @@ const shell = defineMessages({
     'shell.settings': 'Settings',
     'shell.main': 'Main',
     'shell.skip': 'Skip to content',
+    'shell.ask': 'Ask',
+    'shell.menu': 'Menu',
+    'shell.places': 'Places',
+    'shell.chat': 'Assistant',
+    'shell.admin': 'Admin',
+    'shell.signOut': 'Sign out',
+    'shell.close': 'Close',
   },
   fr: {
     'shell.today': "Aujourd'hui",
@@ -46,6 +69,13 @@ const shell = defineMessages({
     'shell.settings': 'Réglages',
     'shell.main': 'Principal',
     'shell.skip': 'Aller au contenu',
+    'shell.ask': 'Demander',
+    'shell.menu': 'Menu',
+    'shell.places': 'Rubriques',
+    'shell.chat': 'Assistant',
+    'shell.admin': 'Administration',
+    'shell.signOut': 'Se déconnecter',
+    'shell.close': 'Fermer',
   },
   vi: {
     'shell.today': 'Hôm nay',
@@ -61,6 +91,13 @@ const shell = defineMessages({
     'shell.settings': 'Cài đặt',
     'shell.main': 'Chính',
     'shell.skip': 'Chuyển đến nội dung',
+    'shell.ask': 'Hỏi',
+    'shell.menu': 'Menu',
+    'shell.places': 'Mục chính',
+    'shell.chat': 'Trợ lý',
+    'shell.admin': 'Quản trị',
+    'shell.signOut': 'Đăng xuất',
+    'shell.close': 'Đóng',
   },
 })
 registerMessages(shell) // in the shared catalog too, so the key-parity checks cover it

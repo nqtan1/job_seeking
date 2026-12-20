@@ -55,7 +55,6 @@ export function RunPage() {
     <Page
       title={flow.data?.name ?? t('helpers.run')}
       back={{ to: '/automate', label: t('nav.flows') }}
-      wide
     >
       {run.data && tools.data ? (
         <View run={run.data} name={flow.data?.name} />

@@ -6,7 +6,6 @@ import { TwoStepCard } from '@/features/auth/TwoStep'
 import { ConsentSettings } from '@/features/radar/Consent'
 import { SignatureCard } from '@/features/signature/SignatureCard'
 import { useT } from '@/i18n'
-import { DAYBOOK_SKIN } from '@/lib/ui'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
 import { AnalyticsCard } from './Analytics'
@@ -69,7 +68,7 @@ export function SettingsPage() {
             {t(`set.sec.${here}`)}
           </h2>
           <Rule kind="ink" />
-          <div className={DAYBOOK_SKIN}>
+          <div className="space-y-6">
             <Body section={here} />
           </div>
         </section>

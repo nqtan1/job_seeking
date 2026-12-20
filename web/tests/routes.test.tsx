@@ -85,6 +85,37 @@ test('signed in: index is Today, the masthead lists the places, /signin bounces 
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
 })
 
+test('phone bar: Today, Work, Ask, Inbox and Menu; the Menu holds every place, a link closes it, focus back on Menu', async () => {
+  state.user = { email: 'a@b.co' }
+  state.me = { is_admin: true, user: {} }
+  open('/')
+  const bar = await screen.findByRole('navigation', { name: 'Places' })
+  expect(links(bar)).toEqual(['Today', 'Work', 'Ask', 'Inbox'])
+  expect(within(bar).getByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/?ask=1')
+  const menu = within(bar).getByRole('button', { name: 'Menu' })
+  await userEvent.click(menu)
+  const sheet = screen.getByRole('dialog', { name: 'Menu' })
+  expect(links(sheet)).toEqual([
+    'Today',
+    'Work',
+    'Job search',
+    'Library',
+    'Agents',
+    'Automate',
+    'Tools',
+    'Inbox',
+    'Assistant',
+    'Settings',
+    'Admin',
+  ])
+  expect(within(sheet).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  await userEvent.click(within(sheet).getByRole('link', { name: 'Settings' }))
+  expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull()
+  expect(menu).toHaveFocus()
+  state.me = { is_admin: false, user: {} }
+})
+
 test('an unknown address shows Page not found inside the shell, with a way Home', async () => {
   state.user = { email: 'a@b.co' }
   open('/no-such-page')

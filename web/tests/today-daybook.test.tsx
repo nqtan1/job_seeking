@@ -98,15 +98,16 @@ test('loading, empty and error states', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/Server down|went wrong/i)
 })
 
-test('the ask box creates a work with the question as its first message in one request and opens it', async () => {
+test('the ask box takes the cursor from ?ask=1, creates a work with the question as its first message in one request and opens it', async () => {
   mocks.POST.mockResolvedValue({ data: { id: 'w9', title: 'Plan my week' } })
   renderWithApp(
     <>
       <DaybookToday />
       <WorkPath />
     </>,
-    { at: '/', path: '*' },
+    { at: '/?ask=1', path: '*' },
   )
+  expect(screen.getByRole('textbox', { name: 'Ask the Assistant' })).toHaveFocus()
   await userEvent.type(
     screen.getByRole('textbox', { name: 'Ask the Assistant' }),
     '  Plan my week ',

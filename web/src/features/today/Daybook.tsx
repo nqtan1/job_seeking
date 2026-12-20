@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -101,13 +101,21 @@ export function DaybookToday() {
   )
 }
 
-/** The ask box: the question becomes a new work, which opens at once. */
+/** The ask box: the question becomes a new work, which opens at once. `?ask=1` (the phone bar's
+ *  Ask) puts the cursor in it. */
 function Ask() {
   const t = useTodayText()
   const navigate = useNavigate()
   const start = useStartWork()
   const [text, setText] = useState('')
   const id = useId()
+  const box = useRef<HTMLInputElement>(null)
+  const [s, set] = useSearchState(['ask'] as const)
+  useEffect(() => {
+    if (!s.ask) return
+    box.current?.focus()
+    set({ ask: '' })
+  }, [s.ask, set])
   return (
     <form
       aria-label={t('d.ask')}
@@ -123,6 +131,7 @@ function Ask() {
       </label>
       <div className="flex flex-wrap gap-2">
         <Input
+          ref={box}
           id={id}
           value={text}
           maxLength={TITLE_MAX}
