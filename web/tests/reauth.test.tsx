@@ -9,7 +9,7 @@ import type * as FirebaseAuth from 'firebase/auth'
 
 const fb = vi.hoisted(() => ({ reauth: vi.fn(), resolveSignIn: vi.fn() }))
 
-vi.mock('@/features/settings/api', () => ({ useMe: () => ({ data: undefined }) }))
+vi.mock('@/lib/me', () => ({ useMe: () => ({ data: undefined }) }))
 vi.mock('@/lib/firebase', () => ({ auth: { currentUser: { getIdToken: vi.fn() } } }))
 vi.mock('@/lib/auth', async (load) => ({
   ...(await load<typeof AuthLib>()),

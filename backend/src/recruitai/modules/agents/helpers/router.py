@@ -23,6 +23,7 @@ from recruitai.core.step_events import StepEvent
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.agents.deps import require_enabled
 from recruitai.modules.agents.helpers import service
+from recruitai.modules.agents.helpers.authority_router import router as authority_router
 from recruitai.modules.agents.helpers.models import Agent, AgentVersion
 from recruitai.modules.agents.helpers.schemas import (
     AgentCreate,
@@ -31,28 +32,18 @@ from recruitai.modules.agents.helpers.schemas import (
     AgentOut,
     AgentPatch,
     AgentVersionOut,
-    Avatar,
     TrialIn,
     TrialOut,
     VersionCreate,
 )
+from recruitai.modules.agents.helpers.skills_router import router as skills_router
 
 router = APIRouter(
-    prefix="/api/v1/agents", tags=["agents"], dependencies=[Depends(require_enabled)]
+    prefix="/api/v1", tags=["agents"], dependencies=[Depends(require_enabled)]
 )
-
-
-def _agent_out(a: Agent) -> AgentOut:
-    return AgentOut(
-        id=a.id,
-        name=a.name,
-        description=a.description,
-        avatar=Avatar.model_validate(a.avatar),
-        current_version=a.current_version,
-        archived=a.archived_at is not None,
-        created_at=a.created_at,
-        updated_at=a.updated_at,
-    )
+# first: its fixed paths (``/agents/pause-all``) must win over ``/agents/{agent_id}``
+router.include_router(authority_router)
+router.include_router(skills_router)
 
 
 def _version_out(v: AgentVersion) -> AgentVersionOut:
@@ -68,12 +59,12 @@ def _version_out(v: AgentVersion) -> AgentVersionOut:
 
 def _detail(a: Agent, v: AgentVersion) -> AgentDetail:
     return AgentDetail(
-        **_agent_out(a).model_dump(), version_id=v.id, spec=service.spec_of(v)
+        **AgentOut.of(a).model_dump(), version_id=v.id, spec=service.spec_of(v)
     )
 
 
 @router.post(
-    "",
+    "/agents",
     status_code=201,
     response_model=AgentDetail,
     responses=problem_responses(Unauthorized, ValidationFailed),
@@ -87,20 +78,22 @@ async def create_agent(
 
 
 @router.get(
-    "", response_model=list[AgentListItem], responses=problem_responses(Unauthorized)
+    "/agents",
+    response_model=list[AgentListItem],
+    responses=problem_responses(Unauthorized),
 )
 async def list_agents(
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[AgentListItem]:
     return [
-        AgentListItem(**_agent_out(a).model_dump(), tools=tools)
+        AgentListItem(**AgentOut.of(a).model_dump(), tools=tools)
         for a, tools in await service.list_agents(db, org_id=ctx.org_id)
     ]
 
 
 @router.get(
-    "/{agent_id}",
+    "/agents/{agent_id}",
     response_model=AgentDetail,
     responses=problem_responses(Unauthorized, NotFound),
 )
@@ -113,7 +106,7 @@ async def read_agent(
 
 
 @router.patch(
-    "/{agent_id}",
+    "/agents/{agent_id}",
     response_model=AgentOut,
     responses=problem_responses(Unauthorized, NotFound, Conflict),
 )
@@ -123,13 +116,13 @@ async def patch_agent(
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> AgentOut:
-    return _agent_out(
+    return AgentOut.of(
         await service.patch_agent(db, org_id=ctx.org_id, agent_id=agent_id, data=body)
     )
 
 
 @router.delete(
-    "/{agent_id}",
+    "/agents/{agent_id}",
     status_code=204,
     responses=problem_responses(Unauthorized, NotFound),
 )
@@ -144,7 +137,7 @@ async def archive_agent(
 
 
 @router.get(
-    "/{agent_id}/versions",
+    "/agents/{agent_id}/versions",
     response_model=list[AgentVersionOut],
     responses=problem_responses(Unauthorized, NotFound),
 )
@@ -158,7 +151,7 @@ async def list_versions(
 
 
 @router.post(
-    "/{agent_id}/versions",
+    "/agents/{agent_id}/versions",
     status_code=201,
     response_model=AgentVersionOut,
     responses=problem_responses(Unauthorized, NotFound, Conflict, ValidationFailed),
@@ -176,7 +169,7 @@ async def add_version(
 
 
 @router.post(
-    "/{agent_id}/trial",
+    "/agents/{agent_id}/trial",
     response_model=TrialOut,
     dependencies=[Depends(verify_app_check), Depends(limit_ai)],
     responses=problem_responses(

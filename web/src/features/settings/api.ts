@@ -4,9 +4,6 @@ import type { components } from '@/lib/api/schema'
 import { setLang, type Lang } from '@/i18n'
 import { unwrap } from '@/lib/api/unwrap'
 
-export const useMe = () =>
-  useQuery({ queryKey: ['me'], queryFn: async () => unwrap(await api.GET('/api/v1/me')) })
-
 /** Starts the export task; its id is polled with `useTask`. */
 export const useStartExport = () =>
   useMutation({ mutationFn: async () => unwrap(await api.POST('/api/v1/me/export')) })

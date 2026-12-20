@@ -1,19 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
-import { expectNoA11yViolations, go as menu, places, radar, tab, verifyEmail } from './support.ts'
+import { expectNoA11yViolations, go as menu, places, verifyEmail } from './support.ts'
 
 // Needs the isolated stack with the scripted worker: backend/tests/e2e_stack.sh up
 // (fit scores come out as 86, 38, 74 for the three offers; the minimum fit is 70).
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
 const SHOTS = process.env.E2E_SHOTS
 
-/** Open a career screen through the menu: its row, then its tab when the page has several. */
+/** Open a career screen: Job search, then its tab. */
 const ROW: Record<string, string> = { Profile: 'CV', Tracker: 'Applications' }
-const go = async (page: Page, name: string) => {
-  if (name === 'Radar') return radar(page)
-  await menu(page, ROW[name] ?? name)
-  if (name === 'Profile') await tab(page, name)
-}
+const go = (page: Page, name: string) => menu(page, ROW[name] ?? name)
 
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true })

@@ -1,0 +1,390 @@
+"""Works and the agent sessions on them: list, read and create works, a message that starts a
+session (its first step and job in one commit), the session's steps, the person's review of a
+waiting step, the sources a work cited, export. The steps themselves run in ``loop``."""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.core import tools as registry
+from recruitai.core.db import bind_org, end_bypass_rls
+from recruitai.core.errors import Conflict, Forbidden, NotFound
+from recruitai.core.export import rows_as_dicts
+from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.work import repository as repo
+from recruitai.modules.work import review
+from recruitai.modules.work.loop import queue
+from recruitai.modules.work.models import (
+    Claim,
+    Evidence,
+    SessionStep,
+    Work,
+    WorkMessage,
+    WorkSession,
+)
+from recruitai.modules.work.schemas import (
+    ClaimOut,
+    ClaimsOut,
+    ReviewOut,
+    SessionOut,
+    SessionStepOut,
+    SourceOut,
+    SourcesOut,
+    WorkDetail,
+    WorkMessageOut,
+    WorkOut,
+    WorksOut,
+)
+
+# Newest messages and sessions a work's page shows (older ones are left out).
+SESSIONS_SHOWN = 20
+
+
+class ReviewPending(Conflict):
+    code = "review_pending"
+    default_detail = "Approve or reject the waiting step first."
+
+
+class SessionRunning(Conflict):
+    code = "session_running"
+    default_detail = "The agent is still working on this. Wait for it to finish."
+
+
+def work_out(work: Work) -> WorkOut:
+    return WorkOut.model_validate(
+        {
+            "id": work.id,
+            "title": work.title,
+            "group": work.group_name,
+            "status": work.status,
+            "created_at": work.created_at,
+        }
+    )
+
+
+# --- works and messages -------------------------------------------------------------------------
+
+
+async def create_work(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    title: str,
+    group: str | None,
+    message: str | None = None,
+) -> Work:
+    """The work and, with a first ``message``, its first session, in one commit."""
+    await bind_org(db, org_id)
+    work = await repo.add_work(
+        db, org_id=org_id, user_id=user_id, title=title, group=group
+    )
+    if message is not None:
+        await _start(db, org_id, user_id, work.id, message, None)
+    await db.commit()
+    return work
+
+
+async def post_message(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    work_id: UUID,
+    message: str,
+    agent_id: UUID | None,
+) -> tuple[UUID, UUID]:
+    """The person's message, a new session with its first step, and its task, in one commit;
+    the session reads the work's earlier messages. Refused while the last session still runs or
+    waits for a review. Returns (session id, task id)."""
+    await bind_org(db, org_id)
+    if await repo.get_work(db, org_id=org_id, work_id=work_id, lock=True) is None:
+        raise NotFound("Work not found.")
+    last = await repo.sessions_of(db, org_id=org_id, work_id=work_id, limit=1)
+    if last and last[0].status == "waiting":
+        raise ReviewPending()
+    if last and last[0].status == "running":
+        raise SessionRunning()
+    if agent_id is not None:
+        await helpers.get_agent(db, org_id=org_id, agent_id=agent_id)  # 404 across orgs
+    started = await _start(db, org_id, user_id, work_id, message, agent_id)
+    await db.commit()
+    return started
+
+
+async def _start(
+    db: AsyncSession,
+    org_id: UUID,
+    user_id: UUID,
+    work_id: UUID,
+    message: str,
+    agent_id: UUID | None,
+) -> tuple[UUID, UUID]:
+    """A session, the person's message and the first step's job (the caller commits)."""
+    session = await repo.add_session(
+        db, org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id
+    )
+    await repo.add_message(
+        db, org_id=org_id, work_id=work_id, session_id=session.id, role="person",
+        text=message,
+    )  # fmt: skip
+    task_id = await queue(db, org_id=org_id, session_id=session.id, n=1)
+    return session.id, task_id
+
+
+async def list_works(
+    db: AsyncSession, *, org_id: UUID, cursor: UUID | None, limit: int
+) -> WorksOut:
+    await bind_org(db, org_id)
+    rows = await repo.list_works(db, org_id=org_id, before=cursor, limit=limit + 1)
+    page = rows[:limit]
+    more = len(rows) > limit
+    return WorksOut(
+        items=[work_out(w) for w in page], next=page[-1].id if more else None
+    )
+
+
+async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDetail:
+    await bind_org(db, org_id)
+    work = await repo.get_work(db, org_id=org_id, work_id=work_id)
+    if work is None:
+        raise NotFound("Work not found.")
+    said = await repo.messages(db, org_id=org_id, work_id=work_id)
+    runs = await repo.sessions_of(
+        db, org_id=org_id, work_id=work_id, limit=SESSIONS_SHOWN
+    )
+    return WorkDetail.model_validate(
+        {
+            **work_out(work).model_dump(),
+            "messages": [
+                WorkMessageOut.model_validate(m, from_attributes=True) for m in said
+            ],
+            "sessions": [
+                SessionOut.model_validate(r, from_attributes=True) for r in runs
+            ],
+        }
+    )
+
+
+async def sources(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, cursor: UUID | None, limit: int
+) -> SourcesOut:
+    """The quotes the work's sessions kept, oldest first, each with where the reader opens it."""
+    await bind_org(db, org_id)
+    if await repo.get_work(db, org_id=org_id, work_id=work_id) is None:
+        raise NotFound("Work not found.")
+    rows = await repo.proofs(
+        db, Evidence, org_id=org_id, work_id=work_id, after=cursor, limit=limit + 1
+    )
+    page = rows[:limit]
+    return SourcesOut(
+        items=[_source_out(e, session_id) for e, session_id in page],
+        next=page[-1][0].id if len(rows) > limit else None,
+    )
+
+
+async def claims(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, cursor: UUID | None, limit: int
+) -> ClaimsOut:
+    """What the work's sessions stated from their sources, oldest first, each checked by code."""
+    await bind_org(db, org_id)
+    if await repo.get_work(db, org_id=org_id, work_id=work_id) is None:
+        raise NotFound("Work not found.")
+    rows = await repo.proofs(
+        db, Claim, org_id=org_id, work_id=work_id, after=cursor, limit=limit + 1
+    )
+    page = rows[:limit]
+    return ClaimsOut(
+        items=[
+            ClaimOut(
+                id=c.id,
+                text=c.text,
+                verified=c.verified,
+                evidence_ids=c.evidence_ids,
+                session_id=session_id,
+                created_at=c.created_at,
+            )
+            for c, session_id in page
+        ],
+        next=page[-1][0].id if len(rows) > limit else None,
+    )
+
+
+def _source_out(row: Evidence, session_id: UUID) -> SourceOut:
+    return SourceOut.model_validate(
+        {
+            "id": row.id,
+            "kind": row.kind,
+            "quote": row.quote,
+            "url": row.url,
+            "title": row.title,
+            "document_id": row.document_id,
+            "cite": row.location,
+            "session_id": session_id,
+            "created_at": row.created_at,
+        }
+    )
+
+
+# --- a session's steps and the person's review --------------------------------------------------
+
+
+async def steps(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> list[SessionStepOut]:
+    """Every step of the session in order (a session has at most ``session_max_steps``)."""
+    await bind_org(db, org_id)
+    if await repo.get_session(db, org_id=org_id, session_id=session_id) is None:
+        raise NotFound("Session not found.")
+    return [
+        _step_out(s) for s in await repo.steps(db, org_id=org_id, session_id=session_id)
+    ]
+
+
+def _step_out(step: SessionStep) -> SessionStepOut:
+    plan = step.plan or {}
+    title = step.tool_id or ("answer" if plan.get("done") else "plan")
+    return SessionStepOut.model_validate(
+        {
+            "id": step.id,
+            "n": step.n,
+            "title": title,
+            "state": step.state,
+            "tool_id": step.tool_id,
+            "reason": step.reason,
+            "inputs": {a["name"]: a["value"] for a in plan.get("inputs", [])},
+            "result": step.result,
+        }
+    )
+
+
+async def _may_review(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, session_id: UUID
+) -> None:
+    """Anyone in the org may read a session; only its person or an owner may decide."""
+    await bind_org(db, org_id)
+    session = await repo.get_session(db, org_id=org_id, session_id=session_id)
+    if session is None:
+        raise NotFound("Session not found.")
+    if role != "owner" and session.user_id != user_id:
+        raise Forbidden(
+            "Only the person who started this session or an owner may decide."
+        )
+
+
+async def _after(db: AsyncSession, org_id: UUID, session_id: UUID) -> ReviewOut:
+    await bind_org(db, org_id)  # the decision's commit ended the transaction
+    status = await repo.session_status(db, org_id=org_id, session_id=session_id)
+    return ReviewOut.model_validate({"session_id": session_id, "status": status})
+
+
+async def approve(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    role: str,
+    session_id: UUID,
+    inputs: dict[str, str] | None = None,
+) -> ReviewOut:
+    """Queue the waiting step to run as the person's, as planned or with their ``inputs``.
+    Twice runs it once."""
+    await _may_review(
+        db, org_id=org_id, user_id=user_id, role=role, session_id=session_id
+    )
+    await review.approve(
+        db, org_id=org_id, user_id=user_id, session_id=session_id, inputs=inputs
+    )
+    return await _after(db, org_id, session_id)
+
+
+async def reject(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    role: str,
+    session_id: UUID,
+    note: str | None,
+) -> ReviewOut:
+    """Skip the waiting step: the session goes on without its effect."""
+    await _may_review(
+        db, org_id=org_id, user_id=user_id, role=role, session_id=session_id
+    )
+    await review.reject(db, org_id=org_id, session_id=session_id, note=note)
+    return await _after(db, org_id, session_id)
+
+
+async def live_sessions(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, limit: int
+) -> list[tuple[UUID, str, UUID, str, datetime, UUID | None, str | None]]:
+    """Sessions running now or waiting for a review, for the Today brief (one query after the
+    bind). A waiting one shows only to whoever may decide it: its person or an owner (the rule
+    of ``approve`` and ``reject``)."""
+    await bind_org(db, org_id)
+    return await repo.live_sessions(
+        db, org_id=org_id, user_id=None if role == "owner" else user_id, limit=limit
+    )
+
+
+async def session_status(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> str | None:
+    """None when the org has no such session (the live view answers 404)."""
+    await bind_org(db, org_id)
+    return await repo.session_status(db, org_id=org_id, session_id=session_id)
+
+
+async def _status_reader(call: registry.Call) -> dict[str, Any] | None:
+    """The ``session_status`` reader: the live view reads a session's status through
+    ``core.tools`` (agents imports no work service)."""
+    found = await session_status(
+        call.db, org_id=call.org_id, session_id=UUID(call.get("session_id"))
+    )
+    return None if found is None else {"status": found}
+
+
+registry.register_reader("session_status", _status_reader)
+
+
+async def session_user(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID
+) -> UUID | None:
+    """Whose session it is (the AI quota and the tool calls are theirs)."""
+    await bind_org(db, org_id)
+    session = await repo.get_session(db, org_id=org_id, session_id=session_id)
+    return session.user_id if session else None
+
+
+async def fail_stale(db: AsyncSession, *, now: datetime) -> int:
+    """Backstop for a killed worker: every session still ``running`` past its time limit (and a
+    grace) ends with ``timeout`` and an error event. Cross-org: only the privacy sweep calls it,
+    after lifting the org filter (ADR 0055)."""
+    stale = await review.stale(db, now=now)
+    await end_bypass_rls(db)  # each failure below binds its own org
+    for org_id, session_id in stale:
+        await review.fail(
+            db, org_id=org_id, session_id=session_id, code="timeout",
+            statuses=("running",),
+        )  # fmt: skip
+    return len(stale)
+
+
+async def export_data(
+    db: AsyncSession, *, org_id: UUID
+) -> dict[str, list[dict[str, Any]]]:
+    await bind_org(db, org_id)
+    tables = {
+        "works": Work,
+        "work_messages": WorkMessage,
+        "sessions": WorkSession,
+        "session_steps": SessionStep,
+        "evidence": Evidence,
+        "claims": Claim,
+    }
+    return {
+        name: rows_as_dicts(await repo.export_rows(db, org_id=org_id, model=model))
+        for name, model in tables.items()
+    }

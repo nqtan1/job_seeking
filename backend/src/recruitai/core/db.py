@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy.orm import DeclarativeBase, Session, SessionTransaction
 
 from recruitai.config import Settings
 
@@ -151,25 +151,36 @@ async def get_db() -> AsyncIterator[AsyncSession]:
 # Row-level security (ADR 0055): policies read ``app.org_id`` / ``app.bypass``. A setting made with
 # ``set_config(..., true)`` lives only until the transaction ends, so the session remembers it in
 # ``session.info`` and every new transaction of that session sets it again.
+# ``_APPLIED`` keeps, per key, the last value set and the transaction that set it: a repeat of the
+# same value is skipped only while that transaction is still active (a rolled-back savepoint undoes
+# its setting, and an ended transaction takes it away).
 _RLS_SETTINGS = {"org_id": "app.org_id", "bypass": "app.bypass"}
+_APPLIED = "rls_applied"
+_SET_CONFIG = text("SELECT set_config(:name, :value, true)")
 
 
 @event.listens_for(Session, "after_begin")
-def _apply_rls_settings(session: Session, _tx: object, connection: Any) -> None:
+def _apply_rls_settings(
+    session: Session, tx: SessionTransaction, connection: Any
+) -> None:
     for key, setting in _RLS_SETTINGS.items():
         if key in session.info:
             connection.execute(
-                text("SELECT set_config(:name, :value, true)"),
-                {"name": setting, "value": session.info[key]},
+                _SET_CONFIG, {"name": setting, "value": session.info[key]}
             )
+            session.info.setdefault(_APPLIED, {})[key] = (tx, session.info[key])
 
 
 async def _remember(session: AsyncSession, key: str, value: str) -> None:
     session.info[key] = value
-    await session.execute(
-        text("SELECT set_config(:name, :value, true)"),
-        {"name": _RLS_SETTINGS[key], "value": value},
-    )
+    await session.connection()  # a transaction that starts here sets it in after_begin
+    tx, applied = session.info.get(_APPLIED, {}).get(key, (None, None))
+    if applied == value and tx is not None and tx.is_active:
+        return
+    sync = session.sync_session
+    current = sync.get_nested_transaction() or sync.get_transaction()
+    await session.execute(_SET_CONFIG, {"name": _RLS_SETTINGS[key], "value": value})
+    session.info.setdefault(_APPLIED, {})[key] = (current, value)
 
 
 async def bind_org(session: AsyncSession, org_id: UUID) -> None:
@@ -182,6 +193,11 @@ async def bypass_rls(session: AsyncSession) -> None:
     """Platform sweeps that must cross organizations. Only ``modules/privacy`` may call it
     (a test scans the source)."""
     await _remember(session, "bypass", "on")
+
+
+async def end_bypass_rls(session: AsyncSession) -> None:
+    """The cross-org read is done: what follows (per-org writes) runs under ``bind_org`` only."""
+    await _remember(session, "bypass", "off")
 
 
 async def count_rows(session: AsyncSession, model: type[Base]) -> int:

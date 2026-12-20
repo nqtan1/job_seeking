@@ -1,0 +1,292 @@
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
+import { AutomatePage } from '@/features/automate/AutomatePage'
+import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
+import { renderWithApp } from './utils'
+
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
+vi.mock('@/lib/me', () => ({
+  useMe: () => ({ isPending: false, data: { helpers_enabled: true } }),
+}))
+
+const field = (key: string, kind: string, label_key: string, more: object = {}) => ({
+  key,
+  kind,
+  label_key,
+  required: false,
+  choices: [],
+  min: null,
+  max: null,
+  ...more,
+})
+const tool = (id: string, inputs: string[], outputs: string[], settings: object[] = []) => ({
+  id,
+  pack: 'core',
+  inputs: inputs.map((name) => ({ name, required: true })),
+  outputs,
+  effect: 'read',
+  ai_uses: 0,
+  daily_cap: null,
+  needs_job: false,
+  chat: false,
+  page: null,
+  mcp: false,
+  settings,
+  level: 0,
+})
+const TOOLS = [
+  tool(
+    'web_search',
+    ['query'],
+    ['text', 'sources'],
+    [field('query', 'text', 'helpers.fixed.query')],
+  ),
+  tool(
+    'wait',
+    ['value'],
+    ['value'],
+    [field('minutes', 'number', 'helpers.wait.minutes', { required: true, min: 1 })],
+  ),
+  tool('review', ['value'], ['value', 'decision', 'note']),
+  tool('telegram_send', ['text'], ['status']),
+]
+const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+const node = (n: number, t: string, settings = {}) => ({
+  id: ID(n),
+  type: 'tool',
+  tool: t,
+  settings,
+  position: { x: 0, y: 0 },
+  fixed: {},
+  minutes: null,
+  flow_id: null,
+})
+const edge = (a: number, b: number) => ({
+  id: `e${a}${b}`,
+  from: { node: ID(a), port: 'out' },
+  to: ID(b),
+  map: [{ input: 'value', value: '{{text}}' }],
+})
+const FLOW = {
+  id: 'f1',
+  name: 'Job radar',
+  description: '',
+  current_version: 3,
+  archived: false,
+  max_ai_calls: 5,
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+  issues: [],
+  graph: {
+    schema_version: 2,
+    nodes: [
+      {
+        id: ID(0),
+        type: 'input',
+        position: { x: 0, y: 0 },
+        fields: [{ name: 'topic', label: 'Topic', required: false }],
+      },
+      {
+        id: ID(9),
+        type: 'output',
+        position: { x: 0, y: 0 },
+        fields: [{ name: 'result', label: 'Result', required: true }],
+      },
+      node(1, 'web_search', { query: 'AI engineer' }),
+      node(2, 'review'),
+      node(3, 'telegram_send'),
+    ],
+    edges: [edge(0, 1), edge(1, 2), edge(2, 3), edge(3, 9)],
+  },
+}
+
+let run: { status: string; steps: object[] } = { status: 'running', steps: [] }
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/tools') return { data: TOOLS }
+    if (url === '/api/v1/flows') return { data: [FLOW] }
+    if (url === '/api/v1/flows/{flow_id}') return { data: FLOW }
+    if (url === '/api/v1/flow-runs/{run_id}')
+      return { data: { id: 'r1', error_code: null, ...run } }
+    return { data: null }
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const sse = (...events: RunEvent[]) =>
+  events.map((e) => `id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`).join('')
+const ev = (
+  seq: number,
+  type: RunEvent['type'],
+  id: string,
+  tool_id: string | null,
+  state: RunEvent['step']['state'],
+  node_id: string | null = null,
+): RunEvent => ({
+  seq,
+  at: '2026-12-16T09:00:00Z',
+  type,
+  step: { id, node_id, title: tool_id ?? 'run', state, tool_id, reason: 'ok' },
+})
+
+test('useRunEvents reconnects with Last-Event-ID at the clean close, then polls after two failed connects', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        sse(ev(1, 'step', 's1', 'web_search', 'running'), ev(2, 'step', 's1', 'web_search', 'ok')),
+      ),
+    )
+    .mockRejectedValueOnce(new TypeError('network'))
+    .mockResolvedValueOnce(new Response('')) // closes without a frame: a failure too
+  vi.stubGlobal('fetch', fetchMock)
+  run = { status: 'done', steps: [{ node_id: ID(1), status: 'done', error_code: null }] }
+  const { result } = renderHook(() => useRunEvents('flow', 'r1'))
+  await waitFor(() => expect(result.current.state).toBe('done'))
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('Last-Event-ID')
+  expect(fetchMock.mock.calls[1][1].headers).toMatchObject({
+    'Last-Event-ID': '2',
+    Authorization: 'Bearer t',
+  })
+  expect(mocks.GET).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}', expect.anything())
+  expect(result.current.steps).toEqual([expect.objectContaining({ id: ID(1), state: 'ok' })])
+})
+
+test('the editor round-trips a 4-step list with a Wait and sends settings only', async () => {
+  const user = userEvent.setup()
+  mocks.PUT.mockResolvedValue({ data: { ...FLOW, current_version: 4 } })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  await user.click(await screen.findByRole('button', { name: /\+ Add a step/ }))
+  await user.click(
+    within(screen.getByRole('list', { name: 'Add a step' })).getByRole('button', { name: 'Wait' }),
+  )
+  await user.click(screen.getByRole('button', { name: /Move up/ }))
+  await user.click(screen.getByRole('button', { name: /Move up/ }))
+  await user.type(screen.getByLabelText(/Wait for \(minutes\)/), '5')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await user.click(screen.getByRole('button', { name: 'Save version' }))
+  await waitFor(() => expect(mocks.PUT).toHaveBeenCalled())
+  const body = mocks.PUT.mock.calls[0][1].body
+  expect(body.based_on).toBe(3)
+  const tools = body.graph.nodes.filter((n: { type: string }) => n.type === 'tool')
+  expect(tools.map((n: { tool: string }) => n.tool)).toEqual([
+    'web_search',
+    'wait',
+    'review',
+    'telegram_send',
+  ])
+  for (const n of tools)
+    expect(Object.keys(n).sort()).toEqual(['id', 'position', 'settings', 'tool', 'type'])
+  expect(tools[0].settings).toEqual({ query: 'AI engineer' })
+  expect(tools[1].settings).toEqual({ minutes: 5 })
+  // one link per neighbour pair; the old link keeps its map, the Wait gets what search gave
+  const pairs = body.graph.edges.map((e: { from: { node: string }; to: string }) => [
+    e.from.node,
+    e.to,
+  ])
+  const order = [ID(0), ID(1), tools[1].id, ID(2), ID(3), ID(9)]
+  expect(pairs).toEqual(order.slice(1).map((to, i) => [order[i], to]))
+  expect(body.graph.edges[0]).toMatchObject({ id: 'e01' })
+  expect(body.graph.edges[1].map).toEqual([{ input: 'value', value: '{{text}}' }])
+})
+
+test('a 422 shows under the right step field', async () => {
+  const user = userEvent.setup()
+  mocks.PUT.mockResolvedValue({
+    error: {
+      status: 422,
+      code: 'validation_failed',
+      errors: [{ node_id: ID(1), field: 'query', code: 'invalid' }],
+    },
+  })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  await user.click(await screen.findByRole('button', { name: /Your review/ }))
+  await user.click(screen.getByRole('button', { name: /Move down/ }))
+  await user.click(screen.getByRole('button', { name: 'Save version' }))
+  // the failing step opens by itself, its field marked
+  const input = await screen.findByLabelText('Search')
+  expect(input).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByRole('alert')).toHaveTextContent('This value is not accepted.')
+})
+
+test('a live run shows the running step, waits at the review, then finishes', async () => {
+  const user = userEvent.setup()
+  let push: (s: string) => void = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start: (c) => void (push = (s) => c.enqueue(new TextEncoder().encode(s))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+  run = {
+    status: 'waiting',
+    steps: [{ node_id: ID(2), status: 'waiting', output: { value: 'Three offers' } }],
+  }
+  mocks.POST.mockResolvedValue({ data: {} })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1&run=r1', path: '/automate' })
+  await screen.findByRole('button', { name: /Your review/ })
+  act(() => push(sse(ev(1, 'step', 'a', 'web_search', 'running', ID(1)))))
+  expect(await screen.findByText('running')).toBeInTheDocument()
+  act(() =>
+    push(
+      sse(
+        ev(2, 'step', 'a', 'web_search', 'ok', ID(1)),
+        ev(3, 'review', 'b', 'review', 'waiting', ID(2)),
+      ),
+    ),
+  )
+  expect(await screen.findByText('waiting for you')).toBeInTheDocument()
+  expect(await screen.findByText('Three offers')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Approve' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}/review', {
+    params: { path: { run_id: 'r1' } },
+    body: { node_id: ID(2), decision: 'approve' },
+  })
+  act(() => push(sse(ev(4, 'step', 'b', 'review', 'ok', ID(2)), ev(5, 'done', 'r1', null, 'ok'))))
+  expect(await screen.findByText(/Run finished/)).toBeInTheDocument()
+})
+
+test('a review in Automate: reject asks a note within the limit, and the decision refreshes Today', async () => {
+  const user = userEvent.setup()
+  const refreshed = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+  const stream = new ReadableStream<Uint8Array>({
+    start: (c) =>
+      c.enqueue(new TextEncoder().encode(sse(ev(1, 'review', 'b', 'review', 'waiting', ID(2))))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(stream)))
+  run = {
+    status: 'waiting',
+    steps: [{ node_id: ID(2), status: 'waiting', output: { value: 'Three offers' } }],
+  }
+  mocks.POST.mockResolvedValue({ data: {} })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1&run=r1', path: '/automate' })
+  await user.click(await screen.findByRole('button', { name: 'Reject' }))
+  const note = screen.getByLabelText(/What is wrong/)
+  expect(note).toHaveAttribute('maxlength', '500')
+  await user.type(note, 'Too old')
+  await user.click(screen.getByRole('button', { name: 'Reject this result' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}/review', {
+    params: { path: { run_id: 'r1' } },
+    body: { node_id: ID(2), decision: 'reject', note: 'Too old' },
+  })
+  await waitFor(() => expect(refreshed).toHaveBeenCalledWith({ queryKey: ['today'] }))
+  refreshed.mockRestore()
+})
+
+test('Archive flow calls DELETE after a confirm and leaves the flow (URL cleared)', async () => {
+  const user = userEvent.setup()
+  mocks.DELETE.mockResolvedValue({ data: null, response: { status: 204 } })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  await user.click(await screen.findByRole('button', { name: 'Archive this flow' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled() // two clicks
+  await user.click(screen.getByRole('button', { name: 'Yes, archive' }))
+  await waitFor(() =>
+    expect(mocks.DELETE).toHaveBeenCalledWith('/api/v1/flows/{flow_id}', {
+      params: { path: { flow_id: 'f1' } },
+    }),
+  )
+  expect(await screen.findByText('Pick a flow to see its steps.')).toBeInTheDocument()
+})

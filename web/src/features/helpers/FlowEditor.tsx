@@ -10,14 +10,14 @@ import {
   type FlowDetail,
   type Handoff,
   type Run,
-  isLive,
   useAgents,
   useFlow,
   usePatchFlow,
-  useRun,
   useSpecs,
   useToolTable,
 } from './api'
+import { toolText } from '@/lib/tools'
+import { isLive, useRun } from '@/lib/flowRun'
 import { useLabels } from './lib'
 import { Details, LeaveGuard } from './ui'
 import { DataFlowTable, ValidationPanel } from './FlowPanels'
@@ -26,7 +26,6 @@ import { RecentRuns } from './RunParts'
 import { SchedulePanel } from './Schedules'
 import { usePlayback } from './playback'
 import type { Selection } from './Canvas'
-import { toolText } from '@/features/tools/api'
 import { RunDialog } from './RunDialog'
 import { useFlowDraft } from './useFlowDraft'
 import {
@@ -54,8 +53,7 @@ export function FlowEditor() {
   return (
     <Page
       title={t('helpers.flow.title')}
-      back={{ to: '/automations', label: t('helpers.back_flows') }}
-      wide
+      back={{ to: '/automate', label: t('helpers.back_flows') }}
     >
       {flow.error || tools.error ? (
         <ErrorMessage error={flow.error ?? tools.error} />
@@ -89,8 +87,7 @@ function Editor({ detail }: { detail: FlowDetail }) {
   return (
     <Page
       title={detail.name}
-      back={{ to: '/automations', label: t('helpers.back_flows') }}
-      wide
+      back={{ to: '/automate', label: t('helpers.back_flows') }}
       actions={
         <RunActions
           dirty={dirty}

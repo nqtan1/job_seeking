@@ -31,6 +31,7 @@
     "firebase": "^12.19.0",
     "lucide-react": "^1.51.0",
     "openapi-fetch": "^0.17.0",
+    "pdfjs-dist": "6.5.438",
     "posthog-js": "^1.450.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

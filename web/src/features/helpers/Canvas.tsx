@@ -18,11 +18,10 @@ import {
 } from '@xyflow/react'
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/i18n'
-import { toolText } from '@/features/tools/api'
-import { ToolHealthDot } from './AgentToolsPage'
-import { useToolsStatus } from './api'
-import { Avatar } from './Avatar'
-import { type AvatarSpec, type Mood, PALETTES } from './avatar'
+import { toolText, useToolsStatus } from '@/lib/tools'
+import { ToolHealthDot } from './ToolHealth'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import { type AvatarSpec, type Mood, PALETTES } from '@/components/agent/lib'
 import {
   type Graph,
   type GraphNode,
@@ -111,7 +110,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
         {t(typeKey(n.type))}
       </p>
       <div className="mt-1.5 flex items-center gap-2.5">
-        {data.avatar && <Avatar spec={data.avatar} mood={data.mood} size={36} />}
+        {data.avatar && <AgentAvatar spec={data.avatar} mood={data.mood} size={36} />}
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-sm leading-tight font-medium">
             <span className="truncate">{data.title}</span>

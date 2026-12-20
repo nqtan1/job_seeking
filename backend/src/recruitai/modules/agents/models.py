@@ -13,8 +13,10 @@ from sqlalchemy import (
     String,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from recruitai.core import secrets as _secrets
 from recruitai.core.db import Base
 from recruitai.core.ids import new_id
 from recruitai.modules.agents.connections import models as _connections
@@ -25,10 +27,12 @@ from recruitai.modules.agents.helpers import models as _helpers
 __all__ = [
     "AuthorityEvent",
     "Permission",
+    "ToolSetting",
     "_connections",
     "_contacts",
     "_flows",
     "_helpers",
+    "_secrets",
 ]
 
 
@@ -86,3 +90,22 @@ class AuthorityEvent(Base):
     outcome: Mapped[str] = mapped_column(String(8), nullable=False)
     reason: Mapped[str] = mapped_column(String(24), nullable=False)
     permission_id: Mapped[uuid.UUID | None] = mapped_column()
+
+
+class ToolSetting(Base):
+    """The values a person set for one tool (ADR 0056). Secret fields are not here: they live
+    sealed in ``secrets`` under ``<tool_id>.<key>``. Row-level security (0056)."""
+
+    __tablename__ = "tool_settings"
+
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    tool_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    values: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )

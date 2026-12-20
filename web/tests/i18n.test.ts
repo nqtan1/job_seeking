@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import '@/features/helpers/lib'
+import '@/app/daybook-nav' // registered catalogs: the key-parity checks cover them
+import '@/components/agent/messages'
+import '@/lib/reasons'
 import { LANGS, catalogs, currentLang, loadLang, setLang, translate } from '@/i18n'
 
 const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()

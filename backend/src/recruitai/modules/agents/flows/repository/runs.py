@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import and_, bindparam, delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core import run_events
 from recruitai.core.db import rows_affected
 from recruitai.modules.agents.flows.models import (
     Flow,
@@ -208,6 +209,7 @@ async def fail_active_run(
     if rows_affected(result) != 1:
         return False
     await fail_running_steps(session, org_id=org_id, run_id=run_id, code=code)
+    await announce_end(session, org_id=org_id, run_id=run_id, ok=False, code=code)
     return True
 
 
@@ -330,7 +332,7 @@ async def finish_run(
     result: dict[str, Any] | None = None,
 ) -> None:
     """Only from running: a cancel that landed meanwhile is never overwritten."""
-    await session.execute(
+    done = await session.execute(
         update(FlowRun)
         .where(
             FlowRun.id == run_id, FlowRun.org_id == org_id, FlowRun.status == "running"
@@ -341,6 +343,25 @@ async def finish_run(
             result=result,
             finished_at=func.now(),
         )
+    )
+    if rows_affected(done) == 1:
+        await announce_end(
+            session, org_id=org_id, run_id=run_id, ok=status == "done", code=error_code
+        )
+
+
+async def announce_end(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID, ok: bool, code: str | None
+) -> None:
+    """The last live event of a run: ``done``, or ``error`` with the reason code."""
+    await run_events.emit(
+        session,
+        org_id=org_id,
+        run_id=run_id,
+        event_type="done" if ok else "error",
+        step=run_events.step_payload(
+            run_id, title="run", state="ok" if ok else "failed", reason=code
+        ),
     )
 
 

@@ -1,33 +1,42 @@
 import '@fontsource/instrument-serif/latin-400.css'
 import '@fontsource-variable/source-serif-4/wght.css'
 import '@fontsource-variable/inter/wght.css'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { Rule } from '@/components/type/Rule'
 import { Toaster } from '@/components/Toaster'
+import { PauseControl } from '@/features/agents/PauseControl'
 import { SessionGuard } from '@/features/auth/SessionGuard'
 import { useRadarTitle } from '@/features/radar/useRadarTitle'
-import { useMe } from '@/features/settings/api'
-import { useWaitingReviews } from '@/features/today/steps'
+import { useMe } from '@/lib/me'
 import { useAuthUser } from '@/lib/auth'
 import { APP_NAME } from '@/lib/brand'
-import { setLang, useI18n } from '@/i18n'
+import { useToday } from '@/lib/inbox'
+import { setLang } from '@/i18n'
+import { DAYBOOK_SKIN } from '@/lib/ui'
 import { cn } from 'cn'
 import { ColdStartNotice } from './ColdStartNotice'
-import { initials, PLACES, WORDS } from './daybook-nav'
+import { initials, PLACES, useShellWords } from './daybook-nav'
+import { MenuSheet, PhoneBar } from './PhoneBar'
 
 const FOCUS =
   'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
 
-/** The Daybook shell (`/me.daybook_ui`): a paper page under a masthead, no sidebar. On a narrow screen the
- *  places scroll sideways in their own row. */
+/** The one page frame: masthead and content share it (design system: 1240 px, margins 56, 24 on a phone). */
+const FRAME = 'mx-auto w-full max-w-[1240px] px-(--gutter) md:px-(--margin)'
+
+/** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
+ *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
 export function DaybookShell() {
-  const { lang } = useI18n()
-  const w = WORDS[lang]
-  const { pathname } = useLocation()
+  const w = useShellWords()
   const me = useMe().data
   const email = useAuthUser()?.email ?? ''
-  const inbox = useWaitingReviews(!!me?.helpers_enabled).data?.length ?? 0
+  const inbox = useToday((d) => d.needs_you.length).data ?? 0
+  const [menu, setMenu] = useState<HTMLElement | null>(null) // the button that opened the Menu
+  const closeMenu = () => {
+    menu?.focus()
+    setMenu(null)
+  }
   useRadarTitle()
   useEffect(() => {
     if (me?.language) setLang(me.language)
@@ -43,53 +52,43 @@ export function DaybookShell() {
           FOCUS,
         )}
       >
-        {w.skip}
+        {w('skip')}
       </a>
-      <header className="shrink-0 px-4 pt-3 md:px-14">
-        <div className="flex items-center gap-4">
-          <nav aria-label={w.main} className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
-            <ul className="t-caps flex gap-5 overflow-x-auto">
-              {PLACES.map((p) => {
-                const here = p.on(pathname)
-                return (
-                  <li key={p.to} className="shrink-0">
-                    <Link
-                      to={p.to}
-                      aria-current={here ? 'page' : undefined}
-                      className={cn(
-                        'inline-block border-b-2 py-2 transition-colors duration-(--motion-quick)',
-                        here
-                          ? 'border-vermilion text-ink'
-                          : 'border-transparent text-soft hover:text-ink',
-                        FOCUS,
-                      )}
-                    >
-                      {w[p.key]}
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-3 font-ui text-[13px] max-md:ml-auto">
+      <header className="shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div className={cn(FRAME, 'flex items-center gap-4')}>
+          <Places />
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px]">
+            {me?.helpers_enabled && <PauseControl />}
             <Link
-              to="/"
-              className={cn(inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink', FOCUS)}
+              to="/inbox"
+              className={cn(
+                'max-md:hidden',
+                inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink',
+                FOCUS,
+              )}
             >
-              {inbox > 0 ? w.needYou.replace('{n}', String(inbox)) : w.inbox}
+              {inbox > 0 ? w('needYou').replace('{n}', String(inbox)) : w('inbox')}
             </Link>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(e) => setMenu(e.currentTarget)}
+              className={cn('text-soft hover:text-ink max-md:hidden', FOCUS)}
+            >
+              {w('menu')}
+            </button>
             <kbd
-              title={w.search}
+              title={w('search')}
               className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft md:inline"
             >
               ⌘K
             </kbd>
             <Link
               to="/settings"
-              aria-label={w.settings}
-              title={`${APP_NAME} · ${w.settings}`}
+              aria-label={w('settings')}
+              title={`${APP_NAME} · ${w('settings')}`}
               className={cn(
-                'grid size-8 place-items-center rounded-full bg-ink text-[13px] font-semibold uppercase text-paper',
+                'grid size-11 place-items-center rounded-full md:size-8 bg-ink text-[13px] font-semibold uppercase text-paper',
                 FOCUS,
               )}
             >
@@ -97,14 +96,58 @@ export function DaybookShell() {
             </Link>
           </div>
         </div>
-        <div className="mt-1 border-t border-ink" />
-        <Rule kind="double" className="mt-1" />
+        <div className={FRAME}>
+          <div className="mt-1 border-t border-ink" />
+          <Rule kind="double" className="mt-1" />
+        </div>
       </header>
       <ColdStartNotice />
-      <main id="daybook-main" className="relative min-h-0 flex-1 overflow-y-auto">
-        <Outlet />
+      <main
+        id="daybook-main"
+        className="relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]"
+      >
+        <div className={cn(FRAME, 'py-6')}>
+          {/* cards built before the Daybook wear its tokens */}
+          <div className={DAYBOOK_SKIN}>
+            <Outlet />
+          </div>
+        </div>
       </main>
+      <PhoneBar inbox={inbox} onMenu={setMenu} />
+      <MenuSheet open={!!menu} onClose={closeMenu} />
       <Toaster />
     </div>
+  )
+}
+
+/** The masthead's places (from 768 px; a phone has the bottom bar). */
+function Places() {
+  const w = useShellWords()
+  const { pathname } = useLocation()
+  return (
+    <nav aria-label={w('main')} className="min-w-0 flex-1 max-md:hidden">
+      <ul className="t-caps flex gap-5 overflow-x-auto">
+        {PLACES.map((p) => {
+          const here = p.on(pathname)
+          return (
+            <li key={p.to} className="shrink-0">
+              <Link
+                to={p.to}
+                aria-current={here ? 'page' : undefined}
+                className={cn(
+                  'inline-block border-b-2 py-2 transition-colors duration-(--motion-quick)',
+                  here
+                    ? 'border-vermilion text-ink'
+                    : 'border-transparent text-soft hover:text-ink',
+                  FOCUS,
+                )}
+              >
+                {w(p.key)}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }

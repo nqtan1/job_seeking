@@ -15,9 +15,22 @@ from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.filenames import safe_filename
 from recruitai.core.storage import ObjectNotFound, Storage, object_key
-from recruitai.modules.documents import repository, signature
+from recruitai.core.tasks import enqueue
+from recruitai.modules.documents import (
+    knowledge_repository,
+    library_repository,
+    repository,
+    signature,
+)
 from recruitai.modules.documents.docx import docx_to_text, is_docx
-from recruitai.modules.documents.models import Document
+from recruitai.modules.documents.models import (
+    Collection,
+    CollectionItem,
+    DocLink,
+    Document,
+    DocumentPage,
+    TidySuggestion,
+)
 from recruitai.modules.documents.schemas import SignatureLimits, SignatureOut
 from recruitai.modules.documents.signature_spec import (
     MAX_HEIGHT_MM,
@@ -31,9 +44,12 @@ from recruitai.modules.documents.signature_spec import (
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+EXTRACT_PAGES_TASK = (
+    "documents:extract_pages"  # registered by the worker (library, ADR 0058)
+)
 ALLOWED_KINDS = frozenset(
-    {"cv", "jd", "attachment"}
-)  # letter_pdf, export and signature are system-generated only
+    {"cv", "jd", "attachment", "paper"}
+)  # letter_pdf, export, signature and web (``library.save_web_page``) are system-made
 
 
 _KIND_LABELS = {"cv": "CV", "jd": "job description"}
@@ -129,6 +145,8 @@ async def upload(
             f"You can upload at most {cap} files a day: try again tomorrow.",
             code="documents_limit",
         )
+    if kind == "paper" and sniff_mime(data) != "application/pdf":
+        raise ValidationFailed("A paper must be a PDF file.")
     if kind in _TEXT_FROM_DOCX_KINDS and is_docx(data):
         # Only the text is kept (ADR 0027): downstream code never sees a Word file. Zip and XML
         # parsing is CPU work: off the event loop.
@@ -136,6 +154,14 @@ async def upload(
     document = await _store(
         db, storage, org_id=org_id, uploaded_by=uploaded_by, kind=kind, data=data
     )
+    if kind == "paper":  # pages and boxes are read by the worker, once per file hash
+        await enqueue(
+            db,
+            task=EXTRACT_PAGES_TASK,
+            org_id=org_id,
+            kind="documents.extract_pages",
+            task_kwargs={"org_id": str(org_id), "document_id": str(document.id)},
+        )
     await db.commit()
     return document
 
@@ -218,8 +244,25 @@ async def read_document(
 async def export_data(
     db: AsyncSession, *, org_id: UUID
 ) -> dict[str, list[dict[str, Any]]]:
-    """The metadata rows of every file the org has (the bytes come from ``iter_files``)."""
-    return {"documents": rows_as_dicts(await repository.all_for_org(db, org_id=org_id))}
+    """The metadata rows of every file the org has (the bytes come from ``iter_files``), and the
+    library tables around them. The line boxes of a page are derived geometry: left out."""
+    rows = library_repository.export_rows
+    pages = await rows(db, org_id=org_id, model=DocumentPage)
+    return {
+        "documents": rows_as_dicts(await repository.all_for_org(db, org_id=org_id)),
+        "document_pages": [
+            {"sha256": p.sha256, "n": p.n, "text": p.text} for p in pages
+        ],
+        "collections": rows_as_dicts(await rows(db, org_id=org_id, model=Collection)),
+        "collection_items": rows_as_dicts(
+            await rows(db, org_id=org_id, model=CollectionItem)
+        ),
+        "doc_links": rows_as_dicts(await rows(db, org_id=org_id, model=DocLink)),
+        "tidy_suggestions": rows_as_dicts(
+            await rows(db, org_id=org_id, model=TidySuggestion)
+        ),
+        **await knowledge_repository.export(db, org_id=org_id),
+    }
 
 
 async def iter_files(

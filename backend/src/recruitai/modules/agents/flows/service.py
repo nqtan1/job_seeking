@@ -9,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
 from recruitai.config import Settings, get_settings
-from recruitai.core import tool_calls
+from recruitai.core import run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
-from recruitai.modules.agents import versioning
+from recruitai.modules.agents import tool_settings, versioning
 from recruitai.modules.agents.blocks.errors import DailyLimit
 from recruitai.modules.agents.connections import repository as connections_repo
 from recruitai.modules.agents.contacts import repository as recipients_repo
@@ -159,7 +159,27 @@ async def _target_issues(
     return []
 
 
-def _refuse_unsavable(issues: list[g.Issue]) -> None:
+def settings_errors(graph: g.Graph) -> list[dict[str, str]]:
+    """What is wrong with the settings of each tool step, by step id and field key (the step editor
+    marks the field): an unknown key, an invalid value, a required one missing."""
+    errors: list[dict[str, str]] = []
+    for n in graph.nodes:
+        if not isinstance(n, g.ToolNode):
+            continue
+        fields = g.step_fields(registry.get(n.tool))
+        found = tool_settings.check_values(fields, n.settings)
+        found += [
+            {"field": f.key, "code": "required"}
+            for f in fields
+            if f.required and f.key not in n.settings
+        ]
+        errors += [e | {"node_id": str(n.id)} for e in found]
+    return errors
+
+
+def _refuse_unsavable(graph: g.Graph, issues: list[g.Issue]) -> None:
+    if errors := settings_errors(graph):
+        raise ValidationFailed("A step has a setting that is not valid.", errors=errors)
     if bad := [i for i in issues if i.code in UNSAVABLE]:
         raise ValidationFailed(bad[0].message)
 
@@ -174,7 +194,7 @@ async def create_flow(
         >= MAX_FLOWS_EVER
     ):
         raise ValidationFailed("You have reached the limit of flows you can create.")
-    _refuse_unsavable(await check(db, org_id=org_id, graph=data.graph))
+    _refuse_unsavable(data.graph, await check(db, org_id=org_id, graph=data.graph))
     flow = await repo.create_flow(
         db,
         org_id=org_id,
@@ -271,7 +291,10 @@ async def add_version(
     db: AsyncSession, *, org_id: UUID, flow_id: UUID, data: FlowVersionCreate
 ) -> FlowVersion:
     flow = await get_flow(db, org_id=org_id, flow_id=flow_id)
-    _refuse_unsavable(await check(db, org_id=org_id, graph=data.graph, flow_id=flow_id))
+    _refuse_unsavable(
+        data.graph,
+        await check(db, org_id=org_id, graph=data.graph, flow_id=flow_id),
+    )
     number = await versioning.claim_next_version(
         db, Flow, flow, org_id=org_id, based_on=data.based_on, noun="flow"
     )
@@ -301,6 +324,7 @@ async def export_data(
         "flow_runs": rows_as_dicts(runs),
         "flow_run_steps": rows_as_dicts(steps),
         "flow_run_handoffs": rows_as_dicts(handoffs),
+        "run_events": rows_as_dicts(await run_events.export_rows(db, org_id=org_id)),
         "flow_schedules": rows_as_dicts(
             await repo.schedules_for_org(db, org_id=org_id)
         ),

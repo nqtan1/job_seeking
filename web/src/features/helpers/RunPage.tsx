@@ -12,19 +12,17 @@ import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { KeepButton } from '@/features/results/KeepButton'
 import { track } from '@/lib/analytics'
+import { isLive, useReviewRun, useRun } from '@/lib/flowRun'
 import { replayFrames, useElapsed, useErrText, usePlayback } from './playback'
 import {
   type Run,
   isConflict,
-  isLive,
   useAgents,
   useCancelRun,
   useFlow,
   useFlowVersions,
   useRerun,
   useResumeRun,
-  useReviewRun,
-  useRun,
   useSpecs,
   useToolTable,
 } from './api'
@@ -56,8 +54,7 @@ export function RunPage() {
   return (
     <Page
       title={flow.data?.name ?? t('helpers.run')}
-      back={{ to: '/studio', label: t('nav.studio') }}
-      wide
+      back={{ to: '/automate', label: t('nav.flows') }}
     >
       {run.data && tools.data ? (
         <View run={run.data} name={flow.data?.name} />
@@ -300,22 +297,23 @@ function ReplayControls({
   )
 }
 
-/** The decision a run is waiting for. A refused one (409) reloads the run and says why here,
- *  since the panel it came from may be gone by then. */
+/** The decision a run is waiting for (the panel shows a refusal); a 409 reloads the run, and once
+ *  the panel is gone this says why. */
 function ReviewArea({ run }: { run: Run }) {
   const t = useT()
   const review = useReviewRun()
   const step = waitingReview(run)
   return (
     <>
-      {review.error && isConflict(review.error) ? (
-        <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
-          {t('helpers.review.conflict')}
-        </p>
+      {step ? (
+        <ReviewPanel key={step.node_id} run={run} step={step} review={review} />
       ) : (
-        <ErrorMessage error={review.error} />
+        isConflict(review.error) && (
+          <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+            {t('helpers.review.conflict')}
+          </p>
+        )
       )}
-      {step && <ReviewPanel key={step.node_id} run={run} step={step} review={review} />}
     </>
   )
 }

@@ -1,84 +1,85 @@
-import type { Lang } from '@/i18n'
+import { type Lang, registerMessages } from '@/i18n'
+import { defineMessages } from '@/i18n/define'
 
-/** Every reason code of docs/agent/daybook/01-contracts.md §5, in the three languages. */
-export const REASONS = {
-  ok: { en: 'Done.', fr: 'Fait.', vi: 'Đã xong.' },
-  by_person: {
-    en: 'You did this yourself.',
-    fr: 'Vous l’avez fait vous-même.',
-    vi: 'Chính bạn đã thực hiện.',
+/** Every reason code of docs/agent/daybook/01-contracts.md §5, in the three languages (in the
+ *  shared catalog too, so the key-parity checks cover them). */
+const reasons = defineMessages({
+  en: {
+    'reason.ok': 'Done.',
+    'reason.by_person': 'You did this yourself.',
+    'reason.by_flow': 'You built this flow, so it ran without asking you.',
+    'reason.by_permission': 'Allowed by a permission you gave.',
+    'reason.needs_review': 'Waiting for your review.',
+    'reason.paused': 'The agent is paused.',
+    'reason.hard_deny': 'This action is never allowed.',
+    'reason.not_configured': 'This tool is not set up yet.',
+    'reason.not_connected': 'The account is not connected.',
+    'reason.above_level': 'This is above the agent’s level.',
+    'reason.cap_reached': 'The daily limit is reached.',
+    'reason.expired': 'This request expired.',
+    'reason.unsafe_url': 'This address is not safe to open.',
+    'reason.too_large': 'The content is too large.',
+    'reason.timeout': 'It took too long.',
+    'reason.upstream_down': 'The other service is not responding.',
   },
-  by_flow: {
-    en: 'You built this flow, so it ran without asking you.',
-    fr: 'Vous avez créé ce flux, il s’est donc exécuté sans vous demander.',
-    vi: 'Bạn đã tạo quy trình này nên nó chạy mà không cần hỏi bạn.',
+  fr: {
+    'reason.ok': 'Fait.',
+    'reason.by_person': 'Vous l’avez fait vous-même.',
+    'reason.by_flow': 'Vous avez créé ce flux, il s’est donc exécuté sans vous demander.',
+    'reason.by_permission': 'Autorisé par une permission que vous avez donnée.',
+    'reason.needs_review': 'En attente de votre relecture.',
+    'reason.paused': 'L’agent est en pause.',
+    'reason.hard_deny': 'Cette action n’est jamais autorisée.',
+    'reason.not_configured': 'Cet outil n’est pas encore configuré.',
+    'reason.not_connected': 'Le compte n’est pas connecté.',
+    'reason.above_level': 'Cela dépasse le niveau de l’agent.',
+    'reason.cap_reached': 'La limite quotidienne est atteinte.',
+    'reason.expired': 'Cette demande a expiré.',
+    'reason.unsafe_url': 'Cette adresse n’est pas sûre à ouvrir.',
+    'reason.too_large': 'Le contenu est trop volumineux.',
+    'reason.timeout': 'Cela a pris trop de temps.',
+    'reason.upstream_down': 'L’autre service ne répond pas.',
   },
-  by_permission: {
-    en: 'Allowed by a permission you gave.',
-    fr: 'Autorisé par une permission que vous avez donnée.',
-    vi: 'Được phép theo quyền bạn đã cấp.',
+  vi: {
+    'reason.ok': 'Đã xong.',
+    'reason.by_person': 'Chính bạn đã thực hiện.',
+    'reason.by_flow': 'Bạn đã tạo quy trình này nên nó chạy mà không cần hỏi bạn.',
+    'reason.by_permission': 'Được phép theo quyền bạn đã cấp.',
+    'reason.needs_review': 'Đang chờ bạn duyệt.',
+    'reason.paused': 'Agent đang tạm dừng.',
+    'reason.hard_deny': 'Hành động này không bao giờ được phép.',
+    'reason.not_configured': 'Công cụ này chưa được thiết lập.',
+    'reason.not_connected': 'Tài khoản chưa được kết nối.',
+    'reason.above_level': 'Việc này vượt quá cấp độ của agent.',
+    'reason.cap_reached': 'Đã đạt giới hạn hằng ngày.',
+    'reason.expired': 'Yêu cầu này đã hết hạn.',
+    'reason.unsafe_url': 'Địa chỉ này không an toàn để mở.',
+    'reason.too_large': 'Nội dung quá lớn.',
+    'reason.timeout': 'Mất quá nhiều thời gian.',
+    'reason.upstream_down': 'Dịch vụ bên kia không phản hồi.',
   },
-  needs_review: {
-    en: 'Waiting for your review.',
-    fr: 'En attente de votre relecture.',
-    vi: 'Đang chờ bạn duyệt.',
-  },
-  paused: { en: 'The agent is paused.', fr: 'L’agent est en pause.', vi: 'Agent đang tạm dừng.' },
-  hard_deny: {
-    en: 'This action is never allowed.',
-    fr: 'Cette action n’est jamais autorisée.',
-    vi: 'Hành động này không bao giờ được phép.',
-  },
-  not_configured: {
-    en: 'This tool is not set up yet.',
-    fr: 'Cet outil n’est pas encore configuré.',
-    vi: 'Công cụ này chưa được thiết lập.',
-  },
-  not_connected: {
-    en: 'The account is not connected.',
-    fr: 'Le compte n’est pas connecté.',
-    vi: 'Tài khoản chưa được kết nối.',
-  },
-  above_level: {
-    en: 'This is above the agent’s level.',
-    fr: 'Cela dépasse le niveau de l’agent.',
-    vi: 'Việc này vượt quá cấp độ của agent.',
-  },
-  cap_reached: {
-    en: 'The daily limit is reached.',
-    fr: 'La limite quotidienne est atteinte.',
-    vi: 'Đã đạt giới hạn hằng ngày.',
-  },
-  expired: {
-    en: 'This request expired.',
-    fr: 'Cette demande a expiré.',
-    vi: 'Yêu cầu này đã hết hạn.',
-  },
-  unsafe_url: {
-    en: 'This address is not safe to open.',
-    fr: 'Cette adresse n’est pas sûre à ouvrir.',
-    vi: 'Địa chỉ này không an toàn để mở.',
-  },
-  too_large: {
-    en: 'The content is too large.',
-    fr: 'Le contenu est trop volumineux.',
-    vi: 'Nội dung quá lớn.',
-  },
-  timeout: {
-    en: 'It took too long.',
-    fr: 'Cela a pris trop de temps.',
-    vi: 'Mất quá nhiều thời gian.',
-  },
-  upstream_down: {
-    en: 'The other service is not responding.',
-    fr: 'L’autre service ne répond pas.',
-    vi: 'Dịch vụ bên kia không phản hồi.',
-  },
-} as const satisfies Record<string, Record<Lang, string>>
+})
+registerMessages(reasons)
 
-export type ReasonCode = keyof typeof REASONS
+type Key = keyof (typeof reasons)['en']
+export type ReasonCode = Key extends `reason.${infer C}` ? C : never
+
+/** A code this app has words for (a newer server may send others). */
+export const isReason = (code: string): code is ReasonCode => `reason.${code}` in reasons.en
 
 /** Text for a code; an unknown code (a newer server) falls back to the raw code, never throws. */
 export function reasonText(code: string, lang: Lang): string {
-  return code in REASONS ? REASONS[code as ReasonCode][lang] : code
+  return isReason(code) ? reasons[lang][`reason.${code}`] : code
+}
+
+/** Where the person fixes a reason, when there is such a place (a connection or the tool's settings
+ *  on the Tools screen); undefined when nothing on a page fixes it. */
+export function reasonFix(
+  code: string,
+  where: { tool?: string; provider?: string } = {},
+): string | undefined {
+  if (code === 'not_connected') return `/tools?connect=${where.provider ?? 'google'}`
+  if (code === 'not_configured' && where.tool)
+    return `/tools?tool=${encodeURIComponent(where.tool)}`
+  return undefined
 }

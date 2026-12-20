@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Kicker } from '@/components/type/Kicker'
+import { Rule } from '@/components/type/Rule'
+import { useSearchState } from '@/lib/useSearchState'
+import { IndexTable } from './IndexTable'
+import { Preview } from './Preview'
+import { Collections, TidySuggestions, UploadPaper } from './SidePanels'
+import { GROUPS, KINDS } from './lib'
+import { useLibraryText } from './messages'
+
+const KEYS = ['group', 'kind', 'q', 'doc'] as const
+
+/** `/library`: the index on the left (filters kept in the URL), the chosen item on the right.
+ *  `?doc=<id>` opens that item straight away. */
+export function LibraryPage() {
+  const t = useLibraryText()
+  const [s, set] = useSearchState(KEYS)
+  const [text, setText] = useState(s.q)
+  useEffect(() => {
+    const id = setTimeout(() => text !== s.q && set({ q: text }), 250) // one request per pause, not per key
+    return () => clearTimeout(id)
+  }, [text, s.q, set])
+  return (
+    <div className="space-y-6">
+      <header>
+        <Kicker>{t('library.title')}</Kicker>
+        <h1 className="t-display-m">{t('library.title')}</h1>
+        <p className="t-note">{t('library.lead')}</p>
+      </header>
+      <Rule kind="double" />
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="min-w-0 space-y-4">
+          <search aria-label={t('library.filters')} className="flex flex-wrap gap-2">
+            <Input
+              type="search"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              aria-label={t('library.search')}
+              placeholder={t('library.search')}
+              className="min-w-40 flex-1"
+            />
+            <NativeSelect
+              value={s.group}
+              onChange={(e) => set({ group: e.target.value })}
+              aria-label={t('library.group')}
+            >
+              <NativeSelectOption value="">{t('library.any_group')}</NativeSelectOption>
+              {GROUPS.map((g) => (
+                <NativeSelectOption key={g} value={g}>
+                  {t(`library.group.${g}`)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              value={s.kind}
+              onChange={(e) => set({ kind: e.target.value })}
+              aria-label={t('library.kind')}
+            >
+              <NativeSelectOption value="">{t('library.any_kind')}</NativeSelectOption>
+              {KINDS.map((k) => (
+                <NativeSelectOption key={k} value={k}>
+                  {t(`library.kind.${k}`)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </search>
+          <IndexTable filters={s} doc={s.doc} onOpen={(id) => set({ doc: id })} />
+          <UploadPaper />
+        </div>
+        <div className="min-w-0 space-y-8">
+          {s.doc ? (
+            <Preview key={s.doc} docId={s.doc} />
+          ) : (
+            <p className="t-note">{t('library.pick')}</p>
+          )}
+          <Collections />
+          <TidySuggestions />
+        </div>
+      </div>
+    </div>
+  )
+}

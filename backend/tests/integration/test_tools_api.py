@@ -26,6 +26,7 @@ async def test_get_tools_lists_the_packs_that_are_on(
     by_id = {t["id"]: t for t in r.json()}
     # chat only: no flow step
     assert set(by_id) == {i for i, t in tools.all().items() if not t.chat_only}
+    assert by_id["web_search"]["level"] == 1  # reads untrusted text: research level
     assert by_id["send_email"] == {
         "id": "send_email",
         "pack": "messages",
@@ -42,6 +43,20 @@ async def test_get_tools_lists_the_packs_that_are_on(
         "chat": False,
         "page": None,
         "mcp": False,
+        "level": 3,  # acts outside the app
+        # what a flow step can have typed on it: one text field per input
+        "settings": [
+            {
+                "key": k,
+                "kind": "text",
+                "label_key": f"helpers.fixed.{k}",
+                "required": False,
+                "choices": [],
+                "min": None,
+                "max": None,
+            }
+            for k in ("to", "subject", "body")
+        ],
     }
 
     # a pack behind a Settings flag (here the web pack, behind radar_enabled) disappears when it is off
@@ -54,7 +69,7 @@ async def test_get_tools_lists_the_packs_that_are_on(
     off = get_settings().model_copy(update={"radar_enabled": False})
     client._transport.app.dependency_overrides[get_settings] = lambda: off  # type: ignore[attr-defined]
     r = await client.get("/api/v1/tools", headers=ada)
-    assert {t["pack"] for t in r.json()} == {"career", "core", "messages"}
+    assert {t["pack"] for t in r.json()} == {"calendar", "career", "core", "messages"}
     client._transport.app.dependency_overrides.pop(get_settings)  # type: ignore[attr-defined]
 
 

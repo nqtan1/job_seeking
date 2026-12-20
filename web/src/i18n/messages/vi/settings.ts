@@ -3,12 +3,8 @@ import type { settings } from '../settings'
 
 export default {
   'settings.title': 'Cài đặt',
-  'settings.description': 'Tài khoản của bạn, dữ liệu của bạn.',
   'settings.denied': 'Chúng tôi không thể xác nhận đây là bạn nên chưa có gì được thực hiện.',
   'settings.account': 'Tài khoản',
-  'settings.sec.account': 'Tài khoản và đăng nhập',
-  'settings.sec.assistant': 'Trợ lý',
-  'settings.sec.privacy': 'Quyền riêng tư và dữ liệu',
   'settings.signed_in_as': 'Đăng nhập với {email}',
   'settings.plan': 'Gói',
   'settings.free': 'Miễn phí',

@@ -4,9 +4,8 @@ import { Modal } from '@/components/Modal'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/Panel'
-import { useMe } from '@/features/settings/api'
 import { useI18n, useT } from '@/i18n'
-import { ensureRecentAuth } from '@/lib/stepup'
+import { useStepUp } from '@/lib/stepup'
 import { PANEL } from '@/lib/ui'
 import { cn } from 'cn'
 import {
@@ -44,16 +43,15 @@ function ConsentText() {
 function ConsentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT()
   const consent = useConsent()
-  const me = useMe()
   const grant = useGrantConsent()
   const [agreed, setAgreed] = useState(false)
   const [denied, setDenied] = useState(false)
-  const maxAge = me.data?.session.stepup_max_age_seconds ?? 300
+  const stepUp = useStepUp()
 
   const enable = async () => {
     setDenied(false)
     if (!consent.data) return
-    if (!(await ensureRecentAuth(maxAge))) return setDenied(true)
+    if (!(await stepUp.recent())) return setDenied(true)
     grant.mutate(consent.data.policy_version, {
       onSuccess: () => {
         setAgreed(false)

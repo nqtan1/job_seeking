@@ -17,7 +17,8 @@ vi.mock('@/lib/auth', () => ({
   signInMethods: () => ({ email: 'a@b.co', verified: true, google: true, password: true }),
 }))
 
-const renderPage = () => renderWithApp(<SettingsPage />)
+const renderPage = (sec: string) =>
+  renderWithApp(<SettingsPage />, { at: `/settings?sec=${sec}`, path: '/settings' })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -34,20 +35,10 @@ beforeEach(() => {
   })
 })
 
-test('export: request → task polled → a download link appears', async () => {
-  const user = userEvent.setup()
-  mocks.POST.mockResolvedValue({ data: { task_id: 't1' } })
-  renderPage()
-  expect(await screen.findByText('Signed in as a@b.co')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Request export' }))
-  const link = await screen.findByRole('link', { name: /Download your export/ })
-  expect(link).toHaveAttribute('href', '/dl/export.zip')
-})
-
 test('delete stays disabled until DELETE is typed, then deletes and signs out', async () => {
   const user = userEvent.setup()
   mocks.DELETE.mockResolvedValue({})
-  renderPage()
+  renderPage('privacy')
   const button = await screen.findByRole('button', { name: 'Delete my account' })
   expect(button).toBeDisabled()
   await user.type(screen.getByLabelText(/Type DELETE/), 'delete')
@@ -62,7 +53,7 @@ test('delete stays disabled until DELETE is typed, then deletes and signs out', 
 test('a failed deletion shows the error and does not sign out', async () => {
   const user = userEvent.setup()
   mocks.DELETE.mockResolvedValue({ error: { detail: 'Please sign in again.', request_id: 'rq3' } })
-  renderPage()
+  renderPage('privacy')
   await user.type(await screen.findByLabelText(/Type DELETE/), 'DELETE')
   await user.click(screen.getByRole('button', { name: 'Delete my account' }))
   expect(await screen.findByText(/sign in again\. \(request id: rq3\)/)).toBeInTheDocument()
@@ -74,7 +65,7 @@ test('memory: editing a fact saves the full list with PUT', async () => {
   mocks.PUT.mockImplementation(async (_url: string, init: { body: unknown }) => ({
     data: init.body,
   }))
-  renderPage()
+  renderPage('memory')
   expect(await screen.findByText('Lives in Lyon')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Edit “Lives in Lyon”' }))
   const input = screen.getByRole('textbox', { name: 'Edit “Lives in Lyon”' })
@@ -85,4 +76,20 @@ test('memory: editing a fact saves the full list with PUT', async () => {
   })
   expect(await screen.findByText('Lives in Paris')).toBeInTheDocument()
   expect(screen.getByText('1/30')).toBeInTheDocument()
+})
+
+test('the privacy section (from the URL) requests the export and shows the download link', async () => {
+  const user = userEvent.setup()
+  mocks.POST.mockResolvedValue({ data: { task_id: 't1' } })
+  renderPage('privacy')
+  expect(
+    await screen.findByRole('heading', { level: 2, name: 'Privacy and data' }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Privacy and data' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await user.click(screen.getByRole('button', { name: 'Request export' }))
+  const link = await screen.findByRole('link', { name: /Download your export/ })
+  expect(link).toHaveAttribute('href', '/dl/export.zip')
 })

@@ -33,6 +33,7 @@ from recruitai.modules.agents.flows import draft, schedules, starters
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import runs as flow_runs
 from recruitai.modules.agents.flows import service as flows
+from recruitai.modules.agents.flows.events_router import router as events_router
 from recruitai.modules.agents.flows.feedback import Rating
 from recruitai.modules.agents.flows.models import (
     Flow,
@@ -67,10 +68,15 @@ from recruitai.modules.agents.flows.schemas import (
     ValidateIn,
     ValidateOut,
 )
+from recruitai.modules.agents.tool_settings_router import (
+    router as tool_settings_router,
+)
 
 router = APIRouter(
     prefix="/api/v1", tags=["flows"], dependencies=[Depends(require_enabled)]
 )
+router.include_router(tool_settings_router)
+router.include_router(events_router)
 limit_preview = rate_limit(
     "flow_preview", limit=120
 )  # no model call, but it renders on every edit
@@ -343,6 +349,22 @@ async def add_flow_version(
     return _flow_version_out(
         await flows.add_version(db, org_id=ctx.org_id, flow_id=flow_id, data=body)
     )
+
+
+@router.put(
+    "/flows/{flow_id}",
+    response_model=FlowDetail,
+    responses=problem_responses(Unauthorized, NotFound, Conflict, ValidationFailed),
+)
+async def save_flow(
+    flow_id: UUID, body: FlowVersionCreate, ctx: Ctx, db: Db
+) -> FlowDetail:
+    """Save the steps as a new version and answer the flow as it now is, with its problems.
+    409 when ``based_on`` is not the current version; 422 names the step and field key of each
+    setting that is not valid."""
+    await flows.add_version(db, org_id=ctx.org_id, flow_id=flow_id, data=body)
+    f, v = await flows.get_detail(db, org_id=ctx.org_id, flow_id=flow_id)
+    return await _flow_detail(db, ctx, f, v)
 
 
 @router.post(

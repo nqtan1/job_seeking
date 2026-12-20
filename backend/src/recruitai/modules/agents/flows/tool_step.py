@@ -60,6 +60,7 @@ async def park(
         db,
         org_id=org_id,
         step_id=step.id,
+        label=("tool", node.tool),
         status="waiting",
         output=output,
         started_at=func.now(),

@@ -6,7 +6,7 @@ import { results } from '@/i18n/messages/results'
 import { track } from '@/lib/analytics'
 import { describeError } from '@/lib/problem'
 import { toast } from '@/lib/toast'
-import { useMe } from '@/features/settings/api'
+import { useMe } from '@/lib/me'
 import { useKeepAsNote } from './api'
 
 registerMessages(results)

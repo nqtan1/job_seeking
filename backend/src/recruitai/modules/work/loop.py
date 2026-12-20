@@ -1,0 +1,426 @@
+"""The agent loop on a work. A session runs one step per task: claim the step, check the
+limits, plan (one model call, its answer stored before anything else), then **one** tool call through
+the authority gate, store the outcome and an event, queue the next step. It stops on an answer, a
+step that needs the person (``waiting``), a refusal or a limit.
+
+Safe to run twice: a step is claimed by moving its state with ``UPDATE … WHERE state = …``; a step
+found mid-plan or mid-tool (a crashed worker) is failed, never redone, so no paid call and no effect
+happens twice. The session's jobs share one queue lock: never two at once."""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal, cast
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.ai.gateway import LLMGateway, generate_retrying_invalid
+from recruitai.ai.prompts.session import FEATURE
+from recruitai.config import Settings, get_settings
+from recruitai.core import run_events, tool_calls
+from recruitai.core import tools as registry
+from recruitai.core.authority import Actor, Level, NeedsReview, Reason
+from recruitai.core.db import bind_org
+from recruitai.core.errors import AppError
+from recruitai.core.tasks import enqueue
+from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.work import exfil
+from recruitai.modules.work import repository as repo
+from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
+from recruitai.modules.work.models import SessionStep, WorkSession
+
+STEP_TASK = "work:session_step"  # registered by the worker (namespace "work")
+STEP_KIND = "work.session_step"
+# ponytail: a flat estimate per model call; real prices per model when ai_calls carries a cost
+EUR_PER_AI_USE = 0.02
+Limit = Literal["steps", "ai_uses", "minutes", "eur"]
+APPROVED_BY = (
+    "approved_by"  # in a step's stored plan: the person who approved it (review.py)
+)
+
+
+class Arg(BaseModel):
+    name: str = Field(max_length=64)
+    value: str = Field(max_length=2_000)
+
+
+class Next(BaseModel):
+    """The model's answer for one step (stored on the step with ``schema_version``)."""
+
+    done: bool
+    tool: str = Field("", max_length=64)
+    inputs: list[Arg] = Field(default_factory=list, max_length=10)
+    answer: str = Field("", max_length=4_000)
+
+
+async def queue(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> UUID:
+    """Step ``n`` and the job that runs it (the caller commits)."""
+    await repo.add_step(db, org_id=org_id, session_id=session_id, n=n)
+    return await enqueue_step(db, org_id=org_id, session_id=session_id)
+
+
+async def enqueue_step(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> UUID:
+    """The job that runs the session's current step (the caller commits)."""
+    return await enqueue(
+        db,
+        task=STEP_TASK,
+        org_id=org_id,
+        kind=STEP_KIND,
+        task_kwargs={"org_id": str(org_id), "session_id": str(session_id)},
+        lock=f"session:{session_id}",
+    )
+
+
+# --- the loop -----------------------------------------------------------------------------------
+
+
+def over_limit(
+    session: WorkSession, n: int, settings: Settings, now: datetime
+) -> tuple[Reason, Limit] | None:
+    """The first limit the next step (number ``n``, one more model call) would cross."""
+    if n > settings.session_max_steps:
+        return "cap_reached", "steps"
+    if spend := over_spend(session.ai_uses + 1, settings):
+        return "cap_reached", spend
+    if now - session.started_at >= timedelta(minutes=settings.session_max_minutes):
+        return "timeout", "minutes"
+    return None
+
+
+def over_spend(uses: int, settings: Settings) -> Limit | None:
+    """The AI limit ``uses`` model calls in all would cross: the plan's own, or a tool's."""
+    if uses > settings.session_max_ai_uses:
+        return "ai_uses"
+    if uses * EUR_PER_AI_USE > settings.session_max_eur:
+        return "eur"
+    return None
+
+
+@dataclass(frozen=True)
+class SessionCall(registry.Call):
+    """A tool call of a session: the gate's audit row names the session (``authority_events``)."""
+
+    session_id: UUID | None = None
+
+
+async def offered(
+    db: AsyncSession, org_id: UUID, settings: Settings
+) -> dict[str, registry.Tool]:
+    """The tools a session may pick: runnable alone, no job, not the engine's own, plus the org's
+    own approved tools (its MCP servers). The authority gate still decides each call."""
+    built_in = {
+        t.id: t
+        for t in registry.all().values()
+        if registry.has_handler(t.id)
+        and not (t.chat_only or t.flow_only or t.pauses or t.starts_runs or t.needs_job)
+        and (t.flag is None or getattr(settings, t.flag))
+    }
+    return built_in | {t.id: t for t in await registry.org_tools(db, org_id)}
+
+
+def _event(
+    step: SessionStep, state: str, *, title: str, tool: str | None = None,
+    reason: str = "ok",
+) -> dict[str, Any]:  # fmt: skip
+    """A session step's event (sessions have no graph: no node id)."""
+    return run_events.step_payload(
+        step.id, title=title, state=state, tool=tool, reason=reason
+    )
+
+
+async def _emit(
+    db: AsyncSession, session: WorkSession, kind: str, step: dict[str, Any]
+) -> None:
+    await run_events.emit(
+        db, org_id=session.org_id, run_id=session.id, event_type=kind, step=step,
+        kind="session",
+    )  # fmt: skip
+
+
+async def stop(
+    db: AsyncSession,
+    session: WorkSession,
+    step: SessionStep,
+    reason: str,
+    *,
+    title: str,
+    tool: str | None = None,
+    limit: Limit | None = None,
+    only_from: tuple[str, ...] = ("running",),
+) -> None:
+    """The step failed and the session ends with it, unless it already left ``only_from`` (the
+    sweep ended it meanwhile): then nothing changes."""
+    org = session.org_id
+    if not await repo.set_session(
+        db, org_id=org, session_id=session.id, status="failed", reason=reason,
+        stopped_by=limit, only_from=only_from,
+    ):  # fmt: skip
+        await db.rollback()
+        return
+    await repo.set_step(db, org_id=org, step_id=step.id, state="failed", reason=reason)
+    await _emit(
+        db, session, "error", _event(step, "failed", title=title, tool=tool, reason=reason)
+    )  # fmt: skip
+    await db.commit()
+
+
+async def step(
+    db: AsyncSession, llm: LLMGateway, *, org_id: UUID, session_id: UUID
+) -> bool:
+    """Run the session's current step (the task's body). True when the next step is queued."""
+    await bind_org(db, org_id)
+    session = await repo.get_session(db, org_id=org_id, session_id=session_id)
+    current = await repo.last_step(db, org_id=org_id, session_id=session_id)
+    if session is None or current is None or session.status != "running":
+        return False
+    # a worker died mid-call here: fail the step, never pay or act twice
+    if current.state in ("planning", "acting"):
+        await stop(db, session, current, "timeout", title=current.tool_id or "plan")
+        return False
+    if (
+        current.state == "planned"
+    ):  # its answer is stored; approved by the person, maybe
+        stored = current.plan or {}
+        planned = Next.model_validate(stored)
+        return await _act(db, llm, session, current, planned, stored.get(APPROVED_BY))
+    if current.state != "queued" or not await repo.claim_step(
+        db, org_id=org_id, step_id=current.id, before="queued", after="planning"
+    ):
+        return False  # done already, or another job has it
+    settings = get_settings()
+    if crossed := over_limit(session, current.n, settings, datetime.now(UTC)):
+        await stop(db, session, current, crossed[0], title="plan", limit=crossed[1])
+        return False
+    await _emit(db, session, "step", _event(current, "running", title="plan"))
+    await db.commit()
+    plan = await _plan(db, llm, session, current, settings)
+    if plan is None:
+        return False
+    if plan.done:
+        await _answer(db, session, current, plan.answer)
+        return False
+    return await _act(db, llm, session, current, plan)
+
+
+async def _plan(
+    db: AsyncSession,
+    llm: LLMGateway,
+    session: WorkSession,
+    current: SessionStep,
+    settings: Settings,
+) -> Next | None:
+    """One model call. Its answer is stored (state ``planned``) before the tool runs."""
+    org = session.org_id
+    work = await repo.get_work(db, org_id=org, work_id=session.work_id)
+    said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    earlier = await repo.steps(db, org_id=org, session_id=session.id)
+    skills, lessons = await helpers.guidance(
+        db, org_id=org, agent_id=session.agent_id, work_id=session.work_id
+    )
+    system, parts = build_context(
+        title=work.title if work else "",
+        messages=[(m.role, m.text) for m in said],
+        steps=[s for s in earlier if s.n < current.n],
+        tools=list((await offered(db, org, settings)).values()),
+        skills=skills,
+        lessons=lessons,
+    )
+    await db.commit()  # nothing held open across the model call
+    try:
+        plan = await generate_retrying_invalid(
+            llm, schema=Next, system=system, parts=parts, feature=FEATURE
+        )
+    except AppError as exc:  # quota, outage: the session ends, the call is not retried
+        await stop(db, session, current, exc.code, title="plan")
+        return None
+    await repo.set_session(db, org_id=org, session_id=session.id, ai_uses=1)
+    if not await repo.claim_step(  # the sweep failed it meanwhile: the answer is dropped
+        db, org_id=org, step_id=current.id, before="planning", after="planned"
+    ):
+        await db.commit()
+        return None
+    await repo.set_step(
+        db, org_id=org, step_id=current.id,
+        plan={"schema_version": 1, **plan.model_dump()}, tool_id=plan.tool or None,
+    )  # fmt: skip
+    await db.commit()
+    return plan
+
+
+async def _answer(
+    db: AsyncSession, session: WorkSession, current: SessionStep, answer: str
+) -> None:
+    org = session.org_id
+    if not await repo.set_session(
+        db, org_id=org, session_id=session.id, status="done", reason="ok",
+        only_from=("running",),
+    ):  # fmt: skip
+        await db.rollback()  # the sweep ended it meanwhile
+        return
+    await repo.add_message(
+        db, org_id=org, work_id=session.work_id, session_id=session.id, role="agent",
+        text=registry.visible(answer).strip() or "…",
+    )  # fmt: skip
+    await repo.set_step(db, org_id=org, step_id=current.id, state="ok", reason="ok")
+    await _emit(db, session, "done", _event(current, "ok", title="answer"))
+    await db.commit()
+
+
+async def _level(db: AsyncSession, session: WorkSession) -> Level:
+    """The agent's level now (lowering it takes effect at the next step); no agent = level 3."""
+    if session.agent_id is None:
+        return 3
+    agent = await helpers.get_agent(
+        db, org_id=session.org_id, agent_id=session.agent_id
+    )
+    return cast(Level, agent.level)
+
+
+async def _act(
+    db: AsyncSession,
+    llm: LLMGateway,
+    session: WorkSession,
+    current: SessionStep,
+    plan: Next,
+    approver: str | None = None,
+) -> bool:
+    """Run the planned step's tool: as the session's person once a reviewer approved it
+    (``via="confirm"``, see ``review.approve``), else as the session's agent. The person's Google
+    connection, cap and permissions decide, never the approver's: who approved stays on the step
+    (``APPROVED_BY``)."""
+    org = session.org_id
+    if not await repo.claim_step(
+        db, org_id=org, step_id=current.id, before="planned", after="acting"
+    ):
+        return False
+    if approver:
+        actor = tool_calls.person_actor(org, session.user_id, "confirm")
+    else:
+        level = await _level(db, session)
+        actor = Actor(org, session.user_id, "owner", "session", session.agent_id, level)
+    return await _run_tool(db, llm, session, current, plan, actor)
+
+
+async def _run_tool(
+    db: AsyncSession,
+    llm: LLMGateway,
+    session: WorkSession,
+    current: SessionStep,
+    plan: Next,
+    actor: Actor,
+) -> bool:
+    """The step's one tool call through the gate (claimed ``acting`` by the caller). A tool's own
+    failure is shown to the model at the next step; a refusal or an outage ends the session."""
+    org = session.org_id
+    tool = (await offered(db, org, get_settings())).get(plan.tool)
+    if tool is None:  # not a tool it was offered
+        await repo.set_step(
+            db, org_id=org, step_id=current.id, state="failed", reason="not_configured"
+        )
+        return await next_step(
+            db, session, current, "failed", plan.tool, "not_configured"
+        )
+    fresh = await repo.get_session(db, org_id=org, session_id=session.id)
+    used = fresh.ai_uses if fresh else session.ai_uses
+    if tool.ai_uses and (spend := over_spend(used + tool.ai_uses, get_settings())):
+        await stop(
+            db,
+            session,
+            current,
+            "cap_reached",
+            title=tool.id,
+            tool=tool.id,
+            limit=spend,
+        )
+        return False
+    names = {n for n, _ in tool.inputs}
+    values = {a.name: a.value for a in plan.inputs if a.name in names}
+    if actor.via == "session" and exfil.needs_review(tool, values):
+        await _wait(db, session, current, tool.id)  # a person looks before it goes out
+        return False
+    await _emit(
+        db, session, "step", _event(current, "running", title=tool.id, tool=tool.id)
+    )
+    await db.commit()  # the claim and the event are visible before the tool runs
+    call = SessionCall(db, llm, org, session.user_id, None, values, session.id)
+    try:
+        out = await tool_calls.invoke(tool, call, actor=actor)
+    except AppError as exc:
+        return await _outcome(db, session, current, tool, exc)
+    out.pop(
+        registry.SUGGESTIONS, None
+    )  # shown with grounded results only, never stored here
+    result = {k: clip(registry.visible(v), RESULT_CHARS) for k, v in out.items()}
+    await repo.set_step(
+        db, org_id=org, step_id=current.id, state="ok", reason="ok", result=result
+    )
+    await repo.set_session(db, org_id=org, session_id=session.id, ai_uses=tool.ai_uses)
+    return await next_step(db, session, current, "ok", tool.id, "ok")
+
+
+async def _outcome(
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    tool: registry.Tool,
+    exc: AppError,
+) -> bool:
+    """A call that gave no answer: it needs the person (the step waits), the tool failed (the
+    model sees it at the next step), or it was refused or hit a quota or an outage (the session
+    ends)."""
+    org = session.org_id
+    if isinstance(exc, NeedsReview):
+        await _wait(db, session, current, tool.id)
+        return False
+    if isinstance(exc, registry.ToolFailed):
+        await repo.set_step(
+            db, org_id=org, step_id=current.id, state="failed", reason=exc.code
+        )
+        await repo.set_session(
+            db, org_id=org, session_id=session.id, ai_uses=tool.ai_uses
+        )
+        return await next_step(db, session, current, "failed", tool.id, exc.code)
+    await stop(db, session, current, exc.code, title=tool.id, tool=tool.id)
+    return False
+
+
+async def next_step(
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    state: str,
+    tool: str,
+    reason: str,
+) -> bool:
+    """The step's outcome event and the next step with its job, in one commit. A session the
+    sweep ended meanwhile keeps the step's outcome and goes no further."""
+    org = session.org_id
+    if await repo.session_status(db, org_id=org, session_id=session.id) != "running":
+        await db.commit()
+        return False
+    await _emit(
+        db, session, "step", _event(current, state, title=tool, tool=tool, reason=reason)
+    )  # fmt: skip
+    await queue(db, org_id=session.org_id, session_id=session.id, n=current.n + 1)
+    await db.commit()
+    return True
+
+
+async def _wait(
+    db: AsyncSession, session: WorkSession, current: SessionStep, tool: str
+) -> None:
+    org = session.org_id
+    if not await repo.set_session(
+        db, org_id=org, session_id=session.id, status="waiting", reason="needs_review",
+        only_from=("running",),
+    ):  # fmt: skip
+        await db.rollback()  # the sweep ended it meanwhile
+        return
+    await repo.set_step(  # ended_at: when the wait began (the clock stops, see ``approve``)
+        db, org_id=org, step_id=current.id, state="waiting", reason="needs_review",
+        ended_at=datetime.now(UTC),
+    )  # fmt: skip
+    review = _event(current, "waiting", title=tool, tool=tool, reason="needs_review")
+    await _emit(db, session, "review", review)
+    await db.commit()

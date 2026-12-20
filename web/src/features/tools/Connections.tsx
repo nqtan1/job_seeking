@@ -1,0 +1,101 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { ConfirmButton } from '@/components/ConfirmButton'
+import { ErrorMessage } from '@/components/ErrorMessage'
+import { ListSkeleton } from '@/components/Skeleton'
+import { Kicker } from '@/components/type/Kicker'
+import { Rule } from '@/components/type/Rule'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { useConnectGoogle, useConnections, useDisconnectGoogle } from './api'
+import { type ToolsKey, useToolsText } from './messages'
+
+const STATUS: Record<string, ToolsKey> = {
+  active: 'tools.conn.active',
+  pending: 'tools.conn.pending',
+  expired: 'tools.conn.expired',
+}
+
+/** An account's panel: its name, what it is for, its status, then what can be done. */
+function AccountPanel({
+  provider,
+  lead,
+  children,
+}: {
+  provider: 'google' | 'telegram'
+  lead: ToolsKey
+  children: (status: string | undefined) => ReactNode
+}) {
+  const t = useToolsText()
+  const list = useConnections()
+  const status = list.data?.items.find((c) => c.provider === provider)?.status
+  const available = list.data?.[`${provider}_available`]
+  return (
+    <article aria-labelledby="conn-title" className="space-y-3">
+      <Kicker>{t('tools.connections')}</Kicker>
+      <h2 id="conn-title" className="t-display-m">
+        {t(`tools.${provider}`)}
+      </h2>
+      <p className="t-body">{t(lead)}</p>
+      <Rule kind="ink" />
+      {list.error ? (
+        <ErrorMessage error={list.error} />
+      ) : list.isPending ? (
+        <ListSkeleton rows={1} />
+      ) : !available ? (
+        <p role="status" className="t-note">
+          {t('tools.conn.unavailable')}
+        </p>
+      ) : (
+        <>
+          <p role="status" className="t-ui font-semibold">
+            {t(STATUS[status ?? ''] ?? 'tools.conn.none')}
+          </p>
+          {children(status)}
+        </>
+      )}
+    </article>
+  )
+}
+
+export function GooglePanel() {
+  const t = useToolsText()
+  const connect = useConnectGoogle()
+  const disconnect = useDisconnectGoogle()
+  return (
+    <AccountPanel provider="google" lead="tools.google_lead">
+      {(status) => (
+        <div className="space-y-2">
+          {status === 'active' ? (
+            <ConfirmButton
+              variant="outline"
+              label={t('tools.disconnect')}
+              confirmLabel={t('tools.disconnect_confirm')}
+              cancelLabel={t('tools.cancel')}
+              pending={disconnect.isPending}
+              onConfirm={(reset) => disconnect.mutate(undefined, { onSettled: reset })}
+            />
+          ) : (
+            <Button loading={connect.isPending} onClick={() => connect.mutate()}>
+              {t(status === 'expired' ? 'tools.reconnect_google' : 'tools.connect_google')}
+            </Button>
+          )}
+          <ErrorMessage error={connect.error ?? disconnect.error} />
+        </div>
+      )}
+    </AccountPanel>
+  )
+}
+
+/** Telegram links through the bot on the Accounts page; here its status and the way there. */
+export function TelegramPanel() {
+  const t = useToolsText()
+  return (
+    <AccountPanel provider="telegram" lead="tools.telegram_lead">
+      {() => (
+        <Link to="/accounts" className={buttonVariants({ variant: 'outline' })}>
+          {t('tools.manage_telegram')}
+        </Link>
+      )}
+    </AccountPanel>
+  )
+}

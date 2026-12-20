@@ -1,0 +1,222 @@
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router'
+import { WorkPage } from '@/features/work/WorkPage'
+import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
+import { renderWithApp } from './utils'
+
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
+vi.mock('@/lib/me', () => ({
+  useMe: () => ({ isPending: false, data: {} }),
+}))
+vi.mock('@/components/reader/Reader', () => ({
+  Reader: (p: { docId: string; cite?: { page: number } }) => (
+    <p>{`reader ${p.docId} page ${p.cite?.page ?? '-'}`}</p>
+  ),
+}))
+
+const AT = '2026-12-16T09:00:00Z'
+const step = (id: string, n: number, title: string, state: string, more: object = {}) => ({
+  id,
+  n,
+  title,
+  state,
+  tool_id: title === 'plan' || title === 'answer' ? null : title,
+  reason: null,
+  inputs: {},
+  result: null,
+  ...more,
+})
+const source = {
+  id: 'e1',
+  kind: 'library',
+  quote: 'cuts cache memory by 41%',
+  url: null,
+  title: 'Paper A',
+  document_id: 'd1',
+  cite: { page: 7, boxes: [] },
+  session_id: 's1',
+  created_at: AT,
+}
+const session = (status: string) => ({
+  id: 's1',
+  agent_id: null,
+  status,
+  reason: null,
+  stopped_by: null,
+  ai_uses: 1,
+  created_at: AT,
+  ended_at: null,
+})
+const msg = (id: string, role: string, text: string) => ({
+  id,
+  role,
+  text,
+  session_id: 's1',
+  created_at: AT,
+})
+
+let db: {
+  messages: object[]
+  sessions: object[]
+  sources: object[]
+  claims: object[]
+  steps: object[]
+}
+beforeEach(() => {
+  vi.clearAllMocks()
+  db = { messages: [], sessions: [], sources: [], claims: [], steps: [] }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/works/{work_id}')
+      return {
+        data: {
+          id: 'w1',
+          title: 'Long-context methods',
+          group: null,
+          status: 'open',
+          created_at: AT,
+          ...db,
+        },
+      }
+    if (url === '/api/v1/works/{work_id}/sources')
+      return { data: { items: db.sources, next: null } }
+    if (url === '/api/v1/works/{work_id}/claims') return { data: { items: db.claims, next: null } }
+    if (url === '/api/v1/sessions/{session_id}/steps') return { data: db.steps }
+    return { data: null }
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const sse = (...events: RunEvent[]) =>
+  events.map((e) => `id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`).join('')
+const ev = (
+  seq: number,
+  type: RunEvent['type'],
+  id: string,
+  title: string,
+  state: RunEvent['step']['state'],
+): RunEvent => ({
+  seq,
+  at: AT,
+  type,
+  step: { id, node_id: null, title, state, tool_id: title === 'plan' ? null : title, reason: 'ok' },
+})
+
+function Where() {
+  return <output aria-label="url">{useLocation().search}</output>
+}
+
+test('ask, watch the steps live, approve the review, then the answer opens its cited source', async () => {
+  const user = userEvent.setup()
+  let push: (s: string) => void = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start: (c) => void (push = (s) => c.enqueue(new TextEncoder().encode(s))),
+  })
+  const fetchMock = vi.fn().mockResolvedValue(new Response(body))
+  vi.stubGlobal('fetch', fetchMock)
+  mocks.POST.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/works/{work_id}/messages') {
+      db.messages = [msg('m1', 'person', 'Does paper A run on one GPU?')]
+      db.sessions = [session('running')]
+      return { data: { session_id: 's1', task_id: 't1' } }
+    }
+    return { data: { session_id: 's1', status: 'running' } }
+  })
+  renderWithApp(
+    <>
+      <WorkPage />
+      <Where />
+    </>,
+    { at: '/work/w1', path: '/work/:id' },
+  )
+  await user.type(await screen.findByLabelText('Message'), 'Does paper A run on one GPU?')
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/works/{work_id}/messages', {
+    params: { path: { work_id: 'w1' } },
+    body: { message: 'Does paper A run on one GPU?' },
+  })
+  const live = await screen.findByRole('region', { name: 'Live steps' })
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/runs/session/s1/events')
+
+  act(() => push(sse(ev(1, 'step', 'a', 'plan', 'running'))))
+  expect(await within(live).findByText('Deciding the next step')).toBeInTheDocument()
+  db.steps = [step('a', 1, 'send_email', 'waiting', { inputs: { to: 'me@example.com' } })]
+  act(() =>
+    push(
+      sse(
+        ev(2, 'step', 'a', 'send_email', 'running'),
+        ev(3, 'review', 'a', 'send_email', 'waiting'),
+      ),
+    ),
+  )
+  expect(await within(live).findByText('waiting for you')).toBeInTheDocument()
+  const review = await screen.findByRole('region', { name: 'Review this step' })
+  expect(review).toHaveTextContent('to: me@example.com')
+  await user.click(within(review).getByRole('button', { name: 'Approve' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/sessions/{session_id}/approve', {
+    params: { path: { session_id: 's1' } },
+  })
+
+  db.messages.push(msg('m2', 'agent', 'Paper A runs on one GPU; B was not tested that far.'))
+  db.sessions = [session('done')]
+  db.sources = [source]
+  const claim = (id: string, text: string, verified: boolean, evidence_ids: string[]) => ({
+    id,
+    text,
+    verified,
+    evidence_ids,
+    session_id: 's1',
+    created_at: AT,
+  })
+  db.claims = [
+    claim('c1', 'Paper A cuts cache memory by 41%.', true, ['e1']),
+    claim('c2', 'Paper B stops at 64k.', false, []),
+  ]
+  act(() => push(sse(ev(4, 'step', 'a', 'send_email', 'ok'), ev(5, 'done', 'b', 'answer', 'ok'))))
+  const found = await screen.findByRole('list', { name: 'What it found' })
+  const cite = within(found).getByRole('button', { name: 'Paper A cuts cache memory by 41%.' })
+  expect(within(found).getAllByRole('listitem')[1]).toHaveTextContent(
+    'Paper B stops at 64k.not checked',
+  )
+  expect(within(found).getAllByRole('listitem')[0]).not.toHaveTextContent('not checked')
+  await user.click(cite)
+  expect(screen.getByRole('status', { name: 'url' })).toHaveTextContent('?doc=d1&cite=e1')
+  expect(await screen.findByText('reader d1 page 7')).toBeInTheDocument()
+})
+
+test('a 409 while the agent works or waits is said in words, not as an error', async () => {
+  const user = userEvent.setup()
+  mocks.POST.mockResolvedValue({ error: { status: 409, code: 'review_pending', detail: 'x' } })
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await user.type(await screen.findByLabelText('Message'), 'And B?')
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  expect(
+    await screen.findByText('A step waits for your review. Answer it first, then write again.'),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('useRunEvents reads a session’s steps every few seconds once its stream fails twice', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
+  db.steps = [step('a', 1, 'read_page', 'ok'), step('b', 2, 'answer', 'ok')]
+  const { result } = renderHook(() => useRunEvents('session', 's1'))
+  await waitFor(() => expect(result.current.state).toBe('done'))
+  expect(mocks.GET).toHaveBeenCalledWith('/api/v1/sessions/{session_id}/steps', {
+    params: { path: { session_id: 's1' } },
+    signal: expect.anything(),
+  })
+  expect(result.current.steps).toEqual([
+    expect.objectContaining({ id: 'a', node_id: null, title: 'read_page', state: 'ok' }),
+  ])
+})
+
+test('a link from the API is only a link when it is http(s)', async () => {
+  const { safeLink } = await import('@/lib/links')
+  expect(safeLink('https://example.org/a?b=1')).toBe('https://example.org/a?b=1')
+  expect(safeLink('HTTP://example.org')).toBe('HTTP://example.org')
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.test', '', null, undefined])
+    expect(safeLink(bad)).toBeUndefined()
+})

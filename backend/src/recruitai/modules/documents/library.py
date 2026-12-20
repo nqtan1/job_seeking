@@ -1,0 +1,364 @@
+"""The library (ADR 0058): papers and saved web pages as items with pages, collections, links and
+"merge?" suggestions. No FastAPI imports."""
+
+import asyncio
+import base64
+import binascii
+from datetime import datetime
+from urllib.parse import urlparse
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.core.errors import Conflict, NotFound, ValidationFailed
+from recruitai.core.storage import Storage
+from recruitai.modules.documents import knowledge
+from recruitai.modules.documents import library_repository as repo
+from recruitai.modules.documents import library_sorting_repository as sorting
+from recruitai.modules.documents import pages as page_tools
+from recruitai.modules.documents.library_schemas import (
+    CollectionOut,
+    ItemDetailOut,
+    ItemOut,
+    ItemsOut,
+    PageOut,
+    ReaderOut,
+    TidyItemOut,
+    TidyOut,
+)
+from recruitai.modules.documents.models import (
+    Document,
+    DocumentPage,
+    TidySuggestion,
+)
+from recruitai.modules.documents.service import MAX_UPLOAD_BYTES, _store
+
+FILE_URL_TTL_S = 300
+DEFAULT_LIMIT = 20
+MAX_URL = 2000
+
+
+def item_out(d: Document) -> ItemOut:
+    return ItemOut(
+        id=d.id,
+        kind=d.kind,
+        title=d.title,
+        doi=d.doi,
+        group=d.group_name,
+        mime=d.mime,
+        size=d.size,
+        created_at=d.created_at,
+    )
+
+
+def _encode(d: Document) -> str:
+    raw = f"{d.created_at.isoformat()}|{d.id}".encode()
+    return base64.urlsafe_b64encode(raw).decode()
+
+
+def _decode(cursor: str) -> tuple[datetime, UUID]:
+    try:
+        at, last_id = base64.urlsafe_b64decode(cursor.encode()).decode().split("|")
+        return datetime.fromisoformat(at), UUID(last_id)
+    except (ValueError, binascii.Error):
+        raise ValidationFailed("The cursor is not valid.") from None
+
+
+async def list_items(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    group: str | None,
+    kind: str | None,
+    q: str | None,
+    cursor: str | None,
+    limit: int,
+) -> ItemsOut:
+    limit = max(1, min(limit, repo.MAX_LIMIT))
+    rows = await repo.list_items(
+        db,
+        org_id=org_id,
+        group=group,
+        kind=kind,
+        q=q,
+        after=_decode(cursor) if cursor else None,
+        limit=limit + 1,  # one more tells whether there is a next page
+    )
+    page = rows[:limit]
+    return ItemsOut(
+        items=[item_out(d) for d in page],
+        next=_encode(page[-1]) if len(rows) > limit else None,
+    )
+
+
+async def _item(db: AsyncSession, org_id: UUID, doc_id: UUID) -> Document:
+    document = await repo.get_item(db, org_id=org_id, doc_id=doc_id)
+    if document is None:
+        raise NotFound("Library item not found.")
+    return document
+
+
+def _page_out(p: DocumentPage) -> PageOut:
+    return PageOut.model_validate(
+        {
+            "n": p.n,
+            "width": p.width,
+            "height": p.height,
+            "text": p.text,
+            "boxes": p.boxes,
+        }
+    )
+
+
+async def page_of(
+    db: AsyncSession, *, org_id: UUID, doc_id: UUID, n: int
+) -> DocumentPage | None:
+    """Page ``n`` (1-based) of one of the org's library items, None if it has no such item or page
+    (pages exist once ``extract_pages`` has run): what evidence quotes are checked against."""
+    document = await repo.get_item(db, org_id=org_id, doc_id=doc_id)
+    if document is None:
+        return None
+    return await repo.page(db, org_id=org_id, sha256=document.sha256, n=n)
+
+
+async def reader(
+    db: AsyncSession, storage: Storage, *, org_id: UUID, doc_id: UUID
+) -> ReaderOut:
+    """What the reader needs: page text with line boxes, a short link to the PDF, or the saved
+    page. Pages are empty until ``extract_pages`` has run."""
+    document = await _item(db, org_id, doc_id)
+    if document.kind == "web":
+        html = (await storage.get(document.storage_key)).decode()
+        return ReaderOut(pages=[], file_url=None, html=html)
+    pages = await repo.pages_of(db, org_id=org_id, sha256=document.sha256)
+    url = await storage.signed_url(document.storage_key, expires_in_s=FILE_URL_TTL_S)
+    return ReaderOut(pages=[_page_out(p) for p in pages], file_url=url, html=None)
+
+
+async def detail(
+    db: AsyncSession, storage: Storage, *, org_id: UUID, doc_id: UUID
+) -> ItemDetailOut:
+    view = await reader(db, storage, org_id=org_id, doc_id=doc_id)
+    document = await _item(db, org_id, doc_id)
+    return ItemDetailOut(
+        **item_out(document).model_dump(),
+        **view.model_dump(),
+        links=await repo.links_of(db, org_id=org_id, doc_id=doc_id),
+        collection_ids=await sorting.collection_ids_of(
+            db, org_id=org_id, doc_id=doc_id
+        ),
+    )
+
+
+async def patch(
+    db: AsyncSession, *, org_id: UUID, doc_id: UUID, fields: dict[str, str | None]
+) -> ItemOut:
+    document = await _item(db, org_id, doc_id)
+    values = {
+        ("group_name" if k == "group" else k): (v.strip() or None) if v else None
+        for k, v in fields.items()
+    }
+    await repo.set_meta(db, org_id=org_id, doc_id=doc_id, values=values)
+    await db.commit()
+    await db.refresh(document)
+    return item_out(document)
+
+
+# --- extraction (the task body) and saved web pages --------------------------------------------
+
+
+async def extract_pages(
+    db: AsyncSession, storage: Storage, *, org_id: UUID, document_id: UUID
+) -> None:
+    """Idempotent and AI-free: pages are read once per file hash; a second copy of the same file
+    reuses them. Then the title / DOI are filled in, "merge?" suggestions opened and the item queued
+    for the knowledge index."""
+    document = await repo.get_item(db, org_id=org_id, doc_id=document_id)
+    if document is None:
+        return
+    stored = await repo.pages_of(db, org_id=org_id, sha256=document.sha256)
+    if not stored:
+        data = await storage.get(document.storage_key)
+        found = await asyncio.to_thread(
+            page_tools.extract_pages, data
+        )  # may raise ExtractFailed
+        await repo.add_pages(db, org_id=org_id, sha256=document.sha256, pages=found)
+        stored = await repo.pages_of(db, org_id=org_id, sha256=document.sha256)
+    if stored:
+        await repo.fill_meta(
+            db,
+            org_id=org_id,
+            doc_id=document.id,
+            title=page_tools.title_of(stored[0].text),
+            doi=page_tools.doi_of("\n".join(p.text for p in stored[:2])),
+        )
+        await db.refresh(document)
+        await sorting.suggest_merges(db, org_id=org_id, doc=document)
+        await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
+    await db.commit()
+
+
+async def save_web_page(
+    db: AsyncSession,
+    storage: Storage,
+    *,
+    org_id: UUID,
+    uploaded_by: UUID | None,
+    url: str,
+    title: str | None,
+    html: str,
+) -> Document:
+    """Keep a page as an item: sanitised HTML (no scripts, handlers, frames or forms), its address
+    as a link, and "merge?" suggestions against what is already there. The caller got ``html``
+    from its own fetch (this does not fetch)."""
+    url = page_tools.clean_text(url)
+    html = page_tools.clean_text(html)
+    title = page_tools.clean_text(title) if title else title
+    parts = urlparse(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc or len(url) > MAX_URL:
+        raise ValidationFailed("The page address is not valid.")
+    clean = page_tools.sanitise_html(html)
+    document = await _store(
+        db,
+        storage,
+        org_id=org_id,
+        uploaded_by=uploaded_by,
+        kind="web",
+        data=clean.encode(),
+        mime="text/html",
+        max_bytes=MAX_UPLOAD_BYTES,
+    )
+    document.title = " ".join((title or parts.netloc).split())[: page_tools.MAX_TITLE]
+    await repo.add_link(db, org_id=org_id, doc_id=document.id, url=url)
+    await sorting.suggest_merges(db, org_id=org_id, doc=document)
+    await db.commit()
+    return document
+
+
+# --- collections ------------------------------------------------------------------------------
+
+
+async def list_collections(db: AsyncSession, *, org_id: UUID) -> list[CollectionOut]:
+    return [
+        CollectionOut(id=c.id, name=c.name, count=n)
+        for c, n in await sorting.list_collections(db, org_id=org_id)
+    ]
+
+
+async def create_collection(
+    db: AsyncSession, *, org_id: UUID, name: str
+) -> CollectionOut:
+    new_id = await sorting.create_collection(db, org_id=org_id, name=name.strip())
+    if new_id is None:
+        raise Conflict("You already have a collection with this name.")
+    await db.commit()
+    return CollectionOut(id=new_id, name=name.strip(), count=0)
+
+
+async def delete_collection(
+    db: AsyncSession, *, org_id: UUID, collection_id: UUID
+) -> None:
+    if not await sorting.delete_collection(
+        db, org_id=org_id, collection_id=collection_id
+    ):
+        raise NotFound("Collection not found.")
+    await db.commit()
+
+
+async def add_to_collection(
+    db: AsyncSession, *, org_id: UUID, collection_id: UUID, doc_id: UUID
+) -> None:
+    if not await sorting.collection_exists(
+        db, org_id=org_id, collection_id=collection_id
+    ):
+        raise NotFound("Collection not found.")
+    await _item(db, org_id, doc_id)
+    await sorting.add_to_collection(
+        db, org_id=org_id, collection_id=collection_id, doc_id=doc_id
+    )
+    await db.commit()
+
+
+async def remove_from_collection(
+    db: AsyncSession, *, org_id: UUID, collection_id: UUID, doc_id: UUID
+) -> None:
+    if not await sorting.collection_exists(
+        db, org_id=org_id, collection_id=collection_id
+    ):
+        raise NotFound("Collection not found.")
+    await sorting.remove_from_collection(
+        db, org_id=org_id, collection_id=collection_id, doc_id=doc_id
+    )
+    await db.commit()
+
+
+# --- tidy suggestions ---------------------------------------------------------------------------
+
+
+def _tidy_item(d: Document) -> TidyItemOut:
+    return TidyItemOut(id=d.id, title=d.title, kind=d.kind)
+
+
+async def list_tidy(db: AsyncSession, *, org_id: UUID) -> list[TidyOut]:
+    out = []
+    for s in await sorting.open_suggestions(db, org_id=org_id):
+        first = await repo.get_item(db, org_id=org_id, doc_id=s.doc_id)
+        second = await repo.get_item(db, org_id=org_id, doc_id=s.other_doc_id)
+        if first and second:
+            out.append(
+                TidyOut(
+                    id=s.id,
+                    reason=s.reason,
+                    first=_tidy_item(first),
+                    second=_tidy_item(second),
+                )
+            )
+    return out
+
+
+async def _suggestion(
+    db: AsyncSession, org_id: UUID, suggestion_id: UUID
+) -> TidySuggestion:
+    found = await sorting.get_suggestion(db, org_id=org_id, suggestion_id=suggestion_id)
+    if found is None:
+        raise NotFound("Suggestion not found.")
+    return found
+
+
+async def dismiss_tidy(db: AsyncSession, *, org_id: UUID, suggestion_id: UUID) -> None:
+    await _suggestion(db, org_id, suggestion_id)
+    await sorting.dismiss_suggestion(db, org_id=org_id, suggestion_id=suggestion_id)
+    await db.commit()
+
+
+async def accept_tidy(
+    db: AsyncSession, storage: Storage, *, org_id: UUID, suggestion_id: UUID
+) -> UUID:
+    """Merge the two items into the older one: collections and links of both stay with it, the
+    other item and its file go. Returns the id of the item that stays."""
+    # Claim the suggestion first: a second accept finds nothing and gets a 404.
+    pair_ids = await sorting.claim_suggestion(
+        db, org_id=org_id, suggestion_id=suggestion_id
+    )
+    if pair_ids is None:
+        raise NotFound("Suggestion not found.")
+    pair = [await _item(db, org_id, i) for i in pair_ids]
+    if pair[0].kind != pair[1].kind:
+        await db.rollback()  # puts the suggestion back
+        raise Conflict(
+            "A paper and a saved web page cannot be merged.", code="different_kinds"
+        )
+    keep, drop = sorted(pair, key=lambda d: (d.created_at, d.id))
+    await sorting.move_relations(db, org_id=org_id, from_id=drop.id, to_id=keep.id)
+    await repo.fill_meta(
+        db, org_id=org_id, doc_id=keep.id, title=drop.title, doi=drop.doi
+    )
+    key, sha = drop.storage_key, drop.sha256
+    await db.delete(drop)
+    await db.flush()
+    await repo.drop_unused_pages(db, org_id=org_id, sha256=sha)
+    await db.commit()
+    await storage.delete(
+        key
+    )  # after the commit: a failure leaves an orphan object, never a row
+    return keep.id

@@ -1,0 +1,194 @@
+"""All SQL of the knowledge index (ADR 0058). Row-level security (ADR 0055): every function binds the
+org first; every query also filters ``org_id``. An index = (embedding model, chunker version)."""
+
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import and_, delete, func, select, tuple_
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recruitai.core.db import bind_org
+from recruitai.core.export import rows_as_dicts
+from recruitai.modules.documents.models import (
+    Chunk,
+    Document,
+    DocumentPage,
+    KnowledgeSource,
+)
+
+Key = tuple[str, int]  # (embed_model, chunker_version)
+
+
+async def paper(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | None:
+    await bind_org(db, org_id)
+    return (
+        await db.execute(
+            select(Document).where(
+                Document.id == doc_id,
+                Document.org_id == org_id,
+                Document.kind == "paper",
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def page_texts(
+    db: AsyncSession, *, org_id: UUID, sha256: str
+) -> list[tuple[int, str]]:
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(DocumentPage.n, DocumentPage.text)
+        .where(DocumentPage.org_id == org_id, DocumentPage.sha256 == sha256)
+        .order_by(DocumentPage.n)
+    )
+    return [(n, text) for n, text in rows]
+
+
+async def is_indexed(db: AsyncSession, *, org_id: UUID, doc_id: UUID, key: Key) -> bool:
+    await bind_org(db, org_id)
+    found = await db.scalar(
+        select(KnowledgeSource.id).where(
+            KnowledgeSource.org_id == org_id,
+            KnowledgeSource.document_id == doc_id,
+            KnowledgeSource.embed_model == key[0],
+            KnowledgeSource.chunker_version == key[1],
+        )
+    )
+    return found is not None
+
+
+async def vectors_by_hash(
+    db: AsyncSession, *, org_id: UUID, model: str, hashes: set[str]
+) -> dict[str, list[float]]:
+    """Vectors this org already has for these texts under ``model`` (any chunker version)."""
+    await bind_org(db, org_id)
+    if not hashes:
+        return {}
+    rows = await db.execute(
+        select(Chunk.chunk_hash, Chunk.embedding).where(
+            Chunk.org_id == org_id,
+            Chunk.embed_model == model,
+            Chunk.chunk_hash.in_(hashes),
+        )
+    )
+    return {h: list(v) for h, v in rows}
+
+
+async def add_index(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    doc_id: UUID,
+    key: Key,
+    chunks: Sequence[dict[str, Any]],
+) -> None:
+    """The item's chunks and its source row together; a second run inserts nothing."""
+    await bind_org(db, org_id)
+    model, version = key
+    same = {"org_id": org_id, "document_id": doc_id, "embed_model": model}
+    await db.execute(
+        insert(Chunk)
+        .values([{**same, "chunker_version": version, **c} for c in chunks])
+        .on_conflict_do_nothing(
+            index_elements=["document_id", "embed_model", "chunker_version", "n"]
+        )
+    )
+    await db.execute(
+        insert(KnowledgeSource)
+        .values(**same, chunker_version=version)
+        .on_conflict_do_nothing(
+            index_elements=["document_id", "embed_model", "chunker_version"]
+        )
+    )
+
+
+async def drop_item(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> None:
+    """An item with no text left: out of every index (so a rebuild does not wait for it)."""
+    await bind_org(db, org_id)
+    for model in (Chunk, KnowledgeSource):
+        await db.execute(
+            delete(model).where(model.org_id == org_id, model.document_id == doc_id)
+        )
+
+
+async def keys(db: AsyncSession, *, org_id: UUID) -> list[Key]:
+    """The org's indexes, newest first."""
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(KnowledgeSource.embed_model, KnowledgeSource.chunker_version)
+        .where(KnowledgeSource.org_id == org_id)
+        .group_by(KnowledgeSource.embed_model, KnowledgeSource.chunker_version)
+        .order_by(func.max(KnowledgeSource.created_at).desc())
+    )
+    return [(m, v) for m, v in rows]
+
+
+async def stale_item(db: AsyncSession, *, org_id: UUID, key: Key) -> UUID | None:
+    """An item indexed under another key but not under ``key``: the next one to rebuild."""
+    await bind_org(db, org_id)
+    on_key = select(KnowledgeSource.document_id).where(
+        KnowledgeSource.org_id == org_id,
+        KnowledgeSource.embed_model == key[0],
+        KnowledgeSource.chunker_version == key[1],
+    )
+    return await db.scalar(
+        select(KnowledgeSource.document_id)
+        .where(
+            KnowledgeSource.org_id == org_id,
+            KnowledgeSource.document_id.not_in(on_key),
+        )
+        .order_by(KnowledgeSource.created_at)
+        .limit(1)
+    )
+
+
+async def drop_other_keys(db: AsyncSession, *, org_id: UUID, key: Key) -> None:
+    """The switch: every index of the org but ``key`` goes."""
+    await bind_org(db, org_id)
+    for model in (Chunk, KnowledgeSource):
+        other = tuple_(model.embed_model, model.chunker_version) != tuple_(*key)
+        await db.execute(delete(model).where(model.org_id == org_id, other))
+
+
+async def nearest(
+    db: AsyncSession, *, org_id: UUID, key: Key, vector: list[float], k: int
+) -> list[tuple[UUID, str | None, int, str]]:
+    """(item id, item title, page, text) of the ``k`` chunks closest to ``vector`` (cosine)."""
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(Chunk.document_id, Document.title, Chunk.page, Chunk.text)
+        .join(
+            Document,
+            and_(Document.id == Chunk.document_id, Document.org_id == org_id),
+        )
+        .where(
+            Chunk.org_id == org_id,
+            Chunk.embed_model == key[0],
+            Chunk.chunker_version == key[1],
+        )
+        .order_by(Chunk.embedding.cosine_distance(vector), Chunk.id)
+        .limit(k)
+    )
+    return [(d, t, p, x) for d, t, p, x in rows]
+
+
+async def export(db: AsyncSession, *, org_id: UUID) -> dict[str, list[dict[str, Any]]]:
+    """For the data export: the chunk texts and what is indexed, never the vectors."""
+    await bind_org(db, org_id)
+    chunks = await db.execute(
+        select(Chunk.document_id, Chunk.embed_model, Chunk.n, Chunk.page, Chunk.text)
+        .where(Chunk.org_id == org_id)
+        .order_by(Chunk.document_id, Chunk.embed_model, Chunk.n)
+    )
+    sources = await db.execute(
+        select(KnowledgeSource).where(KnowledgeSource.org_id == org_id)
+    )
+    return {
+        "chunks": [
+            {"document_id": str(d), "embed_model": m, "n": n, "page": p, "text": t}
+            for d, m, n, p, t in chunks
+        ],
+        "knowledge_sources": rows_as_dicts(list(sources.scalars())),
+    }

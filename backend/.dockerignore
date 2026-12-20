@@ -32,9 +32,10 @@ logs/
 *.db
 *.sqlite
 
-# Target tests (not needed in the runtime image). alembic/ IS needed: ARCHITECTURE.md §6
-# runs `alembic upgrade head` as a Cloud Run job using the api image.
-tests/
+# alembic/ IS needed: ARCHITECTURE.md §6 runs `alembic upgrade head` as a Cloud Run job using the api image.
+# tests/ is sent too (the demo image runs the scripted server from it); the production Dockerfiles copy explicit folders only.
+.data*/
+.e2e-run/
 
 .env
 .env.*

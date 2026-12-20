@@ -27,7 +27,7 @@ import {
   replayFrames,
   spacing,
 } from '@/features/helpers/playback'
-import { avatarFromSeed, safe } from '@/features/helpers/avatar'
+import { avatarFromSeed, safe } from '@/components/agent/lib'
 
 const spec: VersionSpec = {
   role: 'custom',

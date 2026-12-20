@@ -197,7 +197,7 @@ function Detail({ id }: { id: string }) {
   const review = useReview(id)
   const back = { to: '/cv-review', label: t('cvr.back') }
   return (
-    <Page title={t('cvr.title')} back={back} wide>
+    <Page title={t('cvr.title')} back={back}>
       {review.isPending && <ListSkeleton />}
       <ErrorMessage error={review.error} />
       {/* Keyed by id: edits and undo never leak from one review to the next. */}

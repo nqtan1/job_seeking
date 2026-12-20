@@ -33,7 +33,14 @@ ORG_TABLES = (
     "radar_runs", "consents", "agents", "agent_versions", "flows", "flow_versions", "flow_runs",
     "flow_run_steps", "flow_run_handoffs", "flow_schedules", "flow_effects", "email_recipients", "connections",
     "cv_reviews", "notes", "user_memory", "coach_actions", "application_documents",
-    "permissions", "authority_events",
+    "permissions", "authority_events", "secrets", "tool_settings", "run_events",
+    "document_pages", "collections", "collection_items", "doc_links", "tidy_suggestions",
+    "works", "work_messages", "sessions", "session_steps",
+    "knowledge_sources", "chunks",
+    "mcp_servers", "tool_checks",
+    "evidence", "claims",
+    "skills", "skill_versions", "lessons",
+    "calendar_blocks",
 )  # fmt: skip
 
 
@@ -104,7 +111,11 @@ def _auth(person: dict[str, str]) -> dict[str, str]:
 
 
 async def _fill_account(
-    client: httpx.AsyncClient, llm: FakeLLMGateway, db_engine: AsyncEngine, person
+    client: httpx.AsyncClient,
+    llm: FakeLLMGateway,
+    db_engine: AsyncEngine,
+    person,
+    storage: LocalStorage,
 ) -> tuple[str, str]:
     """Data in every module, a stored file, a queued export job and an ai_calls row.
     Returns (org_id, user_id)."""
@@ -300,6 +311,109 @@ async def _fill_account(
             ),
             org2,
         )
+        await conn.execute(
+            text(
+                "INSERT INTO run_events (org_id, kind, run_id, type, step)"
+                " VALUES (:o, 'flow', gen_random_uuid(), 'done', '{}')"
+            ),
+            org2,
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO secrets (id, org_id, name, ciphertext, key_version)"
+                " VALUES (gen_random_uuid(), :o, 't.k', 'x', 1)"
+            ),
+            org2,
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO tool_settings (org_id, tool_id, values) VALUES (:o, 't', '{}')"
+            ),
+            org2,
+        )
+        for sql in (
+            (
+                "INSERT INTO mcp_servers (id, org_id, name, url, tools)"
+                " VALUES (gen_random_uuid(), :o, 'm', 'https://mcp.test/mcp', '[]')"
+            ),
+            (
+                "INSERT INTO tool_checks (id, org_id, tool_id, ok, reason, latency_ms)"
+                " VALUES (gen_random_uuid(), :o, 'google', true, 'ok', 1)"
+            ),
+        ):
+            await conn.execute(text(sql), org2)
+        first, second = sorted(
+            (uuid4(), uuid4())
+        )  # the library: two items, one of each row
+        library = {**org2, "d1": first, "d2": second, "c": uuid4()}
+        for doc in ("d1", "d2"):
+            key = f"orgs/{org2['o']}/web/{library[doc]}"
+            await storage.put(key, b"<p>x</p>")
+            await conn.execute(
+                text(
+                    "INSERT INTO documents (id, org_id, kind, storage_key, mime, size, sha256)"
+                    " VALUES (:d, :o, 'web', :k, 'text/html', 1, repeat('0', 64))"
+                ),
+                {**library, "d": library[doc], "k": key},
+            )
+        for sql in (
+            (
+                "INSERT INTO document_pages (id, org_id, sha256, n, width, height, text, boxes)"
+                " VALUES (gen_random_uuid(), :o, repeat('0', 64), 1, 1, 1, 't', '[]')"
+            ),
+            "INSERT INTO collections (id, org_id, name) VALUES (:c, :o, 'c')",
+            "INSERT INTO collection_items (collection_id, document_id, org_id) VALUES (:c, :d1, :o)",
+            (
+                "INSERT INTO doc_links (id, org_id, document_id, url)"
+                " VALUES (gen_random_uuid(), :o, :d1, 'https://x.test')"
+            ),
+            (
+                "INSERT INTO tidy_suggestions (id, org_id, doc_id, other_doc_id, reason)"
+                " VALUES (gen_random_uuid(), :o, :d1, :d2, 'same_title')"
+            ),
+            (
+                "INSERT INTO knowledge_sources (id, org_id, document_id, embed_model, chunker_version)"
+                " VALUES (gen_random_uuid(), :o, :d1, 'm', 1)"
+            ),
+            (
+                "INSERT INTO chunks (id, org_id, document_id, embed_model, chunker_version, n, page,"
+                " chunk_hash, text, embedding) VALUES (gen_random_uuid(), :o, :d1, 'm', 1, 0, 1,"
+                " repeat('0', 64), 't', array_fill(0.1, ARRAY[768])::vector)"
+            ),
+        ):
+            await conn.execute(text(sql), library)
+        work = {
+            **org2, "u": me["user"]["id"], "w": uuid4(), "s": uuid4(), "t": uuid4(), "k": uuid4()
+        }  # fmt: skip
+        for sql in (
+            "INSERT INTO works (id, org_id, user_id, title) VALUES (:w, :o, :u, 'W')",
+            "INSERT INTO sessions (id, org_id, work_id, user_id) VALUES (:s, :o, :w, :u)",
+            (
+                "INSERT INTO work_messages (id, org_id, work_id, session_id, role, text)"
+                " VALUES (gen_random_uuid(), :o, :w, :s, 'person', 'private words')"
+            ),
+            "INSERT INTO session_steps (id, org_id, session_id, n) VALUES (:t, :o, :s, 1)",
+            (
+                "INSERT INTO evidence (id, org_id, step_id, kind, url, source_text, quote)"
+                " VALUES (gen_random_uuid(), :o, :t, 'web', 'https://x.test', 'page', 'page')"
+            ),
+            (
+                "INSERT INTO claims (id, org_id, step_id, text, verified)"
+                " VALUES (gen_random_uuid(), :o, :t, 'claim', false)"
+            ),
+            "INSERT INTO skills (id, org_id, name, current_version) VALUES (:k, :o, 'S', 1)",
+            (
+                "INSERT INTO skill_versions (id, org_id, skill_id, version, instructions)"
+                " VALUES (gen_random_uuid(), :o, :k, 1, 'how')"
+            ),
+            "INSERT INTO lessons (id, org_id, work_id, text) VALUES (gen_random_uuid(), :o, :w, 'L')",
+            (
+                "INSERT INTO calendar_blocks (id, org_id, user_id, title, starts_at, ends_at, status)"
+                " VALUES (gen_random_uuid(), :o, :u, 'Focus', now(), now() + interval '1 hour',"
+                " 'proposed')"
+            ),
+        ):
+            await conn.execute(text(sql), work)
     return me["active_org_id"], me["user"]["id"]
 
 
@@ -352,8 +466,12 @@ async def test_delete_removes_everything_of_the_caller_and_nothing_of_anyone_els
     fake_storage: LocalStorage,
 ):
     ada, bob = accounts["ada"], accounts["bob"]
-    ada_org, ada_user = await _fill_account(real_client, fake_llm, db_engine, ada)
-    bob_org, bob_user = await _fill_account(real_client, fake_llm, db_engine, bob)
+    ada_org, ada_user = await _fill_account(
+        real_client, fake_llm, db_engine, ada, fake_storage
+    )
+    bob_org, bob_user = await _fill_account(
+        real_client, fake_llm, db_engine, bob, fake_storage
+    )
     ada_files = await _storage_keys(db_engine, ada_org)
     bob_files = await _storage_keys(db_engine, bob_org)
     before_ada = await _rows(db_engine, ada_org, ada_user)
@@ -394,9 +512,12 @@ async def test_the_old_token_cannot_delete_again_and_a_fresh_sign_in_starts_empt
     task_app,
     accounts,
     fake_llm: FakeLLMGateway,
+    fake_storage: LocalStorage,
 ):
     ada = accounts["ada"]
-    old_org, old_user = await _fill_account(real_client, fake_llm, db_engine, ada)
+    old_org, old_user = await _fill_account(
+        real_client, fake_llm, db_engine, ada, fake_storage
+    )
     assert (
         await real_client.delete("/api/v1/me", headers=_auth(ada))
     ).status_code == 204

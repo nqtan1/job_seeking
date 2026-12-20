@@ -8,7 +8,7 @@ test('cv review: upload a PDF, run the review, a comment highlights its passage 
 }) => {
   await signUp(page, 'cvr')
   await go(page, 'CV')
-  await tab(page, 'Review')
+  await tab(page, 'Review') // the job search group's CV review tab
 
   await page
     .getByLabel('Upload a CV (PDF or DOCX)')

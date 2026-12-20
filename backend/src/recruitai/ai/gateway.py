@@ -4,6 +4,7 @@
 callers needing history pass it in ``parts``.
 """
 
+import hashlib
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -14,6 +15,9 @@ from pydantic import BaseModel
 from recruitai.core.errors import AppError, UpstreamUnavailable
 
 T = TypeVar("T", bound=BaseModel)
+
+# Length of every embedding (``chunks.embedding`` is ``vector(768)``): asked of the model, checked.
+EMBED_DIM = 768
 
 
 class QuotaExceeded(AppError):
@@ -167,6 +171,14 @@ class LLMGateway(Protocol):
         model: Literal["fast", "smart"] = "fast",
     ) -> T: ...
 
+    async def embed(
+        self, texts: list[str], *, feature: str, model: str | None = None
+    ) -> list[list[float]]:
+        """One vector of ``EMBED_DIM`` floats per text, in order. ``model`` None:
+        ``Settings.embed_model``; a stored index passes the model it was built with. One
+        ``ai_calls`` row per call, however many texts; the daily quota applies."""
+        ...
+
     def stream(
         self,
         *,
@@ -267,6 +279,7 @@ class FakeLLMGateway:
     _grounded: list[GroundedAnswer | Exception] = field(default_factory=list)
     converse_calls: list[dict[str, Any]] = field(default_factory=list)
     ground_calls: list[str] = field(default_factory=list)
+    embed_calls: list[dict[str, Any]] = field(default_factory=list)
 
     def capabilities(self, feature: str | None = None) -> BackendCapabilities:
         return self.caps
@@ -333,6 +346,22 @@ class FakeLLMGateway:
         self, model: Literal["fast", "smart"] = "fast", feature: str | None = None
     ) -> str:
         return f"fake-{model}"
+
+    async def embed(
+        self, texts: list[str], *, feature: str, model: str | None = None
+    ) -> list[list[float]]:
+        """Deterministic bag of words: each word counts on one hashed axis, so texts sharing
+        words are close (cosine) and a search test can rank."""
+        self.embed_calls.append({"texts": texts, "feature": feature, "model": model})
+        out = []
+        for text in texts:
+            vector = [0.0] * EMBED_DIM
+            for word in text.lower().split():
+                digest = hashlib.sha256(word.encode()).digest()
+                vector[int.from_bytes(digest[:4]) % EMBED_DIM] += 1.0
+            vector[0] += 0.01  # never the zero vector (it has no cosine)
+            out.append(vector)
+        return out
 
     def queue(self, feature: str, response: BaseModel) -> None:
         self._fixtures.setdefault(feature, []).append(response)

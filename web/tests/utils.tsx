@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, type RouteObject } from 'react-router'
 import { Toaster } from '@/components/Toaster'
 
 /** Render a page with a fresh, retry-less QueryClient; `route` mounts it at a router path. */
@@ -22,4 +22,18 @@ export function renderWithApp(ui: ReactElement, route?: { at: string; path: stri
       <Toaster />
     </QueryClientProvider>,
   )
+}
+
+/** Compile every lazy route once (call in `beforeAll` with a long timeout): a test's 1 s
+ *  `findBy` then measures the app, never a cold transform of a page chunk. */
+export async function preloadRoutes(routes: RouteObject[]): Promise<void> {
+  const loads: Promise<unknown>[] = []
+  const walk = (list: RouteObject[]) => {
+    for (const r of list) {
+      if (typeof r.lazy === 'function') loads.push(r.lazy())
+      if (r.children) walk(r.children)
+    }
+  }
+  walk(routes)
+  await Promise.all(loads)
 }

@@ -6,7 +6,7 @@ import pytest
 
 from recruitai.ai.gateway import FakeLLMGateway, GroundedAnswer, Source, TextPart
 from recruitai.ai.prompts import research as prompts
-from recruitai.modules.agents.blocks import web
+from recruitai.core import http_fetch
 from recruitai.modules.agents.blocks.errors import PageUnavailable
 from recruitai.modules.agents.blocks.research import (
     MAX_AI_CALLS,
@@ -111,7 +111,7 @@ async def test_a_fetched_page_knows_the_address_it_redirected_to(monkeypatch):
         answer.request = request
         return answer
 
-    monkeypatch.setattr(web, "_public_address", public)
+    monkeypatch.setattr(http_fetch, "_public_address", public)
     monkeypatch.setattr(httpx.AsyncClient, "send", send)
     page = await fetch_public_page("https://search.test/redirect")
     assert (str(page), page.url) == ("hi", "https://real.test/a%20b")

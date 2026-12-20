@@ -2,15 +2,15 @@ import { ChevronDown, FlaskConical, Plus, X } from 'lucide-react'
 import { type Dispatch, type SetStateAction, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { type Key, catalogs, useT } from '@/i18n'
-import { toolText } from '@/features/tools/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Avatar } from './Avatar'
-import { useAgent, useFlows, useToolsStatus } from './api'
-import { ToolHealth } from './AgentToolsPage'
-import { type AvatarSpec, PALETTES } from './avatar'
+import { AgentAvatar } from '@/components/agent/AgentAvatar'
+import { toolText, useToolsStatus } from '@/lib/tools'
+import { useAgent, useFlows } from './api'
+import { ToolHealth } from './ToolHealth'
+import { type AvatarSpec, PALETTES } from '@/components/agent/lib'
 import {
   type Graph,
   type GraphNode,
@@ -262,7 +262,7 @@ function NodeHeader({
   return (
     <header className="flex items-center gap-3">
       {avatar ? (
-        <Avatar spec={avatar} size={36} />
+        <AgentAvatar spec={avatar} size={36} />
       ) : (
         <span
           aria-hidden
@@ -406,7 +406,7 @@ function AgentSettings({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
   return (
     <div className="space-y-2 text-sm">
       <Link
-        to={`/helpers/${node.agent_id}`}
+        to={`/agents?agent=${node.agent_id}`}
         className="text-primary underline-offset-4 hover:underline"
       >
         {t('helpers.inspect.edit_helper')}

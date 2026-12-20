@@ -1,6 +1,6 @@
 """The Procrastinate worker with the two things that cost money or leave the machine replaced, for
-browser tests of the job radar: a scripted model (fit scores 86, 38, 74, ...) and a France Travail
-stand-in with three offers.
+browser tests of the job radar: a scripted model (fit 38 for the Java offer, 74 for the data one,
+86 otherwise) and a France Travail stand-in with three offers.
 
     uv run procrastinate --app=tests.e2e_worker.app worker
 """
@@ -12,7 +12,6 @@ import os
 for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED"):
     os.environ.setdefault(_flag, "true")
 
-import itertools
 import json
 from pathlib import Path
 from typing import Any
@@ -44,7 +43,12 @@ from tests.e2e_canned import LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider
 
 FAIL_FLAG = Path(".e2e-run/fail-ai")
-SCORES = itertools.cycle([86, 38, 74])
+
+
+def fit_score(parts: tuple[Part, ...] | list[Part]) -> int:
+    """By the offer, not by call order: a spec sees the same matches whatever ran before it."""
+    text = "".join(p.text for p in parts if isinstance(p, TextPart))
+    return 38 if "Java" in text else 74 if "Data Engineer" in text else 86
 
 
 def cv_review(parts: tuple[Part, ...] | list[Part]) -> LlmReview:
@@ -117,7 +121,7 @@ class ScriptedFit(FakeLLMGateway):
             return cv_review(parts)
         if schema is LetterDraft:  # POST /letters runs in the worker
             return LETTER_DRAFT
-        score = next(SCORES)
+        score = fit_score(parts)
         weak = score < 70
         return FitCheck.model_validate(
             {

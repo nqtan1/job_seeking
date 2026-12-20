@@ -9,7 +9,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { useT } from '@/i18n'
 import { FileDrop } from '@/components/FileDrop'
 import { MAX_FILES, type useAddJob, useAddJobFiles } from './api'
-import { Disclosure } from './SearchCard'
 
 type Added = (id: string) => void
 
@@ -18,7 +17,9 @@ const useSteps = () => {
   return [t('jobs.step_read'), t('jobs.step_extract')]
 }
 
-function ManualEntry({ add, onAdded }: { add: ReturnType<typeof useAddJob>; onAdded: Added }) {
+type Entry = { add: ReturnType<typeof useAddJob>; onAdded: Added }
+
+export function ManualEntry({ add, onAdded }: Entry) {
   const t = useT()
   const { register, handleSubmit, reset, formState } = useForm<{ text: string }>()
   return (
@@ -92,7 +93,7 @@ function useFileBatch(add: ReturnType<typeof useAddJobFiles>) {
   return { files, setFiles, skipped, addFiles, clear }
 }
 
-function FileEntry({ onAdded }: { onAdded: Added }) {
+export function FileEntry({ onAdded }: { onAdded: Added }) {
   const t = useT()
   const steps = useSteps()
   const add = useAddJobFiles()
@@ -185,21 +186,5 @@ function FileBatchList({
         </li>
       ))}
     </ul>
-  )
-}
-
-/** Add an offer that is not in the search: paste its text or upload its files. */
-export function AddOffer({ add, onAdded }: { add: ReturnType<typeof useAddJob>; onAdded: Added }) {
-  const t = useT()
-  const steps = useSteps()
-  return (
-    <Disclosure label={t('jobs.add_own')}>
-      {add.isError && <ErrorMessage error={add.error} />}
-      {add.isPending && <StepProgress steps={steps} />}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FileEntry onAdded={onAdded} />
-        <ManualEntry add={add} onAdded={onAdded} />
-      </div>
-    </Disclosure>
   )
 }

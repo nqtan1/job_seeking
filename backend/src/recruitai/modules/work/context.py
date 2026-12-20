@@ -1,0 +1,84 @@
+"""What one step of a session shows the model, bounded: about 8k tokens (4 characters each). Pure:
+the loop reads the rows, this only arranges them. Everything but the fixed system prompt is data,
+fenced (ARCHITECTURE.md §4.5)."""
+
+from collections.abc import Sequence
+from typing import Any
+
+from recruitai.ai.gateway import Part, TextPart
+from recruitai.ai.prompts.session import SYSTEM
+from recruitai.ai.text import compact_json, fence, newest
+from recruitai.core.tools import Tool
+
+CONTEXT_CHARS = 32_000  # the whole prompt, system included
+TOOLS_CHARS = 8_000
+MESSAGES_CHARS = 8_000
+MESSAGES_MAX = 12
+ITEM_CHARS = 3_000  # one message or one step never takes more
+RESULT_CHARS = 4_000  # one tool answer stored on its step
+SKILLS_CHARS = 4_000
+LESSONS_CHARS = 2_000
+
+
+def clip(text: str, cap: int) -> str:
+    return text if len(text) <= cap else text[: cap - 2].rstrip() + " …"
+
+
+def _block(name: str, text: str) -> str:
+    return f'<data name="{name}">\n{fence(text)}\n</data>'
+
+
+def _menu(tools: Sequence[Tool]) -> str:
+    lines = []
+    for t in tools:
+        ins = ", ".join(f"{n}{'' if req else '?'}" for n, req in t.inputs)
+        lines.append(f"- {t.id}({ins}): {t.description} -> {', '.join(t.outputs)}")
+    return clip("\n".join(lines), TOOLS_CHARS)
+
+
+def _step_line(step: Any) -> str:
+    plan = step.plan or {}
+    inputs = {a["name"]: a["value"] for a in plan.get("inputs", [])}
+    head = (
+        f"{step.n}. {step.tool_id or 'answer'} {compact_json(inputs)} -> {step.state}"
+    )
+    if step.reason and step.reason != "ok":
+        head += f" ({step.reason})"
+    body = compact_json(step.result) if step.result else ""
+    return clip(f"{head}\n{body}".strip(), ITEM_CHARS)
+
+
+def build_context(
+    *,
+    title: str,
+    messages: Sequence[tuple[str, str]],
+    steps: Sequence[Any],
+    tools: Sequence[Tool],
+    skills: Sequence[tuple[str, str]] = (),
+    lessons: Sequence[str] = (),
+) -> tuple[str, list[Part]]:
+    """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
+    first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
+    result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
+    ``agents.helpers.service.guidance``. The newest messages and steps that fit are kept; older
+    ones are left out."""
+    said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
+    said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)
+    head = [
+        _block("work", clip(title, 200)),
+        _block("tools", _menu(tools) or "(no tools)"),
+    ]
+    if skills:
+        how = "\n\n".join(f"## {name}\n{text}" for name, text in skills)
+        head.append(_block("skills", clip(how, SKILLS_CHARS)))
+    if lessons:
+        learnt = "\n".join(f"- {clip(text, 500)}" for text in lessons)
+        head.append(_block("lessons", clip(learnt, LESSONS_CHARS)))
+    head.append(_block("messages", "\n".join(said) or "(no messages)"))
+    room = CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200
+    done = newest(
+        [_step_line(s) for s in steps], len, max_items=len(steps), max_chars=room
+    )
+    head.append(_block("steps so far", "\n".join(done) or "(none yet)"))
+    head.append("Decide the next step.")
+    return SYSTEM, [TextPart(text) for text in head]

@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     StringConstraints,
     field_validator,
@@ -17,6 +18,7 @@ from recruitai.ai.prompts.roles import MAX_PREFERENCES, ROLES
 from recruitai.core import tools as registry
 from recruitai.core.step_events import StepEvent
 from recruitai.modules.agents.base import Strict
+from recruitai.modules.agents.helpers.models import Agent
 
 # Every helper step also takes this optional input, so anything can be handed to any helper (a helper
 # that declares no input of its own would otherwise have nothing to receive).
@@ -211,9 +213,27 @@ class AgentOut(BaseModel):
     description: str
     avatar: Avatar
     current_version: int
+    level: int = Field(
+        description="0 read only, 1 research, 2 draft, 3 act with your OK, 4 act on its own"
+        " within your permissions"
+    )
     archived: bool
     created_at: datetime
     updated_at: datetime
+
+    @classmethod
+    def of(cls, a: Agent) -> Self:
+        return cls(
+            id=a.id,
+            name=a.name,
+            description=a.description,
+            avatar=Avatar.model_validate(a.avatar),
+            current_version=a.current_version,
+            level=a.level,
+            archived=a.archived_at is not None,
+            created_at=a.created_at,
+            updated_at=a.updated_at,
+        )
 
 
 class AgentListItem(AgentOut):
@@ -253,3 +273,112 @@ class TrialOut(BaseModel):
     latency_ms: int
     # plan → tool calls → answer; a tool call's ``detail`` is plain, untrusted text
     events: list[StepEvent] = []
+
+
+class LevelIn(Strict):
+    level: int = Field(
+        ge=0,
+        le=4,
+        description="0 read only, 1 research, 2 draft, 3 act with your OK, 4 act on its own"
+        " within your permissions (needs a recent sign-in)",
+    )
+
+
+class PauseOut(BaseModel):
+    paused_at: datetime | None = Field(
+        description="When every agent was paused; null when they may act"
+    )
+
+
+class PermissionIn(Strict):
+    """Lets a level-4 agent use one outside tool on one target without asking, a few times a day."""
+
+    tool_id: str = Field(min_length=1, max_length=64)
+    target: str = Field(
+        min_length=1,
+        max_length=320,
+        description="Who or what it may act on, e.g. the e-mail address or the Telegram chat",
+    )
+    agent_id: UUID | None = Field(None, description="One agent; none = all your agents")
+    daily_cap: int = Field(
+        ge=1, description="Uses a day; at most the tool's own daily limit"
+    )
+    expires_at: datetime | None = Field(
+        None, description="At most 90 days ahead; none = in 90 days"
+    )
+
+
+class PermissionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    tool_id: str
+    target: str | None
+    agent_id: UUID | None
+    daily_cap: int
+    expires_at: datetime | None
+    created_at: datetime
+
+
+class PermissionPage(BaseModel):
+    items: list[PermissionOut]
+    next: str | None = Field(
+        None, description="Always null: the live permissions fit in one page"
+    )
+
+
+class SkillOut(BaseModel):
+    """A skill: a short set of instructions an agent follows in its sessions."""
+
+    id: UUID
+    agent_id: UUID | None = Field(
+        description="The agent it shapes, or null when it applies to every agent"
+    )
+    name: str
+    instructions: str = Field(description="The current version of the text")
+    version: int = Field(
+        description="Current version; send it back as based_on to edit"
+    )
+    enabled: bool = Field(description="Only turned-on skills are read in sessions")
+    created_at: datetime
+
+
+class SkillList(BaseModel):
+    items: list[SkillOut]
+
+
+class SkillCreate(Strict):
+    """A new skill. Leave agent_id empty for one that every agent follows."""
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    ]
+    instructions: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+    ]
+    agent_id: UUID | None = None
+    enabled: bool = True
+
+
+class SkillPatch(Strict):
+    """Change the name, turn it on or off, or write a new version of the instructions (then
+    send based_on, the version you started from)."""
+
+    name: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+        ]
+        | None
+    ) = None
+    enabled: bool | None = None
+    instructions: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+        ]
+        | None
+    ) = None
+    based_on: int | None = Field(
+        None,
+        ge=1,
+        description="The version the editor started from; needed with instructions",
+    )

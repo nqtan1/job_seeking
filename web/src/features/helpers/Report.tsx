@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { useT } from '@/i18n'
+import { safeLink } from '@/lib/links'
 import { linkCitations, sourcesOf } from './report'
 
 const LINK = 'text-primary underline underline-offset-2'
@@ -68,8 +69,13 @@ export function Report({
             {list.map((s) => (
               <li key={s.n} id={`source-${s.n}`} className="break-words target:bg-accent">
                 <span className="text-muted-foreground">[{s.n}] </span>
-                {s.url ? (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className={LINK}>
+                {safeLink(s.url) ? (
+                  <a
+                    href={safeLink(s.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={LINK}
+                  >
                     {s.title}
                   </a>
                 ) : (

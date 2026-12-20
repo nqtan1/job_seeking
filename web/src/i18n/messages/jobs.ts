@@ -97,7 +97,6 @@ export const jobs = {
   'jobs.every_morning': 'Search every morning',
   'jobs.more_options': 'More search options',
   'jobs.add_own': 'Add an offer yourself (text or files)',
-  'jobs.all_tools': 'All tools',
   'jobs.lists': 'Lists',
   'jobs.tab_saved': 'Saved offers ({count})',
   'jobs.tab_found': 'Search results ({count})',

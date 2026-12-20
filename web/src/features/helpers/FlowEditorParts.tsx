@@ -39,7 +39,7 @@ import {
 import { LiveRunPanel } from './RunParts'
 import { StepsList } from './StepsList'
 import type { Selection } from './Canvas'
-import type { AvatarSpec, Mood } from './avatar'
+import type { AvatarSpec, Mood } from '@/components/agent/lib'
 import { AddMenu } from './AddMenu'
 
 const Canvas = lazy(() => import('./Canvas')) // React Flow is large: only this page pays for it
@@ -229,6 +229,7 @@ export function StepAdder({
         insert(id, (n) => ({
           type: 'tool',
           fixed: {},
+          settings: {},
           id,
           tool,
           position: place(n),

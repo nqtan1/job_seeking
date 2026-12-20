@@ -3,10 +3,12 @@
 
 from recruitai.ai import overrides as _overrides
 from recruitai.ai import usage as _usage
+from recruitai.core import run_events as _run_events
 from recruitai.core import tasks as _tasks
 from recruitai.core import throttle as _throttle
 from recruitai.modules.agents import models as _agents
 from recruitai.modules.applications import models as _applications
+from recruitai.modules.calendar import models as _calendar
 from recruitai.modules.candidates import models as _candidates
 from recruitai.modules.coach import models as _coach
 from recruitai.modules.cvreview import models as _cvreview
@@ -17,10 +19,12 @@ from recruitai.modules.letters import models as _letters
 from recruitai.modules.matching import models as _matching
 from recruitai.modules.notes import models as _notes
 from recruitai.modules.radar import models as _radar
+from recruitai.modules.work import models as _work
 
 __all__ = [
     "_agents",
     "_applications",
+    "_calendar",
     "_candidates",
     "_coach",
     "_cvreview",
@@ -32,7 +36,9 @@ __all__ = [
     "_notes",
     "_overrides",
     "_radar",
+    "_run_events",
     "_tasks",
     "_throttle",
     "_usage",
+    "_work",
 ]

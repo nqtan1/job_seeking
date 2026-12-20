@@ -1,4 +1,5 @@
 import os
+import re
 from functools import lru_cache
 from typing import Literal, Self
 
@@ -40,7 +41,11 @@ class AgentLLM(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        # ENV_FILE overrides the path ("" disables it: the e2e stack must behave as CI, which has no .env).
+        env_file=os.environ.get("ENV_FILE", ".env") or None,
+        extra="ignore",
+    )
 
     # Precedence: real env vars > .env (secrets) > config.yaml (non-secret settings) > defaults.
     # CONFIG_FILE overrides the path ("" disables it; tests do that).
@@ -103,6 +108,14 @@ class Settings(BaseSettings):
     local_storage_signing_secret: str = "dev-only-signing-secret-do-not-use-in-prod"
     gcs_bucket: str | None = None
 
+    # People's secrets (core/secrets.py, ADR 0056). ``local``: a key file, dev and tests only;
+    # ``kms``: the Cloud KMS key named in ``secrets_kms_key`` (set explicitly, never by default).
+    secrets_backend: Literal["local", "kms"] = "local"
+    secrets_key_file: str = "./.data/secrets.key"
+    secrets_kms_key: str | None = (
+        None  # projects/../locations/../keyRings/../cryptoKeys/..
+    )
+
     # AI (ai/gateway.py, ai/gemini.py, ai/qwen.py). Which provider and model each agent
     # uses comes from config.yaml (`agents:`); URLs and keys come from .env. Gemini's auth mode is
     # detected from the env (see ``gemini_auth``). Only Gemini on Vertex is allowed in prod
@@ -113,6 +126,8 @@ class Settings(BaseSettings):
     google_cloud_location: str | None = None
     gemini_flash_lite: str = "gemini-2.5-flash-lite"
     gemini_flash: str = "gemini-2.5-flash"
+    # The library's knowledge index (ADR 0058): a change re-indexes beside the old index, then switches.
+    embed_model: str = "gemini-embedding-001"
     ai_daily_quota_per_user: int = 50
     # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
     ai_daily_quota_unverified: int = Field(5, ge=0)
@@ -164,6 +179,16 @@ class Settings(BaseSettings):
     telegram_bot_token: str | None = None
     telegram_bot_username: str | None = None
 
+    # People's own MCP servers (connections/mcp.py): only hosts listed here may be added (empty =
+    # none); every call has this time limit and answer size limit.
+    mcp_allowed_hosts: list[str] = []
+    mcp_call_timeout_s: float = Field(10.0, gt=0, le=60)
+    mcp_max_response_bytes: int = Field(512 * 1024, ge=1024)
+    mcp_calls_per_day: int = Field(100, ge=1)  # per person, per MCP tool
+    # Google Calendar connection (connections/google.py). No client id = the feature is off.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+
     # Platform admins: verified emails, e.g. ADMIN_EMAILS='["me@example.com"]'. Everyone else who
     # signs up is a normal user with a personal org (core/auth.py ``is_admin``).
     admin_emails: list[str] = []
@@ -188,9 +213,13 @@ class Settings(BaseSettings):
     results_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
-    # Daybook screens and masthead shell (docs/agent/daybook): off = the app looks and works as before.
-    daybook_ui: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)
+    # Agent sessions on a piece of work (modules/work): checked before every step; the first one
+    # reached stops the session with its reason.
+    session_max_steps: int = Field(20, ge=1)
+    session_max_ai_uses: int = Field(30, ge=1)
+    session_max_minutes: int = Field(15, ge=1)
+    session_max_eur: float = Field(0.50, gt=0)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 
     # Session policy (ADR 0024). The server enforces the absolute lifetime and the step-up age
@@ -265,6 +294,17 @@ class Settings(BaseSettings):
     def _forbid_local_storage_in_prod(self) -> Self:
         if self.env != "local" and self.storage_backend == "local":
             raise ValueError("STORAGE_BACKEND must be 'gcs' outside ENV=local")
+        return self
+
+    @model_validator(mode="after")
+    def _kms_needs_its_key(self) -> Self:
+        if self.secrets_backend == "kms" and not re.fullmatch(
+            r"projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+",
+            self.secrets_kms_key or "",
+        ):
+            raise ValueError(
+                "SECRETS_KMS_KEY must be a Cloud KMS key name when SECRETS_BACKEND=kms"
+            )
         return self
 
     @model_validator(mode="after")

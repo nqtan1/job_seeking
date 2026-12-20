@@ -11,6 +11,9 @@ import os
 # The isolated stack has no .env: switch on the features the browser tests cover.
 for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED"):
     os.environ.setdefault(_flag, "true")
+# The job provider is faked below, but the tool is "Not set up" without credentials (CI has no .env).
+for _key in ("FRANCE_TRAVAIL_CLIENT_ID", "FRANCE_TRAVAIL_CLIENT_SECRET"):
+    os.environ.setdefault(_key, "e2e-fake")
 from collections.abc import AsyncGenerator
 from typing import Any
 

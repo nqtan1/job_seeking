@@ -30,6 +30,10 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'There is no text to send.',
     'helpers.rerr.delivery_unknown':
       'The message may or may not have been delivered. Resume will not send it again.',
+    'helpers.tool.knowledge_search.name': 'Search my library',
+    'helpers.tool.knowledge_search.short': 'Library',
+    'helpers.tool.knowledge_search.about':
+      'Finds the passages of your saved papers closest to a question, with the paper and page of each.',
     'helpers.tool.web_search.name': 'Search the web',
     'helpers.tool.web_search.short': 'Google search',
     'helpers.tool.web_search.about':
@@ -176,6 +180,10 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'Il n’y a aucun texte à envoyer.',
     'helpers.rerr.delivery_unknown':
       'Le message a peut-être été remis, peut-être pas. Reprendre ne le renverra pas.',
+    'helpers.tool.knowledge_search.name': 'Chercher dans ma bibliothèque',
+    'helpers.tool.knowledge_search.short': 'Bibliothèque',
+    'helpers.tool.knowledge_search.about':
+      'Trouve les passages de vos articles enregistrés les plus proches d’une question, avec l’article et la page de chacun.',
     'helpers.tool.web_search.name': 'Rechercher sur le web',
     'helpers.tool.web_search.short': 'Recherche Google',
     'helpers.tool.web_search.about':
@@ -336,6 +344,10 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'Không có nội dung để gửi.',
     'helpers.rerr.delivery_unknown':
       'Tin nhắn có thể đã hoặc chưa được gửi. Tiếp tục sẽ không gửi lại.',
+    'helpers.tool.knowledge_search.name': 'Tìm trong thư viện',
+    'helpers.tool.knowledge_search.short': 'Thư viện',
+    'helpers.tool.knowledge_search.about':
+      'Tìm các đoạn trong bài báo bạn đã lưu gần nhất với câu hỏi, kèm bài báo và trang của từng đoạn.',
     'helpers.tool.web_search.name': 'Tìm trên web',
     'helpers.tool.web_search.short': 'Tìm trên Google',
     'helpers.tool.web_search.about':
