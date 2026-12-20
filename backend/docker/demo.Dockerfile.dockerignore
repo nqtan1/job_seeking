@@ -1,0 +1,13 @@
+# Unlike the production images this one keeps tests/ (the scripted server lives there), and still never a .env.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.env
+.env.*
+!.env.example
+.git/
+.data*/
+.e2e-run/
