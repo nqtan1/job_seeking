@@ -4,7 +4,8 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton, Skeleton } from '@/components/Skeleton'
 import { cn } from 'cn'
 import type { Source } from './api'
-import { READER_HEIGHT, safeLink, sourceName } from './lib'
+import { safeLink } from '@/lib/links'
+import { READER_HEIGHT, sourceName } from './lib'
 import { useWorkText } from './messages'
 
 // The viewer (and pdf.js behind it) loads only when a library source is opened.

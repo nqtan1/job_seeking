@@ -262,7 +262,7 @@ function Value({ v }: { v: unknown }) {
       <a
         href={text}
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
         className="break-all text-primary underline-offset-2 hover:underline"
       >
         {text}

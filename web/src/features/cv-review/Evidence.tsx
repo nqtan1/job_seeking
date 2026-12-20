@@ -4,6 +4,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useT, type Key } from '@/i18n'
+import { safeLink } from '@/lib/links'
 import { cn } from 'cn'
 import {
   criterion,
@@ -80,9 +81,18 @@ function CriterionPanel({ id, weight }: { id: Criterion; weight: number | undefi
         {weight !== undefined && <p>{t('cvr.weight', { w: Math.round(weight) })}</p>}
         <p>
           {t('cvr.source')}:{' '}
-          <a href={c.url} target="_blank" rel="noopener noreferrer" className="underline">
-            {c.source}
-          </a>
+          {safeLink(c.url) ? (
+            <a
+              href={safeLink(c.url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              {c.source}
+            </a>
+          ) : (
+            c.source
+          )}
         </p>
       </div>
     </details>
