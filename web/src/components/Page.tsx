@@ -16,8 +16,8 @@ type Props = {
  *  inside the shell's frame. */
 export function Page({ title, description, back, actions, children }: Props) {
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end gap-x-4 gap-y-3">
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           {back && (
             <Link
@@ -29,7 +29,7 @@ export function Page({ title, description, back, actions, children }: Props) {
             </Link>
           )}
           <h1 className="t-display-m text-balance">{title}</h1>
-          {description && <p className="t-note max-w-2xl">{description}</p>}
+          {description && <p className="t-note max-w-[70ch]">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>

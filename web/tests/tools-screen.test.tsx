@@ -189,3 +189,43 @@ test('Try it posts the typed inputs and shows the result; a tool that needs a jo
   expect(await screen.findByText(/works on a job/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Run it now' })).not.toBeInTheDocument()
 })
+
+test('a not set up calendar tool opens a guide with the redirect address and the server setting names', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/tools')
+      return {
+        data: [
+          {
+            id: 'calendar_plan_week',
+            pack: 'calendar',
+            inputs: [],
+            outputs: [],
+            effect: 'read',
+            ai_uses: 0,
+            daily_cap: null,
+            needs_job: false,
+            chat: true,
+            page: null,
+            mcp: false,
+            settings: [],
+            level: 1,
+          },
+        ],
+      }
+    if (url === '/api/v1/tools/status')
+      return {
+        data: { tools: { calendar_plan_week: { state: 'unknown', reason: 'not_configured' } } },
+      }
+    if (url === '/api/v1/tools/{tool_id}/settings') return { data: { fields: [], values: {} } }
+    return { data: { items: [] } }
+  })
+  renderWithApp(<ToolsPage />, { at: '/tools?tool=calendar_plan_week', path: '/tools' })
+  await userEvent.click(await screen.findByRole('button', { name: 'How to set this up' }))
+  const dialog = await screen.findByRole('dialog', { name: 'How to set this up' })
+  expect(dialog).toHaveTextContent(`${window.location.origin}/connections/google`)
+  expect(dialog).toHaveTextContent('GOOGLE_OAUTH_CLIENT_SECRET')
+  await userEvent.click(screen.getByRole('button', { name: /Copy: Redirect URI/ }))
+  expect(await screen.findByText('Copied')).toBeInTheDocument()
+})
