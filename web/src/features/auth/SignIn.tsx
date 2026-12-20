@@ -79,10 +79,7 @@ export function SignIn() {
       <main className="mx-auto grid w-full max-w-[1240px] flex-1 gap-10 px-(--gutter) py-8 md:grid-cols-[3fr_2fr] md:items-start md:gap-16 md:px-(--margin) md:py-14">
         <Intro />
         <section className="mx-auto w-full max-w-[26rem] space-y-5 md:mx-0">
-          <header className="space-y-1">
-            <Kicker>{APP_NAME}</Kicker>
-            <h1 className="t-display-m">{t(TITLES[mode])}</h1>
-          </header>
+          <h1 className="t-display-m">{t(TITLES[mode])}</h1>
           <Rule kind="hairline" />
           {f.challenge ? (
             <CodeStep f={f} challenge={f.challenge} />
