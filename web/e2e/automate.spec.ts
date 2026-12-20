@@ -43,6 +43,7 @@ test('Daybook automate: build a step list, save versions, run it, approve the re
 
   await expectNoA11yViolations(page)
   await page.getByRole('button', { name: 'Archive this flow' }).click()
+  await expectNoA11yViolations(page) // the confirm state too (a solid red button, 4.5:1 in both themes)
   await page.getByRole('button', { name: 'Yes, archive' }).click()
   await expect(page.getByText('Flow archived.')).toBeVisible()
   await expect(page.getByText('Pick a flow to see its steps.')).toBeVisible()
