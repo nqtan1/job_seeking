@@ -520,7 +520,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Jobs */
+        /**
+         * List Jobs
+         * @description Newest first. ``q`` filters on title or company; the header ``X-Total-Count`` is the
+         *     number of matches over all pages.
+         */
         get: operations["list_jobs_api_v1_jobs_get"];
         put?: never;
         /** Add Job */
@@ -9836,6 +9840,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                q?: string | null;
             };
             header?: {
                 "X-Org-Id"?: string | null;

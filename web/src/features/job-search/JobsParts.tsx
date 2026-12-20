@@ -1,11 +1,14 @@
-import { ArrowDownWideNarrow, Building2, Plus, Zap } from 'lucide-react'
+import { ArrowDownWideNarrow, Building2, Plus, Search, Zap } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useMe } from '@/lib/me'
 import { useT } from '@/i18n'
+import { useSearchState } from '@/lib/useSearchState'
 import { placesLabel } from '@/lib/regions'
-import { type SearchParams, useEveryMorning } from './api'
+import { OFFERS_PAGE, type SearchParams, useEveryMorning } from './api'
 import { SavedViews, type View as SavedView } from './SavedViews'
 
 type ListView = 'saved' | 'found'
@@ -146,6 +149,7 @@ export function Toolbar(
       </p>
       <SavedViews current={p.views} onApply={p.onApply} />
       <ListOptions {...p} />
+      {p.view === 'saved' && <OfferSearch />}
     </div>
   )
 }
@@ -158,5 +162,56 @@ export function JobsHeader(p: Parameters<typeof JobsActions>[0]) {
       <h1 className="t-display-m flex-1 text-balance">{t('nav.search')}</h1>
       <JobsActions {...p} />
     </header>
+  )
+}
+
+/** Search the saved offers by title or company; the URL gets the text 300 ms after typing stops. */
+export function OfferSearch() {
+  const t = useT()
+  const [{ q }, set] = useSearchState(['q'] as const)
+  const [text, setText] = useState(q)
+  useEffect(() => {
+    const id = setTimeout(() => text !== q && set({ q: text.trim() }), 300)
+    return () => clearTimeout(id)
+  }, [text, q, set])
+  return (
+    <div className="relative max-w-sm">
+      <Search
+        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
+        type="search"
+        className="pl-8"
+        aria-label={t('jobs.search_saved')}
+        placeholder={t('jobs.search_saved')}
+        value={text}
+        maxLength={100}
+        onChange={(e) => setText(e.target.value)}
+      />
+    </div>
+  )
+}
+
+/** "Showing X of N" and the button that brings the next page. */
+export function ShowMore(p: {
+  shown: number
+  total: number
+  loading: boolean
+  onMore: () => void
+}) {
+  const t = useT()
+  const left = p.total - p.shown
+  return (
+    <div className="flex flex-wrap items-center gap-3 pt-2">
+      <p className="text-sm text-muted-foreground">
+        {t('jobs.showing', { shown: p.shown, total: p.total })}
+      </p>
+      {left > 0 && (
+        <Button variant="outline" size="sm" loading={p.loading} onClick={p.onMore}>
+          {t('jobs.show_more', { count: Math.min(OFFERS_PAGE, left), left })}
+        </Button>
+      )}
+    </div>
   )
 }

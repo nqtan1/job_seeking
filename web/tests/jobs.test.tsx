@@ -345,3 +345,34 @@ test('arrow keys move the selection; the actions sit in the detail header, above
   expect(screen.getByRole('article', { name: 'BI Analyst' })).toBeInTheDocument()
   expect(within(offers).getByRole('button', { name: /BI Analyst/ })).toHaveFocus()
 })
+
+test('offers load 25 at a time with a total; typing searches the server from the first page', async () => {
+  const user = userEvent.setup()
+  const mk = (from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...job,
+      id: `j${from + i}`,
+      data: { ...job.data, source_meta: {}, title: `Offer ${from + i}` },
+    }))
+  mocks.GET.mockImplementation(
+    async (url: string, opts?: { params?: { query?: { offset?: number; q?: string } } }) => {
+      if (url !== '/api/v1/jobs') return { data: [] }
+      const { offset = 0, q } = opts?.params?.query ?? {}
+      const all = q ? mk(900, 1) : mk(0, 30)
+      return {
+        data: all.slice(offset, offset + 25),
+        response: { headers: new Headers({ 'X-Total-Count': String(all.length) }) },
+      }
+    },
+  )
+  renderPage()
+  expect(await screen.findByText('Showing 25 of 30')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Show 5 more (5 left)' }))
+  expect(await screen.findByText('Showing 30 of 30')).toBeInTheDocument()
+
+  await user.type(screen.getByLabelText('Search my saved offers'), 'old')
+  expect(await screen.findByText('Showing 1 of 1')).toBeInTheDocument()
+  expect(mocks.GET).toHaveBeenCalledWith('/api/v1/jobs', {
+    params: { query: { limit: 25, offset: 0, q: 'old' } },
+  })
+})
