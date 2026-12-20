@@ -60,13 +60,7 @@ export function ChatPage() {
           <ChatList />
         </aside>
       )}
-      {!wide && (
-        <Modal side open={listOpen} label={t('coach.chats')} onClose={() => setListOpen(false)}>
-          <div className="p-5">
-            <ChatList />
-          </div>
-        </Modal>
-      )}
+      {!wide && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
       <div className="mx-auto flex min-w-0 max-w-[72ch] flex-1 flex-col">
         <ChatBar
           agentId={agentId}
@@ -195,5 +189,23 @@ function Transcript({
         </div>
       )}
     </>
+  )
+}
+
+function ChatsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT()
+  return (
+    <Modal side open={open} label={t('coach.chats')} onClose={onClose}>
+      <div className="p-5">
+        <button
+          type="button"
+          className="t-ui mb-3 ml-auto block hover:text-vermilion"
+          onClick={onClose}
+        >
+          {t('coach.chats_close')}
+        </button>
+        <ChatList onPick={onClose} />
+      </div>
+    </Modal>
   )
 }

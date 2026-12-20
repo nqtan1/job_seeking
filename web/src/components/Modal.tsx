@@ -33,8 +33,8 @@ export function Modal({
       onClick={(e) => side && e.target === e.currentTarget && onClose?.()} // a click on the backdrop
       className={
         side
-          ? 'm-0 ms-auto h-dvh max-h-none w-full max-w-xl border-s bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40 motion-safe:animate-in motion-safe:slide-in-from-right'
-          : 'm-auto w-full max-w-sm rounded-lg border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40'
+          ? 'm-0 ms-auto h-dvh max-h-none w-full max-w-xl border-s bg-sheet p-0 font-serif text-ink shadow-xl backdrop:bg-black/40 motion-safe:animate-in motion-safe:slide-in-from-right'
+          : 'm-auto w-full max-w-sm rounded-lg border bg-sheet p-6 font-serif text-ink shadow-xl backdrop:bg-black/40'
       }
     >
       {open && children}

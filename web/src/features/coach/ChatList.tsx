@@ -11,7 +11,7 @@ import { useChats } from './api'
 
 /** The chats, newest first: one line each with its date. Beside the chat on wide screens, in a
  *  drawer below. */
-export function ChatList() {
+export function ChatList({ onPick }: { onPick?: () => void } = {}) {
   const { t, locale } = useI18n()
   const chats = useChats()
   const [now] = useState(Date.now)
@@ -30,6 +30,7 @@ export function ChatList() {
             <li key={c.id}>
               <NavLink
                 to={`/chat/${c.id}`}
+                onClick={onPick}
                 className={({ isActive }) =>
                   cn(
                     't-ui flex items-center gap-2 px-1 py-2 hover:text-vermilion',
