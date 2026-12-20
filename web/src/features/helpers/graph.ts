@@ -122,7 +122,7 @@ export const patchNode = (g: Graph, id: string, patch: Partial<GraphNode>): Grap
   nodes: g.nodes.map((n) => (n.id === id ? ({ ...n, ...patch } as GraphNode) : n)),
 })
 
-export function reaches(g: Graph, from: string, to: string): boolean {
+function reaches(g: Graph, from: string, to: string): boolean {
   const seen = new Set<string>()
   const stack = [from]
   while (stack.length) {

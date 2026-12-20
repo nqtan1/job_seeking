@@ -17,7 +17,7 @@ function firstText(v: unknown): string {
 
 /** A result's preview as words, never raw JSON. A flow result arrives as the start of its JSON
  *  (clipped by the API), so a value that does not parse gives its first quoted value. */
-export function readable(s: string): string {
+function readable(s: string): string {
   const t = s.trim()
   if (!t.startsWith('{') && !t.startsWith('[')) return s
   try {

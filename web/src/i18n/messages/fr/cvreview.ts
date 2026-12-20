@@ -1,7 +1,6 @@
 import type { cvreview } from '../cvreview'
 
 export default {
-  'nav.cv_review': 'Analyse de CV',
   'cvr.title': 'Analyse de CV',
   'cvr.desc': 'Retours techniques sur votre CV, bloc par bloc, avec correction en direct.',
   'cvr.back': 'Analyses de CV',

@@ -5,7 +5,7 @@ import { useApplications } from '@/features/tracker/api'
 import { useLetters } from '@/features/letters/api'
 
 /** Every stored fit analysis, newest first (one request, so the job list can rank them). */
-export const useAllFits = () =>
+const useAllFits = () =>
   useQuery({
     queryKey: ['fit-all'],
     queryFn: async () =>

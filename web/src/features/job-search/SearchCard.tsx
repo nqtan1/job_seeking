@@ -58,7 +58,7 @@ function SentenceFill({ setValue }: { setValue: UseFormSetValue<SearchParams> })
 }
 
 /** A collapsed part of the search panel; open, it takes the whole row. */
-export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+function Disclosure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <details className="group min-w-0 open:basis-full">
       <summary className={cn(SUMMARY, 'w-fit text-sm text-muted-foreground hover:text-foreground')}>

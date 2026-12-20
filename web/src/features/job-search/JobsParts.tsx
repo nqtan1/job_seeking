@@ -11,7 +11,7 @@ type ListView = 'saved' | 'found'
 
 /** "Search every morning": the ready-made job hunter flow when agents are on, else the radar.
  *  The current search (keywords + places) becomes the hunter's daily run. */
-export function EveryMorning({ params }: { params?: SearchParams }) {
+function EveryMorning({ params }: { params?: SearchParams }) {
   const t = useT()
   const navigate = useNavigate()
   const helpers = !!useMe().data?.helpers_enabled

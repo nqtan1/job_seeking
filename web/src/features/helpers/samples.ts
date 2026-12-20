@@ -42,7 +42,7 @@ const BY_TYPE: Record<string, string> = {
 }
 
 /** A tool's outputs with their examples (flow steps and the Tools page). */
-export const toolFields = (outputs: readonly string[]): OutField[] =>
+const toolFields = (outputs: readonly string[]): OutField[] =>
   outputs.map((name) => ({ name, example: EXAMPLE[name] ?? '…' }))
 
 export function outputFields(node: GraphNode, specs: Specs): OutField[] {

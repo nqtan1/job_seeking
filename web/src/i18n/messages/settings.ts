@@ -1,12 +1,8 @@
 import { APP_NAME } from '@/lib/brand'
 export const settings = {
   'settings.title': 'Settings',
-  'settings.description': 'Your account, your data.',
   'settings.denied': 'We could not confirm it is you, so nothing was done.',
   'settings.account': 'Account',
-  'settings.sec.account': 'Account and sign-in',
-  'settings.sec.assistant': 'Assistant',
-  'settings.sec.privacy': 'Privacy and your data',
   'settings.signed_in_as': 'Signed in as {email}',
   'settings.plan': 'Plan',
   'settings.free': 'Free',

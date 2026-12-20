@@ -1,7 +1,6 @@
 import type { cvreview } from '../cvreview'
 
 export default {
-  'nav.cv_review': 'Đánh giá CV',
   'cvr.title': 'Đánh giá CV',
   'cvr.desc': 'Nhận xét kỹ thuật cho CV, từng khối một, kèm công cụ sửa trực tiếp.',
   'cvr.back': 'Các đánh giá CV',

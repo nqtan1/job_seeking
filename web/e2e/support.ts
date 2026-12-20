@@ -29,7 +29,7 @@ const named = (name: string) => new RegExp(`^${name}(\\s|$)`)
 
 /** The Menu sheet (every place, Settings, Admin, sign out): the bar's Menu on a phone, the
  *  masthead's on a desktop. */
-export async function openMenu(page: Page) {
+async function openMenu(page: Page) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   return page.getByRole('dialog', { name: 'Menu' })
 }

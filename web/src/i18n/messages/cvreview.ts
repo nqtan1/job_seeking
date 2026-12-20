@@ -1,5 +1,4 @@
 export const cvreview = {
-  'nav.cv_review': 'CV review',
   'cvr.title': 'CV review',
   'cvr.desc': 'Technical CV feedback, block by block, with a live fix tool.',
   'cvr.back': 'CV reviews',

@@ -14,7 +14,7 @@ test('keep: a run result is saved once as a note', async () => {
   renderWithApp(<KeepButton result={{ text: 'Three offers found.' }} at="2026-12-01T10:00:00Z" />)
 
   await user.click(screen.getByRole('button', { name: 'Keep' }))
-  expect(await screen.findByRole('button', { name: 'Kept in Results' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Kept in the Library' })).toBeDisabled()
   expect(mocks.POST).toHaveBeenCalledWith('/api/v1/notes', {
     body: { title: expect.stringMatching(/^Run result, /), body: 'Three offers found.' },
   })

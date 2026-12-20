@@ -1,5 +1,5 @@
 import './lib' // registers the Studio messages for every component here
-import { Bot, Check, ChevronRight, Copy, type LucideIcon, Workflow, Wrench } from 'lucide-react'
+import { Check, ChevronRight, Copy, type LucideIcon } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { Link, useBlocker } from 'react-router'
@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/StatusBadge'
 import type { RunSummary } from './api'
 import { Modal } from '@/components/Modal'
-import { PANEL, SUMMARY } from '@/lib/ui'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 
 /** A selectable card that is still a real checkbox or radio (visually hidden, keyboard focus kept). */
@@ -465,58 +464,6 @@ export function Details({
         {t('helpers.ui.details')}
       </summary>
       {children}
-    </details>
-  )
-}
-
-const GUIDE = [
-  { key: 'tools', to: '/agent-tools', icon: Wrench },
-  { key: 'agents', to: '/helpers', icon: Bot },
-  { key: 'flows', to: '/automations', icon: Workflow },
-] as const
-const GUIDE_SEEN = 'studio-guide-closed'
-
-/** Studio in three steps, on each of its pages: what a tool, an agent and a flow is and how they
- *  build on each other. Open on the first visit only; then folded (remembered on this device). */
-export function StudioGuide({ here }: { here: (typeof GUIDE)[number]['key'] }) {
-  const t = useT()
-  const [open] = useState(() => localStorage.getItem(GUIDE_SEEN) !== '1')
-  useEffect(() => localStorage.setItem(GUIDE_SEEN, '1'), [])
-  return (
-    <details open={open} className={cn(PANEL, 'group py-3')}>
-      <summary className={cn(SUMMARY, 'w-fit py-1 text-sm')}>
-        <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
-        {t('helpers.guide.title')}
-      </summary>
-      <ol className="mt-3 grid gap-3 sm:grid-cols-3">
-        {GUIDE.map(({ key, to, icon: Icon }, i) => (
-          <li
-            key={key}
-            className={cn(
-              'flex gap-3 rounded-xl p-3 text-sm',
-              key === here ? 'bg-primary/10' : 'bg-muted/50',
-            )}
-          >
-            <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div className="space-y-1">
-              <p className="font-medium">
-                {i + 1}.{' '}
-                {key === here ? (
-                  t(`nav.${key}`)
-                ) : (
-                  <Link
-                    to={to}
-                    className="underline decoration-foreground/25 underline-offset-4 hover:decoration-current"
-                  >
-                    {t(`nav.${key}`)}
-                  </Link>
-                )}
-              </p>
-              <p className="text-muted-foreground">{t(`helpers.guide.${key}`)}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
     </details>
   )
 }

@@ -105,7 +105,6 @@ export default {
   'jobs.every_morning': 'Chercher chaque matin',
   'jobs.more_options': 'Plus d’options de recherche',
   'jobs.add_own': 'Ajouter une offre vous-même (texte ou fichiers)',
-  'jobs.all_tools': 'Tous les outils',
   'jobs.lists': 'Listes',
   'jobs.tab_saved': 'Offres enregistrées ({count})',
   'jobs.tab_found': 'Résultats de recherche ({count})',
