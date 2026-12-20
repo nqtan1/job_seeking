@@ -14,7 +14,7 @@ PORT=${E2E_API_PORT:-8011}
 export ENV=local DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/$DB" \
   FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 FIREBASE_PROJECT_ID=demo-recruitai \
   APP_CHECK_ENFORCED=false STORAGE_BACKEND=local LOCAL_STORAGE_ROOT=./.data-e2e \
-  EMAIL_BACKEND=fake
+  EMAIL_BACKEND=fake ENV_FILE=
 
 case "${1:-}" in
 up)
