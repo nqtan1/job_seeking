@@ -1,0 +1,88 @@
+# A whole copy of the app in Docker, for trying it like a real user (docs/agent/HANDOFF.md "Demo copy").
+#   docker compose -f docker-compose.demo.yaml up -d --build      # first build takes a few minutes
+#   open http://localhost:8080      (sign up with any e-mail and password: the Firebase emulator accepts it)
+#   docker compose -f docker-compose.demo.yaml down -v            # throw it all away
+# Its own project, database and ports (8080 web, 9199 auth emulator), so the dev stack keeps running beside it.
+# AI answers are canned (tests/e2e_server.py), France Travail is a fake, e-mail is recorded, never sent.
+name: recruitai-demo
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/demo.Dockerfile
+  image: recruitai-demo-app:local
+  environment:
+    ENV: local
+    ENV_FILE: ""   # a developer .env never reaches the copy (same as CI)
+    DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/recruitai_demo
+    FIREBASE_AUTH_EMULATOR_HOST: firebase-emulator:9099
+    FIREBASE_PROJECT_ID: demo-recruitai
+    APP_CHECK_ENFORCED: "false"
+    STORAGE_BACKEND: local
+    LOCAL_STORAGE_ROOT: /data
+    EMAIL_BACKEND: fake
+  volumes:
+    - files:/data
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: recruitai_demo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d recruitai_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  firebase-emulator:
+    image: recruitai-firebase-emulator:local
+    build:
+      context: ./docker
+      dockerfile: firebase-emulator.Dockerfile
+    ports:
+      - "9199:9099"   # the browser signs in here (the web image is built with this address)
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:9099/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "alembic upgrade head && procrastinate --app=tests.e2e_worker.app schema --apply"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *app
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      firebase-emulator: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *app
+    command: ["procrastinate", "--app=tests.e2e_worker.app", "worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  web:
+    build:
+      context: ../web
+      dockerfile: Dockerfile.demo
+    image: recruitai-demo-web:local
+    ports:
+      - "8080:80"
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  files:
