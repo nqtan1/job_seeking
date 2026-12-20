@@ -1,6 +1,7 @@
 import { Cite } from '@/components/type/Cite'
 import type { Claim, Source } from './api'
-import { safeLink, sourceName } from './lib'
+import { safeLink } from '@/lib/links'
+import { sourceName } from './lib'
 import { useWorkText } from './messages'
 
 const LINK =
