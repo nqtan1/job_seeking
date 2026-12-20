@@ -20,6 +20,7 @@ from recruitai.core.export import rows_as_dicts
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue, find_queued
 from recruitai.modules.agents import tool_settings
+from recruitai.modules.agents.connections import google
 from recruitai.modules.agents.connections import servers as outside_tools
 from recruitai.modules.agents.flows import runs as agent_runs
 from recruitai.modules.agents.flows import service as agent_flows
@@ -166,6 +167,9 @@ async def delete_account(
     and queued jobs (one commit), then the Firebase identity last. ``delete_identity`` is passed in
     so this service never imports Firebase."""
     org_ids = await identity.owned_org_ids(db, user_id=user_id)
+    await google.revoke_all(
+        db, org_ids=org_ids
+    )  # before the sealed tokens go with the rows
     for org_id in org_ids:
         await storage.delete_prefix(f"orgs/{org_id}/")
     await identity.delete_account_rows(db, user_id=user_id, org_ids=org_ids)

@@ -20,6 +20,7 @@ from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied
 from recruitai.modules.agents.connections import google
 from recruitai.modules.calendar.service import CalendarInvalid
+from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import loop, review
 from tests.integration.test_connections_mcp import user_of
 from tests.integration.test_work_sessions import pick, start, state
@@ -35,9 +36,16 @@ class FakeGoogle:
     def __init__(self) -> None:
         self.events: list[dict[str, str]] = []
         self.refused = False  # the refresh token was revoked at Google
+        self.revokes = 0  # revoke calls received
+        self.revoke_down = False  # Google does not answer a revoke
         self.busy_until = datetime.now(UTC) + timedelta(days=1)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/revoke":
+            self.revokes += 1
+            if self.revoke_down:
+                raise httpx.ConnectError("down", request=request)
+            return httpx.Response(200)
         if request.url.host == "oauth2.googleapis.com":
             if self.refused:
                 return httpx.Response(400, json={"error": "invalid_grant"})
@@ -221,6 +229,34 @@ async def test_a_reviewer_approving_acts_as_the_session_person_not_as_themselves
         {"s": sid},
     )
     assert plan == str(reviewer)  # who approved stays on the step
+
+
+async def test_deleting_an_account_revokes_its_google_tokens_and_never_waits_on_google(
+    client, db_session, fake_google, fake_storage, ada, bob
+):
+    for who in (ada, bob):
+        await connect(client, who)
+    org, user = await state_of(client, ada)
+    bob_org, bob_user = await state_of(client, bob)
+
+    await privacy.delete_account(
+        db_session, fake_storage, user_id=user, delete_identity=_no_identity
+    )
+    assert fake_google.revokes == 1  # once per connection
+    fake_google.revoke_down = True  # Google is down: the deletion still happens
+    await privacy.delete_account(
+        db_session, fake_storage, user_id=bob_user, delete_identity=_no_identity
+    )
+    assert fake_google.revokes == 2
+    left = await db_session.scalar(
+        text("SELECT count(*) FROM connections WHERE org_id = ANY(:o)"),
+        {"o": [org, bob_org]},
+    )
+    assert left == 0
+
+
+async def _no_identity() -> None:
+    return None
 
 
 async def test_without_a_working_google_connection_the_gate_says_not_connected(
