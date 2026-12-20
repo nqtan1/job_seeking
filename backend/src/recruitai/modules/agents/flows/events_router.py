@@ -10,6 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.background import BackgroundTask
 
 from recruitai.core import run_events
 from recruitai.core import tools as registry
@@ -61,12 +62,14 @@ async def _frames(
     run_id: UUID,
     seq: int,
 ) -> AsyncIterator[str]:
-    began = time.monotonic()
-    try:
-        async for frame in _loop(db, org_id, kind, run_id, seq, began):
-            yield frame
-    finally:
-        _open[org_id] -= 1
+    async for frame in _loop(db, org_id, kind, run_id, seq, time.monotonic()):
+        yield frame
+
+
+def _release(org_id: UUID) -> None:
+    """Runs when the response ends, also when the client left before the first frame (a
+    generator that never started runs no ``finally``)."""
+    _open[org_id] -= 1
 
 
 async def _loop(
@@ -129,4 +132,5 @@ async def run_event_stream(
         _frames(db, ctx.org_id, kind, run_id, last_event_id),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        background=BackgroundTask(_release, ctx.org_id),
     )

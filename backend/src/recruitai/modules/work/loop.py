@@ -25,6 +25,7 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.work import exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
 from recruitai.modules.work.models import SessionStep, WorkSession
@@ -284,15 +285,17 @@ async def _act(
     plan: Next,
     approver: str | None = None,
 ) -> bool:
-    """Run the planned step's tool: as the person who approved it (``via="confirm"``, see
-    ``review.approve``), else as the session's agent."""
+    """Run the planned step's tool: as the session's person once a reviewer approved it
+    (``via="confirm"``, see ``review.approve``), else as the session's agent. The person's Google
+    connection, cap and permissions decide, never the approver's: who approved stays on the step
+    (``APPROVED_BY``)."""
     org = session.org_id
     if not await repo.claim_step(
         db, org_id=org, step_id=current.id, before="planned", after="acting"
     ):
         return False
     if approver:
-        actor = tool_calls.person_actor(org, UUID(approver), "confirm")
+        actor = tool_calls.person_actor(org, session.user_id, "confirm")
     else:
         level = await _level(db, session)
         actor = Actor(org, session.user_id, "owner", "session", session.agent_id, level)
@@ -333,6 +336,9 @@ async def _run_tool(
         return False
     names = {n for n, _ in tool.inputs}
     values = {a.name: a.value for a in plan.inputs if a.name in names}
+    if actor.via == "session" and exfil.needs_review(tool, values):
+        await _wait(db, session, current, tool.id)  # a person looks before it goes out
+        return False
     await _emit(
         db, session, "step", _event(current, "running", title=tool.id, tool=tool.id)
     )

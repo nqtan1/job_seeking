@@ -122,7 +122,10 @@ async def remove_mcp_server(server_id: UUID, ctx: Owner, db: Db) -> Response:
 @router.post(
     "/mcp-servers/{server_id}/tools/{name}/approve",
     response_model=McpServerOut,
-    dependencies=[Depends(rate_limit("mcp_servers", limit=30))],
+    dependencies=[
+        Depends(rate_limit("mcp_servers", limit=30)),
+        Depends(require_recent_auth),
+    ],
     responses=problem_responses(Unauthorized, Forbidden, NotFound),
 )
 async def approve_mcp_tool(

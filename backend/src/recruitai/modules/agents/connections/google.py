@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import get_settings
 from recruitai.core import secrets as sealed
+from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError, UpstreamUnavailable
 from recruitai.core.tenancy import OrgContext
 from recruitai.modules.agents.connections import repository as repo
@@ -280,10 +281,10 @@ async def calendar_call(
     return data
 
 
-async def disconnect(db: AsyncSession, ctx: OrgContext) -> bool:
-    """Forget the connection and its token; ask Google to revoke it (best effort)."""
+async def _revoke(db: AsyncSession, org_id: UUID, user_id: UUID) -> None:
+    """Ask Google to revoke the person's refresh token (best effort, a failure is only logged)."""
     try:
-        refresh: str | None = await sealed.open_(db, ctx.org_id, _secret(ctx.user_id))
+        refresh: str | None = await sealed.open_(db, org_id, _secret(user_id))
     except sealed.SecretNotSet:
         refresh = None
     except sealed.SecretsUnavailable:
@@ -298,6 +299,21 @@ async def disconnect(db: AsyncSession, ctx: OrgContext) -> bool:
             logger.warning(
                 "google revoke failed", extra={"error_type": type(exc).__name__}
             )
+
+
+async def revoke_all(db: AsyncSession, *, org_ids: list[UUID]) -> None:
+    """Account deletion: revoke every Google connection of these orgs at Google before the rows
+    (and the sealed tokens) go. Never blocks the deletion."""
+    for org_id in org_ids:
+        await bind_org(db, org_id)
+        for row in await repo.all_for_org(db, org_id=org_id):
+            if row.provider == "google":
+                await _revoke(db, org_id, row.user_id)
+
+
+async def disconnect(db: AsyncSession, ctx: OrgContext) -> bool:
+    """Forget the connection and its token; ask Google to revoke it (best effort)."""
+    await _revoke(db, ctx.org_id, ctx.user_id)
     await sealed.forget(db, ctx.org_id, _secret(ctx.user_id))
     await sealed.forget(db, ctx.org_id, _pending(ctx.user_id))
     gone = await repo.delete_for_user(

@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core import tools as registry
-from recruitai.core.db import bind_org
+from recruitai.core.db import bind_org, end_bypass_rls
 from recruitai.core.errors import Conflict, Forbidden, NotFound
 from recruitai.core.export import rows_as_dicts
 from recruitai.modules.agents.helpers import service as helpers
@@ -363,6 +363,7 @@ async def fail_stale(db: AsyncSession, *, now: datetime) -> int:
     grace) ends with ``timeout`` and an error event. Cross-org: only the privacy sweep calls it,
     after lifting the org filter (ADR 0055)."""
     stale = await review.stale(db, now=now)
+    await end_bypass_rls(db)  # each failure below binds its own org
     for org_id, session_id in stale:
         await review.fail(
             db, org_id=org_id, session_id=session_id, code="timeout",
