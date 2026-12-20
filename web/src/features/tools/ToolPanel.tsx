@@ -7,8 +7,10 @@ import { Rule } from '@/components/type/Rule'
 import { useT } from '@/i18n'
 import { type Tool, toolText, useToolsStatus } from '@/lib/tools'
 import { useSaveToolSettings, useToolSettings } from './api'
+import { guideFor } from './guides'
 import { toolLevel, toolState } from './lib'
 import { useToolsText } from './messages'
+import { SetupGuideButton } from './SetupGuide'
 import { ReasonLine, StateText } from './StateText'
 import { TryTool } from './TryTool'
 
@@ -31,6 +33,7 @@ export function ToolPanel({ tool }: { tool: Tool }) {
         <StateText state={state} />
       </div>
       <ReasonLine state={state} />
+      {state.tone === 'setup' && guideFor(tool.id) && <SetupGuideButton id={guideFor(tool.id)!} />}
       {toolText(tt, tool.id, 'about') && <p className="t-body">{toolText(tt, tool.id, 'about')}</p>}
       <Rule kind="ink" />
       <Kicker>{t('tools.settings')}</Kicker>
