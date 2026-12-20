@@ -42,7 +42,7 @@ export const letters = {
   'letters.new.step3': 'Polishing the wording…',
   'letters.new.preparing': 'Preparing your letter…',
   'letters.new.create_own': 'Create my letter with ideas',
-  'letters.new.generate': 'Generate letter',
+  'letters.new.generate': 'Write my letter from my answers',
 
   'letters.motivation.why_fit': 'Why you fit this job',
   'letters.motivation.tap_own': 'Tap up to {max} strengths to get ideas about.',
@@ -50,17 +50,35 @@ export const letters = {
   'letters.motivation.fit_auto':
     'A fit check runs automatically so the letter shows why you match this job.',
   'letters.motivation.choose_job': 'Choose a job to see your strengths for it.',
-  'letters.motivation.why_want': 'Why you want this job: in your own words',
+  'letters.motivation.why_want': 'Why you want this job, in your own words',
   'letters.motivation.intro':
-    'A recruiter decides on this part. Three short questions, specific to this job and your profile; answer with real details (a name, a moment, a reason).',
+    'This is what a recruiter reads for. Three short questions about this job: answer with a real detail.',
   'letters.motivation.preparing': 'Preparing your questions…',
-  'letters.motivation.ask': 'Ask me 3 questions about this job',
   'letters.motivation.note_own': 'Anything else, in your own words (kept exactly as you write it)',
-  'letters.motivation.note_ai': 'Anything else you want the recruiter to know (optional)',
-  'letters.motivation.none_yet':
-    'No personal motivation yet. Without it the letter stays factual and a recruiter will notice. Answer the questions to make it yours.',
+  'letters.motivation.note_ai': 'Anything else you want them to know',
   'letters.motivation.need_more':
-    'Answer at least two questions with a real detail (a few words are not enough). Otherwise the letter stays factual.',
+    'Write at least one real answer (20 characters or more) to unlock the letter.',
+
+  'letters.new.style': 'Style and format',
+
+  'letters.motivation.kicker': 'Your motivation',
+
+  'letters.motivation.retry': 'Try again',
+
+  'letters.motivation.how_long': '2 to 4 sentences: a name, a moment, a reason',
+
+  'letters.motivation.reassure':
+    'Your answers stay in your words: the letter keeps every detail you give.',
+
+  'letters.motivation.skip': 'Write it without my reasons (more generic)',
+
+  'letters.motivation.skipped':
+    'The letter will be short and generic, built from your profile only. You can add your reasons later and write it again.',
+
+  'letters.page.no_reasons':
+    'Written without your reasons: add them and regenerate for a personal letter.',
+
+  'letters.page.add_reasons': 'Add my reasons',
 
   'letters.recipient.title': 'Recipient',
   'letters.recipient.empty': 'Not found in the posting — add it so it prints on the letter.',

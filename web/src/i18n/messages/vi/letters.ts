@@ -44,7 +44,7 @@ export default {
   'letters.new.step3': 'Đang trau chuốt câu chữ…',
   'letters.new.preparing': 'Đang chuẩn bị thư…',
   'letters.new.create_own': 'Tạo thư kèm gợi ý',
-  'letters.new.generate': 'Tạo thư',
+  'letters.new.generate': 'Viết thư từ câu trả lời của tôi',
 
   'letters.motivation.why_fit': 'Vì sao bạn phù hợp với việc này',
   'letters.motivation.tap_own': 'Chạm tối đa {max} điểm mạnh để nhận gợi ý về chúng.',
@@ -52,17 +52,35 @@ export default {
   'letters.motivation.fit_auto':
     'Hệ thống tự phân tích mức độ phù hợp để thư cho thấy vì sao bạn hợp với việc này.',
   'letters.motivation.choose_job': 'Chọn một việc làm để xem điểm mạnh của bạn.',
-  'letters.motivation.why_want': 'Vì sao bạn muốn việc này: bằng lời của bạn',
+  'letters.motivation.why_want': 'Vì sao bạn muốn việc này, bằng lời của bạn',
   'letters.motivation.intro':
-    'Nhà tuyển dụng quyết định dựa vào phần này. Ba câu hỏi ngắn, riêng cho việc làm này và hồ sơ của bạn; hãy trả lời bằng chi tiết thật (một cái tên, một khoảnh khắc, một lý do).',
+    'Đây là phần nhà tuyển dụng đọc kỹ. Ba câu hỏi ngắn về việc làm này: hãy trả lời bằng chi tiết thật.',
   'letters.motivation.preparing': 'Đang chuẩn bị câu hỏi…',
-  'letters.motivation.ask': 'Hỏi tôi 3 câu về việc làm này',
   'letters.motivation.note_own': 'Điều gì khác, bằng lời của bạn (giữ nguyên như bạn viết)',
-  'letters.motivation.note_ai': 'Điều gì khác bạn muốn nhà tuyển dụng biết (không bắt buộc)',
-  'letters.motivation.none_yet':
-    'Chưa có động lực cá nhân. Thiếu nó, thư chỉ nêu sự kiện và nhà tuyển dụng sẽ nhận ra. Hãy trả lời các câu hỏi để thư mang dấu ấn của bạn.',
+  'letters.motivation.note_ai': 'Điều gì khác bạn muốn họ biết',
   'letters.motivation.need_more':
-    'Hãy trả lời ít nhất hai câu với chi tiết thật (vài từ là chưa đủ). Nếu không, thư chỉ nêu sự kiện.',
+    'Viết ít nhất một câu trả lời thật (từ 20 ký tự) để mở khóa việc viết thư.',
+
+  'letters.new.style': 'Phong cách và định dạng',
+
+  'letters.motivation.kicker': 'Động lực của bạn',
+
+  'letters.motivation.retry': 'Thử lại',
+
+  'letters.motivation.how_long': '2 đến 4 câu: một cái tên, một khoảnh khắc, một lý do',
+
+  'letters.motivation.reassure':
+    'Câu trả lời giữ nguyên lời của bạn: thư giữ mọi chi tiết bạn đưa ra.',
+
+  'letters.motivation.skip': 'Viết mà không có lý do của tôi (chung chung hơn)',
+
+  'letters.motivation.skipped':
+    'Thư sẽ ngắn và chung chung, chỉ dựa trên hồ sơ của bạn. Bạn có thể thêm lý do sau và viết lại.',
+
+  'letters.page.no_reasons':
+    'Thư viết khi chưa có lý do của bạn: hãy thêm và tạo lại để có thư mang dấu ấn riêng.',
+
+  'letters.page.add_reasons': 'Thêm lý do của tôi',
 
   'letters.recipient.title': 'Người nhận',
   'letters.recipient.empty': 'Không thấy trong tin tuyển dụng — hãy thêm để in trên thư.',

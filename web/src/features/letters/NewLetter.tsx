@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { jobLabel } from '@/features/job-search/label'
 import { useForm, useWatch, type UseFormRegister, type UseFormSetValue } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -12,6 +12,9 @@ import { LANG_NAMES, LANGS, useI18n, type Lang } from '@/i18n'
 import { useJobs, type Job } from '@/features/job-search/api'
 import { MotivationBlock } from './MotivationBlock'
 import { useCreateLetter, type LetterIn } from './api'
+
+// A shorter answer is a slogan, not a reason.
+const REAL_CHARS = 20
 
 const OPTIONS = {
   language: LANGS,
@@ -99,6 +102,18 @@ function OptionSelects({ register }: { register: UseFormRegister<LetterIn> }) {
   )
 }
 
+function StyleOptions({ register }: { register: UseFormRegister<LetterIn> }) {
+  const { t } = useI18n()
+  return (
+    <details className="rounded-lg border p-3 sm:col-span-3">
+      <summary className="cursor-pointer text-sm font-medium">{t('letters.new.style')}</summary>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <OptionSelects register={register} />
+      </div>
+    </details>
+  )
+}
+
 function ModeChoice({ register }: { register: UseFormRegister<LetterIn> }) {
   const { t } = useI18n()
   return (
@@ -135,9 +150,7 @@ export function NewLetter() {
   const create = useCreateLetter()
   const navigate = useNavigate()
   const letterId = create.letterId
-  useEffect(() => {
-    if (letterId) navigate(`/letters/${letterId}`)
-  }, [letterId, navigate])
+  const [skippedFor, setSkippedFor] = useState('')
   const [params] = useSearchParams()
   const { register, handleSubmit, control, setValue } = useForm<LetterIn>({
     defaultValues: {
@@ -153,10 +166,20 @@ export function NewLetter() {
       template: 'classic',
     },
   })
-  const [jobId, highlights, motivation, mode, language] = useWatch({
+  const [jobId, highlights, motivation, mode, language, answers] = useWatch({
     control,
-    name: ['job_id', 'highlights', 'motivation', 'mode', 'language'],
+    name: ['job_id', 'highlights', 'motivation', 'mode', 'language', 'answers'],
   })
+  const ready =
+    (motivation ?? '').trim().length >= REAL_CHARS ||
+    (answers ?? []).some((a) => a.answer.trim().length >= REAL_CHARS)
+  const skipped = skippedFor === jobId
+  const own = mode === 'own_words'
+  // The editor learns from the navigation state that the letter was written without reasons.
+  const noReasons = !own && !ready
+  useEffect(() => {
+    if (letterId) navigate(`/letters/${letterId}`, { state: { noReasons } })
+  }, [letterId, navigate, noReasons])
   return (
     <Panel title={t('letters.new.title')}>
       {jobs.data?.length === 0 ? (
@@ -169,26 +192,34 @@ export function NewLetter() {
           )}
         >
           <JobSelect jobs={jobs.data} register={register} setValue={setValue} />
-          <OptionSelects register={register} />
           <ModeChoice register={register} />
           <MotivationBlock
             key={`${jobId}-${language}`}
-            own={mode === 'own_words'}
+            own={own}
             jobId={jobId}
             language={language ?? lang}
             highlights={highlights ?? []}
             note={motivation ?? ''}
+            ready={ready}
+            skipped={skipped}
+            onSkip={() => setSkippedFor(jobId)}
             onHighlights={(v) => setValue('highlights', v)}
             onNote={(v) => setValue('motivation', v)}
             onAnswers={(v) => setValue('answers', v)}
           />
+          <StyleOptions register={register} />
           {create.running && (
             <div className="sm:col-span-3">
               <StepProgress steps={steps} />
             </div>
           )}
           <ErrorMessage error={create.error} />
-          <Button type="submit" className="sm:w-fit" loading={create.running}>
+          <Button
+            type="submit"
+            className="sm:w-fit"
+            loading={create.running}
+            disabled={!own && !ready && !skipped}
+          >
             {create.running
               ? t('letters.new.preparing')
               : mode === 'own_words'

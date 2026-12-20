@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { Download } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -89,6 +89,7 @@ type Spelling = ReturnType<typeof useSpelling>
 function LetterEditor({ letterId }: { letterId: string }) {
   const t = useT()
   const navigate = useNavigate()
+  const noReasons = !!(useLocation().state as { noReasons?: boolean } | null)?.noReasons
   const letter = useLetter(letterId)
   const edit = useEditBlock(letterId)
   const { render, pdf, rendering, renderFailed } = useLetterRender(
@@ -147,6 +148,20 @@ function LetterEditor({ letterId }: { letterId: string }) {
         </>
       }
     >
+      {noReasons && !letter.data.ideas && letter.data.job_id && (
+        <p
+          role="status"
+          className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-dashed border-vermilion/60 p-3 text-sm"
+        >
+          <span>{t('letters.page.no_reasons')}</span>
+          <Link
+            to={`/letters?job=${letter.data.job_id}`}
+            className="font-medium text-vermilion underline underline-offset-2"
+          >
+            {t('letters.page.add_reasons')}
+          </Link>
+        </p>
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
         <EditColumn
           letterId={letterId}
