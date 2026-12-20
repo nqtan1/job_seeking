@@ -16,7 +16,7 @@ MESSAGES_CHARS = 8_000
 MESSAGES_MAX = 12
 ITEM_CHARS = 3_000  # one message or one step never takes more
 RESULT_CHARS = 4_000  # one tool answer stored on its step
-SKILLS_CHARS = 4_000
+SKILLS_CHARS = 12_000  # 5 skills read per step, up to 6,000 characters each (ADR 0062)
 LESSONS_CHARS = 2_000
 
 

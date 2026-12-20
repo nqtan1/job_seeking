@@ -1,6 +1,6 @@
 """Agent skills (ADR 0062): a person writes, edits (a new version), turns on or off and deletes
 the instructions an agent follows in its sessions. The caps keep what a session reads whole:
-3 active per agent + 2 for every agent = ``SKILLS_READ``, 800 characters each = ``SKILLS_CHARS``.
+3 active per agent + 2 for every agent = ``SKILLS_READ``, up to 6,000 characters each, 12,000 read in all = ``SKILLS_CHARS`` (migration 0066).
 Skills cannot raise what an agent may do: levels and permissions are checked by code."""
 
 import logging

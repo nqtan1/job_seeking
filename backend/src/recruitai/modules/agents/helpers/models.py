@@ -110,7 +110,7 @@ class Skill(Base):
 
     __tablename__ = "skills"
     __table_args__ = (
-        CheckConstraint("char_length(name) BETWEEN 1 AND 80", name="name"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 200", name="name"),
         CheckConstraint("current_version >= 1", name="current_version"),
         Index("ix_skills_org_id_agent_id", "org_id", "agent_id"),
     )
@@ -138,7 +138,7 @@ class SkillVersion(Base):
         UniqueConstraint("skill_id", "version"),
         CheckConstraint("version >= 1", name="version"),
         CheckConstraint(
-            "char_length(instructions) BETWEEN 1 AND 4000", name="instructions"
+            "char_length(instructions) BETWEEN 1 AND 6000", name="instructions"
         ),
         Index("ix_skill_versions_org_id", "org_id"),
     )
