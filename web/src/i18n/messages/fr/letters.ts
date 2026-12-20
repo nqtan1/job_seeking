@@ -46,7 +46,7 @@ export default {
   'letters.new.step3': 'Peaufinage de la formulation…',
   'letters.new.preparing': 'Préparation de votre lettre…',
   'letters.new.create_own': 'Créer ma lettre avec des idées',
-  'letters.new.generate': 'Générer la lettre',
+  'letters.new.generate': 'Écrire ma lettre à partir de mes réponses',
 
   'letters.motivation.why_fit': 'Pourquoi vous correspondez à ce poste',
   'letters.motivation.tap_own': 'Touchez jusqu’à {max} atouts pour obtenir des idées à leur sujet.',
@@ -54,18 +54,36 @@ export default {
   'letters.motivation.fit_auto':
     'Une analyse d’adéquation se lance automatiquement pour que la lettre montre pourquoi vous correspondez à ce poste.',
   'letters.motivation.choose_job': 'Choisissez une offre pour voir vos atouts.',
-  'letters.motivation.why_want': 'Pourquoi vous voulez ce poste : avec vos propres mots',
+  'letters.motivation.why_want': 'Pourquoi vous voulez ce poste, avec vos propres mots',
   'letters.motivation.intro':
-    'Le recruteur décide sur cette partie. Trois questions courtes, propres à cette offre et à votre profil ; répondez avec des détails concrets (un nom, un moment, une raison).',
+    'C’est ce que lit un recruteur. Trois questions courtes sur cette offre : répondez avec un vrai détail.',
   'letters.motivation.preparing': 'Préparation de vos questions…',
-  'letters.motivation.ask': 'Me poser 3 questions sur cette offre',
   'letters.motivation.note_own':
     'Autre chose, avec vos propres mots (conservé tel que vous l’écrivez)',
-  'letters.motivation.note_ai': 'Autre chose que le recruteur doit savoir (facultatif)',
-  'letters.motivation.none_yet':
-    'Pas encore de motivation personnelle. Sans elle, la lettre reste factuelle et un recruteur le remarquera. Répondez aux questions pour la personnaliser.',
+  'letters.motivation.note_ai': 'Autre chose que vous voulez leur dire',
   'letters.motivation.need_more':
-    'Répondez à au moins deux questions avec un vrai détail (quelques mots ne suffisent pas). Sinon, la lettre reste factuelle.',
+    'Écrivez au moins une vraie réponse (20 caractères ou plus) pour débloquer la lettre.',
+
+  'letters.new.style': 'Style et format',
+
+  'letters.motivation.kicker': 'Votre motivation',
+
+  'letters.motivation.retry': 'Réessayer',
+
+  'letters.motivation.how_long': '2 à 4 phrases : un nom, un moment, une raison',
+
+  'letters.motivation.reassure':
+    'Vos réponses restent dans vos mots : la lettre garde chaque détail que vous donnez.',
+
+  'letters.motivation.skip': 'L’écrire sans mes raisons (plus générique)',
+
+  'letters.motivation.skipped':
+    'La lettre sera courte et générique, tirée de votre seul profil. Vous pourrez ajouter vos raisons plus tard et la réécrire.',
+
+  'letters.page.no_reasons':
+    'Écrite sans vos raisons : ajoutez-les et régénérez pour une lettre personnelle.',
+
+  'letters.page.add_reasons': 'Ajouter mes raisons',
 
   'letters.recipient.title': 'Destinataire',
   'letters.recipient.empty':
