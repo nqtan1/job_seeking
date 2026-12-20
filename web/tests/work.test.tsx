@@ -212,3 +212,11 @@ test('useRunEvents reads a session’s steps every few seconds once its stream f
     expect.objectContaining({ id: 'a', node_id: null, title: 'read_page', state: 'ok' }),
   ])
 })
+
+test('a link from the API is only a link when it is http(s)', async () => {
+  const { safeLink } = await import('@/lib/links')
+  expect(safeLink('https://example.org/a?b=1')).toBe('https://example.org/a?b=1')
+  expect(safeLink('HTTP://example.org')).toBe('HTTP://example.org')
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.test', '', null, undefined])
+    expect(safeLink(bad)).toBeUndefined()
+})
