@@ -330,6 +330,8 @@ async def test_a_session_left_by_a_killed_worker_is_ended_by_the_sweep(
         [(1, "failed", None, "timeout")],
     )
     assert (await state(db_session, fresh))[0][0] == "running"  # still within its time
+    bypass = await db_session.scalar(text("SELECT current_setting('app.bypass', true)"))
+    assert bypass == "off"  # the cross-org read ended before the per-org writes
     error = await db_session.scalar(
         text(
             "SELECT step->>'reason' FROM run_events WHERE kind = 'session' AND run_id = :s"

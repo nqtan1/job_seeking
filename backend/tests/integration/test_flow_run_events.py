@@ -247,6 +247,34 @@ async def test_stream_limits_per_user_and_per_org(
     assert 429 in codes and codes[0] == 404  # 30 a minute per person
 
 
+async def test_a_client_gone_before_the_first_frame_still_frees_its_slot(
+    client, db_session, fake_llm, task_app, ada
+):
+    from recruitai.core.tenancy import OrgContext
+    from recruitai.modules.agents.flows import events_router
+
+    org = await org_of(client, ada)
+    i, o = input_node("n"), output_node("r")
+    f = await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
+    r = await client.post(
+        f"{BASE}/flows/{f['id']}/runs", headers=ada, json={"inputs": {"n": "x"}}
+    )
+    ctx = OrgContext(org, uuid4(), "owner")
+    response = await events_router.run_event_stream(
+        "flow", UUID(r.json()["id"]), ctx, db_session, 0
+    )
+    assert events_router._open[org] == 1  # counted at once, before any frame
+
+    async def gone():
+        return {"type": "http.disconnect"}
+
+    async def nothing(_message):
+        return None
+
+    await response({"type": "http"}, gone, nothing)
+    assert events_router._open[org] == 0
+
+
 async def test_a_missing_run_never_fails_the_step_write(db_session: AsyncSession):
     from recruitai.modules.agents.flows.repository import steps
 
