@@ -213,19 +213,32 @@ def test_draft_needs_every_block_and_content_adds_the_programmatic_ones():
 
 def test_system_prompt_combines_persona_tone_language_length_and_block_contract():
     p = letters.get_system_prompt("startup", "warm", "fr", "short")
-    assert "startup culture" in p and "warm" in p.lower()
+    assert "startups" in p and "warm" in p.lower()
     assert "Écrivez en français" in p and "150 words" in p
     assert "OUTPUT STRUCTURE CONTRACT" in p and "[Company Name]" in p
     assert (
         "academic"
         in letters.get_system_prompt("phd", "academic", "en", "detailed").lower()
     )
-    assert "ARGUMENT CONTRACT" in p and "PERSONAL MOTIVATION" in p
-    assert letters.PROMPT_VERSION == "letter@4"
+    assert "MOTIVATION CONTRACT" in p and "PERSONAL MOTIVATION" in p
+    assert letters.PROMPT_VERSION == "letter@5"
     # No invented passion when the candidate gave no reasons: the contract bans the clichés.
     assert "(none given)" in p and '"passionné"' in p and "do NOT claim it" in p
     with pytest.raises(KeyError):
         letters.get_system_prompt("ngo", "warm", "fr", "short")
+
+
+def test_every_letter_prompt_is_motivation_first_with_a_cv_budget():
+    for company in ("startup", "phd", "corporate"):
+        for lang in ("en", "fr", "vi"):
+            p = letters.get_system_prompt(company, "warm", lang, "standard")
+            assert "THESIS" in p and "vous / moi / nous" in p and "CV BUDGET" in p
+            assert "At most TWO facts from CANDIDATE PROFILE" in p
+            assert "years of experience" in p and "why THIS employer" in p
+            assert (
+                "quantifiable achievements" not in p and "career progression" not in p
+            )
+            assert "certifications" not in p and "FAST value" not in p
 
 
 def test_a_draft_must_have_at_least_one_body_paragraph():
