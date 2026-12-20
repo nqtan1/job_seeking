@@ -1,5 +1,7 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { Children, type ReactNode } from 'react'
+import type { Citation } from './api'
 
 // Raw HTML in a reply is never rendered (react-markdown escapes it) and `javascript:` URLs are
 // dropped by its default URL transform. Links open in a new tab, without referrer.
@@ -34,11 +36,54 @@ const components: Components = {
   td: ({ children }) => <td className="border px-2 py-1">{children}</td>,
 }
 
-export function Markdown({ children }: { children: string }) {
+/** Turns a marker like "[2]" in a text into a button that opens source 2 in the pane. */
+function withCites(node: ReactNode, cites: Citation[], onCite: (i: number) => void): ReactNode {
+  return Children.map(node, (child) =>
+    typeof child !== 'string'
+      ? child
+      : child.split(/(\[\d{1,2}\])/).map((part, k) => {
+          const i = /^\[(\d{1,2})\]$/.exec(part)?.[1]
+          const c = i ? cites[Number(i) - 1] : undefined
+          return c ? (
+            <button
+              key={k}
+              type="button"
+              aria-label={c.title}
+              onClick={() => onCite(Number(i) - 1)}
+              className="mx-0.5 rounded px-0.5 align-super text-[0.7em] font-semibold text-vermilion underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
+            >
+              [{i}]
+            </button>
+          ) : (
+            part
+          )
+        }),
+  )
+}
+
+export function Markdown({
+  children,
+  cites = [],
+  onCite,
+}: {
+  children: string
+  cites?: Citation[]
+  onCite?: (i: number) => void
+}) {
+  const withLinks: Components =
+    onCite && cites.length
+      ? {
+          ...components,
+          p: ({ children: c }) => (
+            <p className="my-2 first:mt-0 last:mb-0">{withCites(c, cites, onCite)}</p>
+          ),
+          li: ({ children: c }) => <li>{withCites(c, cites, onCite)}</li>,
+        }
+      : components
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
-      components={components}
+      components={withLinks}
       disallowedElements={['img']} // an image URL is a way to smuggle data out
     >
       {children}

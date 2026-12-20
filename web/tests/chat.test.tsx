@@ -221,3 +221,56 @@ test('an inbox message renders as a row with its link, not a reply', () => {
   expect(screen.queryByRole('button', { name: 'Copy answer' })).toBeNull()
   mocks.messages = undefined
 })
+
+const answer = {
+  id: 'm1',
+  role: 'assistant',
+  content: 'Solar grew fast [1].',
+  meta: {
+    citations: [{ title: 'Solar report', uri: 'https://example.org/solar', domain: 'example.org' }],
+    queries: ['solar capacity 2025'],
+    steps: [{ tool: 'web_research', status: 'done' }],
+    context: { profile: { chars: 900 } },
+    degraded: [],
+  },
+}
+
+test('a citation marker opens its source in the side pane, which closes again', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = [answer]
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  await userEvent.click(screen.getByRole('button', { name: 'Solar report' }))
+  const pane = await screen.findByRole('dialog', { name: /^Pane/ })
+  expect(within(pane).getAllByText('example.org')).toHaveLength(2) // the list and the chosen source
+  expect(within(pane).getByRole('link', { name: /Open the page/ })).toHaveAttribute(
+    'href',
+    'https://example.org/solar',
+  )
+  await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog', { name: /^Pane/ })).toBeNull()
+  // the composer was never hidden
+  expect(screen.getByRole('textbox', { name: /message/i })).toBeInTheDocument()
+  mocks.messages = undefined
+})
+
+test('from xl the pane sits beside the chat, and the URL brings back what it showed', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = [answer]
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+  renderWithApp(<ChatPage />, {
+    at: '/chat/c1?pane=steps&msg=m1',
+    path: '/chat/:conversationId',
+  })
+  const pane = screen.getByRole('complementary', { name: /^Pane/ })
+  expect(within(pane).getByText('solar capacity 2025')).toBeInTheDocument()
+  expect(
+    within(pane).getByText('Read your profile'.replace('Read your profile', 'Searched the web')),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  vi.unstubAllGlobals()
+  mocks.messages = undefined
+})

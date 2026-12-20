@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { useSearchState } from '@/lib/useSearchState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { useProfile } from '@/features/candidate/api'
 import { Modal } from '@/components/Modal'
+import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { useConversation, useMessages, useSetFocus } from './api'
 import { Activity, Sources } from './Activity'
@@ -11,7 +13,8 @@ import { stepsFromMeta, type Context } from './activity'
 import { ChatList } from './ChatList'
 import { ChatBar } from './ChatBar'
 import { AnswerTools, Bubble, ChatHome, Composer } from './ChatParts'
-import { useWide } from './lib'
+import { PANE_KEYS, useWide, type PaneSet, type PaneState } from './lib'
+import { ChatPane } from './Pane'
 import { useAskOnce, useChatTurn, type Pending } from './turn'
 
 /** The assistant chat: the chats list | the open chat (top bar, transcript, message box). `/chat` starts a chat; `/chat/:conversationId`
@@ -40,8 +43,13 @@ export function ChatPage() {
   useAskOnce(send, !conversationId)
 
   const wide = useWide()
-  // wide: the list sits beside the chat (open by default); narrow: a drawer, closed by default
-  const [listOpen, setListOpen] = useState(wide)
+  // the pane (what the answer points to) is in the URL; from xl it is open unless closed, below
+  // it opens as a side panel on a click
+  const [pane, setPane] = useSearchState(PANE_KEYS)
+  const paneOpen = wide ? pane.pane !== 'closed' : !!pane.pane && pane.pane !== 'closed'
+  const show: PaneSet = (patch) => setPane({ pane: 'sources', ...patch })
+  // the chats list sits beside the chat only when the pane is not open; else it is the drawer
+  const [listOpen, setListOpen] = useState(wide && !paneOpen)
 
   const noCv = !profile.data && !profile.isPending && !profile.isError
 
@@ -52,7 +60,7 @@ export function ChatPage() {
 
   return (
     <div className="flex min-h-[calc(100dvh-9rem)] gap-8">
-      {wide && listOpen && (
+      {wide && listOpen && !paneOpen && (
         <aside
           aria-label={t('coach.chats')}
           className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] w-64 shrink-0 self-start overflow-y-auto xl:block"
@@ -60,47 +68,53 @@ export function ChatPage() {
           <ChatList />
         </aside>
       )}
-      {!wide && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
-      <div className="mx-auto flex min-w-0 max-w-[72ch] flex-1 flex-col">
-        <ChatBar
-          agentId={agentId}
-          conversationId={conversationId}
-          listOpen={listOpen}
-          onToggleList={() => setListOpen((o) => !o)}
-        />
-        <section aria-label={t('coach.conversation')} className="flex-1 space-y-5 pb-4">
-          {history.isError && <ErrorMessage error={history.error} />}
-          {empty && <ChatHome send={send} />}
-          {empty && noCv && <CvHint />}
-          <Transcript
+      {(!wide || paneOpen) && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
+      <div className="flex min-w-0 flex-1 basis-0 flex-col">
+        <div className="mx-auto flex w-full max-w-[72ch] flex-1 flex-col">
+          <ChatBar
+            agentId={agentId}
             conversationId={conversationId}
-            shown={shown}
-            pending={pending}
-            lastUser={lastUser}
-            regenerate={regenerate}
+            listOpen={listOpen}
+            onToggleList={() => setListOpen((o) => !o)}
+            paneOpen={paneOpen}
+            onTogglePane={() => setPane({ pane: paneOpen ? 'closed' : 'sources' })}
           />
-          {error != null && <ErrorMessage error={error} />}
-          {/* The visible transcript is not live (streamed tokens and a reload of the history
+          <section aria-label={t('coach.conversation')} className="flex-1 space-y-5 pb-4">
+            {history.isError && <ErrorMessage error={history.error} />}
+            {empty && <ChatHome send={send} />}
+            {empty && noCv && <CvHint />}
+            <Transcript
+              conversationId={conversationId}
+              shown={shown}
+              pending={pending}
+              lastUser={lastUser}
+              regenerate={regenerate}
+              show={show}
+            />
+            {error != null && <ErrorMessage error={error} />}
+            {/* The visible transcript is not live (streamed tokens and a reload of the history
               would be read out piecemeal); each finished answer is announced once here. */}
-          <p role="log" aria-live="polite" className="sr-only">
-            {said}
-          </p>
-          <div ref={end} />
-        </section>
-        <Composer
-          text={text}
-          setText={setText}
-          pending={!!pending}
-          send={send}
-          onStop={stop}
-          focus={{
-            jobId: focusJob,
-            focus: conversationId ? conversation.data?.focus : undefined,
-            disabled: setFocus.isPending,
-            onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
-          }}
-        />
+            <p role="log" aria-live="polite" className="sr-only">
+              {said}
+            </p>
+            <div ref={end} />
+          </section>
+          <Composer
+            text={text}
+            setText={setText}
+            pending={!!pending}
+            send={send}
+            onStop={stop}
+            focus={{
+              jobId: focusJob,
+              focus: conversationId ? conversation.data?.focus : undefined,
+              disabled: setFocus.isPending,
+              onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
+            }}
+          />
+        </div>
       </div>
+      <PaneColumn wide={wide} open={paneOpen} messages={all} state={pane} set={setPane} />
     </div>
   )
 }
@@ -126,12 +140,14 @@ function Transcript({
   pending,
   lastUser,
   regenerate,
+  show,
 }: {
   conversationId: string | undefined
   shown: Message[]
   pending: Pending | undefined
   lastUser: string | undefined
   regenerate: (userText: string) => void
+  show: PaneSet
 }) {
   const t = useT()
   return (
@@ -150,13 +166,35 @@ function Transcript({
                 notices={m.meta.degraded}
               />
             )}
-            <Bubble role={m.role}>{m.content}</Bubble>
-            {m.role === 'assistant' && <ActionCards conversationId={conversationId} message={m} />}
+            <Bubble
+              role={m.role}
+              cites={m.meta?.citations}
+              onCite={(i) => show({ msg: m.id, cite: String(i) })}
+            >
+              {m.content}
+            </Bubble>
+            {m.role === 'assistant' && (
+              <ActionCards
+                conversationId={conversationId}
+                message={m}
+                onShow={(w) => show({ msg: m.id, pane: w.run ? 'run' : 'job', ...w })}
+              />
+            )}
             {m.role === 'assistant' && m.meta && (
               <Sources
                 citations={m.meta.citations ?? []}
                 suggestionsHtml={m.meta.search_suggestions_html}
+                onOpen={(i) => show({ msg: m.id, cite: String(i) })}
               />
+            )}
+            {m.role === 'assistant' && m.meta?.job_ref && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => show({ msg: m.id, pane: 'job', job: m.meta!.job_ref!.job_id })}
+              >
+                {t('coach.pane.show_job')}
+              </Button>
             )}
             {m.role === 'assistant' && (
               <AnswerTools
@@ -206,6 +244,36 @@ function ChatsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
         </button>
         <ChatList onPick={onClose} />
       </div>
+    </Modal>
+  )
+}
+
+/** The pane: a sticky half beside the chat from xl, a side panel below it. */
+function PaneColumn({
+  wide,
+  open,
+  messages,
+  state,
+  set,
+}: {
+  wide: boolean
+  open: boolean
+  messages: Message[]
+  state: PaneState
+  set: PaneSet
+}) {
+  const t = useT()
+  if (!open) return null
+  const pane = (close: string) => (
+    <ChatPane messages={messages} state={state} set={set} onClose={() => set({ pane: close })} />
+  )
+  return wide ? (
+    <div className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] min-w-0 flex-1 basis-0 self-start overflow-y-auto border-l border-rule pl-8 xl:block">
+      {pane('closed')}
+    </div>
+  ) : (
+    <Modal side open label={t('coach.pane.aria')} onClose={() => set({ pane: '' })}>
+      <div className="p-5">{pane('')}</div>
     </Modal>
   )
 }

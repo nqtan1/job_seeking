@@ -1,31 +1,9 @@
 import { ChevronRight, CircleAlert, Loader2 } from 'lucide-react'
-import { useI18n, type Key, type Vars } from '@/i18n'
+import { useI18n } from '@/i18n'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { cn } from 'cn'
 import type { Citation } from './api'
-import { noticeText, stepLabel, type Context, type Step } from './activity'
-
-function contextLines(c: Context, t: (key: Key, vars?: Vars) => string, locale: string): string[] {
-  const n = (v: number | undefined) => (v ?? 0).toLocaleString(locale)
-  const cut = (x: { truncated?: boolean }) => (x.truncated ? ` ${t('coach.ctx.shortened')}` : '')
-  const lines: string[] = []
-  if (c.job) {
-    lines.push(
-      (c.job.title
-        ? t('coach.ctx.job_titled', { title: c.job.title, chars: n(c.job.chars) })
-        : t('coach.ctx.job', { chars: n(c.job.chars) })) + cut(c.job),
-    )
-  }
-  if (c.profile) lines.push(t('coach.ctx.profile', { chars: n(c.profile.chars) }) + cut(c.profile))
-  if (c.fit) lines.push(t('coach.ctx.fit', { chars: n(c.fit.chars) }))
-  if (c.saved_jobs != null) lines.push(t('coach.ctx.saved_jobs', { n: c.saved_jobs }))
-  if (c.history && (c.history.kept || c.history.dropped))
-    lines.push(
-      t('coach.ctx.history', { count: c.history.kept ?? 0 }) +
-        (c.history.dropped ? `, ${t('coach.ctx.dropped', { n: c.history.dropped })}` : ''),
-    )
-  return lines
-}
+import { contextLines, noticeText, stepLabel, type Context, type Step } from './activity'
 
 /** What the coach did for this reply, collapsed like a "worked for…" row: the steps it took,
  *  the web queries and sources, and exactly what was in its context. */
@@ -131,9 +109,11 @@ export function Activity({
 export function Sources({
   citations,
   suggestionsHtml,
+  onOpen,
 }: {
   citations: Citation[]
   suggestionsHtml?: string | null
+  onOpen?: (i: number) => void
 }) {
   const { t } = useI18n()
   if (citations.length === 0 && !suggestionsHtml) return null
@@ -144,17 +124,28 @@ export function Sources({
           <p className="font-medium text-muted-foreground">{t('coach.activity.sources_title')}</p>
           <ul className="space-y-0.5">
             {citations
-              .filter((c) => /^https?:\/\//i.test(c.uri))
-              .map((c) => (
+              .map((c, i) => [c, i] as const)
+              .filter(([c]) => /^https?:\/\//i.test(c.uri))
+              .map(([c, i]) => (
                 <li key={c.uri}>
-                  <a
-                    href={c.uri}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2"
-                  >
-                    {c.title}
-                  </a>
+                  {onOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(i)}
+                      className="text-left underline underline-offset-2 hover:text-vermilion focus-visible:outline-2 focus-visible:outline-vermilion"
+                    >
+                      {i + 1}. {c.title}
+                    </button>
+                  ) : (
+                    <a
+                      href={c.uri}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2"
+                    >
+                      {c.title}
+                    </a>
+                  )}
                 </li>
               ))}
           </ul>

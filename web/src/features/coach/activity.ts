@@ -40,3 +40,26 @@ const NOTICES = ['web_unavailable', 'step_limit', 'turn_timeout', 'tool_error']
 /** The text of a notice code from the server; an unknown code is shown as it is. */
 export const noticeText = (code: string, t: T) =>
   NOTICES.includes(code) ? t(`coach.notice.${code}` as Key) : code
+
+/** What was in the coach's context for a reply, one plain line each. */
+export function contextLines(c: Context, t: T, locale: string): string[] {
+  const n = (v: number | undefined) => (v ?? 0).toLocaleString(locale)
+  const cut = (x: { truncated?: boolean }) => (x.truncated ? ` ${t('coach.ctx.shortened')}` : '')
+  const lines: string[] = []
+  if (c.job) {
+    lines.push(
+      (c.job.title
+        ? t('coach.ctx.job_titled', { title: c.job.title, chars: n(c.job.chars) })
+        : t('coach.ctx.job', { chars: n(c.job.chars) })) + cut(c.job),
+    )
+  }
+  if (c.profile) lines.push(t('coach.ctx.profile', { chars: n(c.profile.chars) }) + cut(c.profile))
+  if (c.fit) lines.push(t('coach.ctx.fit', { chars: n(c.fit.chars) }))
+  if (c.saved_jobs != null) lines.push(t('coach.ctx.saved_jobs', { n: c.saved_jobs }))
+  if (c.history && (c.history.kept || c.history.dropped))
+    lines.push(
+      t('coach.ctx.history', { count: c.history.kept ?? 0 }) +
+        (c.history.dropped ? `, ${t('coach.ctx.dropped', { n: c.history.dropped })}` : ''),
+    )
+  return lines
+}
