@@ -164,12 +164,21 @@ async def search_jobs(
 
 @router.get("", response_model=list[JobOut], responses=problem_responses(Unauthorized))
 async def list_jobs(
+    response: Response,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=100)] = None,
 ) -> list[JobOut]:
-    jobs = await service.list_jobs(db, org_id=ctx.org_id, limit=limit, offset=offset)
+    """Newest first. ``q`` filters on title or company; the header ``X-Total-Count`` is the
+    number of matches over all pages."""
+    jobs = await service.list_jobs(
+        db, org_id=ctx.org_id, limit=limit, offset=offset, q=q
+    )
+    response.headers["X-Total-Count"] = str(
+        await service.count_matching(db, org_id=ctx.org_id, q=q)
+    )
     return [_out(j) for j in jobs]
 
 

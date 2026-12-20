@@ -41,7 +41,7 @@ async def _upload_jd(client: httpx.AsyncClient, headers: dict[str, str]) -> str:
 
 
 async def test_three_entry_paths_then_list_and_read(
-    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
 ):
     fake_llm.queue(PROMPT_VERSION, blank_job())
     manual = await client.post(
@@ -87,6 +87,17 @@ async def test_three_entry_paths_then_list_and_read(
         listed[3]["id"],
     ]  # newest first, then paged
     assert (await client.get("/api/v1/jobs?limit=0", headers=ada)).status_code == 422
+    # search + total: the header counts every match, not just the page
+    jobs = await client.get("/api/v1/jobs?limit=1", headers=ada)
+    assert jobs.headers["X-Total-Count"] == "4" and len(jobs.json()) == 1
+    title = listed[0]["data"]["title"].upper()
+    hit = await client.get(f"/api/v1/jobs?q={title}", headers=ada)
+    assert listed[0]["id"] in [j["id"] for j in hit.json()]
+    none = await client.get("/api/v1/jobs?q=zzz%25nope", headers=ada)
+    assert none.json() == [] and none.headers["X-Total-Count"] == "0"
+    assert (  # another org sees none of it, whatever it searches
+        await client.get(f"/api/v1/jobs?q={title}", headers=bob)
+    ).headers["X-Total-Count"] == "0"
     one = await client.get(f"/api/v1/jobs/{manual.json()['id']}", headers=ada)
     assert one.json() == manual.json()
 

@@ -1,5 +1,6 @@
 import { ArrowLeft, Briefcase } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { useSearchState } from '@/lib/useSearchState'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -9,20 +10,22 @@ import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
 import { AddAd } from './AddAd'
-import { useAddJob, useJobs, useSearchJobs, type SearchParams } from './api'
+import { useAddJob, useJobPages, useSearchJobs, type SearchParams } from './api'
 import { OfferDetail } from './OfferDetail'
 import { FilterChips, OfferList } from './OfferList'
-import { JobsHeader, Toolbar } from './JobsParts'
+import { JobsHeader, ShowMore, Toolbar } from './JobsParts'
 import { applyFilters, type Filters, sorted, fromHit, fromJob, type Offer } from './offers'
 import { type View as SavedView } from './SavedViews'
 import { SearchCard } from './SearchCard'
 
 /** Saved jobs and, after a search, the search hits; a hit already saved shows as the saved job. */
 function useOffers(params: SearchParams | undefined) {
-  const jobs = useJobs()
+  const [{ q }] = useSearchState(['q'] as const)
+  const jobs = useJobPages(q)
   const search = useSearchJobs(params)
   const pipeline = usePipeline()
-  const saved = (jobs.data ?? []).map((j) =>
+  const total = jobs.data?.pages[0]?.total ?? 0
+  const saved = (jobs.data?.pages.flatMap((p) => p.jobs) ?? []).map((j) =>
     fromJob(
       j,
       pipeline.fit(j.id),
@@ -34,7 +37,7 @@ function useOffers(params: SearchParams | undefined) {
     saved.flatMap((o) => (o.job?.external_id ? [[o.job.external_id, o]] : [])),
   )
   const found = (search.data?.results ?? []).map((h) => byExternal.get(h.id) ?? fromHit(h))
-  return { jobs, search, saved, found }
+  return { jobs, search, saved, found, total, q }
 }
 
 type View = 'saved' | 'found'
@@ -53,6 +56,8 @@ function Panes(p: {
   /** Phone: show the detail instead of the list; `onBack` returns to the list. */
   detail: boolean
   onBack: () => void
+  /** Under the saved list: "Showing X of N" and the next page. */
+  more?: ReactNode
 }) {
   const t = useT()
   const fromRadar = useRadarJobIds()
@@ -67,6 +72,7 @@ function Panes(p: {
           fromRadar={fromRadar}
           onClear={p.onClear}
         />
+        {p.more}
       </div>
       <div className={cn('min-w-0 space-y-3', !p.detail && 'hidden lg:block')}>
         <Button variant="ghost" size="sm" className="lg:hidden" onClick={p.onBack}>
@@ -84,6 +90,19 @@ function Panes(p: {
           ))}
       </div>
     </div>
+  )
+}
+
+/** "Showing X of N" under the saved list, with the button for the next page. */
+function SavedMore({ jobs }: { jobs: ReturnType<typeof useJobPages> }) {
+  const pages = jobs.data?.pages ?? []
+  return (
+    <ShowMore
+      shown={pages.reduce((n, p) => n + p.jobs.length, 0)}
+      total={pages[0]?.total ?? 0}
+      loading={jobs.isFetchingNextPage}
+      onMore={() => void jobs.fetchNextPage()}
+    />
   )
 }
 
@@ -109,7 +128,7 @@ export function JobsPage() {
   const [sel, setSel] = useState<string>()
   const [adding, setAdding] = useState(false) // the add form takes the side column
   const [detail, setDetail] = useState(false) // phone: detail instead of list
-  const { jobs, search, saved, found } = useOffers(params)
+  const { jobs, search, saved, found, total, q } = useOffers(params)
   const base = view === 'found' ? found : saved
   const shown = sorted(applyFilters(base, f), sort)
   const current: Offer | undefined = shown.find((o) => o.key === sel) ?? shown[0]
@@ -128,7 +147,6 @@ export function JobsPage() {
     setApplied(applied + 1)
     setView(v.params ? 'found' : 'saved')
   }
-
   return (
     <div className="space-y-4">
       <JobsHeader
@@ -149,12 +167,12 @@ export function JobsPage() {
           setSel(undefined)
           setDetail(false)
         }}
-      ></SearchCard>
+      />
       <div className="space-y-3">
         <Toolbar
           view={view}
           setView={setView}
-          saved={saved.length}
+          saved={total}
           found={params ? found.length : undefined}
           count={shown.length}
           views={{ params, f }}
@@ -172,7 +190,7 @@ export function JobsPage() {
           <ErrorMessage error={jobs.error} />
         ) : base.length === 0 ? (
           view === 'found' && search.isError ? null : (
-            addForm || <NoOffers saved={view === 'saved'} />
+            addForm || <NoOffers saved={view === 'saved' && !q} />
           )
         ) : (
           <Panes
@@ -187,6 +205,7 @@ export function JobsPage() {
             add={add}
             onSaved={pick}
             addForm={addForm}
+            more={view === 'saved' && <SavedMore jobs={jobs} />}
             detail={detail}
             onBack={() => {
               setDetail(false)

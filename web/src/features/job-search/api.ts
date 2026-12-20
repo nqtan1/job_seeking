@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import { uploadDocument } from '@/lib/api/documents'
 import type { components } from '@/lib/api/schema'
@@ -18,6 +24,28 @@ const KEY = ['jobs']
 
 export const useJobs = () =>
   useQuery({ queryKey: KEY, queryFn: async () => unwrap(await api.GET('/api/v1/jobs')) })
+
+export const OFFERS_PAGE = 25
+
+/** The saved offers, newest first, 25 more per "show more"; `q` filters on title or company on
+ *  the server. `total` = every match (header X-Total-Count), not just the loaded pages. */
+export const useJobPages = (q: string) =>
+  useInfiniteQuery({
+    queryKey: [...KEY, 'pages', q],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const res = await api.GET('/api/v1/jobs', {
+        params: { query: { limit: OFFERS_PAGE, offset: pageParam, q: q || undefined } },
+      })
+      const jobs = unwrap(res)
+      return { jobs, total: Number(res.response?.headers?.get('X-Total-Count') ?? jobs.length) }
+    },
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.jobs.length, 0)
+      return last.jobs.length > 0 && loaded < last.total ? loaded : undefined
+    },
+    placeholderData: keepPreviousData,
+  })
 
 /** Where to apply for a saved job, from the cached inbox list. http(s) only: the URL comes
  *  from a third-party provider. ponytail: the list is capped at 50 jobs, a per-job lookup if
