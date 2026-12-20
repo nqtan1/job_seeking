@@ -5,7 +5,7 @@ says ``not_connected``. Google is a fake transport: no real call."""
 import json
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, unquote, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -195,6 +195,32 @@ async def test_approving_writes_each_block_once(
         actor=tool_calls.person_actor(org, user, "confirm"),
     )
     assert again == {"status": "already done"} and len(fake_google.events) == 2
+
+
+async def test_a_reviewer_approving_acts_as_the_session_person_not_as_themselves(
+    client, db_session, fake_llm, task_app, fake_google, ada
+):
+    org, sid, ids = await waiting_for_approval(
+        client, db_session, fake_llm, ada, fake_google
+    )
+    person = await user_of(client, ada)
+    reviewer = uuid4()  # another member: no Google connection, no cap use of their own
+
+    await review.approve(db_session, org_id=org, user_id=reviewer, session_id=sid)
+    assert await loop.step(db_session, fake_llm, org_id=org, session_id=sid)
+
+    assert len(fake_google.events) == 2  # the person's connection did the write
+    users = await db_session.scalars(
+        text("SELECT user_id FROM flow_effects WHERE kind = 'calendar_add_blocks'")
+    )
+    assert set(users) == {person}  # the person's cap, not the reviewer's
+    plan = await db_session.scalar(
+        text(
+            "SELECT plan->>'approved_by' FROM session_steps WHERE session_id = :s AND state = 'ok' AND tool_id = 'calendar_add_blocks'"
+        ),
+        {"s": sid},
+    )
+    assert plan == str(reviewer)  # who approved stays on the step
 
 
 async def test_without_a_working_google_connection_the_gate_says_not_connected(

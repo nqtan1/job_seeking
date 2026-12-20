@@ -284,15 +284,17 @@ async def _act(
     plan: Next,
     approver: str | None = None,
 ) -> bool:
-    """Run the planned step's tool: as the person who approved it (``via="confirm"``, see
-    ``review.approve``), else as the session's agent."""
+    """Run the planned step's tool: as the session's person once a reviewer approved it
+    (``via="confirm"``, see ``review.approve``), else as the session's agent. The person's Google
+    connection, cap and permissions decide, never the approver's: who approved stays on the step
+    (``APPROVED_BY``)."""
     org = session.org_id
     if not await repo.claim_step(
         db, org_id=org, step_id=current.id, before="planned", after="acting"
     ):
         return False
     if approver:
-        actor = tool_calls.person_actor(org, UUID(approver), "confirm")
+        actor = tool_calls.person_actor(org, session.user_id, "confirm")
     else:
         level = await _level(db, session)
         actor = Actor(org, session.user_id, "owner", "session", session.agent_id, level)
