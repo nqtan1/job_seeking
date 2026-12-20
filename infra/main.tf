@@ -183,6 +183,14 @@ resource "google_storage_bucket" "files" {
   force_destroy               = false
   labels                      = local.labels
 
+  # The reader (pdf.js) fetches a signed URL from the web origin; without this the browser blocks it.
+  cors {
+    origin          = [for d in local.hosting_domains : "https://${d}"]
+    method          = ["GET", "HEAD"]
+    response_header = ["Content-Type", "Range"]
+    max_age_seconds = 3600
+  }
+
   # Account deletion must remove files at once (ARCHITECTURE §11.2); no 7-day soft-delete copy.
   soft_delete_policy {
     retention_duration_seconds = 0
