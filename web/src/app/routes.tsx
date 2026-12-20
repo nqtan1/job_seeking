@@ -1,14 +1,32 @@
-import { data, type RouteObject } from 'react-router'
+import { data, redirect, type RouteObject } from 'react-router'
 import { ErrorScreen } from '@/components/ErrorScreen'
 import { tNow } from '@/i18n'
 import { RequireAuth } from './RequireAuth'
-import { Shell } from './Shell'
+import { DaybookShell } from './DaybookShell'
+
+/** An old address that now lives elsewhere (bookmarks, server links, mails): sent on. */
+const moved = (
+  path: string,
+  to: (p: Record<string, string | undefined>) => string,
+): RouteObject => ({
+  path,
+  loader: ({ params }) => redirect(to(params)),
+})
 
 // The signed-in pages, inside the shell.
 const shellPages: RouteObject[] = [
+  moved('/today', () => '/'),
+  moved('/studio', () => '/agents'),
+  moved('/helpers', () => '/agents'),
+  moved('/helpers/:id', (p) => `/agents?agent=${encodeURIComponent(p.id ?? '')}`),
+  moved('/agent-tools', () => '/tools'),
+  moved('/tools/:id', (p) => `/tools?tool=${encodeURIComponent(p.id ?? '')}`),
+  moved('/automations', () => '/automate'),
+  moved('/activity', () => '/automate'),
+  moved('/results', () => '/library'),
   {
-    index: true, // Daybook Today with `/me.daybook_ui`, else the old Home
-    lazy: () => import('@/features/today/HomeRoute').then((m) => ({ Component: m.HomeRoute })),
+    index: true, // Today
+    lazy: () => import('@/features/today/Daybook').then((m) => ({ Component: m.DaybookToday })),
   },
   {
     path: '/chat',
@@ -79,20 +97,11 @@ const shellPages: RouteObject[] = [
     ],
   },
   {
-    path: '/studio',
-    lazy: () => import('@/features/helpers/StudioPage').then((m) => ({ Component: m.StudioPage })),
-  },
-  {
     path: '/agents', // Daybook: the Agents screen (`?agent=` opens one)
     lazy: () => import('@/features/agents/AgentsPage').then((m) => ({ Component: m.AgentsPage })),
   },
   {
-    path: '/helpers',
-    lazy: () =>
-      import('@/features/helpers/HelpersPage').then((m) => ({ Component: m.HelpersPage })),
-  },
-  {
-    path: '/tools', // Daybook: the Tools screen; without it the old Job search URL goes to Jobs (ADR 0051)
+    path: '/tools', // the Tools screen (`?tool=` or `?connect=` opens one)
     lazy: () => import('@/features/tools/ToolsPage').then((m) => ({ Component: m.ToolsPage })),
   },
   {
@@ -102,21 +111,6 @@ const shellPages: RouteObject[] = [
         import('@/features/tools/GoogleReturnPage'),
         import('@/features/tools/lib'),
       ]).then(([m, l]) => ({ Component: m.GoogleReturnPage, loader: l.takeGoogleAnswer })),
-  },
-  {
-    path: '/tools/:id',
-    lazy: () => import('@/features/tools/ToolPage').then((m) => ({ Component: m.ToolPage })),
-  },
-  {
-    path: '/activity',
-    lazy: () => import('./ActivityPage').then((m) => ({ Component: m.ActivityPage })),
-  },
-  {
-    path: '/agent-tools',
-    lazy: () =>
-      import('@/features/helpers/AgentToolsPage').then((m) => ({
-        Component: m.AgentToolsPage,
-      })),
   },
   {
     path: '/accounts',
@@ -131,11 +125,9 @@ const shellPages: RouteObject[] = [
       import('@/features/automate/AutomatePage').then((m) => ({ Component: m.AutomatePage })),
   },
   {
-    path: '/automations',
+    path: '/automate/ready-made',
     lazy: () =>
-      import('@/features/helpers/AutomationsPage').then((m) => ({
-        Component: m.AutomationsPage,
-      })),
+      import('@/features/helpers/ReadyMade').then((m) => ({ Component: m.ReadyMadePage })),
   },
   {
     path: '/automations/:flowId',
@@ -144,13 +136,6 @@ const shellPages: RouteObject[] = [
   {
     path: '/automations/runs/:runId',
     lazy: () => import('@/features/helpers/RunPage').then((m) => ({ Component: m.RunPage })),
-  },
-  {
-    path: '/helpers/:agentId',
-    lazy: () =>
-      import('@/features/helpers/HelperEditor').then((m) => ({
-        Component: m.HelperEditor,
-      })),
   },
   {
     path: '/work', // Daybook: works, each a conversation with an agent
@@ -162,15 +147,11 @@ const shellPages: RouteObject[] = [
   },
   {
     path: '/library',
-    lazy: () => import('./LibraryRoute').then((m) => ({ Component: m.LibraryRoute })),
-  },
-  {
-    path: '/results',
     lazy: () =>
-      import('@/features/results/ResultsPage').then((m) => ({ Component: m.ResultsPage })),
+      import('@/features/library/LibraryPage').then((m) => ({ Component: m.LibraryPage })),
   },
   {
-    path: '/inbox', // Daybook: reviews, run results and reminders (without Daybook, back to Home)
+    path: '/inbox', // reviews, run results and reminders
     lazy: () => import('@/features/inbox/InboxPage').then((m) => ({ Component: m.InboxPage })),
   },
   {
@@ -237,7 +218,7 @@ const pages: RouteObject[] = [
     HydrateFallback: () => <p className="p-8 text-muted-foreground">{tNow('app.loading')}</p>, // while the first page chunk loads
     children: [
       {
-        element: <Shell />,
+        element: <DaybookShell />,
         children: [
           {
             // a page crash or an unknown address keeps the menu: only the page area shows the error

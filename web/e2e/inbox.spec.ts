@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, signUp } from './support.ts'
+import { expectNoA11yViolations, researchFlow, signUp } from './support.ts'
 
 // A research flow stops on its review step (scripted worker, backend/tests/e2e_worker.py); the
 // Daybook Inbox shows it, approving lets the run go on. Settings: the privacy section.
@@ -7,21 +7,13 @@ test('Daybook inbox: a waiting review approved from the Inbox; Settings by secti
   page,
 }) => {
   await signUp(page, 'dbinbox')
-  await page.getByRole('link', { name: 'Or research a topic' }).click()
-  await page.getByRole('button', { name: 'Use: Research report' }).click()
-  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}/, { timeout: 30_000 })
-  await expect(page.getByText('Ready', { exact: true })).toBeVisible()
+  await researchFlow(page)
   await page.getByRole('button', { name: 'Run flow' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Question').fill('How fast did solar grow in 2025?')
   await dialog.getByRole('button', { name: 'Watch it run' }).click()
   await expect(page.getByText('Waiting', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
 
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/inbox')
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible()
   await page.getByRole('button', { name: /^Needs you/ }).click()

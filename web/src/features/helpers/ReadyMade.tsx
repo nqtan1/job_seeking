@@ -1,3 +1,4 @@
+import '@/features/helpers/lib'
 import { Search, Sparkles, Target } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -6,6 +7,7 @@ import { useI18n, useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
+import { Page } from '@/components/Page'
 import {
   useAgents,
   useCreateAgent,
@@ -27,7 +29,7 @@ import {
 } from './starters'
 
 /** A template's face: one avatar in a tinted chip, the same size for every card. */
-export function AvatarChip({ seed }: { seed: string }) {
+function AvatarChip({ seed }: { seed: string }) {
   const av = avatarFromSeed(seed)
   const c = PALETTES[av.palette % PALETTES.length]?.accent ?? PALETTES[0].accent
   return (
@@ -42,13 +44,12 @@ export function AvatarChip({ seed }: { seed: string }) {
 }
 
 /** The ready-made job hunter: type a search as a sentence and it prepares each new offer. */
-function JobHunterTile({ chip }: { chip: boolean }) {
+function JobHunterTile() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const install = useInstallJobHunter()
   return (
     <Tile
-      chip={chip}
       icon={
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Target className="size-5" aria-hidden />
@@ -68,14 +69,13 @@ function JobHunterTile({ chip }: { chip: boolean }) {
 }
 
 /** Research a question, review the report, keep what you approved: no agent to create. */
-function ResearchTile({ chip }: { chip: boolean }) {
+function ResearchTile() {
   const t = useT()
   const navigate = useNavigate()
   const create = useCreateFlow()
   const name = t('helpers.pages.tpl.research.name')
   return (
     <Tile
-      chip={chip}
       icon={
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Search className="size-5" aria-hidden />
@@ -97,9 +97,8 @@ function ResearchTile({ chip }: { chip: boolean }) {
   )
 }
 
-/** One compact tile: name and one button; `chip` is just the button (Studio overview). */
-export function Tile({
-  chip,
+/** One compact tile: name and one button. */
+function Tile({
   icon,
   name,
   busy,
@@ -108,7 +107,6 @@ export function Tile({
   onUse,
   children,
 }: {
-  chip: boolean
   icon: ReactNode
   name: string
   busy: boolean
@@ -118,22 +116,6 @@ export function Tile({
   children?: ReactNode
 }) {
   const { t } = useI18n()
-  if (chip)
-    return (
-      <li className="space-y-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          aria-label={`${t('helpers.use_starter')}: ${name}`}
-          onClick={onUse}
-        >
-          {busy ? <Spinner /> : <Sparkles data-icon="inline-start" />}
-          {name}
-        </Button>
-        {children}
-      </li>
-    )
   return (
     <li className={cn(PANEL, 'flex flex-col gap-3 p-4', LIFT)}>
       <div className="flex items-center gap-3">
@@ -228,48 +210,33 @@ function TemplateError({ error }: { error: BuildError }) {
   )
 }
 
-/** Flows › Ready-made: one click builds a template flow (and its agents). `chips`: one row of
- *  buttons under the Studio build box. */
-export function ReadyMade({ chips = false }: { chips?: boolean }) {
+/** `/automate/ready-made`: one click builds a template flow (and its agents) and opens it in the
+ *  full editor. Automate links here. */
+export function ReadyMadePage() {
   const { t } = useI18n()
   const { busy, error, build } = useBuildTemplate()
-  const tiles = (
-    <>
-      <ResearchTile chip={chips} />
-      <JobHunterTile chip={chips} />
-      {TEMPLATES.map((tpl) => (
-        <Tile
-          key={tpl.id}
-          chip={chips}
-          icon={<AvatarChip seed={tpl.helpers[0]} />}
-          name={t(tpl.name)}
-          busy={busy === tpl.id}
-          busyLabel={t('app.loading')}
-          disabled={busy !== null}
-          onUse={() => build(tpl)}
-        >
-          {error?.id === tpl.id && <TemplateError error={error} />}
-        </Tile>
-      ))}
-    </>
-  )
-  if (chips)
-    return (
-      <div className="flex flex-wrap items-start gap-2">
-        <span id="ready-h" className="py-1.5 text-sm text-muted-foreground">
-          {t('helpers.studio.start_from')}
-        </span>
-        <ul aria-labelledby="ready-h" className="flex flex-wrap gap-2">
-          {tiles}
-        </ul>
-      </div>
-    )
   return (
-    <section aria-labelledby="ready-h" className="space-y-3">
-      <h2 id="ready-h" className="text-lg font-semibold tracking-tight">
-        {t('helpers.pages.tpl.title')}
-      </h2>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{tiles}</ul>
-    </section>
+    <Page title={t('helpers.pages.tpl.title')} back={{ to: '/automate', label: t('nav.flows') }}>
+      <ul
+        aria-label={t('helpers.pages.tpl.title')}
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <ResearchTile />
+        <JobHunterTile />
+        {TEMPLATES.map((tpl) => (
+          <Tile
+            key={tpl.id}
+            icon={<AvatarChip seed={tpl.helpers[0]} />}
+            name={t(tpl.name)}
+            busy={busy === tpl.id}
+            busyLabel={t('app.loading')}
+            disabled={busy !== null}
+            onUse={() => build(tpl)}
+          >
+            {error?.id === tpl.id && <TemplateError error={error} />}
+          </Tile>
+        ))}
+      </ul>
+    </Page>
   )
 }

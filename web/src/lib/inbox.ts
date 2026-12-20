@@ -46,17 +46,3 @@ export const useToday = <T = Today>(select?: (today: Today) => T) =>
     queryFn: async () => unwrap(await api.GET('/api/v1/today')),
     select,
   })
-
-/** Flow runs stopped until the user decides (ADR 0052), for the old Home's "Needs you".
- *  ponytail: among the 50 newest waiting runs; the backend has no review filter. */
-export const useWaitingReviews = (enabled: boolean) =>
-  useQuery({
-    queryKey: ['helper-runs', 'reviews'],
-    enabled,
-    refetchInterval: 30_000,
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/flow-runs', { params: { query: { status: 'waiting', limit: 50 } } }),
-      ),
-    select: (runs) => runs.filter((r) => r.awaiting_review),
-  })

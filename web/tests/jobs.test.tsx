@@ -33,12 +33,16 @@ beforeEach(() => {
   mocks.POST.mockResolvedValue({ data: job, response: { status: 201 } })
 })
 
-const renderPage = () => renderWithApp(<JobsPage />, { at: '/tools', path: '/tools' })
+const renderPage = () => renderWithApp(<JobsPage />, { at: '/jobs', path: '/jobs' })
+/** The add form opens in the side column from the header button. */
+const openAdd = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole('button', { name: /Add an offer yourself/ }))
 
 test('empty inbox; manual entry validates, then adds a manual job', async () => {
   const user = userEvent.setup()
   renderPage()
   expect(await screen.findByText('No jobs yet')).toBeInTheDocument()
+  await openAdd(user)
 
   await user.click(screen.getByRole('button', { name: 'Add job' }))
   expect(await screen.findByText('Paste the job description first.')).toBeInTheDocument()
@@ -93,6 +97,8 @@ test('several files are uploaded, then analysed together in one call', async () 
       : { data: [job, { ...job, id: 'j2' }], response: { status: 201 } },
   )
   renderPage()
+  await openAdd(user)
+  await user.click(screen.getByRole('button', { name: 'Upload job description files' }))
   const picker = screen.getByLabelText('Job description files')
   const a = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' })
   const b = new File(['x'], 'b.png', { type: 'image/png' })
@@ -126,8 +132,8 @@ test('the same text pasted twice says it is already there; a job is deleted afte
   )
   mocks.POST.mockResolvedValue({ data: listed, response: { status: 200 } })
   mocks.DELETE.mockResolvedValue({ data: undefined })
-  // The job list holds links, so this test needs a router.
-  renderWithApp(<JobsPage />, { at: '/jobs', path: '/jobs' })
+  renderPage()
+  await openAdd(user)
 
   await user.type(await screen.findByLabelText('Job description text'), 'We hire a Python dev')
   await user.click(screen.getByRole('button', { name: 'Add job' }))

@@ -1,16 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, go, signUp } from './support.ts'
+import { expectNoA11yViolations, go, researchFlow, signUp } from './support.ts'
 
 // No CV: a person who only researches. The scripted worker fakes the search, the page and the
 // report (backend/tests/e2e_worker.py).
-test('research report: run, review from Home, approve, rate; reject and run again', async ({
+test('research report: run, review from the Inbox, approve, rate; reject and run again', async ({
   page,
 }) => {
   await signUp(page, 'review')
-  await page.getByRole('link', { name: 'Or research a topic' }).click()
-  await page.getByRole('button', { name: 'Use: Research report' }).click()
-  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}/, { timeout: 30_000 })
-  await expect(page.getByText('Ready', { exact: true })).toBeVisible()
+  await researchFlow(page)
 
   await page.getByRole('button', { name: 'Run flow' }).click()
   const dialog = page.getByRole('dialog')
@@ -19,9 +16,14 @@ test('research report: run, review from Home, approve, rate; reject and run agai
   // the editor's live view follows the run until it stops for the review
   await expect(page.getByText('Waiting', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
 
-  await go(page, 'Home')
-  const needs = page.getByRole('region', { name: 'Needs you' })
-  await needs.getByRole('link', { name: 'Review' }).click()
+  // the Inbox lists it; its run page holds the review with the report's sources
+  await go(page, 'Inbox')
+  await page
+    .getByRole('region', { name: 'Messages' })
+    .getByRole('button', { name: /Review/ })
+    .first()
+    .click()
+  await page.getByRole('link', { name: 'Open the run' }).click()
   const review = page.getByRole('region', { name: 'Your review' })
   await expect(review).toContainText('Solar capacity grew in 2025', { timeout: 30_000 })
   await expect(review.getByRole('link', { name: 'Example research' })).toHaveAttribute(

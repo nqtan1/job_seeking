@@ -22,6 +22,13 @@ export const useAgent = (id: string) =>
       unwrap(await api.GET('/api/v1/agents/{agent_id}', { params: { path: { agent_id: id } } })),
   })
 
+/** A new agent: a blank setup the Setup tab then edits. */
+export const useCreateAgent = () =>
+  useInvalidating(
+    async (body: S['AgentCreate']) => unwrap(await api.POST('/api/v1/agents', { body })),
+    [K.agents],
+  )
+
 /** Setup saved as a new version on top of the one the editor started from (a stale one gets 409). */
 export const useSaveSetup = (a: AgentDetail) =>
   useInvalidating(

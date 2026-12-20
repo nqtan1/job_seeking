@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, go as menu, places, radar, tab, verifyEmail } from './support.ts'
+import { expectNoA11yViolations, go as menu, places, verifyEmail } from './support.ts'
 
 // Needs the isolated stack (backend/tests/e2e_stack.sh up). The scripted worker's "AI" is off while
 // backend/.e2e-run/fail-ai exists, which this test creates and removes.
@@ -9,13 +9,9 @@ const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures
 const AI_OFF = path.resolve(import.meta.dirname, '../../backend/.e2e-run/fail-ai')
 const SHOTS = process.env.E2E_SHOTS
 
-/** Open a career screen through the menu: its row, then its tab when the page has several. */
+/** Open a career screen: Job search, then its tab. */
 const ROW: Record<string, string> = { Profile: 'CV', Tracker: 'Applications' }
-const go = async (page: Page, name: string) => {
-  if (name === 'Radar') return radar(page)
-  await menu(page, ROW[name] ?? name)
-  if (name === 'Profile') await tab(page, name)
-}
+const go = (page: Page, name: string) => menu(page, ROW[name] ?? name)
 
 test.afterEach(() => fs.rmSync(AI_OFF, { force: true }))
 

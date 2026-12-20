@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, go, openMenu, places, verifyEmail } from './support.ts'
+import { expectNoA11yViolations, go, places, verifyEmail } from './support.ts'
 
 // Synthetic fixtures only.
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
@@ -38,34 +38,12 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await page.getByRole('button', { name: 'Save profile' }).click()
   await expect(page.getByText('Profile saved.')).toBeVisible()
 
-  // Home is the dashboard: it names the next step of the journey.
-  await go(page, 'Home')
-  await expect(page.getByRole('region', { name: 'Next step' })).toContainText('Review your CV')
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/home.png` })
-
-  // Home is also the assistant: its ask box opens a chat and sends the question at once.
-  await page.getByRole('textbox', { name: 'Ask your assistant' }).fill('What should I do next?')
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
-  await expect(
-    page
-      .getByRole('region', { name: 'Conversation', exact: true })
-      .getByText('What should I do next?'),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' }),
-  ).toBeVisible({ timeout: 60_000 })
-  await expect(page).not.toHaveURL(/ask=/) // a reload does not send it again
-
-  // Coach: the chat streams a reply and shows up in the sidebar's Chats list.
-  await page.goto('/chat')
+  // The Assistant chat (in the Menu): a suggestion streams a reply.
+  await go(page, 'Assistant')
   await page.getByRole('button', { name: 'Review my CV' }).click()
   await expect(
     page.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' }),
   ).toBeVisible({ timeout: 60_000 })
-  await openMenu(page) // a phone: the sidebar is a drawer
-  const chats = page.getByRole('navigation', { name: 'Chats', exact: true })
-  await expect(chats).toContainText('Review my CV')
-  await chats.getByRole('link').first().click() // the chat itself; on a phone a link closes the drawer
 
   // Jobs: paste a description.
   await go(page, 'Jobs')
@@ -99,21 +77,6 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
     await expect(page.getByTitle('Letter PDF preview')).toBeVisible({ timeout: 120_000 })
   }
 
-  // Helpers: an Interview prep helper tried on this job. Run says what is missing, then works.
-  await go(page, 'Agents')
-  await page.getByRole('button', { name: 'New agent' }).click()
-  await page
-    .getByRole('button', { name: /Interview prep/ })
-    .first()
-    .click()
-  const run = page.getByRole('button', { name: 'Run', exact: true })
-  await expect(run).toBeDisabled()
-  await expect(page.getByText('Pick a job to run it.')).toBeVisible()
-  await page.locator('#try-job').selectOption({ index: 1 })
-  await expect(run).toBeEnabled()
-  await run.click()
-  await expect(page.getByText('A canned item.').first()).toBeVisible({ timeout: 30_000 })
-
   // Tracker: add, move, see the timeline.
   await go(page, 'Applications')
   await page.getByRole('button', { name: 'Track an application' }).first().click()
@@ -135,11 +98,11 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await page.keyboard.press('Escape') // close the drawer
 
   // Settings: export (worker task), then delete the account.
-  await openMenu(page)
-  await page.getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await go(page, 'Settings')
+  await page.getByRole('button', { name: 'Sign-in and security' }).click()
   await expect(page.getByText('How you sign in')).toBeVisible()
   await expect(page.getByText('Email and password connected')).toBeVisible()
+  await page.getByRole('button', { name: 'Privacy and data' }).click()
   await page.getByRole('button', { name: 'Request export' }).click()
   await expect(page.getByRole('link', { name: /Download your export/ })).toBeVisible({
     timeout: 60_000,

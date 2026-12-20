@@ -53,8 +53,7 @@ export function FlowEditor() {
   return (
     <Page
       title={t('helpers.flow.title')}
-      back={{ to: '/automations', label: t('helpers.back_flows') }}
-      wide
+      back={{ to: '/automate', label: t('helpers.back_flows') }}
     >
       {flow.error || tools.error ? (
         <ErrorMessage error={flow.error ?? tools.error} />
@@ -88,8 +87,7 @@ function Editor({ detail }: { detail: FlowDetail }) {
   return (
     <Page
       title={detail.name}
-      back={{ to: '/automations', label: t('helpers.back_flows') }}
-      wide
+      back={{ to: '/automate', label: t('helpers.back_flows') }}
       actions={
         <RunActions
           dirty={dirty}

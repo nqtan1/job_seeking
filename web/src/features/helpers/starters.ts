@@ -92,7 +92,7 @@ export const STARTERS: Starter[] = [
   },
 ]
 
-export const BLANK_SPEC: VersionSpec = {
+const BLANK_SPEC: VersionSpec = {
   role: 'custom',
   instructions: 'Describe what this helper should do, in plain words.',
   model_tier: 'fast',
@@ -101,20 +101,6 @@ export const BLANK_SPEC: VersionSpec = {
   context_sources: [],
   output: text,
 }
-
-export const PICKS = ['letter', 'interview', 'cv_advice', 'custom'] as const
-export type Pick = (typeof PICKS)[number]
-
-/** A helper of a built-in type: the server fixes its prompt, format and sources; we only start empty. */
-export const pickSpec = (role: Exclude<Pick, 'custom'>): VersionSpec => ({
-  role,
-  instructions: '',
-  model_tier: 'fast',
-  run_tools: false,
-  inputs: [],
-  context_sources: ['profile', 'job', 'fit'],
-  output: text,
-})
 
 type Translate = (key: Key, vars?: Vars) => string
 

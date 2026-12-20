@@ -5,48 +5,67 @@ import path from 'node:path'
 // Synthetic fixtures only.
 export const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
 
-/** The phone layout (below Tailwind `md`): the places are a bottom tab bar, the sidebar a drawer. */
+/** The phone layout (below Tailwind `md`): the places are a bottom bar, the rest is in the Menu. */
 export const narrow = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768
 
-/** The menu on screen once signed in: the sidebar ("Main") on a desktop, the bottom bar ("Places") on a phone. */
+/** The places on screen once signed in: the masthead ("Main") on a desktop, the bottom bar ("Places")
+ *  on a phone. */
 export const places = (page: Page) =>
   page.getByRole('navigation', { name: narrow(page) ? 'Places' : 'Main', exact: true })
 
-/** The phone bar's links (ADR 0051); every other row is in the drawer. */
-const PHONE_BAR = ['Home', 'Jobs', 'Chat', 'Applications']
-
-/** A link whose name starts with `name` (a badge such as "2 new matches" adds to the name). */
-const named = (name: string) => new RegExp(`^${name}(\\s|$)`)
-
-/** Phone: open the drawer (the full sidebar: "Main", "Chats", the account menu). Desktop: nothing to do. */
-export async function openMenu(page: Page) {
-  if (narrow(page)) await places(page).getByRole('button', { name: 'Menu', exact: true }).click()
+const MASTHEAD = ['Today', 'Work', 'Job search', 'Library', 'Agents', 'Automate', 'Tools']
+const PHONE_BAR = ['Today', 'Work', 'Inbox']
+/** The job search group's screens: Job search, then its tab. */
+const JOB_TABS: Record<string, string> = {
+  Jobs: 'Offers',
+  Radar: 'Radar',
+  Applications: 'Applications',
+  CV: 'CV',
+  Letters: 'Letters',
 }
 
-/** Open a menu row by its label: the sidebar on a desktop; the bottom bar on a phone, else Menu → drawer. */
+/** A link whose name starts with `name` (a count such as "Inbox 2" adds to the name). */
+const named = (name: string) => new RegExp(`^${name}(\\s|$)`)
+
+/** The Menu sheet (every place, Settings, Admin, sign out): the bar's Menu on a phone, the
+ *  masthead's on a desktop. */
+async function openMenu(page: Page) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Menu' })
+}
+
+/** Open a place by its name: the masthead (desktop) or the bottom bar (phone), else the Menu; a job
+ *  search screen (Jobs, Radar, Applications, CV, Letters) through Job search and its tab. */
 export async function go(page: Page, name: string) {
-  if (narrow(page) && PHONE_BAR.includes(name))
+  const job = JOB_TABS[name]
+  if (job) {
+    await go(page, 'Job search')
+    return tab(page, job)
+  }
+  if ((narrow(page) ? PHONE_BAR : MASTHEAD).includes(name))
     return places(page)
       .getByRole('link', { name: named(name) })
       .click()
-  await openMenu(page)
-  await page
-    .getByRole('navigation', { name: 'Main', exact: true })
-    .getByRole('link', { name: named(name) })
-    .click()
+  await (await openMenu(page)).getByRole('link', { name: named(name) }).click()
 }
 
-/** A tab of the page's tab row (nav "Section"); its name may carry a badge too. */
+/** A tab of the job search group (nav "Job search"). */
 export const tab = (page: Page, name: string) =>
   page
-    .getByRole('navigation', { name: 'Section' })
+    .getByRole('navigation', { name: 'Job search', exact: true })
     .getByRole('link', { name: named(name) })
     .click()
 
-/** The radar: the Jobs row, then its Radar tab. */
-export async function radar(page: Page) {
-  await go(page, 'Jobs')
-  await tab(page, 'Radar')
+/** The radar: Job search, then its Radar tab. */
+export const radar = (page: Page) => go(page, 'Radar')
+
+/** The ready-made research flow (Automate › ready-made), installed and open in the full editor. */
+export async function researchFlow(page: Page) {
+  await go(page, 'Automate')
+  await page.getByRole('link', { name: 'Start from a ready-made flow' }).click()
+  await page.getByRole('button', { name: 'Use: Research report' }).click()
+  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}/, { timeout: 30_000 })
+  await expect(page.getByText('Ready', { exact: true })).toBeVisible()
 }
 
 export async function signUp(page: Page, prefix: string) {
@@ -92,8 +111,14 @@ export async function saveProfileFromCv(page: Page) {
   await expect(page.getByText('Profile saved.')).toBeVisible()
 }
 
-/** WCAG 2.2 AA, serious and critical only: the end of every spec. */
+/** WCAG 2.2 AA, serious and critical only, and on a phone no sideways scroll (the page or the
+ *  shell's main area): the end of every spec. */
 export async function expectNoA11yViolations(page: Page) {
+  if (narrow(page))
+    expect(
+      await page.evaluate(`[document.documentElement, document.getElementById('daybook-main')]
+        .filter(Boolean).filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.tagName)`),
+    ).toEqual([])
   // measure the settled page: a fade-in caught half-way reads as low contrast
   await page.emulateMedia({ reducedMotion: 'reduce' })
   // runs in the browser (a string: this tsconfig has no DOM types); an endless animation must not hang

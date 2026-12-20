@@ -1,11 +1,9 @@
 import { Link, Outlet, useLocation } from 'react-router'
 import { Kicker } from '@/components/type/Kicker'
 import { Leader } from '@/components/type/Leader'
-import { useMe } from '@/lib/me'
 import { useApplications } from '@/features/tracker/api'
+import { useMe } from '@/lib/me'
 import { type Key, useT } from '@/i18n'
-import { PageLook } from '@/lib/pageLook'
-import { DAYBOOK_SKIN } from '@/lib/ui'
 import { cn } from 'cn'
 import { useJobs } from './api'
 
@@ -14,24 +12,22 @@ const TABS: { to: string; label: Key; on: RegExp }[] = [
   { to: '/jobs', label: 'jobs.offers', on: /^\/jobs/ },
   { to: '/radar', label: 'nav.radar', on: /^\/radar/ },
   { to: '/tracker', label: 'nav.applications', on: /^\/tracker/ },
-  { to: '/profile', label: 'nav.cv', on: /^\/(profile|cv-review)/ },
+  { to: '/profile', label: 'nav.cv', on: /^\/profile/ },
+  { to: '/cv-review', label: 'nav.review', on: /^\/cv-review/ }, // with the CV review on
   { to: '/letters', label: 'nav.letters', on: /^\/letters/ },
 ]
 
 const FOCUS =
   'rounded-(--control-radius) outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
-/** Layout route of the job search pages. With `/me.daybook_ui`: the Daybook head (kicker, counts, the
- *  group's tabs) over the old page, whose `Page` draws a Daybook title and whose cards wear Daybook tokens. */
+/** Layout route of the job search pages: the Daybook head (kicker, counts, the group's tabs) over the
+ *  page. */
 export function JobSearchFrame() {
-  return useMe().data?.daybook_ui ? <Framed /> : <Outlet />
-}
-
-function Framed() {
   const t = useT()
   const { pathname } = useLocation()
   const jobs = useJobs().data?.length
   const apps = useApplications().data?.length
+  const review = !!useMe().data?.cv_review_enabled
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
@@ -45,7 +41,7 @@ function Framed() {
       </div>
       <nav aria-label={t('nav.search')}>
         <ul className="t-caps flex gap-6 overflow-x-auto border-b border-rule">
-          {TABS.map((x) => {
+          {TABS.filter((x) => x.to !== '/cv-review' || review).map((x) => {
             const here = x.on.test(pathname)
             return (
               <li key={x.to} className="shrink-0">
@@ -67,11 +63,7 @@ function Framed() {
           })}
         </ul>
       </nav>
-      <PageLook.Provider value="daybook">
-        <div className={DAYBOOK_SKIN}>
-          <Outlet />
-        </div>
-      </PageLook.Provider>
+      <Outlet />
     </div>
   )
 }

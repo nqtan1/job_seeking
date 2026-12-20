@@ -9,7 +9,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { toolText, useToolsStatus } from '@/lib/tools'
 import { useAgent, useFlows } from './api'
-import { ToolHealth } from './AgentToolsPage'
+import { ToolHealth } from './ToolHealth'
 import { type AvatarSpec, PALETTES } from '@/components/agent/lib'
 import {
   type Graph,
@@ -406,7 +406,7 @@ function AgentSettings({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
   return (
     <div className="space-y-2 text-sm">
       <Link
-        to={`/helpers/${node.agent_id}`}
+        to={`/agents?agent=${node.agent_id}`}
         className="text-primary underline-offset-4 hover:underline"
       >
         {t('helpers.inspect.edit_helper')}

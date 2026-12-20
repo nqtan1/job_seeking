@@ -11,7 +11,7 @@ import { renderWithApp } from './utils'
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/me', () => ({
-  useMe: () => ({ isPending: false, data: { helpers_enabled: true, daybook_ui: true } }),
+  useMe: () => ({ isPending: false, data: { helpers_enabled: true } }),
 }))
 
 const field = (key: string, kind: string, more: object = {}) => ({

@@ -1,16 +1,9 @@
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
 import { useTools } from '@/lib/tools'
-import { isLive } from '@/lib/flowRun'
 import { type Graph, type Specs, type VersionSpec, setTools } from './graph'
 
 type S = components['schemas']
@@ -21,7 +14,6 @@ export type FlowDetail = S['FlowDetail']
 export type Run = S['RunOut']
 export type RunSummary = S['RunSummary']
 export type Step = S['StepOut']
-export type RunListItem = S['RunListItem']
 export type Schedule = S['ScheduleOut']
 export type ScheduleIn = S['ScheduleIn']
 export type Handoff = S['HandoffOut']
@@ -55,56 +47,9 @@ export function useFetchAgent() {
     })
 }
 
-export const useAgentVersions = (id: string | undefined) =>
-  useQuery({
-    queryKey: [...AGENTS, id, 'versions'],
-    enabled: !!id,
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/agents/{agent_id}/versions', {
-          params: { path: { agent_id: id! } },
-        }),
-      ),
-  })
-
 export const useCreateAgent = () =>
   useInvalidating(
     async (body: S['AgentCreate']) => unwrap(await api.POST('/api/v1/agents', { body })),
-    [AGENTS],
-  )
-
-export const usePatchAgent = () =>
-  useInvalidating(
-    async (v: { id: string; body: S['AgentPatch'] }) =>
-      unwrap(
-        await api.PATCH('/api/v1/agents/{agent_id}', {
-          params: { path: { agent_id: v.id } },
-          body: v.body,
-        }),
-      ),
-    [AGENTS],
-  )
-
-export const useArchiveAgent = () =>
-  useInvalidating(
-    async (id: string) =>
-      void unwrap(
-        await api.DELETE('/api/v1/agents/{agent_id}', { params: { path: { agent_id: id } } }),
-      ),
-    [AGENTS, FLOWS],
-  )
-
-/** Saves a new immutable version. `basedOn` is the version the editor started from: a stale
- *  editor gets a 409 instead of overwriting someone else's save. */
-export const useAddVersion = () =>
-  useInvalidating(
-    async (v: { id: string; basedOn: number; spec: VersionSpec; note?: string }) =>
-      unwrap(
-        await api.POST('/api/v1/agents/{agent_id}/versions', {
-          params: { path: { agent_id: v.id } },
-          body: { based_on: v.basedOn, spec: v.spec, note: v.note ?? '' },
-        }),
-      ),
     [AGENTS],
   )
 
@@ -120,19 +65,6 @@ export const useTrial = () =>
         await api.POST('/api/v1/agents/{agent_id}/trial', {
           params: { path: { agent_id: v.id } },
           body: { spec: v.spec, inputs: v.inputs, job_id: v.jobId ?? null },
-        }),
-      ),
-  })
-
-// tools (ADR 0043)
-/** One real run of a tool, as an agent would make it. */
-export const useTryTool = () =>
-  useMutation({
-    mutationFn: async (v: { id: string; inputs: Record<string, string>; jobId: string | null }) =>
-      unwrap(
-        await api.POST('/api/v1/tools/{tool_id}/try', {
-          params: { path: { tool_id: v.id } },
-          body: { inputs: v.inputs, job_id: v.jobId },
         }),
       ),
   })
@@ -185,13 +117,6 @@ export const useInstallJobHunter = () =>
     [FLOWS, AGENTS],
   )
 
-/** "Build it" (ADR 0048): one AI call turns a sentence into a draft flow; never runs by itself. */
-export const useDraftFlow = () =>
-  useInvalidating(
-    async (text: string) => unwrap(await api.POST('/api/v1/flows/draft', { body: { text } })),
-    [FLOWS, AGENTS],
-  )
-
 export const useAddFlowVersion = () =>
   useInvalidating(
     async (v: { id: string; basedOn: number; graph: Graph; note?: string }) =>
@@ -212,15 +137,6 @@ export const usePatchFlow = () =>
           params: { path: { flow_id: v.id } },
           body: v.body,
         }),
-      ),
-    [FLOWS],
-  )
-
-export const useArchiveFlow = () =>
-  useInvalidating(
-    async (id: string) =>
-      void unwrap(
-        await api.DELETE('/api/v1/flows/{flow_id}', { params: { path: { flow_id: id } } }),
       ),
     [FLOWS],
   )
@@ -336,32 +252,6 @@ export const isConflict = (e: unknown) => {
   const p = e as { status?: number; code?: string } | undefined
   return p?.status === 409 || p?.code === 'conflict'
 }
-
-const PAGE = 30
-
-/** Every run of the account, newest first, filtered; "load more" pages by the last id. Refreshed
- *  every 10 s while one of the visible runs is still live. */
-export const useAllRuns = (filter: { status?: RunSummary['status']; flowId?: string }) =>
-  useInfiniteQuery({
-    queryKey: [...RUNS, filter],
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) =>
-      unwrap(
-        await api.GET('/api/v1/flow-runs', {
-          params: {
-            query: {
-              status: filter.status,
-              flow_id: filter.flowId,
-              before_id: pageParam,
-              limit: PAGE,
-            },
-          },
-        }),
-      ),
-    getNextPageParam: (last) => (last.length === PAGE ? last[last.length - 1].id : undefined),
-    refetchInterval: (q) =>
-      q.state.data?.pages.some((p) => p.some((r) => isLive(r.status))) ? 10_000 : false,
-  })
 
 /** "Run again": a new run with the same inputs; the caller opens it. */
 export const useRerun = () =>

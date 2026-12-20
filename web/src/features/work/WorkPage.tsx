@@ -12,7 +12,6 @@ import { Conversation } from './Conversation'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
 import { SidePane } from './SidePane'
-import { DaybookGate } from './WorksPage'
 
 const KEYS = ['pane', 'session', 'doc', 'cite'] as const
 
@@ -20,14 +19,6 @@ const KEYS = ['pane', 'session', 'doc', 'cite'] as const
  *  review) and, beside it, the reader on the sources or "How I got this". `?doc=&cite=` opens a
  *  source at its quote; `?pane=steps&session=` shows a session's steps. */
 export function WorkPage() {
-  return (
-    <DaybookGate>
-      <Board />
-    </DaybookGate>
-  )
-}
-
-function Board() {
   const t = useWorkText()
   const { id = '' } = useParams()
   const [s, set] = useSearchState(KEYS)

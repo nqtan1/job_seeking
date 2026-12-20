@@ -19,7 +19,7 @@ import {
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import { toolText, useToolsStatus } from '@/lib/tools'
-import { ToolHealthDot } from './AgentToolsPage'
+import { ToolHealthDot } from './ToolHealth'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { type AvatarSpec, type Mood, PALETTES } from '@/components/agent/lib'
 import {

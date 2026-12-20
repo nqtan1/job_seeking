@@ -101,7 +101,6 @@ export default {
   'jobs.every_morning': 'Tìm mỗi sáng',
   'jobs.more_options': 'Thêm tùy chọn tìm kiếm',
   'jobs.add_own': 'Tự thêm tin tuyển dụng (văn bản hoặc tệp)',
-  'jobs.all_tools': 'Tất cả công cụ',
   'jobs.lists': 'Danh sách',
   'jobs.tab_saved': 'Tin đã lưu ({count})',
   'jobs.tab_found': 'Kết quả tìm kiếm ({count})',

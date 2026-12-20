@@ -123,7 +123,6 @@ function LetterEditor({ letterId }: { letterId: string }) {
       title={letter.data.content.subject || t('letters.page.title')}
       description={letter.data.ideas ? t('letters.page.desc_own') : t('letters.page.desc_ai')}
       back={back}
-      wide
       actions={
         <>
           <Button

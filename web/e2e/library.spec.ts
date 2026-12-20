@@ -4,11 +4,6 @@ import { expectNoA11yViolations, FIXTURES, signUp } from './support.ts'
 
 test('the library: empty, upload a paper, filter, open it from a link', async ({ page }) => {
   await signUp(page, 'library')
-  // the e2e stack runs with daybook_ui off: ask for the Daybook screens in /me only
-  await page.route('**/api/v1/me', async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, json: { ...(await res.json()), daybook_ui: true } })
-  })
   await page.goto('/library')
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible()
   await expect(page.getByText('Nothing in the library yet')).toBeVisible()
@@ -17,11 +12,15 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   // the row first shows "Untitled"; once the worker has read the pages it shows the first line
   const left = (loc: ReturnType<typeof page.locator>) =>
     loc.evaluate((e) => e.getBoundingClientRect().left)
-  const nav = await left(page.getByRole('navigation', { name: 'Main' }).locator('li').first())
   const h1 = await left(page.getByRole('heading', { level: 1 }))
-  // desktop: content and masthead share one left edge; phone masthead is reworked in W8, so only a gutter is checked
+  // desktop: content and masthead share one left edge; a phone (places in the bottom bar): the gutter
   if (test.info().project.name === 'phone') expect(h1).toBeGreaterThan(8)
-  else expect(Math.abs(h1 - nav)).toBeLessThan(2)
+  else
+    expect(
+      Math.abs(
+        h1 - (await left(page.getByRole('navigation', { name: 'Main' }).locator('li').first())),
+      ),
+    ).toBeLessThan(2)
 
   const row = page.getByRole('table', { name: 'Library items' }).getByRole('button').first()
   await expect(row).toBeVisible()

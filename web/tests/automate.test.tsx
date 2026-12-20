@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DEL
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
 vi.mock('@/lib/me', () => ({
-  useMe: () => ({ isPending: false, data: { helpers_enabled: true, daybook_ui: true } }),
+  useMe: () => ({ isPending: false, data: { helpers_enabled: true } }),
 }))
 
 const field = (key: string, kind: string, label_key: string, more: object = {}) => ({
