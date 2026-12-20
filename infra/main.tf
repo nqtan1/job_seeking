@@ -129,6 +129,10 @@ resource "google_secret_manager_secret" "app" {
     "recruitai-brevo-api-key",
     "recruitai-admin-emails",
     "recruitai-radar-link-secret",
+    "recruitai-google-oauth-client-id",
+    "recruitai-google-oauth-client-secret",
+    "recruitai-telegram-bot-token",
+    "recruitai-telegram-bot-username",
   ])
   secret_id = each.key
   labels    = local.labels

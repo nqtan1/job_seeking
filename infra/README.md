@@ -48,6 +48,14 @@ A new secret needs its value before Cloud Run can start a revision that reads it
 add the value, then the full apply. Radar link key: `openssl rand -base64 32 | gcloud secrets versions add
 recruitai-radar-link-secret --data-file=- --project <project>` (rotating it voids links already sent).
 
+### Connections (Google Calendar, Telegram)
+The Tools screen shows "Server settings missing" until these four secrets have a value (then redeploy the API and worker):
+| Secret | Where the value comes from |
+|---|---|
+| `recruitai-google-oauth-client-id`, `recruitai-google-oauth-client-secret` | Google Cloud console, APIs & Services, Credentials, "OAuth client ID" (type Web). Authorised redirect URI: `<APP_BASE_URL>/connections/google`. Enable the Google Calendar API; scope `calendar.events`. |
+| `recruitai-telegram-bot-token`, `recruitai-telegram-bot-username` | Telegram, chat with @BotFather, `/newbot`: the token, and the bot name without `@`. |
+All four need a value before the apply (a revision that reads a secret without a version fails to start). A placeholder is not "off": the connect button would then fail at Google or Telegram.
+
 ## Rollback
 `rollback.yml` (workflow_dispatch). On prod, start it from a `v*` tag ("Use workflow from" = the tag): the prod
 deploy identity only accepts tag refs (`cd.tf`), so a run from `main` fails to authenticate. Prod keeps the 10

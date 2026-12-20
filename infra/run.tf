@@ -28,7 +28,11 @@ locals {
     FRANCE_TRAVAIL_CLIENT_SECRET = "recruitai-france-travail-client-secret"
     BREVO_API_KEY                = "recruitai-brevo-api-key"
     ADMIN_EMAILS                 = "recruitai-admin-emails"
-    RADAR_LINK_SECRET            = "recruitai-radar-link-secret" # signs radar pause/unsubscribe links
+    RADAR_LINK_SECRET            = "recruitai-radar-link-secret"      # signs radar pause/unsubscribe links
+    GOOGLE_OAUTH_CLIENT_ID       = "recruitai-google-oauth-client-id" # Calendar connection (infra/README.md "Connections")
+    GOOGLE_OAUTH_CLIENT_SECRET   = "recruitai-google-oauth-client-secret"
+    TELEGRAM_BOT_TOKEN           = "recruitai-telegram-bot-token"
+    TELEGRAM_BOT_USERNAME        = "recruitai-telegram-bot-username"
   }
   runners = toset(["api", "worker"])
   # Request-bound services (api, tools) answer within Cloud Run's 120 s: one AI call + one retry
