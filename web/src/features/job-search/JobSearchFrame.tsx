@@ -1,5 +1,4 @@
 import { Link, Outlet, useLocation } from 'react-router'
-import { Kicker } from '@/components/type/Kicker'
 import { Leader } from '@/components/type/Leader'
 import { useApplications } from '@/features/tracker/api'
 import { useMe } from '@/lib/me'
@@ -30,39 +29,36 @@ export function JobSearchFrame() {
   const review = !!useMe().data?.cv_review_enabled
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-        <Kicker group="job" className="flex-1">
-          {t('nav.search')}
-        </Kicker>
-        <div className="w-full space-y-1 sm:w-64">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 border-b border-rule">
+        <nav aria-label={t('nav.search')} className="max-w-full min-w-0">
+          <ul className="t-caps flex gap-6 overflow-x-auto">
+            {TABS.filter((x) => x.to !== '/cv-review' || review).map((x) => {
+              const here = x.on.test(pathname)
+              return (
+                <li key={x.to} className="shrink-0">
+                  <Link
+                    to={x.to}
+                    aria-current={here ? 'page' : undefined}
+                    className={cn(
+                      'inline-block min-h-11 border-b-2 pt-3 pb-2',
+                      here
+                        ? 'border-vermilion text-ink'
+                        : 'border-transparent text-soft hover:text-ink',
+                      FOCUS,
+                    )}
+                  >
+                    {t(x.label)}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+        <div className="flex gap-6 pb-2">
           <Leader value={jobs ?? '…'}>{t('jobs.offers')}</Leader>
           <Leader value={apps ?? '…'}>{t('nav.applications')}</Leader>
         </div>
       </div>
-      <nav aria-label={t('nav.search')}>
-        <ul className="t-caps flex gap-6 overflow-x-auto border-b border-rule">
-          {TABS.filter((x) => x.to !== '/cv-review' || review).map((x) => {
-            const here = x.on.test(pathname)
-            return (
-              <li key={x.to} className="shrink-0">
-                <Link
-                  to={x.to}
-                  aria-current={here ? 'page' : undefined}
-                  className={cn(
-                    'inline-block min-h-11 border-b-2 pt-3 pb-2',
-                    here
-                      ? 'border-vermilion text-ink'
-                      : 'border-transparent text-soft hover:text-ink',
-                    FOCUS,
-                  )}
-                >
-                  {t(x.label)}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
       <Outlet />
     </div>
   )
