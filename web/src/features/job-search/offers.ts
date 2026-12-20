@@ -174,3 +174,7 @@ export function byCompany(offers: Offer[]): { key: string; label: string; offers
   }
   return [...groups.values()]
 }
+
+/** Best fit first, or as loaded (newest first); offers without a fit come last. */
+export const sorted = (offers: Offer[], by: 'new' | 'fit') =>
+  by === 'fit' ? offers.sort((a, b) => (b.fit?.score ?? -1) - (a.fit?.score ?? -1)) : offers

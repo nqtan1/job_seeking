@@ -96,6 +96,9 @@ export const EXTRA_INPUT = 'info'
 
 export const newId = () => crypto.randomUUID()
 
+/** Drag type of a tool dragged from the Add menu onto the canvas. */
+export const TOOL_DRAG = 'application/x-step-tool'
+
 export function addNode(g: Graph, node: GraphNode): Graph {
   if (g.nodes.length >= MAX_NODES) return g
   if (node.type === 'input' && g.nodes.some((n) => n.type === 'input')) return g

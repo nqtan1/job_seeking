@@ -51,7 +51,7 @@ export function Conversation({
           </li>
         ))}
       </ol>
-      {live && <LiveSteps sessionId={live.id} view={live.view} />}
+      {live && <LiveSteps view={live.view} />}
       {!live && last?.status === 'failed' && (
         <p role="status" className="t-ui text-vermilion">
           {t('work.live.failed')}{' '}

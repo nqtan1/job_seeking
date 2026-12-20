@@ -26,6 +26,19 @@ test('Daybook automate: build a step list, save versions, run it, approve the re
   await expect(page.getByText('Version 2')).toBeVisible()
   await expectNoA11yViolations(page)
 
+  // reorder by keyboard (Space lifts, arrows move, Space drops), then back by dragging the grip
+  const steps = page.locator('li').filter({ hasText: /Step \d/ })
+  await expect(steps.first()).toContainText('Wait')
+  await page.getByRole('button', { name: /Reorder step 2/ }).focus()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Space')
+  await expect(steps.first()).toContainText('Your review')
+  await page.getByRole('button', { name: /Reorder step 2/ }).dragTo(steps.first(), {
+    targetPosition: { x: 40, y: 2 },
+  })
+  await expect(steps.first()).toContainText('Wait')
+
   // the Wait would sleep for minutes: take it out again, then run what is left
   await expect(page.getByRole('heading', { level: 2, name: 'Wait' })).toBeVisible() // still chosen
   await page.getByRole('button', { name: 'Remove step' }).click()

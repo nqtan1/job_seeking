@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useT } from '@/i18n'
 import { type Tool, toolText } from '@/lib/tools'
-import { ACT } from './lib'
+import { ACT, TOOL_MIME } from './lib'
 import { useAutomateText } from './messages'
 
-/** "Add a step": the tools that are on, as a list of buttons (keyboard first, no drag). */
+/** "Add a step": the tools that are on, as a list of buttons: a click adds at the end, a drag drops between steps. */
 export function AddStep({ tools, onAdd }: { tools: Tool[]; onAdd: (tool: string) => void }) {
   const t = useAutomateText()
   const tt = useT()
@@ -30,6 +30,11 @@ export function AddStep({ tools, onAdd }: { tools: Tool[]; onAdd: (tool: string)
             <li key={x.id}>
               <button
                 type="button"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(TOOL_MIME, x.id)
+                  e.dataTransfer.effectAllowed = 'copy'
+                }}
                 className="t-body min-h-11 w-full px-3 text-left outline-offset-2 hover:bg-paper focus-visible:outline-2 focus-visible:outline-vermilion"
                 onClick={() => {
                   onAdd(x.id)

@@ -103,6 +103,8 @@ export default {
   'jobs.ws_desc':
     'Trouvez des offres, voyez votre adéquation et les risques, puis agissez en un clic.',
   'jobs.every_morning': 'Chercher chaque matin',
+  'jobs.ad_text': 'Texte de l’offre',
+  'jobs.back_list': 'Retour aux offres',
   'jobs.more_options': 'Plus d’options de recherche',
   'jobs.add_own': 'Ajouter une offre vous-même (texte ou fichiers)',
   'jobs.lists': 'Listes',

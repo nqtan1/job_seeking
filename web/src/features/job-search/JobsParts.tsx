@@ -6,6 +6,7 @@ import { useMe } from '@/lib/me'
 import { useT } from '@/i18n'
 import { placesLabel } from '@/lib/regions'
 import { type SearchParams, useEveryMorning } from './api'
+import { SavedViews, type View as SavedView } from './SavedViews'
 
 type ListView = 'saved' | 'found'
 
@@ -124,5 +125,38 @@ export function JobsActions(p: { params?: SearchParams; adding: boolean; onAdd: 
       </Button>
       <EveryMorning params={p.params} />
     </>
+  )
+}
+
+/** One slim row: the two lists, the count, saved views, group and sort. */
+export function Toolbar(
+  p: Parameters<typeof ListTabs>[0] &
+    Parameters<typeof ListOptions>[0] & {
+      count: number
+      views: Parameters<typeof SavedViews>[0]['current']
+      onApply: (v: SavedView) => void
+    },
+) {
+  const t = useT()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <ListTabs view={p.view} setView={p.setView} saved={p.saved} found={p.found} />
+      <p aria-live="polite" className="text-sm text-muted-foreground">
+        {t('jobs.count', { count: p.count })}
+      </p>
+      <SavedViews current={p.views} onApply={p.onApply} />
+      <ListOptions {...p} />
+    </div>
+  )
+}
+
+/** The one header line: title on the left, the two actions on the right. */
+export function JobsHeader(p: Parameters<typeof JobsActions>[0]) {
+  const t = useT()
+  return (
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <h1 className="t-display-m flex-1 text-balance">{t('nav.search')}</h1>
+      <JobsActions {...p} />
+    </header>
   )
 }

@@ -1,30 +1,41 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { FitRing } from '@/components/FitRing'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { ApplyLink } from '@/features/pipeline/ApplyLink'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
-import { PANEL } from '@/lib/ui'
+import { PANEL, SUMMARY } from '@/lib/ui'
 import { cn } from 'cn'
-import { NextSteps } from '@/features/pipeline/NextSteps'
-import { DeleteJobButton } from './DeleteJobButton'
 import { JobDetailsFix } from './JobDetailsFix'
 import { isStale, postingAgeDays } from './age'
 import type { useAddJob } from './api'
+import { OfferActions } from './OfferActions'
 import { RiskBadge } from './OfferList'
 import { metaLine, type Offer } from './offers'
+
+/** A titled section that folds away; the first one (why it fits) starts open. */
+function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group border-t py-2">
+      <summary className={cn(SUMMARY, 'text-sm font-semibold')}>
+        <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+        {title}
+      </summary>
+      <div className="mt-2 space-y-2 pl-6">{children}</div>
+    </details>
+  )
+}
 
 function FitParts({ offer }: { offer: Offer }) {
   const t = useT()
   const d = offer.fit?.data
   if (!d) return null
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t('jobs.why_fit')}</h3>
+    <div>
+      <Fold title={t('jobs.why_fit')} open>
         <ul className="space-y-1.5 text-sm">
           {d.strengths.map((s) => (
             <li key={s} className="flex gap-2">
@@ -33,9 +44,8 @@ function FitParts({ offer }: { offer: Offer }) {
             </li>
           ))}
         </ul>
-      </div>
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t('jobs.watch_out')}</h3>
+      </Fold>
+      <Fold title={t('jobs.watch_out')}>
         {d.gaps.length ? (
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {d.gaps.map((g) => (
@@ -45,13 +55,12 @@ function FitParts({ offer }: { offer: Offer }) {
         ) : (
           <p className="text-sm text-muted-foreground">{t('jobs.nothing_worrying')}</p>
         )}
-        {d.constructive_feedback && (
-          <>
-            <h3 className="pt-1 text-sm font-semibold">{t('jobs.close_gap')}</h3>
-            <p className="text-sm text-muted-foreground">{d.constructive_feedback}</p>
-          </>
-        )}
-      </div>
+      </Fold>
+      {d.constructive_feedback && (
+        <Fold title={t('jobs.close_gap')}>
+          <p className="text-sm text-muted-foreground">{d.constructive_feedback}</p>
+        </Fold>
+      )}
     </div>
   )
 }
@@ -115,54 +124,52 @@ export function OfferDetail({
   const age = postingAgeDays(offer.posted)
   const posted = offer.posted ? t('jobs.posted', { when: relTime(offer.posted, locale) }) : ''
   return (
-    <article aria-labelledby="offer-h" className={cn(PANEL, 'space-y-5')}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-2">
-          <h2 id="offer-h" className="text-xl font-semibold tracking-tight">
-            {offer.title}
-          </h2>
-          <p className="text-sm text-muted-foreground">{metaLine(offer, posted ? [posted] : [])}</p>
-          <div className="flex flex-wrap gap-1.5">
-            <RiskBadge offer={offer} />
-            {isStale(age) && (
-              <StatusBadge tone="warning">{t('jobs.stale', { days: age ?? 0 })}</StatusBadge>
-            )}
-          </div>
-        </div>
-        {offer.fit ? (
-          <Link
-            to={`/jobs/${offer.job!.id}/fit`}
-            aria-label={t('jobs.fit_report')}
-            className="rounded-full"
-          >
-            <FitRing value={offer.fit.score} size={64} />
-          </Link>
-        ) : (
-          offer.job && (
-            <Link to={`/jobs/${offer.job.id}/fit`} className={buttonVariants({ size: 'sm' })}>
-              {t('jobs.check_my_fit')}
-            </Link>
-          )
-        )}
-      </div>
-      {offer.summary && (
-        <p className="text-sm leading-relaxed whitespace-pre-line">{offer.summary}</p>
-      )}
-      <FitParts offer={offer} />
-      {offer.job ? (
-        <>
-          <NextSteps job={offer.job} />
-          {/* One footer row: the quiet actions first, Delete last on the right. */}
-          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-            <ApplyLink jobId={offer.job.id} />
-            <JobDetailsFix job={offer.job} />
-            <div className="ml-auto">
-              <DeleteJobButton id={offer.job.id} title={offer.title} onDeleted={onDeleted} />
+    <article aria-labelledby="offer-h" className={cn(PANEL, 'space-y-3')}>
+      {/* Title, score and actions stay at the top of the detail: no scrolling to act. */}
+      <header className="-mx-5 -mt-5 space-y-3 rounded-t-2xl border-b bg-card px-5 py-3 md:sticky md:top-0 md:z-10">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 id="offer-h" className="text-lg font-semibold tracking-tight">
+              {offer.title}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {metaLine(offer, posted ? [posted] : [])}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <RiskBadge offer={offer} />
+              {isStale(age) && (
+                <StatusBadge tone="warning">{t('jobs.stale', { days: age ?? 0 })}</StatusBadge>
+              )}
             </div>
           </div>
-        </>
-      ) : (
-        <SaveHit offer={offer} add={add} onSaved={onSaved} />
+          {offer.fit ? (
+            <Link
+              to={`/jobs/${offer.job!.id}/fit`}
+              aria-label={t('jobs.fit_report')}
+              className="rounded-full"
+            >
+              <FitRing value={offer.fit.score} size={52} />
+            </Link>
+          ) : (
+            offer.job && (
+              <Link to={`/jobs/${offer.job.id}/fit`} className={buttonVariants({ size: 'sm' })}>
+                {t('jobs.check_my_fit')}
+              </Link>
+            )
+          )}
+        </div>
+        {offer.job ? (
+          <OfferActions job={offer.job} onDeleted={onDeleted} />
+        ) : (
+          <SaveHit offer={offer} add={add} onSaved={onSaved} />
+        )}
+      </header>
+      {offer.job && <JobDetailsFix job={offer.job} />}
+      <FitParts offer={offer} />
+      {offer.summary && (
+        <Fold title={t('jobs.ad_text')} open={!offer.fit}>
+          <p className="text-sm leading-relaxed whitespace-pre-line">{offer.summary}</p>
+        </Fold>
       )}
     </article>
   )
