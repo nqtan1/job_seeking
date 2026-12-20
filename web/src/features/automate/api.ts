@@ -5,6 +5,7 @@ import { steps } from '@/i18n/messages/steps'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { useInvalidating } from '@/lib/query'
 import type { Tool } from '@/lib/tools'
 import { automateKeys as K } from './keys'
 import type { Graph } from './lib'
@@ -56,6 +57,16 @@ export function useCreateFlow() {
     },
   })
 }
+
+/** Archive: it leaves the list; its past runs stay. */
+export const useArchiveFlow = (id: string) =>
+  useInvalidating(
+    async () =>
+      void unwrap(
+        await api.DELETE('/api/v1/flows/{flow_id}', { params: { path: { flow_id: id } } }),
+      ),
+    [K.flows, ['today']],
+  )
 
 export const useStartRun = (flowId: string) =>
   useMutation({

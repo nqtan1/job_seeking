@@ -57,7 +57,7 @@ export function DaybookShell() {
       <header className="shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className={cn(FRAME, 'flex items-center gap-4')}>
           <Places />
-          <div className="ml-auto flex shrink-0 items-center gap-3 font-ui text-[13px]">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px]">
             {me?.helpers_enabled && <PauseControl />}
             <Link
               to="/inbox"

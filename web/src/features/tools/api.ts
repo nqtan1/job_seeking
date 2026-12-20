@@ -47,6 +47,18 @@ export function useSaveToolSettings(id: string, fields: S['FieldOut'][]) {
   })
 }
 
+/** One real run of a tool, as an agent would (writes happen, caps and AI uses count). */
+export const useTryTool = (id: string) =>
+  useMutation({
+    mutationFn: async (inputs: Record<string, string>) =>
+      unwrap(
+        await api.POST('/api/v1/tools/{tool_id}/try', {
+          params: { path: { tool_id: id } },
+          body: { inputs },
+        }),
+      ),
+  })
+
 export const useConnections = () =>
   useQuery({
     queryKey: K.connections,

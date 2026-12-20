@@ -150,3 +150,42 @@ test('the Google return page clears code and state from the URL before it posts 
   expect(searchWhenPosted).toBe('')
   expect(router.state.location.search).toBe('?connect=google')
 })
+
+test('Try it posts the typed inputs and shows the result; a tool that needs a job says why', async () => {
+  const tool = (id: string, needs_job: boolean) => ({
+    id,
+    pack: 'research',
+    inputs: [{ name: 'query', required: true }],
+    outputs: ['text'],
+    effect: 'read',
+    ai_uses: 0,
+    daily_cap: null,
+    needs_job,
+    chat: true,
+    page: null,
+    mcp: false,
+    settings: [],
+    level: 0,
+  })
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/tools') return { data: [tool('web_search', false), tool('job_fit', true)] }
+    if (url === '/api/v1/tools/status') return { data: { tools: {} } }
+    return { data: { fields: [], values: {} } }
+  })
+  mocks.POST.mockResolvedValue({
+    data: { outputs: { text: 'three hits' }, latency_ms: 4, remote: false },
+  })
+  renderWithApp(<ToolsPage />, { at: '/tools?tool=web_search', path: '/tools' })
+  const run = await screen.findByRole('button', { name: 'Run it now' })
+  expect(run).toBeDisabled() // the required input is empty
+  await userEvent.type(screen.getByLabelText('query'), 'AI jobs')
+  await userEvent.click(run)
+  expect(await screen.findByText('three hits')).toBeInTheDocument()
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/tools/{tool_id}/try', {
+    params: { path: { tool_id: 'web_search' } },
+    body: { inputs: { query: 'AI jobs' } },
+  })
+  await userEvent.click(screen.getByRole('button', { name: /Search jobs|job_fit/ }))
+  expect(await screen.findByText(/works on a job/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Run it now' })).not.toBeInTheDocument()
+})

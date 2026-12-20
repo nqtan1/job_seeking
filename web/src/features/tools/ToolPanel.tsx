@@ -10,6 +10,7 @@ import { useSaveToolSettings, useToolSettings } from './api'
 import { toolLevel, toolState } from './lib'
 import { useToolsText } from './messages'
 import { ReasonLine, StateText } from './StateText'
+import { TryTool } from './TryTool'
 
 /** One tool: what it does, its level and state, and its settings form. */
 export function ToolPanel({ tool }: { tool: Tool }) {
@@ -50,6 +51,8 @@ export function ToolPanel({ tool }: { tool: Tool }) {
           onSave={(v) => save.mutate(v)}
         />
       )}
+      <Rule kind="ink" />
+      <TryTool tool={tool} state={state} />
     </article>
   )
 }

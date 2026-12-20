@@ -11,6 +11,7 @@ import { type RunStep, useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
 import { issueText, type Tool } from '@/lib/tools'
 import { type FlowDetail, useSaveFlow } from './api'
+import { ArchiveFlow } from './ArchiveFlow'
 import { automateKeys } from './keys'
 import {
   applySettings,
@@ -149,6 +150,8 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
           )}
         </div>
       </div>
+      <Rule />
+      <ArchiveFlow id={flow.id} />
     </div>
   )
 }

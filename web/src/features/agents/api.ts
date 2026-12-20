@@ -72,6 +72,16 @@ export function useSetLevel(id: string) {
   )
 }
 
+/** Archive: it leaves the list; flows that pin it and its past runs stay. */
+export const useArchiveAgent = (id: string) =>
+  useInvalidating(
+    async () =>
+      void unwrap(
+        await api.DELETE('/api/v1/agents/{agent_id}', { params: { path: { agent_id: id } } }),
+      ),
+    [K.agents, ['helper-flows'], ['today']],
+  )
+
 export const usePause = () =>
   useQuery({
     queryKey: K.pause,

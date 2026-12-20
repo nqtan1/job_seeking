@@ -158,3 +158,17 @@ test('the list shows faces and levels; Save adds a version and says "Saved as ve
     },
   })
 })
+
+test('Archive agent calls DELETE after a confirm and leaves the panel', async () => {
+  mocks.DELETE.mockResolvedValue({ data: null, response: { status: 204 } })
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive this agent' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, archive' }))
+  await waitFor(() =>
+    expect(mocks.DELETE).toHaveBeenCalledWith('/api/v1/agents/{agent_id}', {
+      params: { path: { agent_id: 'a1' } },
+    }),
+  )
+  expect(await screen.findByText('Pick an agent to set it up here.')).toBeInTheDocument()
+})

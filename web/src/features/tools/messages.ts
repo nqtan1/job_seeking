@@ -11,6 +11,12 @@ const tools = defineMessages({
     'tools.empty': 'No tools yet',
     'tools.empty_hint': 'Tools arrive with the packs that are on.',
     'tools.pick': 'Pick a tool or a connection to see it here.',
+    'tools.try': 'Try it',
+    'tools.try_run': 'Run it now',
+    'tools.try_running': 'Running…',
+    'tools.try_needs_job': 'This tool works on a job: use it from the job’s page.',
+    'tools.try_writes':
+      'This runs for real: it may change things and counts toward your daily limits.',
     'tools.tone.ready': 'Live',
     'tools.tone.setup': 'Not set up',
     'tools.tone.down': 'Not working',
@@ -63,6 +69,13 @@ const tools = defineMessages({
     'tools.empty': 'Aucun outil pour l’instant',
     'tools.empty_hint': 'Les outils arrivent avec les packs activés.',
     'tools.pick': 'Choisissez un outil ou une connexion pour l’afficher ici.',
+    'tools.try': 'Essayer',
+    'tools.try_run': 'Lancer maintenant',
+    'tools.try_running': 'En cours…',
+    'tools.try_needs_job':
+      'Cet outil travaille sur une offre : utilisez-le depuis la page de l’offre.',
+    'tools.try_writes':
+      'Cela s’exécute pour de vrai : cela peut modifier des choses et compte dans vos limites quotidiennes.',
     'tools.tone.ready': 'Actif',
     'tools.tone.setup': 'Non configuré',
     'tools.tone.down': 'En panne',
@@ -115,6 +128,13 @@ const tools = defineMessages({
     'tools.empty': 'Chưa có công cụ',
     'tools.empty_hint': 'Công cụ đi kèm các gói đang bật.',
     'tools.pick': 'Chọn một công cụ hoặc kết nối để xem tại đây.',
+    'tools.try': 'Dùng thử',
+    'tools.try_run': 'Chạy ngay',
+    'tools.try_running': 'Đang chạy…',
+    'tools.try_needs_job':
+      'Công cụ này làm việc trên một tin tuyển dụng: hãy dùng từ trang của tin đó.',
+    'tools.try_writes':
+      'Việc này chạy thật: có thể thay đổi dữ liệu và tính vào giới hạn hằng ngày của bạn.',
     'tools.tone.ready': 'Hoạt động',
     'tools.tone.setup': 'Chưa thiết lập',
     'tools.tone.down': 'Không hoạt động',
