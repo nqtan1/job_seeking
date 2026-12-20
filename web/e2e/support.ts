@@ -122,10 +122,20 @@ export async function expectNoA11yViolations(page: Page) {
   // measure the settled page: a fade-in caught half-way reads as low contrast
   await page.emulateMedia({ reducedMotion: 'reduce' })
   // runs in the browser (a string: this tsconfig has no DOM types); an endless animation must not hang
+  // Settled = no animation running over two frames in a row: a transition can start a frame late (a theme
+  // switch on a slow runner) and a single look at getAnimations() would miss it, then axe reads mid-fade colours.
   await page.evaluate(`Promise.race([
-    // a cancelled animation (its element left the page) rejects: settled all the same
-    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))),
-    new Promise((done) => setTimeout(done, 2000)),
+    (async () => {
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      for (let i = 0; i < 20; i++) {
+        await frames()
+        const running = document.getAnimations()
+        if (!running.length) return
+        // a cancelled animation (its element left the page) rejects: settled all the same
+        await Promise.all(running.map((a) => a.finished.catch(() => {})))
+      }
+    })(),
+    new Promise((done) => setTimeout(done, 3000)),
   ])`)
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
