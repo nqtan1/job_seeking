@@ -36,12 +36,14 @@ from recruitai.modules.agents.helpers.schemas import (
     TrialOut,
     VersionCreate,
 )
+from recruitai.modules.agents.helpers.skills_router import router as skills_router
 
 router = APIRouter(
     prefix="/api/v1", tags=["agents"], dependencies=[Depends(require_enabled)]
 )
 # first: its fixed paths (``/agents/pause-all``) must win over ``/agents/{agent_id}``
 router.include_router(authority_router)
+router.include_router(skills_router)
 
 
 def _version_out(v: AgentVersion) -> AgentVersionOut:
