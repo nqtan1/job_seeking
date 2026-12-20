@@ -1,6 +1,7 @@
-import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
+import { finalIndex, insertAt, reorder } from '@/features/automate/lib'
 import { AutomatePage } from '@/features/automate/AutomatePage'
 import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
 import { renderWithApp } from './utils'
@@ -289,4 +290,36 @@ test('Archive flow calls DELETE after a confirm and leaves the flow (URL cleared
     }),
   )
   expect(await screen.findByText('Pick a flow to see its steps.')).toBeInTheDocument()
+})
+
+test('reorder and insert helpers (table)', () => {
+  const l = ['a', 'b', 'c']
+  expect(reorder(l, 0, 2)).toEqual(['b', 'c', 'a'])
+  expect(reorder(l, 2, 0)).toEqual(['c', 'a', 'b'])
+  expect(reorder(l, 1, 1)).toBe(l)
+  expect(reorder(l, 0, 9)).toBe(l)
+  expect(insertAt(l, 'x', 1)).toEqual(['a', 'x', 'b', 'c'])
+  expect(insertAt(l, 'x', 99)).toEqual(['a', 'b', 'c', 'x'])
+  expect([finalIndex(0, 2), finalIndex(2, 0), finalIndex(1, 1)]).toEqual([1, 0, 1])
+})
+
+test('a step moves by its grip with the keyboard, and a dragged tool drops between steps', async () => {
+  const user = userEvent.setup()
+  mocks.PUT.mockResolvedValue({ data: { ...FLOW, current_version: 4 } })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  const grips = async () => await screen.findAllByRole('button', { name: /^Reorder step/ })
+  ;(await grips())[2].focus() // step 3
+  await user.keyboard(' {ArrowUp}')
+  expect(screen.getByText('Moved to position 2')).toBeInTheDocument()
+  await user.keyboard(' ') // drop
+  const drag = { types: ['application/x-step-tool'], getData: () => 'wait' }
+  const rows = screen.getAllByRole('listitem').filter((r) => r.textContent?.includes('Step'))
+  fireEvent.dragOver(rows[0], { dataTransfer: drag, clientY: 0 })
+  fireEvent.drop(rows[0], { dataTransfer: drag })
+  await user.click(screen.getByRole('button', { name: 'Save version' }))
+  await waitFor(() => expect(mocks.PUT).toHaveBeenCalled())
+  const tools = mocks.PUT.mock.calls[0][1].body.graph.nodes
+    .filter((n: { type: string }) => n.type === 'tool')
+    .map((n: { tool: string }) => n.tool)
+  expect(tools).toEqual(['wait', 'web_search', 'telegram_send', 'review'])
 })

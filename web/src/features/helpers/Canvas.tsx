@@ -16,7 +16,15 @@ import {
   getBezierPath,
   useReactFlow,
 } from '@xyflow/react'
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type DragEvent,
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useT } from '@/i18n'
 import { toolText, useToolsStatus } from '@/lib/tools'
 import { ToolHealthDot } from './ToolHealth'
@@ -27,7 +35,11 @@ import {
   type GraphNode,
   type Refusal,
   type Specs,
+  MAX_NODES,
+  TOOL_DRAG,
+  addNode,
   mappedInputs,
+  newId,
   outputsOf,
   typeKey,
 } from './graph'
@@ -248,6 +260,7 @@ function Inner(p: CanvasProps) {
   const { box, fit } = useFit(p.graph, p.fitSignal)
   const nodes = useStepNodes(p)
   const edges = useFlowEdges(p)
+  const drop = useToolDrop(p)
   const { onNodesChange, onEdgesChange, onConnect, isValidConnection } = gestures<
     Node<StepData>,
     Edge<FlowEdgeData>
@@ -277,12 +290,46 @@ function Inner(p: CanvasProps) {
         onConnect={onConnect}
         isValidConnection={isValidConnection}
         onPaneClick={() => p.onSelect?.(null)}
+        {...drop}
       >
         <Background gap={22} size={1.2} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>
   )
+}
+
+/** A tool dragged from the Add menu lands where it is dropped (not linked: the person wires it). */
+function useToolDrop(p: CanvasProps) {
+  const { screenToFlowPosition } = useReactFlow()
+  if (p.readOnly) return {}
+  return {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(TOOL_DRAG)) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+    },
+    onDrop: (e: DragEvent) => {
+      const tool = e.dataTransfer.getData(TOOL_DRAG)
+      if (!tool) return
+      e.preventDefault()
+      if (p.graph.nodes.length >= MAX_NODES) return p.onRefuse?.('too_many')
+      const at = screenToFlowPosition({ x: e.clientX, y: e.clientY })
+      const id = newId()
+      const position = { x: at.x - NODE_W / 2, y: at.y - NODE_H / 2 }
+      const node = {
+        type: 'tool',
+        fixed: {},
+        settings: {},
+        id,
+        tool,
+        position,
+        ...(tool === 'wait' && { minutes: 60 }),
+      } as GraphNode
+      p.onGraph?.((g) => addNode(g, node))
+      p.onSelect?.({ kind: 'node', id })
+    },
+  }
 }
 
 /** Re-fit after an auto-arrange and whenever a step is added, so steps never end up tiny or

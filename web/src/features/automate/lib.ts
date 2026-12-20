@@ -112,6 +112,34 @@ export function move(steps: Step[], id: string, by: -1 | 1): Step[] {
   return out
 }
 
+/** Move the item at `from` so it ends at index `to`; out of range leaves the list as it is. */
+export function reorder<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list
+  const out = [...list]
+  out.splice(to, 0, out.splice(from, 1)[0])
+  return out
+}
+
+/** Move the step `id` so it ends at index `to`. */
+export const moveTo = (steps: Step[], id: string, to: number) =>
+  reorder(
+    steps,
+    steps.findIndex((s) => s.id === id),
+    to,
+  )
+
+/** The list with `item` inserted at index `at` (clamped to the ends). */
+export function insertAt<T>(list: T[], item: T, at: number): T[] {
+  const i = Math.max(0, Math.min(at, list.length))
+  return [...list.slice(0, i), item, ...list.slice(i)]
+}
+
+/** A drop between rows is a gap number 0..n; the item's final index once it left its old place. */
+export const finalIndex = (from: number, gap: number) => (gap > from ? gap - 1 : gap)
+
+export const STEP_MIME = 'application/x-step-id'
+export const TOOL_MIME = 'application/x-step-tool'
+
 /** What a step's form sent, into its settings: an emptied value is removed (unset). */
 export function applySettings(step: Step, changed: Record<string, unknown>): Step {
   const settings = { ...step.settings }

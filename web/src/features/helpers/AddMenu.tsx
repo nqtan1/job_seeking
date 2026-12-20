@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { toolText, useTools, useToolsStatus } from '@/lib/tools'
 import { ToolHealthDot } from './ToolHealth'
-import { typeKey } from './graph'
+import { TOOL_DRAG, typeKey } from './graph'
 
 /** The one "+ Add" menu: a helper, an action, a condition or a clean-text step. */
 export function AddMenu({
@@ -72,6 +72,8 @@ export function AddMenu({
             key={id}
             type="button"
             className={`${item} flex items-center justify-between gap-2`}
+            draggable
+            onDragStart={(e) => e.dataTransfer.setData(TOOL_DRAG, id)}
             onClick={pick(() => onTool(id))}
           >
             {toolText(t, id, 'name')}
