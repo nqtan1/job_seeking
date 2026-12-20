@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { ToolPage } from '@/features/tools/ToolPage'
 import { JobsPage } from '@/features/job-search/JobsPage'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
@@ -23,17 +22,13 @@ const tool = (id: string, pack: string, more: object = {}) => ({
   ...more,
 })
 
-test('/jobs is the job search workspace with the career pages; a tool still opens on its page', async () => {
+test('/jobs is the job search workspace with the career pages', async () => {
   mocks.GET.mockImplementation(async (url: string) => ({
     data: url === '/api/v1/tools' ? [tool('send_email', 'messages', { effect: 'outside' })] : [],
   }))
-  const router = createMemoryRouter(
-    [
-      { path: '/jobs', element: <JobsPage /> },
-      { path: '/tools/:id', element: <ToolPage /> },
-    ],
-    { initialEntries: ['/jobs'] },
-  )
+  const router = createMemoryRouter([{ path: '/jobs', element: <JobsPage /> }], {
+    initialEntries: ['/jobs'],
+  })
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
@@ -45,13 +40,5 @@ test('/jobs is the job search workspace with the career pages; a tool still open
     within(career)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href')),
-  ).toEqual(['/jobs', '/tracker', '/profile', '/agent-tools'])
-
-  await router.navigate('/tools/send_email')
-  expect(await screen.findByRole('heading', { name: 'Send an email' })).toBeInTheDocument()
-  expect(screen.getByText('query')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Use in a flow' })).toHaveAttribute(
-    'href',
-    '/automations',
-  )
+  ).toEqual(['/jobs', '/tracker', '/profile', '/tools'])
 })

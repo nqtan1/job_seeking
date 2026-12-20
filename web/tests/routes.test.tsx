@@ -35,6 +35,10 @@ vi.mock('@/features/settings/SettingsPage', () => ({ SettingsPage: () => <h1>Set
 vi.mock('@/features/tracker/TrackerPage', () => ({ TrackerPage: () => <h1>Tracker</h1> }))
 vi.mock('@/features/letters/LettersPage', () => ({ LettersPage: () => <h1>Letters</h1> }))
 vi.mock('@/features/letters/LetterPage', () => ({ LetterPage: () => <h1>Letter</h1> }))
+vi.mock('@/features/agents/AgentsPage', () => ({ AgentsPage: () => <h1>Agents</h1> }))
+vi.mock('@/features/automate/AutomatePage', () => ({ AutomatePage: () => <h1>Automate</h1> }))
+vi.mock('@/features/library/LibraryPage', () => ({ LibraryPage: () => <h1>Library</h1> }))
+vi.mock('@/features/tools/ToolsPage', () => ({ ToolsPage: () => <h1>Tools</h1> }))
 vi.mock('@/features/fit/FitPage', () => ({ FitPage: () => <h1>Fit</h1> }))
 
 beforeAll(() => preloadRoutes(routes), 60_000)
@@ -88,6 +92,28 @@ test('an unknown address shows Page not found inside the shell, with a way Home'
   expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument() // the menu stays
   await userEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
   expect(await screen.findByRole('heading', { name: 'Next step' })).toBeInTheDocument()
+})
+
+test('old addresses lead to their Daybook place', async () => {
+  state.user = { email: 'a@b.co' }
+  const table: [string, string, string][] = [
+    ['/today', '/', 'Next step'],
+    ['/studio', '/agents', 'Agents'],
+    ['/helpers/a 1', '/agents?agent=a%201', 'Agents'],
+    ['/agent-tools', '/tools', 'Tools'],
+    ['/tools/web_search', '/tools?tool=web_search', 'Tools'],
+    ['/automations', '/automate', 'Automate'],
+    ['/activity', '/automate', 'Automate'],
+    ['/results', '/library', 'Library'],
+  ]
+  for (const [from, to, heading] of table) {
+    const router = createMemoryRouter(routes, { initialEntries: [from] })
+    const { unmount } = render(<RouterProvider router={router} />)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    const { pathname, search } = router.state.location
+    expect([from, pathname + search]).toEqual([from, to])
+    unmount()
+  }
 })
 
 test('after sign-in the user returns to the page they asked for', async () => {

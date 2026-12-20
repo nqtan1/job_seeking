@@ -69,7 +69,7 @@ export function CareerLinks() {
         </Link>
       ))}
       {helpers && (
-        <Link to="/agent-tools" className={link}>
+        <Link to="/tools" className={link}>
           <Wrench data-icon="inline-start" aria-hidden />
           {t('jobs.all_tools')}
         </Link>

@@ -21,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { toolText, useTools, useToolsStatus } from '@/lib/tools'
 import { MAX_FIELDS, MAX_INPUTS, type VersionSpec, freeName } from './graph'
 import { ChoiceCard } from './ui'
-import { ToolHealth } from './AgentToolsPage'
+import { ToolHealth } from './ToolHealth'
 
 export { Receives, TryPanel } from './TryPanel'
 

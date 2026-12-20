@@ -38,7 +38,7 @@ function StepFailure({
       <div className="flex flex-wrap gap-2">
         {node?.type === 'agent' && (
           <Link
-            to={`/helpers/${node.agent_id}`}
+            to={`/agents?agent=${node.agent_id}`}
             className="inline-flex h-8 items-center rounded-lg border bg-background px-2.5 text-sm font-medium hover:bg-muted pointer-coarse:h-11"
           >
             {t('helpers.inspect.edit_helper')}

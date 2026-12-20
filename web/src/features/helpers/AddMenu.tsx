@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { useT } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { toolText, useTools, useToolsStatus } from '@/lib/tools'
-import { ToolHealthDot } from './AgentToolsPage'
+import { ToolHealthDot } from './ToolHealth'
 import { typeKey } from './graph'
 
 /** The one "+ Add" menu: a helper, an action, a condition or a clean-text step. */

@@ -4,12 +4,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { RouterProvider, createMemoryRouter } from 'react-router'
-import { HelperEditor } from '@/features/helpers/HelperEditor'
-import { AutomationsPage } from '@/features/helpers/AutomationsPage'
-import { HelpersPage } from '@/features/helpers/HelpersPage'
 import { RecentRuns } from '@/features/helpers/RunParts'
 import { RunPage } from '@/features/helpers/RunPage'
-import { RunsTab } from '@/features/helpers/RunsPage'
 import { FlowEditor } from '@/features/helpers/FlowEditor'
 import { NodeInspector, ValidationPanel } from '@/features/helpers/FlowPanels'
 import { emptyGraph, resultLast, typeKey } from '@/features/helpers/graph'
@@ -88,97 +84,6 @@ beforeEach(() => {
     if (url === '/api/v1/radar/usage') return { data: { used: 10, quota: 50, radar_stops_at: 40 } }
     return { data: [] }
   })
-})
-
-test('editing a helper: a version is saved on the version it started from, and a stale save never overwrites', async () => {
-  const user = userEvent.setup()
-  const down = { state: 'unavailable', reason: 'failing', last_ok: null, last_fail: null }
-  mocks.GET.mockImplementation(async (url: string) => {
-    if (url === '/api/v1/agents/{agent_id}') return { data: AGENT }
-    if (url === '/api/v1/tools/status') return { data: { tools: { web_search: down } } }
-    return { data: [] }
-  })
-  open(<HelperEditor />, '/helpers/:agentId', '/helpers/a1')
-  const box = await screen.findByLabelText('Instructions')
-  const save = screen.getByRole('button', { name: /^Save/ })
-  expect(save).toBeDisabled() // nothing changed yet
-
-  await user.clear(box)
-  await user.type(box, 'Shorter.')
-  // the tool picker offers only chat tools, shows a failing one as such, and saves their ids
-  const web = await screen.findByRole('checkbox', { name: /^Search the web/ })
-  await waitFor(() => expect(web).toHaveAccessibleName(/Not available right now/))
-  await user.click(web)
-  expect(screen.queryByRole('checkbox', { name: 'Search jobs' })).not.toBeInTheDocument()
-  expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
-  mocks.POST.mockResolvedValueOnce({ error: { status: 409, code: 'conflict', detail: 'changed' } })
-  await user.click(save)
-  await waitFor(() => expect(mocks.POST).toHaveBeenCalled())
-  const [url, init] = mocks.POST.mock.calls[0]
-  expect(url).toBe('/api/v1/agents/{agent_id}/versions')
-  expect(init.body.based_on).toBe(3)
-  expect(init.body.spec.instructions).toBe('Shorter.')
-  expect(init.body.spec.tools).toEqual(['web_search'])
-  // the edit is still there, not lost, and the conflict is explained instead of a silent overwrite
-  expect(await screen.findByText(/changed somewhere else/)).toBeInTheDocument()
-  expect(box).toHaveValue('Shorter.')
-})
-
-const LONG = `title: <b>Acme</b> · summary: ${'x'.repeat(150)}`
-
-test('trying a helper needs its required input and shows the answer, its cost and the tools it used', async () => {
-  const user = userEvent.setup()
-  open(<HelperEditor />, '/helpers/:agentId', '/helpers/a1')
-  const run = await screen.findByRole('button', { name: 'Run' })
-  expect(run).toBeDisabled() // "Notes" is required
-  expect(await screen.findByText('40 AI uses left today')).toBeInTheDocument()
-
-  mocks.POST.mockResolvedValueOnce({
-    data: {
-      result: { text: 'Dear team…' },
-      model: 'm1',
-      latency_ms: 1200,
-      events: [
-        { at: 0, kind: 'plan', status: 'running' },
-        { at: 0.4, kind: 'plan', status: 'done', ms: 400 },
-        { at: 0.4, kind: 'tool', tool: 'web_search', status: 'running', detail: 'query: Acme' },
-        { at: 0.9, kind: 'tool', tool: 'web_search', status: 'done', ms: 500, detail: LONG },
-        { at: 0.9, kind: 'tool', tool: 'profile_read', status: 'running' },
-        { at: 1, kind: 'tool', tool: 'profile_read', status: 'error', code: 'not_found', ms: 100 },
-        { at: 1, kind: 'answer', status: 'running' },
-      ],
-    },
-  })
-  await user.type(screen.getByLabelText('Notes', { selector: '#try-notes' }), 'Applied last week')
-  await user.click(run)
-  expect(await screen.findByText('Dear team…')).toBeInTheDocument()
-  expect(screen.getByText('1.2 s')).toBeInTheDocument() // the model name is for admins only
-  expect(screen.getByRole('button', { name: 'Keep' })).toBeInTheDocument() // the answer can be kept in Results
-  // one row per step, in order: a closed step shows its time, a failed tool says so
-  const steps = within(screen.getByRole('list', { name: 'What it did' })).getAllByRole('listitem')
-  expect(steps.map((li) => li.textContent)).toEqual([
-    'Chose the tools to call0.4 s',
-    `Search the web0.5 squery: Acme\n→ ${LONG}more`, // asked, then answered: plain text, 2 lines
-    'Read my profile · failed0.1 s',
-    'Wrote the answer · in progress',
-  ])
-  await user.click(within(steps[1]).getByRole('button', { name: 'more' }))
-  expect(within(steps[1]).getByRole('button', { name: 'less' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  expect(mocks.POST.mock.calls[0][1].body.inputs).toEqual({ notes: 'Applied last week' })
-})
-
-test('the gallery starts a helper from a template', async () => {
-  const user = userEvent.setup()
-  mocks.POST.mockResolvedValueOnce({ data: { ...AGENT, id: 'new1' } })
-  open(<HelpersPage />, '/helpers', '/helpers')
-  expect(await screen.findByText('No agent yet')).toBeInTheDocument()
-  await user.click(screen.getAllByRole('button', { name: /^Use:/ })[0])
-  await waitFor(() => expect(mocks.POST).toHaveBeenCalled())
-  expect(mocks.POST.mock.calls[0][1].body.name).toBe('Follow-up writer')
-  expect(mocks.POST.mock.calls[0][1].body.spec.instructions).toContain('follow-up')
 })
 
 test('a failed run explains itself in plain words and can be resumed; skipped steps say why', async () => {
@@ -264,43 +169,6 @@ test('a failed run explains itself in plain words and can be resumed; skipped st
   expect(mocks.POST.mock.calls[0][0]).toBe('/api/v1/flow-runs/{run_id}/resume')
   await user.click(screen.getByRole('button', { name: /Skipped/ }))
   expect(screen.getByText(/Skipped: the condition/)).toBeInTheDocument()
-})
-
-test('typing choice options with commas keeps what you type, and the draft sends only declared inputs', async () => {
-  const user = userEvent.setup()
-  mocks.GET.mockImplementation(async (url: string) =>
-    url === '/api/v1/agents/{agent_id}'
-      ? {
-          data: {
-            ...AGENT,
-            spec: {
-              ...SPEC,
-              output: {
-                kind: 'fields',
-                fields: [{ name: 'risk', type: 'choice', options: ['low', 'high'] }],
-              },
-            },
-          },
-        }
-      : url === '/api/v1/radar/usage'
-        ? { data: { used: 0, quota: 50, radar_stops_at: 40 } }
-        : { data: [] },
-  )
-  open(<HelperEditor />, '/helpers/:agentId', '/helpers/a1')
-  const options = await screen.findByLabelText('Options, separated by commas')
-  await user.clear(options)
-  await user.type(options, 'red,blue, green')
-  expect(options).toHaveValue('red,blue, green') // commas survive every keystroke
-
-  mocks.POST.mockResolvedValueOnce({
-    data: { result: { risk: 'low' }, model: 'm', latency_ms: 10, events: [] },
-  })
-  await user.type(screen.getByLabelText('Notes', { selector: '#try-notes' }), 'x')
-  await user.click(screen.getByRole('button', { name: 'Run' }))
-  await waitFor(() => expect(mocks.POST).toHaveBeenCalled())
-  const body = mocks.POST.mock.calls.at(-1)![1].body
-  expect(Object.keys(body.inputs)).toEqual(['notes'])
-  expect(body.spec.output.fields[0].options).toEqual(['red', 'blue', 'green'])
 })
 
 test('a finished run leads with its summary and the result, then the steps', async () => {
@@ -514,87 +382,7 @@ describe('the flow editor', () => {
   })
 })
 
-describe('platform pages', () => {
-  const RUN = (id: string, over: object = {}) => ({
-    id,
-    flow_id: 'f1',
-    flow_version_id: 'fv1',
-    trigger: 'manual',
-    status: 'done',
-    error_code: null,
-    created_at: '2026-11-01T10:00:00Z',
-    finished_at: '2026-11-01T10:01:00Z',
-    flow_name: 'Follow-up',
-    ...over,
-  })
-
-  test('runs: filter, load more, and run again opens the new run', async () => {
-    const user = userEvent.setup()
-    const first = Array.from({ length: 30 }, (_, i) =>
-      RUN(
-        `r${i}`,
-        i === 0
-          ? { status: 'failed', error_code: 'ai_timeout', trigger: 'schedule' }
-          : i === 1
-            ? { status: 'running', done_steps: 1, total_steps: 3, current_step: 'Mira' }
-            : {},
-      ),
-    )
-    mocks.GET.mockImplementation(
-      async (
-        url: string,
-        init?: { params?: { query?: { status?: string; before_id?: string } } },
-      ) => {
-        if (url === '/api/v1/flow-runs') {
-          const q = init?.params?.query
-          if (q?.before_id) return { data: [RUN('last')] }
-          return { data: q?.status === 'failed' ? [first[0]] : first }
-        }
-        return { data: [] }
-      },
-    )
-    mocks.POST.mockResolvedValueOnce({ data: { id: 'new-run' } })
-    const router = createMemoryRouter(
-      [
-        { path: '/activity', element: <RunsTab /> },
-        { path: '/automations/runs/:runId', element: <div>run page</div> },
-      ],
-      { initialEntries: ['/activity'] },
-    )
-    render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    )
-    expect(
-      await screen.findByText('This step failed. Resume to try again: finished steps are kept.'),
-    ).toBeInTheDocument()
-    // a failed run says what to do and opens in the Live view; a running one shows how far it is
-    expect(
-      screen.getByText('The AI took too long; try again, or give this step less text.'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open in Live view' })).toHaveAttribute(
-      'href',
-      '/automations/runs/r0',
-    )
-    expect(screen.getByRole('progressbar', { name: 'Run progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '33',
-    )
-    expect(screen.getByText('Step 2 of 3 · Mira')).toBeInTheDocument()
-    expect(screen.getByText(/Scheduled/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Load more' }))
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(31))
-    await user.click(screen.getByRole('button', { name: 'Failed' }))
-    expect(screen.getByRole('button', { name: 'Failed' })).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1))
-    await user.click(screen.getByRole('button', { name: 'Run again: Follow-up' }))
-    expect(await screen.findByText('run page')).toBeInTheDocument()
-    expect(mocks.POST.mock.calls[0][0]).toBe('/api/v1/flow-runs/{run_id}/rerun')
-  })
-
+describe('flow schedules', () => {
   test('a schedule is created with the detected time zone and the start inputs', async () => {
     const user = userEvent.setup()
     const g = {
@@ -628,42 +416,6 @@ describe('platform pages', () => {
       job_id: null,
     })
     expect(init.body.timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
-  })
-
-  test('a ready-made automation creates its helpers, then the flow wired to them', async () => {
-    const user = userEvent.setup()
-    let n = 0
-    mocks.POST.mockImplementation(async (url: string) =>
-      url === '/api/v1/agents'
-        ? { data: { ...AGENT, id: `ag${++n}`, version_id: `ve${n}` } }
-        : { data: { id: 'flow9' } },
-    )
-    const router = createMemoryRouter(
-      [
-        { path: '/automations', element: <AutomationsPage /> },
-        { path: '/automations/:flowId', element: <div>editor</div> },
-      ],
-      { initialEntries: ['/automations'] },
-    )
-    render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    )
-    await user.click(await screen.findByRole('button', { name: 'Use: Prepare my interview' })) // two helpers
-    expect(await screen.findByText('editor')).toBeInTheDocument()
-    const calls = mocks.POST.mock.calls
-    expect(calls.map((c) => c[0])).toEqual(['/api/v1/agents', '/api/v1/agents', '/api/v1/flows'])
-    const g = calls[2][1].body.graph
-    expect(
-      g.nodes
-        .filter((x: { type: string }) => x.type === 'agent')
-        .map((x: { agent_version_id: string }) => x.agent_version_id),
-    ).toEqual(['ve1', 've2'])
-    expect(g.edges).toHaveLength(4)
-    expect(g.nodes.find((x: { type: string }) => x.type === 'output').fields).toHaveLength(2)
   })
 })
 

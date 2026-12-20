@@ -8,7 +8,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from 'cn'
 import { PANEL } from '@/lib/ui'
 import { toolText, useTools, useToolsStatus } from '@/lib/tools'
-import { ToolHealth } from './AgentToolsPage'
+import { ToolHealth } from './ToolHealth'
 import { useConnections, useContacts } from './api'
 
 /** Studio overview side panel: are the tools working, and where can flows send. */

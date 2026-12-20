@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router'
+import { Navigate } from 'react-router'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { LevelBadge } from '@/components/agent/LevelBadge'
 import type { Level } from '@/components/agent/lib'
@@ -6,11 +6,11 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { useMe } from '@/lib/me'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
-import { type AgentItem, useAgents } from './api'
+import { type AgentItem, useAgents, useCreateAgent } from './api'
 import { AgentPanel } from './AgentPanel'
 import { useAgentsText } from './messages'
 
@@ -40,6 +40,7 @@ function Board() {
           <h1 className="t-display-m">{t('agents.title')}</h1>
           <p className="t-note">{t('agents.lead')}</p>
         </div>
+        <NewAgent onMade={(id) => set({ agent: id, tab: '' })} />
       </header>
       <Rule kind="double" />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -49,14 +50,9 @@ function Board() {
           ) : agents.isPending ? (
             <ListSkeleton />
           ) : list.length === 0 ? (
-            <div className="space-y-3">
-              <p className="t-note">
-                {t('agents.empty')}. {t('agents.empty_hint')}
-              </p>
-              <Link to="/helpers?new=1" className={buttonVariants({ variant: 'outline' })}>
-                {t('agents.new')}
-              </Link>
-            </div>
+            <p className="t-note">
+              {t('agents.empty')}. {t('agents.empty_hint')}
+            </p>
           ) : (
             <ul className="divide-y divide-rule border-y border-ink">
               {list.map((a) => (
@@ -112,5 +108,37 @@ function AgentRow({
         <span className="t-ui text-soft">{t('agents.version', { n: agent.current_version })}</span>
       </span>
     </button>
+  )
+}
+
+/** A blank agent (one free-text input), opened at once so its Setup tab can shape it. */
+function NewAgent({ onMade }: { onMade: (id: string) => void }) {
+  const t = useAgentsText()
+  const create = useCreateAgent()
+  const spec = {
+    role: 'custom' as const,
+    instructions: t('agents.new_instructions'),
+    model_tier: 'fast' as const,
+    run_tools: false,
+    inputs: [{ name: 'notes', label: t('agents.new_notes'), required: true }],
+    context_sources: [],
+    output: { kind: 'text' as const, fields: [] },
+  }
+  return (
+    <div className="space-y-1">
+      <Button
+        variant="outline"
+        loading={create.isPending}
+        onClick={() =>
+          create.mutate(
+            { name: t('agents.new_name'), description: '', spec, note: '' },
+            { onSuccess: (a) => onMade(a.id) },
+          )
+        }
+      >
+        {t('agents.new')}
+      </Button>
+      <ErrorMessage error={create.error} />
+    </div>
   )
 }

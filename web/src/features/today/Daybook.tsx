@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { lazy, Suspense, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -12,8 +12,21 @@ import { useSearchState } from '@/lib/useSearchState'
 import { useStartWork } from './api'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
+import { RESULT_KEY } from '@/features/landing/lib'
 
 const TITLE_MAX = 200 // a work's title (WorkIn.title)
+
+// Only a visitor who just signed up after the free try has a result to keep (ADR 0047)
+const SaveDemo = lazy(() =>
+  import('@/features/landing/SaveDemo').then((m) => ({ default: m.SaveDemo })),
+)
+const demoResult = () => {
+  try {
+    return !!sessionStorage.getItem(RESULT_KEY)
+  } catch {
+    return false
+  }
+}
 
 /** `/` with the Daybook: the date, the ask box, then what needs you and what runs (right), the
  *  results of the week (middle) and the day's calendar blocks (left). `?block=` marks a block. */
@@ -36,6 +49,11 @@ export function DaybookToday() {
         <h1 className="t-display-l first-letter:uppercase">{date}</h1>
       </header>
       <Rule kind="double" />
+      {demoResult() && (
+        <Suspense fallback={null}>
+          <SaveDemo />
+        </Suspense>
+      )}
       <Ask />
       {brief.error ? (
         <ErrorMessage error={brief.error} />
