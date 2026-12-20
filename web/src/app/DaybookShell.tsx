@@ -22,8 +22,8 @@ import { MenuSheet, PhoneBar } from './PhoneBar'
 const FOCUS =
   'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
 
-/** The one page frame: masthead and content share it (design system: 1240 px, margins 56, 24 on a phone). */
-const FRAME = 'mx-auto w-full max-w-[1240px] px-(--gutter) md:px-(--margin)'
+/** The one page frame: masthead and content share it (wide: up to 1440 px, margins 32-40, 24 on a phone). */
+const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 
 /** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
  *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
@@ -54,7 +54,7 @@ export function DaybookShell() {
       >
         {w('skip')}
       </a>
-      <header className="shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header className="shrink-0 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className={cn(FRAME, 'flex items-center gap-4')}>
           <Places />
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px]">
@@ -97,8 +97,8 @@ export function DaybookShell() {
           </div>
         </div>
         <div className={FRAME}>
-          <div className="mt-1 border-t border-ink" />
-          <Rule kind="double" className="mt-1" />
+          <div className="mt-0.5 border-t border-ink" />
+          <Rule kind="double" className="mt-0.5" />
         </div>
       </header>
       <ColdStartNotice />
@@ -106,7 +106,7 @@ export function DaybookShell() {
         id="daybook-main"
         className="relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]"
       >
-        <div className={cn(FRAME, 'py-6')}>
+        <div className={cn(FRAME, 'py-4 md:py-5')}>
           {/* cards built before the Daybook wear its tokens */}
           <div className={DAYBOOK_SKIN}>
             <Outlet />

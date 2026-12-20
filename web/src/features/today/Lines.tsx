@@ -17,6 +17,7 @@ export function Section({
   now,
   block,
   alert,
+  action,
 }: {
   id: string
   title: string
@@ -25,15 +26,31 @@ export function Section({
   now: number
   block?: string
   alert?: boolean
+  /** The one next step shown under an empty state. */
+  action?: { to: string; label: string }
 }) {
   return (
-    <section aria-labelledby={`${id}-h`} id={id} className="min-w-0">
+    <section
+      aria-labelledby={`${id}-h`}
+      id={id}
+      className="min-w-0 rounded-(--control-radius) border border-rule bg-sheet/40 p-3 lg:p-4"
+    >
       <h2 id={`${id}-h`} className={cn('t-caps mb-1', alert ? 'text-vermilion' : 'text-ink')}>
         {title}
         {items.length > 0 && <span className="text-soft"> · {items.length}</span>}
       </h2>
       {items.length === 0 ? (
-        <p className="t-note">{empty}</p>
+        <p className="t-note">
+          {empty}
+          {action && (
+            <>
+              {' '}
+              <Link to={action.to} className={cn('text-vermilion underline', FOCUS)}>
+                {action.label}
+              </Link>
+            </>
+          )}
+        </p>
       ) : (
         <ul>
           {items.map((i) => (
