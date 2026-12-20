@@ -17,7 +17,7 @@ export function Result({ shown }: { shown: Shown }) {
     <div
       role="status"
       aria-busy={k < n}
-      className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground"
+      className="space-y-3 border border-rule bg-paper p-4 text-ink"
     >
       {shown.why && (
         <p className="text-sm">

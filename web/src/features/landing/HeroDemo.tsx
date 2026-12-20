@@ -15,14 +15,17 @@ export function HeroDemo({ tryable }: { tryable: boolean }) {
   return (
     <aside
       aria-labelledby="hero-demo"
-      className="space-y-3 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm"
+      className="space-y-3 border-y-2 border-ink bg-sheet p-5 text-ink"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id="hero-demo" className="font-medium">
+        <h2 id="hero-demo" className="t-caps text-soft">
           {t('landing.hero.example')}
         </h2>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span aria-hidden className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />
+          <span
+            aria-hidden
+            className="size-2 rounded-full bg-vermilion motion-safe:animate-pulse"
+          />
           {t('landing.hero.checker')}
         </span>
       </div>
@@ -33,11 +36,11 @@ export function HeroDemo({ tryable }: { tryable: boolean }) {
       {/* always laid out, so the card keeps its height while the run plays */}
       <div
         aria-hidden={k < STEPS}
-        className={`space-y-2 border-t pt-3 text-sm transition-opacity duration-500 motion-reduce:transition-none ${k < STEPS ? 'opacity-0' : ''}`}
+        className={`space-y-2 border-t border-rule pt-3 text-sm transition-opacity duration-500 motion-reduce:transition-none ${k < STEPS ? 'opacity-0' : ''}`}
       >
         <p>
           <span className="font-medium">{t('landing.try.risk')}: </span>
-          <span className="rounded-full border border-destructive/50 bg-destructive/10 px-2 py-0.5 text-xs font-medium">
+          <span className="rounded-(--control-radius) border border-vermilion px-2 py-0.5 text-xs font-medium text-vermilion">
             {t(`landing.try.risk.${RECORDED_RISK}`)}
           </span>
         </p>

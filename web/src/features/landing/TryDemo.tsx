@@ -99,7 +99,7 @@ export function TryDemo() {
             disabled={busy || !!shown}
             onChange={(e) => setText(e.target.value)}
             aria-describedby="try-privacy"
-            className="min-h-32 bg-background"
+            className="min-h-32 bg-paper"
           />
           <p id="try-privacy" className="text-sm text-muted-foreground">
             {t('landing.try.private')}

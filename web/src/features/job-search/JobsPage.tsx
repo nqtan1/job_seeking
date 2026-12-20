@@ -1,19 +1,20 @@
-import { Briefcase } from 'lucide-react'
+import { ArrowLeft, Briefcase } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { Page } from '@/components/Page'
 import { ListSkeleton } from '@/components/Skeleton'
 import { usePipeline } from '@/features/pipeline/api'
 import { useRadarJobIds } from '@/features/radar/api'
+import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
+import { cn } from 'cn'
 import { AddAd } from './AddAd'
 import { useAddJob, useJobs, useSearchJobs, type SearchParams } from './api'
 import { OfferDetail } from './OfferDetail'
 import { FilterChips, OfferList } from './OfferList'
-import { JobsActions, ListOptions, ListTabs } from './JobsParts'
-import { applyFilters, type Filters, fromHit, fromJob, type Offer } from './offers'
-import { SavedViews, type View as SavedView } from './SavedViews'
+import { JobsHeader, Toolbar } from './JobsParts'
+import { applyFilters, type Filters, sorted, fromHit, fromJob, type Offer } from './offers'
+import { type View as SavedView } from './SavedViews'
 import { SearchCard } from './SearchCard'
 
 /** Saved jobs and, after a search, the search hits; a hit already saved shows as the saved job. */
@@ -49,11 +50,15 @@ function Panes(p: {
   onSaved: (key: string) => void
   /** Daybook: the add form, in place of the selected offer. */
   addForm: ReactNode
+  /** Phone: show the detail instead of the list; `onBack` returns to the list. */
+  detail: boolean
+  onBack: () => void
 }) {
+  const t = useT()
   const fromRadar = useRadarJobIds()
   return (
-    <div className="flex flex-wrap items-start gap-5">
-      <div className="min-w-0 flex-[1_1_22rem]">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
+      <div className={cn('min-w-0', p.detail && 'hidden lg:block')}>
         <OfferList
           offers={p.offers}
           grouped={p.grouped}
@@ -63,7 +68,11 @@ function Panes(p: {
           onClear={p.onClear}
         />
       </div>
-      <div className="min-w-0 flex-[1.5_1_28rem] lg:sticky lg:top-6">
+      <div className={cn('min-w-0 space-y-3', !p.detail && 'hidden lg:block')}>
+        <Button variant="ghost" size="sm" className="lg:hidden" onClick={p.onBack}>
+          <ArrowLeft data-icon="inline-start" aria-hidden />
+          {t('jobs.back_list')}
+        </Button>
         {p.addForm ||
           (p.current && (
             <OfferDetail
@@ -90,7 +99,6 @@ function NoOffers({ saved }: { saved: boolean }) {
 
 /** Job search (ADR 0048): search card, filter chips, offers | the selected offer. */
 export function JobsPage() {
-  const t = useT()
   const add = useAddJob()
   const [params, setParams] = useState<SearchParams>()
   const [view, setView] = useState<View>('saved')
@@ -100,17 +108,16 @@ export function JobsPage() {
   const [applied, setApplied] = useState(0) // remounts the search card on a saved view
   const [sel, setSel] = useState<string>()
   const [adding, setAdding] = useState(false) // the add form takes the side column
+  const [detail, setDetail] = useState(false) // phone: detail instead of list
   const { jobs, search, saved, found } = useOffers(params)
-
   const base = view === 'found' ? found : saved
-  const shown = applyFilters(base, f).sort((a, b) =>
-    sort === 'fit' ? (b.fit?.score ?? -1) - (a.fit?.score ?? -1) : 0,
-  )
+  const shown = sorted(applyFilters(base, f), sort)
   const current: Offer | undefined = shown.find((o) => o.key === sel) ?? shown[0]
   const filtered = Object.values(f).some((v) => v && v !== 'all')
   const pick = (key: string) => {
     setSel(key)
     setAdding(false)
+    setDetail(true)
     setView('saved') // a new or saved job lives in the saved list
   }
   const addForm = adding && <AddAd add={add} onAdded={pick} onClose={() => setAdding(false)} />
@@ -123,11 +130,15 @@ export function JobsPage() {
   }
 
   return (
-    <Page
-      title={t('nav.search')}
-      description={t('jobs.ws_desc')}
-      actions={<JobsActions params={params} adding={adding} onAdd={() => setAdding(!adding)} />}
-    >
+    <div className="space-y-4">
+      <JobsHeader
+        params={params}
+        adding={adding}
+        onAdd={() => {
+          setAdding(!adding)
+          setDetail(!adding)
+        }}
+      />
       <SearchCard
         key={applied}
         values={params}
@@ -136,23 +147,24 @@ export function JobsPage() {
           setParams({ ...p })
           setView('found')
           setSel(undefined)
+          setDetail(false)
         }}
       ></SearchCard>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <ListTabs
-            view={view}
-            setView={setView}
-            saved={saved.length}
-            found={params ? found.length : undefined}
-          />
-          <FilterChips offers={base} f={f} setF={setF} />
-          <SavedViews current={{ params, f }} onApply={applyView} />
-          <ListOptions grouped={grouped} setGrouped={setGrouped} sort={sort} setSort={setSort} />
-        </div>
-        <p aria-live="polite" className="text-sm text-muted-foreground">
-          {t('jobs.count', { count: shown.length })}
-        </p>
+      <div className="space-y-3">
+        <Toolbar
+          view={view}
+          setView={setView}
+          saved={saved.length}
+          found={params ? found.length : undefined}
+          count={shown.length}
+          views={{ params, f }}
+          onApply={applyView}
+          grouped={grouped}
+          setGrouped={setGrouped}
+          sort={sort}
+          setSort={setSort}
+        />
+        <FilterChips offers={base} f={f} setF={setF} />
         {view === 'found' && search.isError && <ErrorMessage error={search.error} />}
         {(view === 'saved' ? jobs.isPending : search.isPending) ? (
           <ListSkeleton />
@@ -167,14 +179,22 @@ export function JobsPage() {
             offers={shown}
             grouped={grouped}
             current={current}
-            onSelect={setSel}
+            onSelect={(k) => {
+              setSel(k)
+              setDetail(k !== undefined)
+            }}
             onClear={filtered ? () => setF({}) : undefined}
             add={add}
             onSaved={pick}
             addForm={addForm}
+            detail={detail}
+            onBack={() => {
+              setDetail(false)
+              setAdding(false)
+            }}
           />
         )}
       </div>
-    </Page>
+    </div>
   )
 }

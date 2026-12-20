@@ -95,6 +95,8 @@ export const jobs = {
     'Removes the job and its fit report. Your letters and tracked applications stay.',
   'jobs.ws_desc': 'Find offers, see your fit and the risks, then act in one click.',
   'jobs.every_morning': 'Search every morning',
+  'jobs.ad_text': 'Offer text',
+  'jobs.back_list': 'Back to the offers',
   'jobs.more_options': 'More search options',
   'jobs.add_own': 'Add an offer yourself (text or files)',
   'jobs.lists': 'Lists',

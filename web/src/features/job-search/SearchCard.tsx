@@ -90,25 +90,32 @@ export function SearchCard({
     defaultValues: values,
   })
   return (
-    <div className={cn(PANEL, 'space-y-4')}>
+    <div className={cn(PANEL, 'flex flex-wrap items-center gap-x-4 gap-y-2 p-3')}>
       <form
         role="search"
         aria-label={t('jobs.search_title')}
-        className="flex flex-wrap items-start gap-3"
+        className="flex min-w-0 flex-[1_1_28rem] flex-wrap items-center gap-2"
         onSubmit={handleSubmit(onSearch)}
       >
-        <div className="min-w-0 flex-[2_1_16rem] space-y-1">
-          <Label htmlFor="q">{t('jobs.keywords')}</Label>
+        <div className="min-w-0 flex-[2_1_14rem]">
+          <Label htmlFor="q" className="sr-only">
+            {t('jobs.keywords')}
+          </Label>
           <div className="relative">
             <Search
               className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
-            <Input id="q" className="h-9.5 pl-8" {...register('query')} />
+            <Input
+              id="q"
+              className="h-9.5 pl-8"
+              placeholder={t('jobs.keywords')}
+              {...register('query')}
+            />
           </div>
         </div>
-        <div className="min-w-0 flex-[1_1_12rem] space-y-1">
-          <Label>{t('jobs.where')}</Label>
+        <div className="min-w-0 flex-[1_1_11rem]">
+          <Label className="sr-only">{t('jobs.where')}</Label>
           <Controller
             control={control}
             name="department"
@@ -117,30 +124,28 @@ export function SearchCard({
             )}
           />
         </div>
-        <Button type="submit" className="h-9.5 w-full px-4 sm:mt-6 sm:w-auto" disabled={busy}>
+        <Button type="submit" className="h-9.5 w-full px-4 sm:w-auto" disabled={busy}>
           {busy ? t('jobs.searching') : t('jobs.search')}
         </Button>
       </form>
       {/* Outside the form element (no nested forms); react-hook-form still reads these fields. */}
-      <div className="flex flex-wrap gap-x-6 gap-y-2 border-t pt-3">
-        <Disclosure label={t('jobs.more_options')}>
-          <SentenceFill setValue={setValue} />
-          <div className="space-y-1">
-            <Label>{t('jobs.contract_types')}</Label>
-            <Controller
-              control={control}
-              name="contract_type"
-              render={({ field }) => (
-                <ContractPicker
-                  value={field.value}
-                  onChange={(v) => field.onChange(v ?? undefined)}
-                />
-              )}
-            />
-          </div>
-        </Disclosure>
-        {children}
-      </div>
+      <Disclosure label={t('jobs.more_options')}>
+        <SentenceFill setValue={setValue} />
+        <div className="space-y-1">
+          <Label>{t('jobs.contract_types')}</Label>
+          <Controller
+            control={control}
+            name="contract_type"
+            render={({ field }) => (
+              <ContractPicker
+                value={field.value}
+                onChange={(v) => field.onChange(v ?? undefined)}
+              />
+            )}
+          />
+        </div>
+      </Disclosure>
+      {children}
     </div>
   )
 }

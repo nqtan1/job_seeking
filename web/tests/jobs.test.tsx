@@ -323,3 +323,25 @@ test('status chips, group by company, saved views and "every morning" carry the 
     }),
   )
 })
+
+test('arrow keys move the selection; the actions sit in the detail header, above the analysis', async () => {
+  const user = userEvent.setup()
+  const mk = (id: string, title: string) => ({
+    ...job,
+    id,
+    data: { ...job.data, title, source_meta: { apply_url: null } },
+  })
+  mocks.GET.mockImplementation(async (url: string) => ({
+    data: url === '/api/v1/jobs' ? [mk('a', 'Data Analyst'), mk('b', 'BI Analyst')] : [],
+  }))
+  renderPage()
+  const offers = await screen.findByRole('list', { name: 'Offers' })
+  const detail = screen.getByRole('article', { name: 'Data Analyst' })
+  expect(
+    within(detail.querySelector('header')!).getByRole('link', { name: /Write a cover letter/ }),
+  ).toBeInTheDocument()
+  await user.click(within(offers).getByRole('button', { name: /Data Analyst/ }))
+  await user.keyboard('{ArrowDown}')
+  expect(screen.getByRole('article', { name: 'BI Analyst' })).toBeInTheDocument()
+  expect(within(offers).getByRole('button', { name: /BI Analyst/ })).toHaveFocus()
+})

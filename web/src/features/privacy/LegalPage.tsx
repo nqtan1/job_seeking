@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { buttonVariants } from '@/components/ui/button'
+import { Rule } from '@/components/type/Rule'
+import { PublicFrame } from '@/features/auth/PublicFrame'
+import { PUBLIC_FRAME } from '@/features/auth/lib'
 import { registerMessages, useT, type Key } from '@/i18n'
 import { legal } from '@/i18n/messages/legal'
 import { legalInfo } from './legal'
@@ -47,11 +51,22 @@ export function Details({ rows }: { rows: [Key, string][] }) {
 export function LegalFrame({ title, children }: { title: Key; children: ReactNode }) {
   const t = useT()
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">{t(title)}</h1>
-      {children}
-      <LegalLinks className="text-sm text-primary" />
-    </main>
+    <PublicFrame
+      action={
+        <Link to="/signin" className={buttonVariants({ variant: 'outline' })}>
+          {t('auth.sign_in')}
+        </Link>
+      }
+    >
+      <main className={`${PUBLIC_FRAME} flex-1 py-8 md:py-12`}>
+        <div className="max-w-2xl space-y-6">
+          <h1 className="t-display-l">{t(title)}</h1>
+          <Rule kind="double" />
+          {children}
+          <LegalLinks className="text-sm text-vermilion" />
+        </div>
+      </main>
+    </PublicFrame>
   )
 }
 
@@ -62,7 +77,7 @@ export function LegalNoticePage() {
     <LegalFrame title="legal.title">
       <p className="text-sm text-muted-foreground">{t('legal.intro')}</p>
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('legal.h_publisher')}</h2>
+        <h2 className="font-display text-2xl">{t('legal.h_publisher')}</h2>
         <p>{t('legal.publisher')}</p>
         <Details
           rows={[
@@ -74,7 +89,7 @@ export function LegalNoticePage() {
         />
       </section>
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('legal.h_host')}</h2>
+        <h2 className="font-display text-2xl">{t('legal.h_host')}</h2>
         <p>{t('legal.host')}</p>
       </section>
       <p className="text-sm text-muted-foreground">{t('legal.updated')}</p>
@@ -102,7 +117,7 @@ export function TermsPage() {
       <p className="text-sm text-muted-foreground">{t('legal.updated')}</p>
       {TERMS.map(([h, p]) => (
         <section key={h} className="space-y-2">
-          <h2 className="text-lg font-medium">{t(h)}</h2>
+          <h2 className="font-display text-2xl">{t(h)}</h2>
           <p>{t(p)}</p>
           {p === 'terms.content' && (
             <Link to="/privacy" className="text-primary underline">

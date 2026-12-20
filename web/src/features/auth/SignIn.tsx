@@ -1,19 +1,20 @@
 import { APP_NAME } from '@/lib/brand'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleAlert, Sparkles } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useForm, type FieldError } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router'
 import { getAdditionalUserInfo, type MultiFactorResolver } from 'firebase/auth'
 import { z } from 'zod'
-import { LanguageSelect } from '@/components/LanguageSelect'
+import { Kicker } from '@/components/type/Kicker'
+import { Rule } from '@/components/type/Rule'
 import { useT, type Key } from '@/i18n'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { track } from '@/lib/analytics'
 import { clearEndReason, peekEndReason } from '@/lib/session'
+import { PublicFrame } from '@/features/auth/PublicFrame'
 import { TotpCodeForm } from '@/features/auth/TwoStep'
 import { LegalLinks } from '@/features/privacy/LegalPage'
 import {
@@ -74,53 +75,45 @@ export function SignIn() {
   const f = useSignInForm()
   const { mode, busy, go, run, remember } = f
   return (
-    <main className="grid min-h-screen md:grid-cols-2">
-      <BrandPanel />
-      <section className="relative flex items-center justify-center p-6">
-        <div className="absolute top-4 right-4 w-36">
-          <LanguageSelect />
-        </div>
-        <Card className="w-full max-w-sm shadow-none ring-0 md:bg-transparent">
-          <CardHeader>
-            <CardTitle role="heading" aria-level={1} className="text-xl">
-              {t(TITLES[mode])}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {f.challenge ? (
-              <CodeStep f={f} challenge={f.challenge} />
-            ) : (
-              <>
-                <EmailForm f={f} />
-                {mode !== 'reset' && <GoogleButton busy={busy} run={run} remember={remember} />}
-              </>
-            )}
-            <Button
-              variant="link"
-              className="w-full"
-              onClick={() => go(mode === 'signin' ? 'signup' : 'signin')}
-            >
-              {mode === 'signin' ? t('auth.no_account') : t('auth.have_account')}
-            </Button>
-            {mode === 'signup' && (
-              <p className="text-center text-xs text-muted-foreground">
-                {t('legal.accept_a')}{' '}
-                <Link to="/terms" className="underline">
-                  {t('legal.link_terms')}
-                </Link>{' '}
-                {t('legal.accept_b')}{' '}
-                <Link to="/privacy" className="underline">
-                  {t('legal.link_privacy')}
-                </Link>
-                .
-              </p>
-            )}
-            <p className="text-center text-xs text-muted-foreground">{t('auth.eu_note')}</p>
-            <LegalLinks className="justify-center text-xs text-muted-foreground" />
-          </CardContent>
-        </Card>
-      </section>
-    </main>
+    <PublicFrame>
+      <main className="mx-auto grid w-full max-w-[1240px] flex-1 gap-10 px-(--gutter) py-8 md:grid-cols-[3fr_2fr] md:items-start md:gap-16 md:px-(--margin) md:py-14">
+        <Intro />
+        <section className="mx-auto w-full max-w-[26rem] space-y-5 md:mx-0">
+          <h1 className="t-display-m">{t(TITLES[mode])}</h1>
+          <Rule kind="hairline" />
+          {f.challenge ? (
+            <CodeStep f={f} challenge={f.challenge} />
+          ) : (
+            <>
+              <EmailForm f={f} />
+              {mode !== 'reset' && <GoogleButton busy={busy} run={run} remember={remember} />}
+            </>
+          )}
+          <Button
+            variant="link"
+            className="w-full"
+            onClick={() => go(mode === 'signin' ? 'signup' : 'signin')}
+          >
+            {mode === 'signin' ? t('auth.no_account') : t('auth.have_account')}
+          </Button>
+          {mode === 'signup' && (
+            <p className="text-center text-xs text-muted-foreground">
+              {t('legal.accept_a')}{' '}
+              <Link to="/terms" className="underline">
+                {t('legal.link_terms')}
+              </Link>{' '}
+              {t('legal.accept_b')}{' '}
+              <Link to="/privacy" className="underline">
+                {t('legal.link_privacy')}
+              </Link>
+              .
+            </p>
+          )}
+          <p className="text-center text-xs text-muted-foreground">{t('auth.eu_note')}</p>
+          <LegalLinks className="justify-center text-xs text-muted-foreground" />
+        </section>
+      </main>
+    </PublicFrame>
   )
 }
 
@@ -256,18 +249,16 @@ function CodeStep({
   )
 }
 
-function BrandPanel() {
+/** What it does, as text on paper (hidden on a phone: the form comes first). */
+function Intro() {
   const t = useT()
   return (
-    <section className="hidden flex-col justify-between bg-linear-to-br from-indigo-600 to-violet-700 p-10 text-white md:flex">
-      <p className="flex items-center gap-2 text-lg font-semibold">
-        <Sparkles className="size-5" /> {APP_NAME}
-      </p>
-      <div className="space-y-3">
-        <p className="text-3xl leading-tight font-semibold tracking-tight">{t('auth.tagline')}</p>
-        <p className="max-w-md text-white/80">{t('auth.pitch')}</p>
-      </div>
-      <p className="text-sm text-white/70">{t('auth.data_yours')}</p>
+    <section className="hidden space-y-6 md:block">
+      <Kicker>{APP_NAME}</Kicker>
+      <p className="t-display-l text-balance">{t('auth.tagline')}</p>
+      <Rule kind="double" />
+      <p className="t-lead max-w-xl text-soft">{t('auth.pitch')}</p>
+      <p className="t-note">{t('auth.data_yours')}</p>
     </section>
   )
 }

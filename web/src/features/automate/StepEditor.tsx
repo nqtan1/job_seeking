@@ -16,9 +16,11 @@ import { automateKeys } from './keys'
 import {
   applySettings,
   graphOf,
+  insertAt,
   type Line,
   lineOf,
   move,
+  moveTo,
   placeSteps,
   type Step,
   type Tools,
@@ -93,16 +95,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
     )
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <Kicker>{t('a.version', flow.current_version)}</Kicker>
-          <h1 className="t-display-m">{flow.name}</h1>
-        </div>
-        {dirty && <span className="t-ui text-soft">{t('a.unsaved')}</span>}
-        <Button variant="outline" disabled={!dirty} loading={save.isPending} onClick={submit}>
-          {t('a.save')}
-        </Button>
-      </header>
+      <EditorHead flow={flow} dirty={dirty} saving={save.isPending} onSave={submit} />
       <SaveProblem error={save.error} fields={bad.length > 0} flowId={flow.id} />
       <RunBar
         flowId={flow.id}
@@ -121,12 +114,16 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
           problems={problems}
           tools={p.list}
           onSelect={(id) => set({ step: id === s.step ? '' : id })}
-          onAdd={(tool) => {
+          onReorder={(id, to) => edit(moveTo(line.steps, id, to))}
+          onAdd={(tool, at = line.steps.length) => {
             const id = crypto.randomUUID()
-            edit([
-              ...line.steps,
-              { id, type: 'tool', tool, settings: {}, position: { x: 0, y: 0 } },
-            ])
+            edit(
+              insertAt(
+                line.steps,
+                { id, type: 'tool', tool, settings: {}, position: { x: 0, y: 0 } },
+                at,
+              ),
+            )
             set({ step: id })
           }}
         />
@@ -174,5 +171,21 @@ function SaveProblem(p: { error: unknown; fields: boolean; flowId: string }) {
         {t('a.reload')}
       </button>
     </p>
+  )
+}
+
+function EditorHead(p: { flow: FlowDetail; dirty: boolean; saving: boolean; onSave: () => void }) {
+  const t = useAutomateText()
+  return (
+    <header className="flex flex-wrap items-end gap-3">
+      <div className="min-w-0 flex-1">
+        <Kicker>{t('a.version', p.flow.current_version)}</Kicker>
+        <h1 className="t-display-m">{p.flow.name}</h1>
+      </div>
+      {p.dirty && <span className="t-ui text-soft">{t('a.unsaved')}</span>}
+      <Button variant="outline" disabled={!p.dirty} loading={p.saving} onClick={p.onSave}>
+        {t('a.save')}
+      </Button>
+    </header>
   )
 }

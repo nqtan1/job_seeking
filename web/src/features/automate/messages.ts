@@ -3,6 +3,12 @@ import { defineMessages } from '@/i18n/define'
 
 const automate = defineMessages({
   en: {
+    'a.drag_hint': 'Drag the handle to reorder, or drag a step from the list below.',
+    'a.grip': 'Reorder step {n}: Space lifts, arrows move, Space drops, Escape cancels',
+    'a.lifted': 'Step {n} lifted. Arrows move it, Space drops it, Escape cancels.',
+    'a.moved': 'Moved to position {n}',
+    'a.dropped': 'Dropped at position {n}',
+    'a.cancelled': 'Move cancelled',
     'a.title': 'Automate',
     'a.flows': 'Flows',
     'a.new': 'New flow',
@@ -54,6 +60,14 @@ const automate = defineMessages({
     'a.inputs': 'Start with',
   },
   fr: {
+    'a.drag_hint':
+      'Faites glisser la poignée pour réordonner, ou une étape de la liste ci-dessous.',
+    'a.grip':
+      'Réordonner l’étape {n} : Espace la soulève, les flèches la déplacent, Espace la dépose, Échap annule',
+    'a.lifted': 'Étape {n} soulevée. Les flèches la déplacent, Espace la dépose, Échap annule.',
+    'a.moved': 'Déplacée en position {n}',
+    'a.dropped': 'Déposée en position {n}',
+    'a.cancelled': 'Déplacement annulé',
     'a.title': 'Automatiser',
     'a.flows': 'Flux',
     'a.new': 'Nouveau flux',
@@ -106,6 +120,13 @@ const automate = defineMessages({
     'a.inputs': 'Commencer avec',
   },
   vi: {
+    'a.drag_hint': 'Kéo tay nắm để sắp xếp lại, hoặc kéo một bước từ danh sách bên dưới.',
+    'a.grip':
+      'Sắp xếp lại bước {n}: Dấu cách để nhấc, phím mũi tên để di chuyển, Dấu cách để thả, Esc để hủy',
+    'a.lifted': 'Đã nhấc bước {n}. Phím mũi tên di chuyển, Dấu cách thả, Esc hủy.',
+    'a.moved': 'Đã chuyển đến vị trí {n}',
+    'a.dropped': 'Đã thả ở vị trí {n}',
+    'a.cancelled': 'Đã hủy di chuyển',
     'a.title': 'Tự động hóa',
     'a.flows': 'Quy trình',
     'a.new': 'Quy trình mới',
