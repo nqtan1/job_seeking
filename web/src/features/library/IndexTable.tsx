@@ -37,16 +37,19 @@ export function IndexTable({
   }
   return (
     <div className="space-y-3">
-      <table aria-label={t('library.index')} className="t-ui w-full border-collapse text-left">
+      <table
+        aria-label={t('library.index')}
+        className="t-ui w-full table-fixed border-collapse text-left"
+      >
         <thead>
           <tr className="t-caps border-b-2 border-ink text-soft">
             <th scope="col" className="py-2 pr-2 font-semibold">
               {t('library.col.title')}
             </th>
-            <th scope="col" className="px-2 py-2 font-semibold">
+            <th scope="col" className="w-24 px-2 py-2 font-semibold">
               {t('library.col.kind')}
             </th>
-            <th scope="col" className="hidden py-2 pl-2 font-semibold sm:table-cell">
+            <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold sm:table-cell">
               {t('library.col.added')}
             </th>
           </tr>
