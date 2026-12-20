@@ -1,4 +1,4 @@
-import { PanelLeft, Plus } from 'lucide-react'
+import { PanelLeft, PanelRight, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { Rule } from '@/components/type/Rule'
@@ -15,11 +15,15 @@ export function ChatBar({
   conversationId,
   listOpen,
   onToggleList,
+  paneOpen,
+  onTogglePane,
 }: {
   agentId: string | null
   conversationId: string | undefined
   listOpen: boolean
   onToggleList: () => void
+  paneOpen: boolean
+  onTogglePane: () => void
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -54,6 +58,9 @@ export function ChatBar({
           </NativeSelect>
         )}
         <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" aria-expanded={paneOpen} onClick={onTogglePane}>
+            <PanelRight /> {t('coach.pane.toggle')}
+          </Button>
           <Link to="/chat" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
             <Plus /> {t('nav.new_chat')}
           </Link>

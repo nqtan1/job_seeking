@@ -21,7 +21,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
-import { useDeleteConversation } from './api'
+import { useDeleteConversation, type Citation } from './api'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
 
@@ -69,7 +69,17 @@ export function AnswerTools({ text, onRegenerate }: { text: string; onRegenerate
 }
 
 /** You: a light right-aligned note. The answer: plain serif prose, markdown kept. */
-export function Bubble({ role, children }: { role: 'user' | 'assistant'; children: string }) {
+export function Bubble({
+  role,
+  children,
+  cites,
+  onCite,
+}: {
+  role: 'user' | 'assistant'
+  children: string
+  cites?: Citation[]
+  onCite?: (i: number) => void
+}) {
   if (role === 'user')
     return (
       <div className="flex justify-end">
@@ -80,7 +90,9 @@ export function Bubble({ role, children }: { role: 'user' | 'assistant'; childre
     )
   return (
     <div className="text-base leading-relaxed break-words">
-      <Markdown>{children}</Markdown>
+      <Markdown cites={cites} onCite={onCite}>
+        {children}
+      </Markdown>
     </div>
   )
 }

@@ -50,6 +50,13 @@ function doneLink(card: ActionCardData) {
   return null
 }
 
+/** What the side pane can show for a done action: the run it started, or the job it is about. */
+const shownIn = (card: ActionCardData) => {
+  const run = card.result?.run_id
+  const job = card.result?.job_id ?? card.args.job_id
+  return run ? { run } : job ? { job } : null
+}
+
 /** Why a failed or expired action did not run (a known problem code, else a generic line). */
 function reason(t: T, card: ActionCardData) {
   if (card.status === 'expired') return t('coach.action.code.expired')
@@ -133,10 +140,12 @@ export function ActionCard({
   card,
   conversationId,
   messageId,
+  onShow,
 }: {
   card: ActionCardData
   conversationId?: string
   messageId?: string
+  onShow?: (what: { run?: string; job?: string }) => void
 }) {
   const { t, locale } = useI18n()
   const id = useId()
@@ -158,6 +167,7 @@ export function ActionCard({
   const why = reason(t, card)
   const when = schedule(t, locale, card)
   const link = doneLink(card)
+  const show = card.status === 'done' && onShow ? shownIn(card) : null
   return (
     <section
       aria-labelledby={`${id}-kind ${id}-summary`}
@@ -205,6 +215,11 @@ export function ActionCard({
           </Button>
         </div>
       )}
+      {show && (
+        <Button size="sm" variant="outline" onClick={() => onShow?.(show)}>
+          {t('coach.action.show_here')}
+        </Button>
+      )}
       {link && (
         <Link to={link.to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
           {t(link.key as Key)}
@@ -218,15 +233,23 @@ export function ActionCard({
 export function ActionCards({
   conversationId,
   message,
+  onShow,
 }: {
   conversationId: string | undefined
   message: { id: string } & Parameters<typeof cardsOf>[0]
+  onShow?: (what: { run?: string; job?: string }) => void
 }) {
   const live = useLiveActions(conversationId)
   const byId = new Map(cardsOf(message).map((c) => [c.action_id, c]))
   for (const c of live[message.id] ?? []) byId.set(c.action_id, c)
   return [...byId.values()].map((c) => (
-    <ActionCard key={c.action_id} card={c} conversationId={conversationId} messageId={message.id} />
+    <ActionCard
+      key={c.action_id}
+      card={c}
+      conversationId={conversationId}
+      messageId={message.id}
+      onShow={onShow}
+    />
   ))
 }
 
