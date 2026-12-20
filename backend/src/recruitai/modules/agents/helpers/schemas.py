@@ -325,3 +325,60 @@ class PermissionPage(BaseModel):
     next: str | None = Field(
         None, description="Always null: the live permissions fit in one page"
     )
+
+
+class SkillOut(BaseModel):
+    """A skill: a short set of instructions an agent follows in its sessions."""
+
+    id: UUID
+    agent_id: UUID | None = Field(
+        description="The agent it shapes, or null when it applies to every agent"
+    )
+    name: str
+    instructions: str = Field(description="The current version of the text")
+    version: int = Field(
+        description="Current version; send it back as based_on to edit"
+    )
+    enabled: bool = Field(description="Only turned-on skills are read in sessions")
+    created_at: datetime
+
+
+class SkillList(BaseModel):
+    items: list[SkillOut]
+
+
+class SkillCreate(Strict):
+    """A new skill. Leave agent_id empty for one that every agent follows."""
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    ]
+    instructions: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+    ]
+    agent_id: UUID | None = None
+    enabled: bool = True
+
+
+class SkillPatch(Strict):
+    """Change the name, turn it on or off, or write a new version of the instructions (then
+    send based_on, the version you started from)."""
+
+    name: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+        ]
+        | None
+    ) = None
+    enabled: bool | None = None
+    instructions: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+        ]
+        | None
+    ) = None
+    based_on: int | None = Field(
+        None,
+        ge=1,
+        description="The version the editor started from; needed with instructions",
+    )
