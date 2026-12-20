@@ -47,6 +47,8 @@ const automate = defineMessages({
     'a.full_editor':
       'This flow has branches or agents the step list cannot show yet. Open it in the full editor.',
     'a.open_full': 'Open the full editor',
+    'a.open_canvas': 'Open the canvas (agents, branches)',
+    'a.open_run': 'Open the full run: every step and its data',
     'a.st.running': 'running',
     'a.st.waiting': 'waiting for you',
     'a.st.wait': 'waiting',
@@ -107,6 +109,8 @@ const automate = defineMessages({
     'a.full_editor':
       'Ce flux a des branches ou des agents que la liste ne sait pas encore montrer. Ouvrez-le dans l’éditeur complet.',
     'a.open_full': 'Ouvrir l’éditeur complet',
+    'a.open_canvas': 'Ouvrir le canevas (agents, branches)',
+    'a.open_run': 'Ouvrir l’exécution complète : chaque étape et ses données',
     'a.st.running': 'en cours',
     'a.st.waiting': 'vous attend',
     'a.st.wait': 'en attente',
@@ -165,6 +169,8 @@ const automate = defineMessages({
     'a.full_editor':
       'Quy trình này có nhánh hoặc agent mà danh sách bước chưa hiển thị được. Hãy mở trong trình soạn đầy đủ.',
     'a.open_full': 'Mở trình soạn đầy đủ',
+    'a.open_canvas': 'Mở canvas (agent, nhánh)',
+    'a.open_run': 'Mở lần chạy đầy đủ: từng bước và dữ liệu',
     'a.st.running': 'đang chạy',
     'a.st.waiting': 'đang chờ bạn',
     'a.st.wait': 'đang chờ',

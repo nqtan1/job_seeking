@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { RunAnswer } from '@/features/helpers/RunAnswer'
+import { isLive, useRun } from '@/lib/flowRun'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
@@ -104,6 +106,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
         state={s.run ? live.state : null}
         onStarted={(run) => set({ run })}
       />
+      <RanAnswer runId={s.run} name={flow.name} />
       <Rule />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <StepList
@@ -153,6 +156,21 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
   )
 }
 
+/** The answer of the run just made, once it is done, and the way to its full page. */
+function RanAnswer({ runId, name }: { runId: string; name: string }) {
+  const t = useAutomateText()
+  const run = useRun(runId || undefined).data
+  if (!run || isLive(run.status)) return null
+  return (
+    <>
+      <RunAnswer run={run} name={name} />
+      <Link to={`/automations/runs/${run.id}`} className="t-ui block pb-4 text-vermilion underline">
+        {t('a.open_run')}
+      </Link>
+    </>
+  )
+}
+
 /** Why the save failed: someone saved first (409, reload), else the error; field errors (422)
  *  show on their steps instead. */
 function SaveProblem(p: { error: unknown; fields: boolean; flowId: string }) {
@@ -183,6 +201,9 @@ function EditorHead(p: { flow: FlowDetail; dirty: boolean; saving: boolean; onSa
         <h1 className="t-display-m">{p.flow.name}</h1>
       </div>
       {p.dirty && <span className="t-ui text-soft">{t('a.unsaved')}</span>}
+      <Link to={`/automations/${p.flow.id}`} className={buttonVariants({ variant: 'outline' })}>
+        {t('a.open_canvas')}
+      </Link>
       <Button variant="outline" disabled={!p.dirty} loading={p.saving} onClick={p.onSave}>
         {t('a.save')}
       </Button>

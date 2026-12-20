@@ -1,69 +1,16 @@
-import { Check, Circle, Clock, Minus, Sparkles, X } from 'lucide-react'
-import { type ReactNode, useId, useMemo, useState } from 'react'
+import { Check, Circle, Clock, Minus, X } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
 import { useT } from '@/i18n'
 import { cn } from 'cn'
-import { Panel } from '@/components/Panel'
 import { Spinner } from '@/components/Spinner'
 import type { Handoff, Run, Step } from './api'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import type { AvatarSpec, Mood } from '@/components/agent/lib'
 import type { Graph } from './graph'
 import { seconds, useWide } from './lib'
-import { durationMs, firstPick, nowDoing, stepInput } from './monitor'
-import { Report } from './Report'
-import { researchStep } from './report'
+import { firstPick, nowDoing, stepInput } from './monitor'
+import { RunAnswer } from './RunAnswer'
 import { StepPanel } from './RunStepPanel'
-import { Result } from './ui'
-
-/** The answer the person came for: a card with a header band, its fields as tiles and blocks.
- *  A research report reads as one, with its sources; a rejection is told by `RunOutcome`. */
-function ResultHero({ run }: { run: Run }) {
-  const t = useT()
-  if (run.status !== 'done' || run.result?.decision === 'rejected') return null
-  const research = researchStep(run)?.output
-  if (research && typeof run.result?.report === 'string')
-    return (
-      <Panel title={t('helpers.node.output')}>
-        <Report
-          text={run.result.report}
-          sources={research.sources}
-          suggestions={research.search_suggestions_html}
-        />
-      </Panel>
-    )
-  const has = Object.keys(run.result ?? {}).length > 0
-  if (!has)
-    return (
-      <p role="status" className="rounded-xl bg-muted px-4 py-3 text-sm">
-        {t('helpers.run.no_result')}
-      </p>
-    )
-  const took = durationMs(run)
-  const done = run.steps.filter((s) => s.status === 'done').length
-  return (
-    <section aria-label={t('helpers.node.output')} className="min-w-0">
-      <Result
-        value={run.result}
-        large
-        title={
-          <div className="flex items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <Sparkles className="size-4.5" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight">{t('helpers.node.output')}</h2>
-              <p className="text-xs text-muted-foreground">
-                {t('helpers.ui.steps_done', { count: done })}
-                {took !== null &&
-                  ` · ${t('helpers.ui.took', { time: seconds(Math.max(took, 0)) })}`}
-              </p>
-            </div>
-          </div>
-        }
-      />
-    </section>
-  )
-}
 
 type Status = Step['status']
 
@@ -71,7 +18,7 @@ type Status = Step['status']
 const GRID = '@3xl:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]'
 const GRID_FULL =
   '@3xl:grid-cols-[minmax(14rem,17rem)_minmax(0,1fr)] @7xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1.3fr)_minmax(18rem,1fr)]'
-const COLUMN_TITLE = 'text-xs font-semibold tracking-wide text-muted-foreground uppercase'
+const COLUMN_TITLE = 't-caps text-soft'
 
 const RAIL: Record<Status, { icon: ReactNode; ring: string }> = {
   done: { icon: <Check className="size-3.5" />, ring: 'bg-success/15 text-success' },
@@ -98,31 +45,10 @@ type TraceProps = {
   /** The full run page: the flow map between the steps and the details (three columns), the
    *  result above them, and the selected step owned by the page so the map can show it. */
   map?: ReactNode
+  /** The flow's name, titling the result. */
+  name?: string
   selected?: string
   onSelect?: (id: string) => void
-}
-
-/** Where each step sat in time, as fractions of the whole run (the waterfall bars). */
-function useBars(steps: Step[]): Map<string, { left: number; width: number }> {
-  return useMemo(() => {
-    const t = (v: string | null) => (v ? new Date(v).getTime() : null)
-    const starts = steps.map((s) => t(s.started_at)).filter((v): v is number => v !== null)
-    const ends = steps.map((s) => t(s.finished_at)).filter((v): v is number => v !== null)
-    if (starts.length === 0 || ends.length === 0) return new Map()
-    const from = Math.min(...starts)
-    const span = Math.max(Math.max(...ends) - from, 1)
-    return new Map(
-      steps.flatMap((s) => {
-        const start = t(s.started_at)
-        const end = t(s.finished_at) ?? from + span // still running: to the run's last known end
-        if (start === null) return []
-        const left = (start - from) / span
-        return [
-          [s.node_id, { left, width: Math.max(Math.min((end - start) / span, 1 - left), 0.02) }],
-        ]
-      }),
-    )
-  }, [steps])
 }
 
 /**
@@ -133,8 +59,6 @@ function useBars(steps: Step[]): Map<string, { left: number; width: number }> {
 export function Trace(p: TraceProps) {
   const t = useT()
   const rows = p.order.filter((id) => p.steps.has(id))
-  const steps = useMemo(() => [...p.steps.values()], [p.steps])
-  const bars = useBars(steps)
   const [chosen, setChosen] = useState<string | null>(null)
   const [open, setOpen] = useState(true)
   const wide = useWide()
@@ -149,7 +73,7 @@ export function Trace(p: TraceProps) {
   // a finished run opens on its answer, even before its Result step is listed
   const panel =
     !full && p.run.status === 'done' && (chosen === null || node?.type === 'output') ? (
-      <ResultHero run={p.run} />
+      <RunAnswer run={p.run} name={p.name} facts={false} />
     ) : (
       selected &&
       step && (
@@ -176,10 +100,7 @@ export function Trace(p: TraceProps) {
     p.onSelect?.(id)
   }
   const list = (
-    <ol
-      aria-label={t('helpers.view.steps')}
-      className={cn('rounded-2xl border p-2', full ? 'bg-card' : 'bg-muted/30')}
-    >
+    <ol aria-label={t('helpers.view.steps')} className="divide-y divide-rule border-y border-ink">
       {rows.map((id, i) => (
         <TraceRow
           key={id}
@@ -188,7 +109,6 @@ export function Trace(p: TraceProps) {
           doing={nowDoing(p.steps.get(id)!, nodeOf(id), t, p.errText)}
           avatar={p.avatars.get(id)}
           mood={p.moods.get(id)}
-          bar={bars.get(id)}
           last={i === rows.length - 1}
           selected={id === selected}
           expanded={wide ? undefined : id === selected && open}
@@ -201,7 +121,7 @@ export function Trace(p: TraceProps) {
   )
   return (
     <div className="@container space-y-5">
-      {full && <ResultHero run={p.run} />}
+      {full && <RunAnswer run={p.run} name={p.name} facts={false} />}
       <div className={cn('grid items-start gap-5', full ? GRID_FULL : GRID)}>
         {full ? (
           <section aria-labelledby={headingId} className="space-y-2 @3xl:sticky @3xl:top-20">
@@ -231,7 +151,6 @@ function TraceRow({
   doing,
   avatar,
   mood,
-  bar,
   last,
   selected,
   expanded,
@@ -243,7 +162,6 @@ function TraceRow({
   doing: string
   avatar: AvatarSpec | undefined
   mood: Mood | undefined
-  bar: { left: number; width: number } | undefined
   last: boolean
   selected: boolean
   /** Set on a phone, where the details open under the row. */
@@ -257,7 +175,7 @@ function TraceRow({
     <li className="relative">
       {/* the rail joins the step icons; an open detail (phone) would cut through it */}
       {!last && !expanded && (
-        <span aria-hidden className="absolute top-9 -bottom-1 left-[1.4rem] w-px bg-border" />
+        <span aria-hidden className="absolute top-9 -bottom-1 left-[1.4rem] w-px bg-rule" />
       )}
       <button
         type="button"
@@ -265,43 +183,25 @@ function TraceRow({
         aria-expanded={expanded}
         onClick={onSelect}
         className={cn(
-          'relative flex w-full gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
-          selected ? 'bg-background shadow-sm ring-1 ring-primary/30' : 'hover:bg-background/70',
+          'relative flex min-h-11 w-full gap-3 px-2.5 py-2.5 text-left outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-vermilion',
+          selected ? 'bg-sheet shadow-[inset_2px_0_0_var(--vermilion)]' : 'hover:bg-sheet',
         )}
       >
-        <span
-          className={cn(
-            'grid size-6 shrink-0 place-items-center rounded-full ring-4 ring-muted/30',
-            rail.ring,
-          )}
-        >
+        <span className={cn('grid size-6 shrink-0 place-items-center rounded-full', rail.ring)}>
           {rail.icon}
           <span className="sr-only">{t(`helpers.run.status.${s.status}`)}</span>
         </span>
         <span className="min-w-0 flex-1 space-y-1.5">
           <span className="flex items-center gap-2">
             {avatar && <AgentAvatar spec={avatar} mood={mood} size={20} />}
-            <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
+            <span className="t-body min-w-0 flex-1 truncate font-semibold">{title}</span>
             {s.latency_ms != null && (
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {seconds(s.latency_ms)}
-              </span>
+              <span className="t-ui shrink-0 text-soft tabular-nums">{seconds(s.latency_ms)}</span>
             )}
           </span>
           {s.status === 'running' && (
             <span className="block truncate text-xs text-primary motion-safe:animate-pulse">
               {doing}
-            </span>
-          )}
-          {bar && (
-            <span aria-hidden className="relative block h-1 rounded-full bg-muted">
-              <span
-                className={cn(
-                  'absolute inset-y-0 rounded-full',
-                  s.status === 'failed' ? 'bg-destructive/70' : 'bg-primary/60',
-                )}
-                style={{ left: `${bar.left * 100}%`, width: `${bar.width * 100}%` }}
-              />
             </span>
           )}
         </span>

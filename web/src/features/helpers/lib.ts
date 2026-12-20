@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { registerMessages, useT } from '@/i18n'
+import { toolText } from '@/lib/tools'
 import type { Agent } from './api'
 import type { AvatarSpec } from '@/components/agent/lib'
 import type { Graph } from './graph'
@@ -16,7 +17,10 @@ export function useLabels(graph: Graph | undefined, agents: Agent[] | undefined)
     const seen = new Map<string, number>()
     for (const n of graph?.nodes ?? []) {
       if (n.type !== 'agent') {
-        titles.set(n.id, t(`helpers.node.${n.type}`))
+        titles.set(
+          n.id,
+          n.type === 'tool' ? toolText(t, n.tool, 'name') : t(`helpers.node.${n.type}`),
+        )
         continue
       }
       const a = agents?.find((x) => x.id === n.agent_id)

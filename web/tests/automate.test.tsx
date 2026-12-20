@@ -162,6 +162,11 @@ test('the editor round-trips a 4-step list with a Wait and sends settings only',
   const user = userEvent.setup()
   mocks.PUT.mockResolvedValue({ data: { ...FLOW, current_version: 4 } })
   renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  // agents and branches live on the canvas: the way there is a link in the header
+  expect(await screen.findByRole('link', { name: /Open the canvas/ })).toHaveAttribute(
+    'href',
+    '/automations/f1',
+  )
   await user.click(await screen.findByRole('button', { name: /\+ Add a step/ }))
   await user.click(
     within(screen.getByRole('list', { name: 'Add a step' })).getByRole('button', { name: 'Wait' }),

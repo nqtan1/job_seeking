@@ -220,7 +220,7 @@ function RunHeader(p: HeaderProps) {
         </div>
         <RunActions {...p} />
       </div>
-      <ProgressBar label={t('helpers.monitor.progress')} value={pct} className="h-2" />
+      {live && <ProgressBar label={t('helpers.monitor.progress')} value={pct} className="h-2" />}
       <ErrorMessage error={p.resume.error ?? p.cancel.error} />
       {run.status === 'failed' && run.error_code && !stepFailed && (
         <div role="alert" className="rounded-xl bg-destructive/10 px-4 py-3">
@@ -360,6 +360,7 @@ function View({ run, name }: { run: Run; name: string | undefined }) {
       ) : (
         <Trace
           run={run}
+          name={name}
           order={order}
           steps={stepOf}
           graph={graph}
