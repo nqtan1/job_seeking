@@ -25,6 +25,7 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.work import exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
 from recruitai.modules.work.models import SessionStep, WorkSession
@@ -335,6 +336,9 @@ async def _run_tool(
         return False
     names = {n for n, _ in tool.inputs}
     values = {a.name: a.value for a in plan.inputs if a.name in names}
+    if actor.via == "session" and exfil.needs_review(tool, values):
+        await _wait(db, session, current, tool.id)  # a person looks before it goes out
+        return False
     await _emit(
         db, session, "step", _event(current, "running", title=tool.id, tool=tool.id)
     )

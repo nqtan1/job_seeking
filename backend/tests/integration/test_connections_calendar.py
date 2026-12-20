@@ -200,7 +200,7 @@ async def test_approving_writes_each_block_once(
 async def test_a_reviewer_approving_acts_as_the_session_person_not_as_themselves(
     client, db_session, fake_llm, task_app, fake_google, ada
 ):
-    org, sid, ids = await waiting_for_approval(
+    org, sid, _ids = await waiting_for_approval(
         client, db_session, fake_llm, ada, fake_google
     )
     person = await user_of(client, ada)
