@@ -194,7 +194,7 @@ async def add_version(
 ) -> AgentVersion:
     agent = await get_agent(db, org_id=org_id, agent_id=agent_id)
     number = await versioning.claim_next_version(
-        db, Agent, agent, org_id=org_id, based_on=data.based_on, noun="helper"
+        db, Agent, agent, org_id=org_id, based_on=data.based_on, noun="agent"
     )
     version = await repository.add_version(
         db,
