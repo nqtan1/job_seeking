@@ -27,7 +27,7 @@ export function PrivacyPage() {
       <p className="text-sm text-muted-foreground">{t('privacy.intro')}</p>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('privacy.h_who')}</h2>
+        <h2 className="font-display text-2xl">{t('privacy.h_who')}</h2>
         <p>{t('privacy.who')}</p>
         <Details
           rows={[
@@ -38,19 +38,19 @@ export function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('privacy.h_process')}</h2>
+        <h2 className="font-display text-2xl">{t('privacy.h_process')}</h2>
         <p>{t('privacy.process')}</p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('privacy.h_where')}</h2>
+        <h2 className="font-display text-2xl">{t('privacy.h_where')}</h2>
         <p>
           {t('privacy.where_a')} <strong>{t('privacy.where_b')}</strong>
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('privacy.h_keep')}</h2>
+        <h2 className="font-display text-2xl">{t('privacy.h_keep')}</h2>
         <ul className="divide-y rounded-lg border">
           {ROWS.map(([what, howLong]) => (
             <li key={what} className="grid gap-1 p-3 sm:grid-cols-2">
@@ -62,14 +62,14 @@ export function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('privacy.h_services')}</h2>
+        <h2 className="font-display text-2xl">{t('privacy.h_services')}</h2>
         <p>{t('privacy.sentry')}</p>
         <p>{t('privacy.posthog')}</p>
         <p>{t('privacy.brevo')}</p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">{t('privacy.h_rights')}</h2>
+        <h2 className="font-display text-2xl">{t('privacy.h_rights')}</h2>
         <p>{t('privacy.rights')}</p>
       </section>
 

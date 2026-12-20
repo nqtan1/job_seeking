@@ -1,4 +1,3 @@
-import { APP_NAME } from '@/lib/brand'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import {
@@ -7,13 +6,15 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Target,
   Workflow,
   type LucideIcon,
 } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { LanguageSelect } from '@/components/LanguageSelect'
+import { Kicker } from '@/components/type/Kicker'
+import { Rule } from '@/components/type/Rule'
+import { PublicFrame } from '@/features/auth/PublicFrame'
+import { PUBLIC_FRAME } from '@/features/auth/lib'
 import { track } from '@/lib/analytics'
 import { registerMessages, useT } from '@/i18n'
 import { landing } from '@/i18n/messages/landing'
@@ -37,9 +38,9 @@ const ICONS: Record<Card, LucideIcon> = {
   letters: PenLine,
   results: FolderCheck,
 }
-const SECTION = 'mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-16'
-const H2 = 'text-2xl font-semibold tracking-tight'
-const CARD = 'rounded-xl border bg-card p-5 text-card-foreground'
+const SECTION = `${PUBLIC_FRAME} py-8 md:py-12`
+const H2 = 't-display-m'
+const CARD = 'border-t-2 border-ink pt-3'
 // a short fade-up, skipped for people who ask for less motion
 const RISE =
   'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-500'
@@ -50,34 +51,28 @@ export function LandingPage() {
   useEffect(() => track('landing_viewed'), [])
   const { tryable, results } = useDemoStatus()
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <p className="flex items-center gap-2 text-lg font-semibold">
-          <Sparkles aria-hidden className="size-5 text-primary" /> {APP_NAME}
-        </p>
-        <div className="flex items-center gap-2">
-          <LanguageSelect id="landing-language" />
-          <Link to="/signin" className={buttonVariants({ variant: 'outline' })}>
-            {t('landing.sign_in')}
-          </Link>
-        </div>
-      </header>
-      <main>
+    <PublicFrame
+      action={
+        <Link to="/signin" className={buttonVariants({ variant: 'outline' })}>
+          {t('landing.sign_in')}
+        </Link>
+      }
+    >
+      <main className="flex-1">
         <Hero tryable={tryable} />
         {tryable && <Try />}
         <How />
         <Gets results={results} />
       </main>
-      <footer className="border-t">
-        <div
-          className={`${SECTION} flex flex-wrap items-center gap-2 py-6 text-sm text-muted-foreground sm:py-6`}
-        >
+      <footer className={`${PUBLIC_FRAME} pb-6`}>
+        <Rule kind="hairline" />
+        <div className="flex flex-wrap items-center gap-2 py-4 text-sm text-soft">
           <ShieldCheck aria-hidden className="size-4 shrink-0" />
           {t('landing.privacy')}
-          <LegalLinks className="text-primary" />
+          <LegalLinks className="text-vermilion" />
         </div>
       </footer>
-    </div>
+    </PublicFrame>
   )
 }
 
@@ -86,19 +81,14 @@ function Hero({ tryable }: { tryable: boolean }) {
   return (
     <section
       aria-labelledby="landing-title"
-      className={`${SECTION} ${RISE} grid items-center gap-8 sm:pt-20 lg:grid-cols-[3fr_2fr]`}
+      className={`${SECTION} ${RISE} grid items-center gap-8 md:py-14 lg:grid-cols-[3fr_2fr] lg:gap-16`}
     >
       <div className="space-y-6">
-        <p className="inline-block rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground">
-          {t('landing.badge')}
-        </p>
-        <h1
-          id="landing-title"
-          className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl"
-        >
+        <Kicker>{t('landing.badge')}</Kicker>
+        <h1 id="landing-title" className="t-display-l max-w-3xl text-balance sm:text-[52px]">
           {t('landing.title')}
         </h1>
-        <p className="max-w-2xl text-lg text-muted-foreground">{t('landing.lead')}</p>
+        <p className="t-lead max-w-2xl text-soft">{t('landing.lead')}</p>
         <div className="flex flex-wrap gap-3">
           {tryable && (
             <a href="#try" className={buttonVariants({ size: 'lg' })}>
@@ -125,17 +115,15 @@ function How() {
       <h2 id="landing-how" className={H2}>
         {t('landing.how.title')}
       </h2>
-      <ol className="grid gap-4 md:grid-cols-3">
+      <Rule kind="double" />
+      <ol className="grid gap-6 md:grid-cols-3">
         {STEPS.map((n) => (
           <li key={n} className={CARD}>
-            <span
-              aria-hidden
-              className="mb-3 flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
-            >
+            <span aria-hidden className="t-caps mb-2 block text-vermilion">
               {n}
             </span>
-            <h3 className="font-medium">{t(`landing.how.${n}.title`)}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{t(`landing.how.${n}.text`)}</p>
+            <h3 className="t-body font-semibold">{t(`landing.how.${n}.title`)}</h3>
+            <p className="t-note mt-1 not-italic">{t(`landing.how.${n}.text`)}</p>
           </li>
         ))}
       </ol>
@@ -151,12 +139,14 @@ function Gets({ results }: { results: boolean }) {
         <h2 id="landing-get" className={H2}>
           {t('landing.get.title')}
         </h2>
+        <Rule kind="double" />
         <Cards keys={GETS.filter((k) => results || k !== 'results')} columns="sm:grid-cols-2" />
       </section>
       <section aria-labelledby="landing-pack" className={`${SECTION} space-y-6`}>
         <h2 id="landing-pack" className={H2}>
           {t('landing.pack.title')}
         </h2>
+        <Rule kind="double" />
         <Cards keys={PACK} columns="md:grid-cols-3" />
       </section>
     </>
@@ -166,14 +156,14 @@ function Gets({ results }: { results: boolean }) {
 function Cards({ keys, columns }: { keys: readonly Card[]; columns: string }) {
   const t = useT()
   return (
-    <ul className={`grid gap-4 ${columns}`}>
+    <ul className={`grid gap-6 ${columns}`}>
       {keys.map((k) => {
         const Icon = ICONS[k]
         return (
           <li key={k} className={CARD}>
-            <Icon aria-hidden className="mb-3 size-5 text-primary" />
-            <h3 className="font-medium">{t(`landing.get.${k}`)}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{t(`landing.get.${k}.text`)}</p>
+            <Icon aria-hidden className="mb-2 size-5 text-vermilion" />
+            <h3 className="t-body font-semibold">{t(`landing.get.${k}`)}</h3>
+            <p className="t-note mt-1 not-italic">{t(`landing.get.${k}.text`)}</p>
           </li>
         )
       })}
@@ -186,7 +176,7 @@ function Try() {
   const t = useT()
   return (
     <section id="try" aria-labelledby="landing-try" className={`${SECTION} scroll-mt-4`}>
-      <div className="space-y-3 rounded-2xl border bg-muted/40 p-6 sm:p-8">
+      <div className="space-y-3 border-y-2 border-ink bg-sheet p-5 sm:p-8">
         <h2 id="landing-try" className={H2}>
           {t('landing.try.title')}
         </h2>

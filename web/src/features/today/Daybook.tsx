@@ -43,9 +43,9 @@ export function DaybookToday() {
   }).format(now)
   const b = brief.data
   return (
-    <div className="space-y-6">
-      <header>
-        <Kicker>{t('d.kicker')}</Kicker>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-baseline gap-x-4">
+        <Kicker className="order-last ml-auto">{t('d.kicker')}</Kicker>
         <h1 className="t-display-l first-letter:uppercase">{date}</h1>
       </header>
       <Rule kind="double" />
@@ -60,8 +60,8 @@ export function DaybookToday() {
       ) : !b ? (
         <ListSkeleton rows={4} />
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)]">
-          <div className="flex min-w-0 flex-col gap-6 lg:order-last">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <div className="flex min-w-0 flex-col gap-6 lg:order-last lg:col-span-4">
             <Section
               id="needs"
               alert
@@ -69,6 +69,7 @@ export function DaybookToday() {
               empty={t('d.needs_none')}
               items={b.needs_you}
               now={now}
+              action={{ to: '/work', label: t('d.needs_go') }}
             />
             <Section
               id="running"
@@ -76,16 +77,20 @@ export function DaybookToday() {
               empty={t('d.running_none')}
               items={b.running}
               now={now}
+              action={{ to: '/work', label: t('d.running_go') }}
             />
           </div>
-          <Section
-            id="results"
-            title={t('d.results')}
-            empty={t('d.results_none')}
-            items={b.results}
-            now={now}
-          />
-          <div className="min-w-0 lg:order-first">
+          <div className="min-w-0 lg:col-span-5">
+            <Section
+              id="results"
+              title={t('d.results')}
+              empty={t('d.results_none')}
+              items={b.results}
+              now={now}
+              action={{ to: '/automate', label: t('d.results_go') }}
+            />
+          </div>
+          <div className="min-w-0 lg:order-first lg:col-span-3">
             <Section
               id="calendar"
               title={t('d.day')}
@@ -93,6 +98,7 @@ export function DaybookToday() {
               items={b.calendar}
               now={now}
               block={s.block}
+              action={{ to: '/tools', label: t('d.day_go') }}
             />
           </div>
         </div>

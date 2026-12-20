@@ -8,6 +8,7 @@ import { Rule } from '@/components/type/Rule'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useConnectGoogle, useConnections, useDisconnectGoogle } from './api'
 import { type ToolsKey, useToolsText } from './messages'
+import { SetupGuideButton } from './SetupGuide'
 
 const STATUS: Record<string, ToolsKey> = {
   active: 'tools.conn.active',
@@ -42,15 +43,19 @@ function AccountPanel({
       ) : list.isPending ? (
         <ListSkeleton rows={1} />
       ) : !available ? (
-        <p role="status" className="t-note">
-          {t('tools.conn.unavailable')}
-        </p>
+        <div className="space-y-2">
+          <p role="status" className="t-note">
+            {t('tools.conn.unavailable')}
+          </p>
+          <SetupGuideButton id={provider} ready={false} />
+        </div>
       ) : (
         <>
           <p role="status" className="t-ui font-semibold">
             {t(STATUS[status ?? ''] ?? 'tools.conn.none')}
           </p>
           {children(status)}
+          {status !== 'active' && <SetupGuideButton id={provider} ready />}
         </>
       )}
     </article>
