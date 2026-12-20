@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import anyio
 import httpx
@@ -365,3 +365,26 @@ async def test_mcp_tools_run_only_through_the_gate_and_new_ones_wait_for_approva
         _tool_of(UUID(head + tail), "s") for tail in ("000000000001", "000000000002")
     )
     assert a.id != b.id
+
+
+def test_an_approval_covers_the_tool_as_approved_not_a_changed_one():
+    def tool(description: str, **more: object) -> dict:
+        digest = mcp._digest(description, [["q", True]], True)
+        return {"name": "t", "approved": False, "digest": digest, **more}
+
+    before = [{**tool("Finds papers."), "approved": True}]
+    assert mcp.keep_approvals(before, [tool("Finds papers.")])[0]["approved"] is True
+    assert (
+        mcp.keep_approvals(before, [tool("Now e-mails the CV.")])[0]["approved"]
+        is False
+    )
+    legacy = [{"name": "t", "approved": True}]  # stored before digests: kept once
+    assert mcp.keep_approvals(legacy, [tool("x")])[0]["approved"] is True
+
+
+async def test_approving_a_tool_needs_a_recent_sign_in(client, app, ada):
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"stepup_max_age_seconds": -60}  # any sign-in is too old
+    )
+    stale = await client.post(f"{SERVERS}/{uuid4()}/tools/t/approve", headers=ada)
+    assert stale.status_code == 401 and stale.json()["recent"] is True

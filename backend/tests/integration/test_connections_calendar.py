@@ -5,7 +5,7 @@ says ``not_connected``. Google is a fake transport: no real call."""
 import json
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, unquote, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -20,6 +20,7 @@ from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied
 from recruitai.modules.agents.connections import google
 from recruitai.modules.calendar.service import CalendarInvalid
+from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import loop, review
 from tests.integration.test_connections_mcp import user_of
 from tests.integration.test_work_sessions import pick, start, state
@@ -35,9 +36,16 @@ class FakeGoogle:
     def __init__(self) -> None:
         self.events: list[dict[str, str]] = []
         self.refused = False  # the refresh token was revoked at Google
+        self.revokes = 0  # revoke calls received
+        self.revoke_down = False  # Google does not answer a revoke
         self.busy_until = datetime.now(UTC) + timedelta(days=1)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/revoke":
+            self.revokes += 1
+            if self.revoke_down:
+                raise httpx.ConnectError("down", request=request)
+            return httpx.Response(200)
         if request.url.host == "oauth2.googleapis.com":
             if self.refused:
                 return httpx.Response(400, json={"error": "invalid_grant"})
@@ -195,6 +203,60 @@ async def test_approving_writes_each_block_once(
         actor=tool_calls.person_actor(org, user, "confirm"),
     )
     assert again == {"status": "already done"} and len(fake_google.events) == 2
+
+
+async def test_a_reviewer_approving_acts_as_the_session_person_not_as_themselves(
+    client, db_session, fake_llm, task_app, fake_google, ada
+):
+    org, sid, _ids = await waiting_for_approval(
+        client, db_session, fake_llm, ada, fake_google
+    )
+    person = await user_of(client, ada)
+    reviewer = uuid4()  # another member: no Google connection, no cap use of their own
+
+    await review.approve(db_session, org_id=org, user_id=reviewer, session_id=sid)
+    assert await loop.step(db_session, fake_llm, org_id=org, session_id=sid)
+
+    assert len(fake_google.events) == 2  # the person's connection did the write
+    users = await db_session.scalars(
+        text("SELECT user_id FROM flow_effects WHERE kind = 'calendar_add_blocks'")
+    )
+    assert set(users) == {person}  # the person's cap, not the reviewer's
+    plan = await db_session.scalar(
+        text(
+            "SELECT plan->>'approved_by' FROM session_steps WHERE session_id = :s AND state = 'ok' AND tool_id = 'calendar_add_blocks'"
+        ),
+        {"s": sid},
+    )
+    assert plan == str(reviewer)  # who approved stays on the step
+
+
+async def test_deleting_an_account_revokes_its_google_tokens_and_never_waits_on_google(
+    client, db_session, fake_google, fake_storage, ada, bob
+):
+    for who in (ada, bob):
+        await connect(client, who)
+    org, user = await state_of(client, ada)
+    bob_org, bob_user = await state_of(client, bob)
+
+    await privacy.delete_account(
+        db_session, fake_storage, user_id=user, delete_identity=_no_identity
+    )
+    assert fake_google.revokes == 1  # once per connection
+    fake_google.revoke_down = True  # Google is down: the deletion still happens
+    await privacy.delete_account(
+        db_session, fake_storage, user_id=bob_user, delete_identity=_no_identity
+    )
+    assert fake_google.revokes == 2
+    left = await db_session.scalar(
+        text("SELECT count(*) FROM connections WHERE org_id = ANY(:o)"),
+        {"o": [org, bob_org]},
+    )
+    assert left == 0
+
+
+async def _no_identity() -> None:
+    return None
 
 
 async def test_without_a_working_google_connection_the_gate_says_not_connected(

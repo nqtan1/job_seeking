@@ -13,6 +13,8 @@
 - Descriptions and answers are outsiders' text: fenced and clipped before any prompt sees them.
 - Failures are reason codes only (contracts §5); logs carry ids and error types, never URLs."""
 
+import hashlib
+import json
 import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -218,17 +220,35 @@ async def list_tools(url: str, token: str | None) -> list[dict[str, Any]]:
                 "inputs": inputs,
                 "read_only": hint is True,
                 "approved": False,
+                "digest": _digest(t.description, inputs, hint),
             }
         )
     return out
 
 
+def _digest(
+    description: str | None, inputs: list[list[Any]], read_only: bool | None
+) -> str:
+    """What an approval covers: the words a model reads, the inputs and the read-only claim."""
+    body = json.dumps([description, inputs, read_only], sort_keys=True)
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
 def keep_approvals(
     before: list[dict[str, Any]], now: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """A fresh tool list with the owner's earlier approvals; a tool new since then waits."""
-    approved = {t["name"] for t in before if t.get("approved") is True}
-    return [{**t, "approved": t["name"] in approved} for t in now]
+    """A fresh tool list with the owner's earlier approvals; a tool new since then waits, and so
+    does one whose description, inputs or read-only claim changed (its digest differs). A tool
+    stored before digests existed keeps its approval once."""
+    approved = {t["name"]: t.get("digest") for t in before if t.get("approved") is True}
+    return [
+        {
+            **t,
+            "approved": t["name"] in approved
+            and approved[t["name"]] in (None, t["digest"]),
+        }
+        for t in now
+    ]
 
 
 def tool_id(server_id: UUID, name: str) -> str:

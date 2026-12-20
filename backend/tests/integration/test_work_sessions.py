@@ -3,6 +3,7 @@ the limits, a crash between steps, and tenancy. The work API (B9): messages, the
 decision on a waiting step, steps and sources, each `{id}` route private to its org."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -17,7 +18,7 @@ from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
 from recruitai.modules.agents.blocks import tools
 from recruitai.modules.privacy import service as privacy
-from recruitai.modules.work import loop, review
+from recruitai.modules.work import exfil, loop, review
 from recruitai.modules.work.loop import Arg, Next
 from tests.integration.test_flows import org_of
 
@@ -329,6 +330,8 @@ async def test_a_session_left_by_a_killed_worker_is_ended_by_the_sweep(
         [(1, "failed", None, "timeout")],
     )
     assert (await state(db_session, fresh))[0][0] == "running"  # still within its time
+    bypass = await db_session.scalar(text("SELECT current_setting('app.bypass', true)"))
+    assert bypass == "off"  # the cross-org read ended before the per-org writes
     error = await db_session.scalar(
         text(
             "SELECT step->>'reason' FROM run_events WHERE kind = 'session' AND run_id = :s"
@@ -393,6 +396,29 @@ async def test_a_session_is_offered_only_tools_it_can_run_and_reads_a_page(
         {"s": sid},
     )
     assert got == "text of https://example.test/a"
+
+
+async def test_a_read_shaped_like_a_leak_waits_for_the_person(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada
+):
+    org, sid = await start(client, ada)
+    fake_llm.queue(FEATURE, pick("read_page", url="https://example.test/a?q=secret"))
+    assert await run(db_session, fake_llm, org, sid) == 1
+    assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
+    tool = registry.get("read_page")
+    assert not exfil.needs_review(tool, {"url": "https://example.test/a/b"})
+    for url in (
+        "https://example.test/a#x",
+        "https://u:p@example.test/a",
+        "https://example.test/" + "a" * 101,
+    ):
+        assert exfil.needs_review(tool, {"url": url})
+    org_tool = replace(
+        tool, id="mcp.srv.fetch"
+    )  # an org tool: judged by its arguments' size
+    assert registry.org_prefix(org_tool.id)
+    assert exfil.needs_review(org_tool, {"a": "x" * 120, "b": "y" * 100})
+    assert not exfil.needs_review(org_tool, {"a": "x" * 100})
 
 
 async def _waiting_send(client, db_session, fake_llm, who) -> tuple[UUID, UUID]:

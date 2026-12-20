@@ -195,6 +195,11 @@ async def bypass_rls(session: AsyncSession) -> None:
     await _remember(session, "bypass", "on")
 
 
+async def end_bypass_rls(session: AsyncSession) -> None:
+    """The cross-org read is done: what follows (per-org writes) runs under ``bind_org`` only."""
+    await _remember(session, "bypass", "off")
+
+
 async def count_rows(session: AsyncSession, model: type[Base]) -> int:
     """Row count of a whole table, for platform statistics (admin only, never per tenant)."""
     return (await session.execute(select(func.count()).select_from(model))).scalar_one()
