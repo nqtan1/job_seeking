@@ -297,6 +297,33 @@ test('Archive flow calls DELETE after a confirm and leaves the flow (URL cleared
   expect(await screen.findByText('Pick a flow to see its steps.')).toBeInTheDocument()
 })
 
+test('the flow page opens on its latest run and a history row swaps the run in place', async () => {
+  const user = userEvent.setup()
+  const rows = [
+    {
+      id: 'r2',
+      status: 'done',
+      created_at: '2026-12-20T10:00:00Z',
+      finished_at: '2026-12-20T10:00:05Z',
+    },
+    { id: 'r1', status: 'failed', created_at: '2026-12-19T10:00:00Z', finished_at: null },
+  ]
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string, o: unknown) =>
+    url === '/api/v1/flows/{flow_id}/runs' ? { data: rows } : get(url, o),
+  )
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new ReadableStream())))
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  const history = await screen.findByRole('navigation', { name: 'Run history' })
+  const [latest, older] = within(history).getAllByRole('button')
+  expect(latest).toHaveAttribute('aria-current', 'true')
+  await user.click(older)
+  expect(older).toHaveAttribute('aria-current', 'true')
+  expect(mocks.GET).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}', {
+    params: { path: { run_id: 'r1' } },
+  })
+})
+
 test('reorder and insert helpers (table)', () => {
   const l = ['a', 'b', 'c']
   expect(reorder(l, 0, 2)).toEqual(['b', 'c', 'a'])
