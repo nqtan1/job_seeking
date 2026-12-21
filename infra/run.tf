@@ -24,17 +24,21 @@ locals {
   # unchanged by deploys. Never rename recruitai-tools.
   tools_base = "https://recruitai-tools-${data.google_project.this.number}.${var.region}.run.app"
   # env var -> Secret Manager id (all containers created in main.tf)
-  secret_env = {
+  secret_env = merge(local.secret_env_base, var.connection_secrets_ready ? local.secret_env_connections : {})
+  secret_env_base = {
     DATABASE_URL                 = "recruitai-database-url"
     FRANCE_TRAVAIL_CLIENT_ID     = "recruitai-france-travail-client-id"
     FRANCE_TRAVAIL_CLIENT_SECRET = "recruitai-france-travail-client-secret"
     BREVO_API_KEY                = "recruitai-brevo-api-key"
     ADMIN_EMAILS                 = "recruitai-admin-emails"
-    RADAR_LINK_SECRET            = "recruitai-radar-link-secret"      # signs radar pause/unsubscribe links
-    GOOGLE_OAUTH_CLIENT_ID       = "recruitai-google-oauth-client-id" # Calendar connection (infra/README.md "Connections")
-    GOOGLE_OAUTH_CLIENT_SECRET   = "recruitai-google-oauth-client-secret"
-    TELEGRAM_BOT_TOKEN           = "recruitai-telegram-bot-token"
-    TELEGRAM_BOT_USERNAME        = "recruitai-telegram-bot-username"
+    RADAR_LINK_SECRET            = "recruitai-radar-link-secret" # signs radar pause/unsubscribe links
+  }
+  # Mounted only once each container holds a value (a "latest" ref to an empty secret fails the revision)
+  secret_env_connections = {
+    GOOGLE_OAUTH_CLIENT_ID     = "recruitai-google-oauth-client-id" # Calendar connection (infra/README.md "Connections")
+    GOOGLE_OAUTH_CLIENT_SECRET = "recruitai-google-oauth-client-secret"
+    TELEGRAM_BOT_TOKEN         = "recruitai-telegram-bot-token"
+    TELEGRAM_BOT_USERNAME      = "recruitai-telegram-bot-username"
   }
   runners = toset(["api", "worker"])
   # Request-bound services (api, tools) answer within Cloud Run's 120 s: one AI call + one retry
