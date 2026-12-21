@@ -381,13 +381,13 @@ async def test_the_telegram_mirror_is_queued_only_for_a_linked_chat(
         )
         return [r[0] for r in rows.all()]
 
-    async def post() -> None:
+    async def post(kind: inbox.Kind = "run_failed") -> None:
         await inbox.post(
             db_session,
             org_id=ctx.org_id,
             user_id=ctx.user_id,
-            kind="run_done",
-            params={"name": "F"},
+            kind=kind,
+            params={"name": "F", "code": "step_failed"},
             link="/automations/runs/x",
         )
 
@@ -402,6 +402,8 @@ async def test_the_telegram_mirror_is_queued_only_for_a_linked_chat(
             chat_id=4242,
         )
     )
+    await post("run_done")
+    assert await queued() == []  # a finished run is not pushed: too noisy
     await post()
     [job] = await queued()
     bot = FakeTelegram()
@@ -414,7 +416,9 @@ async def test_the_telegram_mirror_is_queued_only_for_a_linked_chat(
         message_id=UUID(job["message_id"]),
     )
     assert code is None
-    assert bot.sent == [(4242, "F: done.\nhttps://app.test/automations/runs/x")]
+    assert bot.sent == [
+        (4242, "F: failed (step_failed).\nhttps://app.test/automations/runs/x")
+    ]
 
 
 async def test_the_daily_reminder_reaches_the_inbox_once_a_day(
