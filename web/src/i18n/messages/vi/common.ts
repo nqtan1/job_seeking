@@ -48,6 +48,8 @@ export default {
   'app.not_found_text': 'Địa chỉ này không khớp với trang nào. Có thể trang đã được chuyển.',
   'app.go_home': 'Về Trang chủ',
   'app.cold_start': 'Đang khởi động máy chủ — mất vài giây sau một thời gian không hoạt động.',
+  'app.offline': 'Bạn đang ngoại tuyến: thay đổi sẽ không được lưu.',
+  'ai.note': 'Do AI viết, có thể sai. Hãy kiểm tra các dữ kiện.',
   'app.settings': 'Cài đặt',
   'app.theme': 'Giao diện',
   'app.theme_system': 'Hệ thống',

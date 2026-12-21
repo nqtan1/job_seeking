@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import { AiNote } from '@/components/AiNote'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { FitRing } from '@/components/FitRing'
 import { FlowChain } from '@/components/FlowChain'
@@ -55,4 +56,9 @@ test('the cv_required error says what to do and links to the CV page', () => {
     'Upload your CV first: your fit, letters and advice start from it.',
   )
   expect(screen.getByRole('link', { name: 'Upload my CV' })).toHaveAttribute('href', '/profile')
+})
+
+test('AiNote says the text was written by AI', () => {
+  renderWithApp(<AiNote />)
+  expect(screen.getByText(/Written by AI/)).toBeInTheDocument()
 })

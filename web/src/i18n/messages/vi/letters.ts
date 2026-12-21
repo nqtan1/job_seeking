@@ -139,8 +139,6 @@ export default {
   'letters.page.rendering': 'Đang tạo PDF…',
   'letters.page.render': 'Tạo PDF',
   'letters.page.download_pdf': 'Tải PDF',
-  'letters.page.ai_note':
-    'Do AI soạn từ hồ sơ của bạn và việc làm. Hãy đọc lại, chỉnh cho đúng ý bạn và kiểm tra từng thông tin trước khi gửi.',
   'letters.page.checking_all': 'Đang kiểm tra chính tả…',
   'letters.page.check_all': 'Kiểm tra chính tả toàn bộ thư',
   'letters.page.apply_all': 'Áp dụng cả {n} chỉnh sửa',
