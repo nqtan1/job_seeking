@@ -119,6 +119,7 @@ export function useChatTurn(
     let messageId = ''
     let answer = ''
     let cid = conversationId
+    const before = qc.getQueryData<unknown[]>(['messages', conversationId])?.length ?? 0
     try {
       const id =
         conversationId ?? (await createConversation({ job_id: draftJob, agent_id: agentId })).id
@@ -149,7 +150,13 @@ export function useChatTurn(
       if (!stopped) await qc.invalidateQueries({ queryKey: ['messages', cid] })
       const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
       setPending(undefined)
-      if (!stopped && !replacing && m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user)
+      if (
+        !stopped &&
+        !replacing &&
+        m?.at(-1)?.role === 'assistant' &&
+        m.at(-2)?.content === user &&
+        m.length >= before + 2
+      )
         return
       if (!replacing) setText(user)
       if (!stopped) setError(e)

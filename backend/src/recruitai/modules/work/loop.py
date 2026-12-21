@@ -27,12 +27,16 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
-from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import library
 from recruitai.modules.identity import service as identity
 from recruitai.modules.work import evidence, exfil
 from recruitai.modules.work import repository as repo
-from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
+from recruitai.modules.work.context import (
+    ABOUT_CHARS,
+    RESULT_CHARS,
+    build_context,
+    clip,
+)
 from recruitai.modules.work.models import SessionStep, WorkSession
 
 STEP_TASK = "work:session_step"  # registered by the worker (namespace "work")
@@ -250,7 +254,7 @@ async def _plan(
         skills=skills,
         lessons=lessons,
         papers=[t or "(untitled)" for t in chosen.values()],
-        about=await registry.about(db, org, candidates.MEMORY_TEXT_MAX),
+        about=await registry.about(db, org, ABOUT_CHARS),
     )
     system = with_language(system, await identity.user_language(db, session.user_id))
     await db.commit()  # nothing held open across the model call
@@ -362,12 +366,15 @@ async def _run_tool(
             db, session, current, "failed", plan.tool, "not_configured"
         )
     asked = {a.name: a.value for a in plan.inputs}
-    if any(
-        e.tool_id == tool.id
-        and {a["name"]: a["value"] for a in (e.plan or {}).get("inputs", [])} == asked
+    same = [
+        e
         for e in await repo.steps(db, org_id=org, session_id=session.id)
         if e.n < current.n
-    ):  # the same call again: told once, the second time the session ends
+        and e.tool_id == tool.id
+        and {a["name"]: a["value"] for a in (e.plan or {}).get("inputs", [])} == asked
+    ]
+    if any(e.state == "ok" for e in same) or len(same) >= 2:
+        # the same call again (it worked, or failed twice): told once, the second time it ends
         if any(
             e.reason == "repeat"
             for e in await repo.steps(db, org_id=org, session_id=session.id)

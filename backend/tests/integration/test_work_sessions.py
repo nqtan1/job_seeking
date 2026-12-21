@@ -676,6 +676,31 @@ async def test_a_session_knows_the_person_tells_them_and_ends_on_a_repeated_call
     assert await _told(db_session, "run_failed") == ["Paper: failed (repeat)."]
 
 
+async def test_a_failed_call_may_be_tried_once_more_but_not_a_third_time(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+):
+    tries: list[int] = []
+
+    async def flaky(call: registry.Call) -> dict[str, str]:
+        tries.append(1)
+        if len(tries) == 1:
+            raise registry.ToolFailed()  # a transient failure
+        return {"text": "echo"}
+
+    monkeypatch.setitem(registry._HANDLERS, "echo_test", flaky)
+    org, sid = await start(client, ada)
+    for _ in range(3):
+        fake_llm.queue(FEATURE, pick("echo_test", q="one"))
+    fake_llm.queue(FEATURE, answer("Done."))
+
+    await run(db_session, fake_llm, org, sid)
+
+    steps = (await state(db_session, sid))[1][:3]
+    assert [(n, st) for n, st, *_ in steps] == [(1, "failed"), (2, "ok"), (3, "failed")]
+    assert steps[2][3] == "repeat"  # the third identical call (one worked) is refused
+    assert len(tries) == 2  # the retry really ran, the third never did
+
+
 async def test_an_answer_that_cites_no_source_it_read_is_marked_not_checked(
     client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
 ):

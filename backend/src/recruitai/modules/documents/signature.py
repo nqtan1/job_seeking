@@ -8,6 +8,7 @@ import pypdfium2
 from PIL import Image, ImageFilter, ImageOps
 
 from recruitai.core.errors import ValidationFailed
+from recruitai.core.pdfium import PdfBusy
 from recruitai.core.pdfium import lock as _pdfium_lock
 from recruitai.modules.documents.signature_spec import (
     MAX_SIDE_PX,
@@ -73,7 +74,7 @@ def _render_pdf(data: bytes) -> Image.Image:
                 return rendered
             finally:
                 pdf.close()
-    except ValidationFailed:
+    except (ValidationFailed, PdfBusy):
         raise
     except Exception as exc:
         raise ValidationFailed(_BAD_FILE) from exc

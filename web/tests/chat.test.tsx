@@ -278,25 +278,35 @@ test('from xl the pane sits beside the chat, and the URL brings back what it sho
   mocks.messages = undefined
 })
 
-test('a broken stream shows the reply the server stored, not an error', async () => {
-  vi.mocked(streamMessage).mockRejectedValueOnce(new Error('network'))
-  const qc = new QueryClient()
-  qc.setQueryData(
-    ['messages', 'c1'],
-    [
-      { role: 'user', content: 'Save it' },
-      { role: 'assistant', content: 'Done.' },
-    ],
-  )
+const pair = [
+  { role: 'user', content: 'Save it' },
+  { role: 'assistant', content: 'Done.' },
+]
+
+function brokenTurn(qc: QueryClient, storedDuringTurn: boolean) {
+  vi.mocked(streamMessage).mockImplementationOnce(async () => {
+    if (storedDuringTurn) qc.setQueryData(['messages', 'c1'], pair) // the server finished it
+    throw new Error('network')
+  })
   const wrap = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>
       <MemoryRouter>{children}</MemoryRouter>
     </QueryClientProvider>
   )
-  const { result } = renderHook(() => useChatTurn('c1', null, null, '', undefined), {
-    wrapper: wrap,
-  })
+  return renderHook(() => useChatTurn('c1', null, null, '', undefined), { wrapper: wrap })
+}
+
+test('a broken stream shows the reply the server stored, not an error', async () => {
+  const { result } = brokenTurn(new QueryClient(), true)
   await result.current.send('Save it')
   await waitFor(() => expect(result.current.pending).toBeUndefined())
   expect(result.current.error).toBeUndefined()
+})
+
+test('an older identical pair is not taken for this turn: the error stays', async () => {
+  const qc = new QueryClient()
+  qc.setQueryData(['messages', 'c1'], pair) // the same text was sent and answered before
+  const { result } = brokenTurn(qc, false)
+  await result.current.send('Save it')
+  await waitFor(() => expect(result.current.error).toBeDefined())
 })
