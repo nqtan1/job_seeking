@@ -7,17 +7,35 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { type Filters, useLibrary } from './api'
 import { DOT, isGroup } from './lib'
+import { PaperCheck } from './PaperSelect'
+import type { Paper } from './research'
 import { useLibraryText } from './messages'
+
+function GroupDot({ group }: { group: string | null }) {
+  const t = useLibraryText()
+  return isGroup(group) ? (
+    <>
+      <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', DOT[group])} />
+      <span className="sr-only">{t(`library.group.${group}`)}</span>
+    </>
+  ) : (
+    <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-rule" />
+  )
+}
 
 /** The index: one row per item (title, kind, group dot, added date). Choosing a row opens it in the preview. */
 export function IndexTable({
   filters,
   doc,
   onOpen,
+  picked,
+  onPick,
 }: {
   filters: Filters
   doc: string
   onOpen: (id: string) => void
+  picked: Paper[]
+  onPick: (p: Paper) => void
 }) {
   const t = useLibraryText()
   const { lang } = useI18n()
@@ -43,6 +61,9 @@ export function IndexTable({
       >
         <thead>
           <tr className="t-caps border-b-2 border-ink text-soft">
+            <th scope="col" className="w-9 py-2">
+              <span className="sr-only">{t('library.col.pick')}</span>
+            </th>
             <th scope="col" className="py-2 pr-2 font-semibold">
               {t('library.col.title')}
             </th>
@@ -61,26 +82,20 @@ export function IndexTable({
               aria-current={i.id === doc || undefined}
               className={cn('border-b border-rule', i.id === doc && 'bg-sheet')}
             >
+              <td className="py-1">
+                <PaperCheck
+                  paper={{ id: i.id, title: i.title ?? '' }}
+                  on={picked.some((p) => p.id === i.id)}
+                  onChange={() => onPick({ id: i.id, title: i.title ?? '' })}
+                />
+              </td>
               <td className="py-1 pr-2">
                 <button
                   type="button"
                   onClick={() => onOpen(i.id)}
                   className="flex min-h-9 w-full items-center gap-2 rounded-(--control-radius) text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
                 >
-                  {isGroup(i.group) ? (
-                    <>
-                      <span
-                        aria-hidden
-                        className={cn('size-2.5 shrink-0 rounded-full', DOT[i.group])}
-                      />
-                      <span className="sr-only">{t(`library.group.${i.group}`)}</span>
-                    </>
-                  ) : (
-                    <span
-                      aria-hidden
-                      className="size-2.5 shrink-0 rounded-full border border-rule"
-                    />
-                  )}
+                  <GroupDot group={i.group} />
                   <span className="t-body min-w-0 truncate">
                     {i.title || t('library.untitled')}
                   </span>

@@ -13,9 +13,10 @@ import { Conversation } from './Conversation'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
 import { SessionReview } from './SessionReview'
+import { ScopeBar } from './ScopeBar'
 import { SidePane } from './SidePane'
 
-const KEYS = ['pane', 'session', 'doc', 'cite'] as const
+const KEYS = ['pane', 'session', 'doc', 'cite', 'page'] as const
 
 /** `/work/:id`: the conversation (answers cite their sources, the live session's steps, its
  *  review) and, beside it, the reader on the sources or "How I got this". `?doc=&cite=` opens a
@@ -85,6 +86,7 @@ export function WorkPage() {
           </Button>
         </div>
       </header>
+      <ScopeBar work={work.data} />
       {waiting && liveId && (
         <SessionReview key={waiting.id} sessionId={liveId} stepId={waiting.id} />
       )}
@@ -96,7 +98,7 @@ export function WorkPage() {
           live={liveId ? { id: liveId, view: live } : null}
           onCite={(src) => {
             setSide(true)
-            set({ pane: '', doc: src.document_id ?? '', cite: src.id })
+            set({ pane: '', doc: src.document_id ?? '', cite: src.id, page: '' })
           }}
           onHow={(session) => {
             setSide(true)
@@ -105,6 +107,7 @@ export function WorkPage() {
         />
         {side && (
           <SidePane
+            workId={id}
             sources={sources}
             view={s}
             set={set}

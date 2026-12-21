@@ -40,6 +40,8 @@ export default {
   'coach.pane.open_page': 'Mở trang',
   'coach.pane.no_sources': 'Câu trả lời này không có nguồn.',
   'coach.pane.pick_source': 'Chọn một nguồn để xem tại đây.',
+  'coach.pane.paper_page': 'Trang {n}',
+  'coach.pane.open_library': 'Mở trong thư viện',
   'coach.pane.no_steps': 'Chưa có gì để hiển thị cho câu trả lời này.',
   'coach.pane.how': 'Cách tôi có được kết quả',
   'coach.pane.job': 'Tin tuyển dụng',

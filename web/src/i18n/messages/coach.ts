@@ -38,6 +38,8 @@ export const coach = {
   'coach.pane.open_page': 'Open the page',
   'coach.pane.no_sources': 'No sources in this answer.',
   'coach.pane.pick_source': 'Pick a source to see it here.',
+  'coach.pane.paper_page': 'Page {n}',
+  'coach.pane.open_library': 'Open in Library',
   'coach.pane.no_steps': 'Nothing to show for this answer yet.',
   'coach.pane.how': 'How I got this',
   'coach.pane.job': 'Job',

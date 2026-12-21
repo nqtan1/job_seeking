@@ -78,6 +78,7 @@ beforeEach(() => {
           group: null,
           status: 'open',
           created_at: AT,
+          scope: [],
           ...db,
         },
       }
