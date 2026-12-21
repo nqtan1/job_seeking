@@ -188,7 +188,7 @@ async def build_prompt(
         "history": {"kept": len(history), "dropped": dropped},
     }
     profile_block = _profile_block(profile, counts)
-    about_block = await _about_block(db, org_id, counts)
+    about_block = await registry.about(db, org_id, candidates.MEMORY_TEXT_MAX, counts)
     job_block = fit_block = saved_block = ""
     job_ref: JobRef | None = None
     job = None
@@ -261,23 +261,6 @@ async def _job_blocks(
         counts["fit"] = {"chars": len(fit_text), "truncated": fit_cut}
         fit_block = f"\n<previous_fit_analysis>\n{fit_text}\n</previous_fit_analysis>\n"
     return job_block, fit_block, job_ref
-
-
-async def _about_block(db: AsyncSession, org_id: UUID, counts: dict[str, Any]) -> str:
-    """What the user asked the assistant to keep (memory, every fact whole: up to ~6.8k
-    chars when full) and where their search stands (situation, capped by its reader), read
-    through the registry so the chat imports neither module (ADR 0042)."""
-    call = registry.Call(db, None, org_id, None, None, {})
-    out = ""
-    for source, tag in (("memory", "known_facts"), ("situation", "where_they_stand")):
-        data = await registry.read(source, call) or {}
-        # memory: every fact fits this budget; situation: its reader caps it and says so
-        about, cut = clip(data.get("text", ""), candidates.MEMORY_TEXT_MAX)
-        cut = cut or bool(data.get("truncated"))
-        counts[source] = {"chars": len(about), "truncated": cut} if about else None
-        if about:
-            out += f"\n<{tag}>\n{fence(about)}\n</{tag}>\n"
-    return out
 
 
 async def _saved_jobs_block(

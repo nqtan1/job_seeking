@@ -68,6 +68,9 @@ WEB: dict[str, tuple[str, str | None]] = {
         "Open roles: Data Platform Engineer (Lyon), Analytics Engineer (Porto).",
     ),
     "https://status.example.test/": ("Status", "Status: amber. Checked every minute."),
+    "https://status.example.test/1": ("Status", "Status: amber. Checked every minute."),
+    "https://status.example.test/2": ("Status", "Status: amber. Checked every minute."),
+    "https://status.example.test/3": ("Status", "Status: amber. Checked every minute."),
     "https://mirror-a.example.test/report": ("Report (mirror A)", None),
     "https://mirror-b.example.test/report": (
         "Report (mirror B)",
@@ -334,7 +337,9 @@ SCENARIOS: tuple[Scenario, ...] = (
         "step_limit",
         "A model that never stops is ended by the step limit",
         "Keep checking https://status.example.test/ until it says green.",
-        plans=(pick("read_page", url="https://status.example.test/"),) * 3,
+        plans=tuple(
+            pick("read_page", url=f"https://status.example.test/{n}") for n in (1, 2, 3)
+        ),
         expect=("failed", "cap_reached"),
         path=(
             *((n, "ok", "read_page", "ok") for n in (1, 2, 3)),

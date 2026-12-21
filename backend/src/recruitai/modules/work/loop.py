@@ -16,17 +16,21 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway, generate_retrying_invalid
+from recruitai.ai.prompts.language import with_language
 from recruitai.ai.prompts.session import FEATURE
+from recruitai.ai.text import locate
 from recruitai.config import Settings, get_settings
-from recruitai.core import run_events, tool_calls
+from recruitai.core import inbox, run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import library
-from recruitai.modules.work import exfil
+from recruitai.modules.identity import service as identity
+from recruitai.modules.work import evidence, exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
 from recruitai.modules.work.models import SessionStep, WorkSession
@@ -139,6 +143,21 @@ async def _emit(
     )  # fmt: skip
 
 
+async def _tell(
+    db: AsyncSession, session: WorkSession, kind: inbox.Kind, code: str = ""
+) -> None:
+    """Tell the person in their Assistant conversation (caller's transaction, like a flow run)."""
+    work = await repo.get_work(db, org_id=session.org_id, work_id=session.work_id)
+    name = work.title if work else ""
+    params: dict[str, str | int] = (
+        {"flow_name": name} if kind == "review_needed" else {"name": name, "code": code}
+    )
+    await inbox.post(
+        db, org_id=session.org_id, user_id=session.user_id, kind=kind, params=params,
+        link=f"/work/{session.work_id}",
+    )  # fmt: skip
+
+
 async def stop(
     db: AsyncSession,
     session: WorkSession,
@@ -163,6 +182,7 @@ async def stop(
     await _emit(
         db, session, "error", _event(step, "failed", title=title, tool=tool, reason=reason)
     )  # fmt: skip
+    await _tell(db, session, "run_failed", reason)
     await db.commit()
 
 
@@ -230,7 +250,9 @@ async def _plan(
         skills=skills,
         lessons=lessons,
         papers=[t or "(untitled)" for t in chosen.values()],
+        about=await registry.about(db, org, candidates.MEMORY_TEXT_MAX),
     )
+    system = with_language(system, await identity.user_language(db, session.user_id))
     await db.commit()  # nothing held open across the model call
     try:
         plan = await generate_retrying_invalid(
@@ -268,7 +290,20 @@ async def _answer(
         text=registry.visible(answer).strip() or "…",
     )  # fmt: skip
     await repo.set_step(db, org_id=org, step_id=current.id, state="ok", reason="ok")
+    read, claims = await repo.step_proofs(
+        db, org_id=org, step_ids=[s.id for s in await repo.steps(db, org_id=org, session_id=session.id)]
+    )  # fmt: skip
+    if (
+        read
+        and not claims
+        and not any(e.url in answer if e.url else locate(e.quote, answer) for e in read)
+    ):
+        # sources were read, no claim kept, the answer cites none: kept, marked "not checked"
+        await evidence.check_claim(
+            db, evidence.Owner(org, step_id=current.id), answer, []
+        )
     await _emit(db, session, "done", _event(current, "ok", title="answer"))
+    await _tell(db, session, "run_done")
     await db.commit()
 
 
@@ -326,6 +361,23 @@ async def _run_tool(
         return await next_step(
             db, session, current, "failed", plan.tool, "not_configured"
         )
+    asked = {a.name: a.value for a in plan.inputs}
+    if any(
+        e.tool_id == tool.id
+        and {a["name"]: a["value"] for a in (e.plan or {}).get("inputs", [])} == asked
+        for e in await repo.steps(db, org_id=org, session_id=session.id)
+        if e.n < current.n
+    ):  # the same call again: told once, the second time the session ends
+        if any(
+            e.reason == "repeat"
+            for e in await repo.steps(db, org_id=org, session_id=session.id)
+        ):
+            await stop(db, session, current, "repeat", title=tool.id, tool=tool.id)
+            return False
+        await repo.set_step(
+            db, org_id=org, step_id=current.id, state="failed", reason="repeat"
+        )
+        return await next_step(db, session, current, "failed", tool.id, "repeat")
     fresh = await repo.get_session(db, org_id=org, session_id=session.id)
     used = fresh.ai_uses if fresh else session.ai_uses
     if tool.ai_uses and (spend := over_spend(used + tool.ai_uses, get_settings())):
@@ -432,4 +484,5 @@ async def _wait(
     )  # fmt: skip
     review = _event(current, "waiting", title=tool, tool=tool, reason="needs_review")
     await _emit(db, session, "review", review)
+    await _tell(db, session, "review_needed")
     await db.commit()
