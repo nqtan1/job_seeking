@@ -111,3 +111,9 @@ variable "totp_mfa" {
   default     = false
   description = "Offer TOTP as an opt-in second factor. Needs the project upgraded to Firebase Auth with Identity Platform first (ADR 0050)."
 }
+
+variable "connection_secrets_ready" {
+  description = "Set true after adding a value to the Google OAuth and Telegram secrets (infra/README.md \"Connections\"): mounts them on the api, worker and tools. False: people use keys typed in the app."
+  type        = bool
+  default     = false
+}
