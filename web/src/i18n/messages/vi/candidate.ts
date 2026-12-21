@@ -48,7 +48,7 @@ export default {
   'candidate.p.replace': 'Thay CV của bạn',
   'candidate.p.start': 'Bắt đầu với CV của bạn',
   'candidate.p.upload_hint':
-    'Tải lên tệp PDF, Word hoặc hình ảnh. Chúng tôi trích xuất hồ sơ của bạn; bạn xem lại và chỉnh sửa.',
+    'Tải lên tệp PDF, Word, hình ảnh hoặc văn bản. Chúng tôi trích xuất hồ sơ của bạn; bạn xem lại và chỉnh sửa.',
   'candidate.p.cv_file': 'Tệp CV',
   'candidate.p.extracting': 'Đang trích xuất hồ sơ của bạn…',
   'candidate.p.extract': 'Trích xuất hồ sơ',
@@ -58,7 +58,7 @@ export default {
   'candidate.p.update_cv': 'Cập nhật CV',
   'candidate.p.edit': 'Chỉnh sửa hồ sơ',
   'candidate.p.drop': 'Thả CV của bạn vào đây, hoặc chọn một tệp',
-  'candidate.p.formats': 'PDF, Word hoặc ảnh',
+  'candidate.p.formats': 'PDF, Word, ảnh hoặc văn bản',
   'candidate.p.cv_card': 'CV của bạn',
   'candidate.p.from_file': 'Tạo từ CV bạn đã tải lên',
   'candidate.p.by_hand': 'Nhập thủ công',

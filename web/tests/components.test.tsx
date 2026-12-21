@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { FitRing } from '@/components/FitRing'
 import { FlowChain } from '@/components/FlowChain'
 import { ProgressBar } from '@/components/ProgressBar'
@@ -35,4 +36,23 @@ test('FlowChain renders the steps in order', () => {
     'Check',
     'Save',
   ])
+})
+
+test('the cv_required error says what to do and links to the CV page', () => {
+  renderWithApp(
+    <ErrorMessage
+      error={{
+        code: 'cv_required',
+        detail: 'Upload your CV first: your fit, letters and advice start from it.',
+      }}
+    />,
+    {
+      at: '/',
+      path: '/',
+    },
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Upload your CV first: your fit, letters and advice start from it.',
+  )
+  expect(screen.getByRole('link', { name: 'Upload my CV' })).toHaveAttribute('href', '/profile')
 })

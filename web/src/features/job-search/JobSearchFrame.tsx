@@ -31,7 +31,7 @@ export function JobSearchFrame() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-x-8 border-b border-rule">
         <nav aria-label={t('nav.search')} className="max-w-full min-w-0">
-          <ul className="t-caps flex gap-6 overflow-x-auto">
+          <ul className="t-caps flex flex-wrap gap-x-6">
             {TABS.filter((x) => x.to !== '/cv-review' || review).map((x) => {
               const here = x.on.test(pathname)
               return (

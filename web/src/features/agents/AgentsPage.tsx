@@ -102,8 +102,10 @@ function AgentRow({
   onSkills: () => void
 }) {
   const t = useAgentsText()
-  const mine = (useSkills().data ?? []).filter((s) => s.agent_id === agent.id)
+  const all = useSkills().data ?? []
+  const mine = all.filter((s) => s.agent_id === agent.id)
   const on = mine.filter((s) => s.enabled).length
+  const shared = all.filter((s) => s.agent_id === null && s.enabled).length
   return (
     <>
       <button
@@ -132,8 +134,14 @@ function AgentRow({
         className="t-ui mb-2 ml-13 min-h-11 rounded-(--control-radius) text-soft underline outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion sm:min-h-0"
       >
         {mine.length === 0
-          ? t('agents.skills_row_none')
-          : t('agents.skills_row', { n: on, max: SKILL_CAP.agent })}
+          ? shared === 0
+            ? t('agents.skills_row_none')
+            : t('agents.skills_row_shared', { shared })
+          : t(shared === 0 ? 'agents.skills_row' : 'agents.skills_row_both', {
+              n: on,
+              max: SKILL_CAP.agent,
+              shared,
+            })}
       </button>
     </>
   )

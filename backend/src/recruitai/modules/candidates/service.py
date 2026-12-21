@@ -84,7 +84,10 @@ async def require_profile(db: AsyncSession, *, org_id: UUID) -> CandidateProfile
     try:
         return await get_profile(db, org_id=org_id)
     except NotFound:
-        raise ValidationFailed("Upload your CV to build your profile first.") from None
+        raise ValidationFailed(
+            "Upload your CV first: your fit, letters and advice start from it.",
+            code="cv_required",
+        ) from None
 
 
 async def update_profile(

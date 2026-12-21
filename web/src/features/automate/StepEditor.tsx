@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useFlowRuns, useSchedules } from '@/features/helpers/api'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -60,13 +60,25 @@ export function StepEditor({
   )
 }
 
+/** Unsaved-edits flag; the browser asks before a reload or close while it is set. */
+function useDirty() {
+  const [dirty, setDirty] = useState(false)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  return [dirty, setDirty] as const
+}
+
 function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }) {
   const { flow, tools } = p
   const t = useAutomateText()
   const tt = useT()
   const [s, set] = useSearchState(KEYS)
   const [line, setLine] = useState(p.saved)
-  const [dirty, setDirty] = useState(false)
+  const [dirty, setDirty] = useDirty()
   const save = useSaveFlow(flow.id)
   const runs = useFlowRuns(flow.id).data
   const runId = s.run || runs?.[0]?.id || '' // the latest run shows until another is picked
@@ -107,6 +119,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
         flowId={flow.id}
         fields={line.input.fields}
         dirty={dirty}
+        empty={line.steps.length === 0}
         state={s.run ? live.state : null}
         onStarted={(run) => set({ run })}
       />

@@ -176,6 +176,7 @@ export default {
   'letters.quality.none': 'không có',
   'letters.quality.missing': 'còn thiếu: {list}',
   'letters.quality.cliches': 'Sáo ngữ: {list}',
+  'letters.quality.cv_recap': 'Đọc như bản tóm tắt CV: hãy nói vì sao bạn muốn công việc này',
   'letters.quality.supported': 'Mọi nội dung đều có cơ sở trong hồ sơ của bạn.',
   'letters.quality.unsupported': 'Không thấy trong hồ sơ của bạn:',
 

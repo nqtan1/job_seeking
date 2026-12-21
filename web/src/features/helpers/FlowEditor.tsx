@@ -1,5 +1,8 @@
 import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
-import { useParams } from 'react-router'
+import { SearchX } from 'lucide-react'
+import { Link, useParams } from 'react-router'
+import { EmptyState } from '@/components/EmptyState'
+import { buttonVariants } from '@/components/ui/button'
 import '@/features/helpers/lib'
 import { useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -55,7 +58,18 @@ export function FlowEditor() {
       title={t('helpers.flow.title')}
       back={{ to: '/automate', label: t('helpers.back_flows') }}
     >
-      {flow.error || tools.error ? (
+      {(flow.error as { code?: string } | null)?.code === 'not_found' ? (
+        <EmptyState
+          icon={SearchX}
+          title={t('app.not_found')}
+          description={t('err.not_found')}
+          action={
+            <Link to="/automate" className={buttonVariants()}>
+              {t('helpers.back_flows')}
+            </Link>
+          }
+        />
+      ) : flow.error || tools.error ? (
         <ErrorMessage error={flow.error ?? tools.error} />
       ) : (
         <ListSkeleton />

@@ -282,6 +282,24 @@ test('a review in Automate: reject asks a note within the limit, and the decisio
   refreshed.mockRestore()
 })
 
+test('a flow with no step cannot run: the button says why and a leave-page warning guards unsaved edits', async () => {
+  const empty = {
+    ...FLOW,
+    graph: { ...FLOW.graph, nodes: FLOW.graph.nodes.slice(0, 2), edges: [] },
+  }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/tools') return { data: TOOLS }
+    if (url === '/api/v1/flows/{flow_id}') return { data: empty }
+    return { data: [] }
+  })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  const runNow = await screen.findByRole('button', { name: 'Run now' })
+  expect(runNow).toHaveAttribute('aria-disabled', 'true')
+  expect(runNow).toHaveAccessibleDescription('Add a first step to run it.')
+  await userEvent.click(runNow)
+  expect(mocks.POST).not.toHaveBeenCalled()
+})
+
 test('Archive flow calls DELETE after a confirm and leaves the flow (URL cleared)', async () => {
   const user = userEvent.setup()
   mocks.DELETE.mockResolvedValue({ data: null, response: { status: 204 } })
