@@ -255,6 +255,18 @@ async def test_deleting_an_account_revokes_its_google_tokens_and_never_waits_on_
     assert left == 0
 
 
+async def test_disconnecting_google_revokes_at_google_and_still_disconnects_when_google_is_down(
+    client, fake_google, ada
+):
+    for down in (False, True):
+        fake_google.revoke_down = down
+        await connect(client, ada)
+        gone = await client.delete(CONNECTIONS, headers=ada)
+        assert gone.status_code == 204
+    assert fake_google.revokes == 2
+    assert (await client.delete(CONNECTIONS, headers=ada)).status_code == 404
+
+
 async def _no_identity() -> None:
     return None
 

@@ -27,7 +27,8 @@ const tools = defineMessages({
     'tools.fix': 'Fix it',
     'tools.connections': 'Connections',
     'tools.google': 'Google Calendar',
-    'tools.google_lead': 'Reads the events of one calendar, so plans fit around them.',
+    'tools.google_lead':
+      'Reads the events of one calendar, so plans fit around them. Disconnecting removes the access at Google too.',
     'tools.telegram': 'Telegram',
     'tools.telegram_lead': 'Sends you results and reviews on your phone.',
     'tools.conn.active': 'Connected',
@@ -131,7 +132,8 @@ const tools = defineMessages({
     'tools.fix': 'Corriger',
     'tools.connections': 'Connexions',
     'tools.google': 'Google Agenda',
-    'tools.google_lead': 'Lit les événements d’un agenda, pour que les plans s’y adaptent.',
+    'tools.google_lead':
+      'Lit les événements d’un agenda, pour que les plans s’y adaptent. Déconnecter retire aussi l’accès chez Google.',
     'tools.telegram': 'Telegram',
     'tools.telegram_lead': 'Vous envoie résultats et relectures sur votre téléphone.',
     'tools.conn.active': 'Connecté',
@@ -239,7 +241,8 @@ const tools = defineMessages({
     'tools.fix': 'Sửa',
     'tools.connections': 'Kết nối',
     'tools.google': 'Google Calendar',
-    'tools.google_lead': 'Đọc sự kiện của một lịch để kế hoạch khớp với lịch đó.',
+    'tools.google_lead':
+      'Đọc sự kiện của một lịch để kế hoạch khớp với lịch đó. Ngắt kết nối cũng gỡ quyền truy cập tại Google.',
     'tools.telegram': 'Telegram',
     'tools.telegram_lead': 'Gửi kết quả và yêu cầu duyệt đến điện thoại của bạn.',
     'tools.conn.active': 'Đã kết nối',

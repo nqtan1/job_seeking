@@ -9,6 +9,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.core.db import Base
 from recruitai.core.storage import LocalStorage
 from recruitai.modules.agents.flows.models import Flow, FlowRun, FlowVersion
 from recruitai.modules.candidates import service as candidates
@@ -186,3 +187,87 @@ async def test_export_over_http_and_the_worker_is_org_scoped(
         results[who] = _all_text(zipped)
     assert "ada-" in results["ada"] and "bob-" not in results["ada"]
     assert "bob-" in results["bob"] and "ada-" not in results["bob"]
+
+
+# Tables with an org_id that the export leaves out on purpose, each with its reason.
+_NOT_EXPORTED = {
+    "ai_calls": "metadata only (no text), the export has the per-day ai_usage summary",
+    "task_runs": "queue bookkeeping, no personal content",
+    "memberships": "in account.json",
+    "flow_effects": "daily-cap ledger of already-run effects, no content",
+}
+# ADR 0055 has not reached these yet: personal data without a database-level org guard (owner decision).
+_NO_RLS = {
+    "agent_versions",
+    "agents",
+    "ai_calls",
+    "application_documents",
+    "application_events",
+    "applications",
+    "candidate_profiles",
+    "coach_actions",
+    "connections",
+    "consents",
+    "conversations",
+    "cv_reviews",
+    "documents",
+    "email_recipients",
+    "fit_analyses",
+    "flow_effects",
+    "flow_run_handoffs",
+    "flow_run_steps",
+    "flow_runs",
+    "flow_schedules",
+    "flow_versions",
+    "flows",
+    "job_postings",
+    "letter_versions",
+    "letters",
+    "memberships",
+    "messages",
+    "notes",
+    "radar_results",
+    "radar_runs",
+    "radar_searches",
+    "task_runs",
+    "user_memory",
+}
+# Table -> export file, when the file is not named after the table.
+_RENAMED = {
+    "candidate_profiles": "profile", "user_memory": "memory", "conversations": "coach_conversations",
+    "messages": "coach_messages", "job_postings": "jobs",
+}  # fmt: skip
+
+
+async def test_every_table_with_an_org_id_is_exported_or_exempt(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway, fake_storage: LocalStorage
+):
+    a = await seed_org(db_session, "alpha", llm=fake_llm, storage=fake_storage)
+    exported = {
+        n[: -len(".json")]
+        for n in (await _export_zip(db_session, fake_storage, a)).namelist()
+    }
+    tables = {t.name for t in Base.metadata.tables.values() if "org_id" in t.c}
+    left_out = {
+        t
+        for t in tables
+        if t not in _NOT_EXPORTED and _RENAMED.get(t, t) not in exported
+    }
+    assert not left_out, f"personal data not in the export: {sorted(left_out)}"
+
+
+async def test_every_table_with_an_org_id_has_row_level_security(
+    db_session: AsyncSession,
+):
+    from sqlalchemy import text
+
+    protected = set(
+        (await db_session.execute(text(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relrowsecurity AND c.relforcerowsecurity"
+        ))).scalars()
+    )  # fmt: skip
+    tables = {t.name for t in Base.metadata.tables.values() if "org_id" in t.c}
+    assert not tables - protected - _NO_RLS, (
+        f"no RLS: {sorted(tables - protected - _NO_RLS)}"
+    )

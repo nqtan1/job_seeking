@@ -55,7 +55,8 @@ const agents = defineMessages({
     'agents.perm_add': 'Add a permission',
     'agents.perm_tool': 'Tool',
     'agents.perm_target': 'To whom or what',
-    'agents.perm_target_hint': 'For example the e-mail address or the Telegram chat.',
+    'agents.perm_target_hint':
+      'For example the e-mail address or the Telegram chat. An agent can only email addresses you approved.',
     'agents.perm_cap': 'Uses a day',
     'agents.perm_cap_hint': 'At most {max} a day for this tool.',
     'agents.perm_expiry': 'Ends on (optional)',
@@ -180,7 +181,8 @@ const agents = defineMessages({
     'agents.perm_add': 'Ajouter une autorisation',
     'agents.perm_tool': 'Outil',
     'agents.perm_target': 'À qui ou à quoi',
-    'agents.perm_target_hint': 'Par exemple l’adresse e-mail ou la discussion Telegram.',
+    'agents.perm_target_hint':
+      'Par exemple l’adresse e-mail ou la discussion Telegram. Un agent ne peut écrire qu’aux adresses que vous avez approuvées.',
     'agents.perm_cap': 'Utilisations par jour',
     'agents.perm_cap_hint': 'Au plus {max} par jour pour cet outil.',
     'agents.perm_expiry': 'Se termine le (facultatif)',
@@ -307,7 +309,8 @@ const agents = defineMessages({
     'agents.perm_add': 'Thêm quyền',
     'agents.perm_tool': 'Công cụ',
     'agents.perm_target': 'Cho ai hoặc cái gì',
-    'agents.perm_target_hint': 'Ví dụ địa chỉ e-mail hoặc cuộc trò chuyện Telegram.',
+    'agents.perm_target_hint':
+      'Ví dụ địa chỉ e-mail hoặc cuộc trò chuyện Telegram. Agent chỉ có thể gửi e-mail đến các địa chỉ bạn đã phê duyệt.',
     'agents.perm_cap': 'Số lần mỗi ngày',
     'agents.perm_cap_hint': 'Tối đa {max} lần mỗi ngày cho công cụ này.',
     'agents.perm_expiry': 'Kết thúc vào (không bắt buộc)',

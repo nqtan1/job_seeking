@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { AiNote } from '@/components/AiNote'
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { Download } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -237,7 +238,7 @@ function EditColumn({
     <div className="space-y-4">
       {/* "Check every fact" and the spelling check: one quiet review box above the letter. */}
       <div className="space-y-3 rounded-xl bg-muted/50 p-3">
-        <p className="text-sm text-muted-foreground">{t('letters.page.ai_note')}</p>
+        <AiNote />
         <CheckToolbar
           spell={spell}
           checkingAll={spell.isPending && checking.length > 1}
