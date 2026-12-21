@@ -5,7 +5,10 @@ export default {
   'lang.label': 'Langue',
   'lang.hint':
     'Utilisée pour l’application, les réponses de l’IA, vos lettres et les e-mails que nous envoyons.',
+  'err.upload_cv': 'Importer mon CV',
   'err.generic': 'Une erreur est survenue. Veuillez réessayer.',
+  'err.cv_required':
+    'Importez d’abord votre CV : votre adéquation, vos lettres et vos conseils en partent.',
   'err.tools_unavailable': 'Le service d’outils n’a pas répondu. Réessayez dans une minute.',
   'err.request_id': 'identifiant de requête : {id}',
   'err.crash': 'Un problème est survenu',

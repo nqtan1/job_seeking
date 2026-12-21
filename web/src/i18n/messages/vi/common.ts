@@ -4,7 +4,10 @@ import type { common } from '../common'
 export default {
   'lang.label': 'Ngôn ngữ',
   'lang.hint': 'Dùng cho ứng dụng, câu trả lời của AI, thư xin việc và các email chúng tôi gửi.',
+  'err.upload_cv': 'Tải CV của tôi',
   'err.generic': 'Đã xảy ra lỗi. Vui lòng thử lại.',
+  'err.cv_required':
+    'Hãy tải CV lên trước: độ phù hợp, thư xin việc và lời khuyên đều bắt đầu từ đó.',
   'err.tools_unavailable': 'Dịch vụ công cụ không phản hồi. Hãy thử lại sau một phút.',
   'err.request_id': 'mã yêu cầu: {id}',
   'err.crash': 'Đã xảy ra sự cố',

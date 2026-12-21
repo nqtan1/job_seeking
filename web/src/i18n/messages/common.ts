@@ -2,6 +2,8 @@ import { APP_NAME } from '@/lib/brand'
 export const common = {
   'lang.label': 'Language',
   'lang.hint': 'Used for the app, the AI answers, your letters and the e-mails we send.',
+  'err.upload_cv': 'Upload my CV',
+  'err.cv_required': 'Upload your CV first: your fit, letters and advice start from it.',
   'err.generic': 'Something went wrong. Please try again.',
   'err.tools_unavailable': 'The tools service did not answer. Try again in a minute.',
   'err.request_id': 'request id: {id}',

@@ -177,6 +177,7 @@ export const letters = {
   'letters.quality.none': 'none',
   'letters.quality.missing': 'missing: {list}',
   'letters.quality.cliches': 'Clichés: {list}',
+  'letters.quality.cv_recap': 'Reads like a CV recap: say why you want this job instead',
   'letters.quality.supported': 'Every claim is supported by your profile.',
   'letters.quality.unsupported': 'Not found in your profile:',
 

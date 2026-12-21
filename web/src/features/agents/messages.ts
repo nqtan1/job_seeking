@@ -83,6 +83,8 @@ const agents = defineMessages({
       'Skills for every agent also apply here. They are edited on the Agents screen.',
     'agents.skills_row': 'Skills: {n} of {max} on',
     'agents.skills_row_none': 'No skills yet. Add one',
+    'agents.skills_row_shared': 'No skills of its own; {shared} shared apply',
+    'agents.skills_row_both': 'Skills: {n} of its own on, {shared} shared on',
     'agents.skills_counter': '{n} of {max} on',
     'agents.skills_all_tag': 'All agents',
     'agents.skills_empty':
@@ -207,6 +209,8 @@ const agents = defineMessages({
       'Les compétences pour tous les agents s’appliquent aussi ici. Elles se modifient sur l’écran Agents.',
     'agents.skills_row': 'Compétences : {n} sur {max} activées',
     'agents.skills_row_none': 'Pas encore de compétence. En ajouter une',
+    'agents.skills_row_shared': 'Aucune compétence propre ; {shared} partagées s’appliquent',
+    'agents.skills_row_both': 'Compétences : {n} propres activées, {shared} partagées activées',
     'agents.skills_counter': '{n} sur {max} activées',
     'agents.skills_all_tag': 'Tous les agents',
     'agents.skills_empty':
@@ -331,6 +335,8 @@ const agents = defineMessages({
       'Kỹ năng cho mọi agent cũng áp dụng ở đây. Chúng được sửa trên màn hình Agent.',
     'agents.skills_row': 'Kỹ năng: {n} trên {max} đang bật',
     'agents.skills_row_none': 'Chưa có kỹ năng. Thêm một kỹ năng',
+    'agents.skills_row_shared': 'Chưa có kỹ năng riêng; {shared} kỹ năng chung đang áp dụng',
+    'agents.skills_row_both': 'Kỹ năng: {n} riêng đang bật, {shared} chung đang bật',
     'agents.skills_counter': '{n} trên {max} đang bật',
     'agents.skills_all_tag': 'Mọi agent',
     'agents.skills_empty':

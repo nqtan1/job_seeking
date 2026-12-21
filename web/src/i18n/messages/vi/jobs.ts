@@ -104,7 +104,7 @@ export default {
   'jobs.more_options': 'Thêm tùy chọn tìm kiếm',
   'jobs.add_own': 'Tự thêm tin tuyển dụng (văn bản hoặc tệp)',
   'jobs.lists': 'Danh sách',
-  'jobs.search_saved': 'Tìm trong các tin đã lưu',
+  'jobs.search_saved': 'Tìm tin đã lưu',
   'jobs.showing': 'Hiển thị {shown} / {total}',
   'jobs.show_more': 'Xem thêm {count} tin (còn {left})',
   'jobs.tab_saved': 'Tin đã lưu ({count})',

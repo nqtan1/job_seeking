@@ -142,6 +142,7 @@ async def test_letter_without_a_profile_is_a_422(
     job_id = await _add_job(client, fake_llm, ada)
     resp = await client.post("/api/v1/letters", headers=ada, json={"job_id": job_id})
     assert resp.status_code == 422
+    assert resp.json()["code"] == "cv_required"
 
 
 async def test_org_b_cannot_read_edit_regenerate_or_restore_org_as_letter(

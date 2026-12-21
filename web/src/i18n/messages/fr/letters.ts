@@ -187,6 +187,8 @@ export default {
   'letters.quality.none': 'aucun',
   'letters.quality.missing': 'manquants : {list}',
   'letters.quality.cliches': 'Clichés : {list}',
+  'letters.quality.cv_recap':
+    'Ressemble à un résumé de CV : dites plutôt pourquoi ce poste vous attire',
   'letters.quality.supported': 'Chaque affirmation est appuyée par votre profil.',
   'letters.quality.unsupported': 'Introuvable dans votre profil :',
 

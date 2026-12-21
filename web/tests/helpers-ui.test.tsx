@@ -391,6 +391,20 @@ describe('the flow editor', () => {
     mocks.POST.mockResolvedValue({ data: { issues: [] } })
   })
 
+  test('a flow that is not found shows the not-found state with a way back to Automate', async () => {
+    mocks.GET.mockImplementation(async (url: string) =>
+      url === '/api/v1/flows/{flow_id}'
+        ? { error: { status: 404, code: 'not_found', detail: 'x' } }
+        : { data: [] },
+    )
+    renderEditor()
+    expect(await screen.findByText('Page not found')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Back to flows' }).at(-1)).toHaveAttribute(
+      'href',
+      '/automate',
+    )
+  })
+
   test('the Result step is always last in a target list, and the transform is "Clean text" to people', () => {
     const ids = graph.nodes.map((n) => n.id)
     const [start, result] = ids
