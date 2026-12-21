@@ -26,6 +26,7 @@ const step = (id: string, n: number, title: string, state: string, more: object 
   state,
   tool_id: title === 'plan' || title === 'answer' ? null : title,
   reason: null,
+  thought: '',
   inputs: {},
   result: null,
   ...more,
@@ -278,7 +279,10 @@ test('a 409 while the agent works or waits is said in words, not as an error', a
 
 test('useRunEvents reads a session’s steps every few seconds once its stream fails twice', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
-  db.steps = [step('a', 1, 'read_page', 'ok'), step('b', 2, 'answer', 'ok')]
+  db.steps = [
+    step('a', 1, 'read_page', 'ok', { thought: 'The paper is the only source I need.' }),
+    step('b', 2, 'answer', 'ok'),
+  ]
   const { result } = renderHook(() => useRunEvents('session', 's1'))
   await waitFor(() => expect(result.current.state).toBe('done'))
   expect(mocks.GET).toHaveBeenCalledWith('/api/v1/sessions/{session_id}/steps', {
@@ -286,7 +290,13 @@ test('useRunEvents reads a session’s steps every few seconds once its stream f
     signal: expect.anything(),
   })
   expect(result.current.steps).toEqual([
-    expect.objectContaining({ id: 'a', node_id: null, title: 'read_page', state: 'ok' }),
+    expect.objectContaining({
+      id: 'a',
+      node_id: null,
+      title: 'read_page',
+      state: 'ok',
+      thought: 'The paper is the only source I need.',
+    }),
   ])
 })
 

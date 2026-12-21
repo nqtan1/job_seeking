@@ -6,6 +6,8 @@ export type Step = {
   tool?: string
   status: 'running' | 'done' | 'error'
 }
+/** What the provider counted for a whole reply; `output` includes the thinking. */
+export type Usage = { input: number; output: number; thinking: number }
 type Counted = { chars?: number; truncated?: boolean; title?: string | null }
 export type Context = {
   job?: Counted | null

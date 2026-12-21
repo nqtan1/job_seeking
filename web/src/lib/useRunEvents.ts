@@ -17,6 +17,7 @@ export type RunEvent = {
     state: 'running' | 'ok' | 'failed' | 'waiting'
     tool_id: string | null
     reason: string
+    thought?: string // an agent session's reasoning for this step
   }
 }
 /** A step as last seen; `review` = it waits for the person's decision. While polling a flow, `id`
@@ -77,7 +78,11 @@ async function follow(kind: RunKind, id: string, signal: AbortSignal, set: Set) 
   const apply = (e: RunEvent) => {
     seq = e.seq
     if (e.type === 'done' || e.type === 'error') state = e.type === 'done' ? 'done' : 'failed'
-    else steps.set(e.step.id, { ...e.step, review: e.type === 'review' })
+    else {
+      // the reasoning came with an earlier event of this step: later ones do not erase it
+      const thought = e.step.thought ?? steps.get(e.step.id)?.thought
+      steps.set(e.step.id, { ...e.step, thought, review: e.type === 'review' })
+    }
     const list = [...steps.values()]
     if (e.type !== 'done' && e.type !== 'error')
       state = list.some((s) => s.state === 'waiting') ? 'waiting' : 'running'
@@ -174,6 +179,7 @@ function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
     state: SESSION_STEP[s.state],
     tool_id: s.tool_id,
     reason: s.reason ?? 'ok',
+    thought: s.thought,
     review: s.state === 'waiting',
   }))
   const state: RunState =

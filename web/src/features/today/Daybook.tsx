@@ -98,7 +98,8 @@ export function DaybookToday() {
               items={b.calendar}
               now={now}
               block={s.block}
-              action={{ to: '/tools', label: t('d.day_go') }}
+              action={{ to: '/calendar', label: t('d.day_go') }}
+              footer={{ to: '/calendar', label: t('d.day_go') }}
             />
           </div>
         </div>

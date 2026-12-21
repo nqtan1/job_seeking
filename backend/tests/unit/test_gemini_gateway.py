@@ -52,6 +52,7 @@ def _fake_response(name: str = "Ada") -> MagicMock:
     resp.parsed = Extracted(name=name)
     resp.usage_metadata.prompt_token_count = 10
     resp.usage_metadata.candidates_token_count = 5
+    resp.usage_metadata.thoughts_token_count = 0
     return resp
 
 
@@ -242,7 +243,9 @@ async def _gemini_chunks(
     import asyncio
 
     for i, text in enumerate(texts):
-        usage = MagicMock(prompt_token_count=11, candidates_token_count=4)
+        usage = MagicMock(
+            prompt_token_count=11, candidates_token_count=4, thoughts_token_count=0
+        )
         last = i == len(texts) - 1
         yield MagicMock(text=text, usage_metadata=usage if last and not fail else None)
     if fail is not None:
@@ -366,14 +369,23 @@ async def _converse_chunks(*part_lists):
     for parts in part_lists:
         yield MagicMock(
             candidates=[MagicMock(content=types.Content(role="model", parts=parts))],
-            usage_metadata=MagicMock(prompt_token_count=20, candidates_token_count=5),
+            usage_metadata=MagicMock(
+                prompt_token_count=20, candidates_token_count=5, thoughts_token_count=7
+            ),
         )
 
 
-async def test_converse_yields_text_and_whole_tool_calls_and_skips_thoughts(db_session):
+async def test_converse_yields_thoughts_text_usage_and_whole_tool_calls(db_session):
     from google.genai import types
 
-    from recruitai.ai.gateway import TextDelta, ToolCalls, ToolSpec, UserTurn
+    from recruitai.ai.gateway import (
+        TextDelta,
+        ThoughtDelta,
+        ToolCalls,
+        ToolSpec,
+        Usage,
+        UserTurn,
+    )
 
     org_id, user_id = await _org_user(db_session)
     parts = [
@@ -400,9 +412,15 @@ async def test_converse_yields_text_and_whole_tool_calls_and_skips_thoughts(db_s
         )
     ]
 
-    assert out[0] == TextDelta("Let me look.")  # thought parts are never shown
-    assert isinstance(out[1], ToolCalls) and out[1].calls[0].name == "get_job"
-    assert len(out[1].raw.parts) == 3  # replayed verbatim next step
+    assert out[0] == ThoughtDelta("hidden reasoning")  # shown as the model's reasoning
+    assert out[1] == TextDelta("Let me look.")
+    # Gemini counts the thinking apart from the answer; the true output is both (5 + 7)
+    assert out[2] == Usage(input=20, output=12, thinking=7)
+    assert isinstance(out[3], ToolCalls) and out[3].calls[0].name == "get_job"
+    assert len(out[3].raw.parts) == 3  # replayed verbatim next step
+    assert client.aio.models.generate_content_stream.await_args.kwargs[
+        "config"
+    ].thinking_config.include_thoughts
     config = client.aio.models.generate_content_stream.await_args.kwargs["config"]
     assert config.tool_config.function_calling_config.mode == "NONE"  # forced answer
     row = (

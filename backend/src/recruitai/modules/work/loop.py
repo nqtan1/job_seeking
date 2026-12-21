@@ -57,6 +57,9 @@ class Arg(BaseModel):
 class Next(BaseModel):
     """The model's answer for one step (stored on the step with ``schema_version``)."""
 
+    thought: str = Field(
+        "", max_length=1_200
+    )  # first: the model reasons before it chooses
     done: bool
     tool: str = Field("", max_length=64)
     inputs: list[Arg] = Field(default_factory=list, max_length=10)
@@ -130,11 +133,11 @@ async def offered(
 
 def _event(
     step: SessionStep, state: str, *, title: str, tool: str | None = None,
-    reason: str = "ok",
+    reason: str = "ok", thought: str = "",
 ) -> dict[str, Any]:  # fmt: skip
     """A session step's event (sessions have no graph: no node id)."""
     return run_events.step_payload(
-        step.id, title=title, state=state, tool=tool, reason=reason
+        step.id, title=title, state=state, tool=tool, reason=reason, thought=thought
     )
 
 
@@ -275,6 +278,16 @@ async def _plan(
         db, org_id=org, step_id=current.id,
         plan={"schema_version": 1, **plan.model_dump()}, tool_id=plan.tool or None,
     )  # fmt: skip
+    if (
+        plan.thought.strip()
+    ):  # the person watches the reasoning as it lands, before the tool runs
+        await _emit(
+            db, session, "step",
+            _event(
+                current, "running", title=plan.tool or "answer", tool=plan.tool or None,
+                thought=plan.thought.strip(),
+            ),
+        )  # fmt: skip
     await db.commit()
     return plan
 

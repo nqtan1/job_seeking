@@ -57,6 +57,12 @@ class LinkExpired(AppError):
     default_detail = "This Google sign-in link is no longer valid. Start again."
 
 
+class EventGone(AppError):
+    status_code = 404
+    code = "event_gone"
+    default_detail = "That event no longer exists in the calendar."
+
+
 class GoogleUnavailable(UpstreamUnavailable):
     code = "upstream_down"
     default_detail = "Google did not answer. Try again in a minute."
@@ -267,8 +273,10 @@ async def calendar_call(
     path: str,
     body: dict[str, Any] | None = None,
     params: dict[str, str] | None = None,
+    method: str | None = None,
 ) -> dict[str, Any] | None:
-    """One call to the Calendar API as the person (a POST with ``body``, a GET without);
+    """One call to the Calendar API as the person (a POST with ``body``, a GET without, or the
+    ``method`` given: PATCH, DELETE; a missing event raises ``EventGone``);
     ``{calendar}`` in ``path`` becomes their calendar. None: Google answered 409 (an event with
     the id asked for already exists). Nothing else of Google's answers is logged but the status."""
     access, calendar = await access_token(db, org_id=org_id, user_id=user_id)
@@ -276,7 +284,7 @@ async def calendar_call(
     try:
         async with http_client() as http:
             answer = await http.request(
-                "GET" if body is None else "POST",
+                method or ("GET" if body is None else "POST"),
                 CALENDAR_API + path.format(calendar=calendar),
                 json=body,
                 params=params,
@@ -289,6 +297,10 @@ async def calendar_call(
         raise GoogleUnavailable() from None
     if answer.status_code == 409:
         return None
+    if answer.status_code in (404, 410) and method:
+        raise EventGone()
+    if answer.status_code == 204:  # a delete: Google answers with no body
+        return {}
     try:
         data = answer.json()
     except ValueError:

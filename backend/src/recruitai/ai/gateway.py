@@ -102,12 +102,29 @@ class TextDelta:
 
 
 @dataclass(frozen=True)
+class ThoughtDelta:
+    """A piece of the model's own reasoning summary, shown to the person as it arrives."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Usage:
+    """What the provider counted for one model call. ``output`` is everything it produced and is
+    billed, ``thinking`` included (Gemini reports the two apart: only the sum is the true output)."""
+
+    input: int
+    output: int
+    thinking: int = 0
+
+
+@dataclass(frozen=True)
 class ToolCalls:
     calls: list[ToolCall]
     raw: Any
 
 
-ChatEvent = TextDelta | ToolCalls
+ChatEvent = TextDelta | ThoughtDelta | ToolCalls | Usage
 
 
 @dataclass(frozen=True)

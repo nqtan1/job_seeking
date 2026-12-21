@@ -166,6 +166,8 @@ function Transcript({
                 queries={m.meta.queries}
                 citations={m.meta.citations}
                 notices={m.meta.degraded}
+                thought={m.meta.thought}
+                usage={m.meta.usage}
               />
             )}
             <Bubble
@@ -216,6 +218,8 @@ function Transcript({
         <div className="space-y-2">
           <Activity
             running={!pending.assistant}
+            thought={pending.thought}
+            usage={pending.usage}
             steps={pending.steps}
             context={pending.context}
             citations={pending.citations}

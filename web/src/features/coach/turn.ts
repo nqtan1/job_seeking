@@ -10,13 +10,15 @@ import {
   type StreamData,
 } from './api'
 import { cardFromEvent, saveLiveActions, type ActionCardData } from './actions'
-import type { Context, Step } from './activity'
+import type { Context, Step, Usage } from './activity'
 
 /** The reply being streamed: everything the events have said so far. */
 export type Pending = {
   user: string
   assistant: string
   steps: Step[]
+  thought: string
+  usage?: Usage
   context?: Context
   citations: Citation[]
   suggestions?: string
@@ -37,6 +39,10 @@ function applyEvent(p: Pending, name: string, data: StreamData): Pending {
     }
     case 'token':
       return { ...p, assistant: p.assistant + String(data.text ?? '') }
+    case 'thought':
+      return { ...p, thought: p.thought + String(data.text ?? '') }
+    case 'usage':
+      return { ...p, usage: data as unknown as Usage }
     case 'citations':
       return { ...p, citations: (data.items as Citation[]) ?? [] }
     case 'suggestions':
@@ -123,6 +129,7 @@ export function useChatTurn(
       user,
       assistant: '',
       steps: [],
+      thought: '',
       citations: [],
       notices: [],
       proposals: [],

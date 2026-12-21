@@ -29,6 +29,11 @@ const shellPages: RouteObject[] = [
     lazy: () => import('@/features/today/Daybook').then((m) => ({ Component: m.DaybookToday })),
   },
   {
+    path: '/calendar',
+    lazy: () =>
+      import('@/features/calendar/CalendarPage').then((m) => ({ Component: m.CalendarPage })),
+  },
+  {
     path: '/chat',
     lazy: () => import('@/features/coach/ChatPage').then((m) => ({ Component: m.ChatPage })),
   },

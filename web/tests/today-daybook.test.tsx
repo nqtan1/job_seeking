@@ -80,7 +80,9 @@ test('the board: needs you first by expiry, lines are links, the chosen block is
   expect(links[0]).toHaveTextContent('expires in 3 days')
   expect(links[1]).not.toHaveTextContent('expires')
   expect(screen.getByRole('link', { name: /EU AI Act summary/ })).toBeInTheDocument()
-  const block = within(screen.getByRole('region', { name: /The day/ })).getByRole('link')
+  const block = within(screen.getByRole('region', { name: /The day/ })).getByRole('link', {
+    name: /Deep work/,
+  })
   expect(block).toHaveAttribute('aria-current', 'true')
 })
 

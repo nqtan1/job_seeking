@@ -7,7 +7,13 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from recruitai.ai.gateway import FakeLLMGateway, QuotaExceeded, TextDelta
+from recruitai.ai.gateway import (
+    FakeLLMGateway,
+    QuotaExceeded,
+    TextDelta,
+    ThoughtDelta,
+    Usage,
+)
 from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.errors import UpstreamUnavailable
@@ -73,6 +79,39 @@ async def test_stream_a_reply_then_read_the_stored_turn(
         ("user", "Que penses-tu de mon CV ?"),
         ("assistant", "Votre CV est solide."),
     ]
+
+
+async def test_the_models_thinking_and_token_use_are_streamed_and_kept_with_the_reply(
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+):
+    conv_id = await _conversation(client, fake_llm, ada)
+    fake_llm.queue_turn(
+        PROMPT_VERSION,
+        [
+            ThoughtDelta("They want X; "),
+            ThoughtDelta("so I check Y."),
+            TextDelta("Done."),
+            Usage(input=120, output=40, thinking=25),
+        ],
+    )
+
+    resp = await client.post(
+        f"{BASE}/{conv_id}/messages", headers=ada, json={"content": "Help"}
+    )
+
+    events = parse_sse(resp.text)
+    assert [n for n, _ in events] == [
+        "context", "thought", "thought", "token", "usage", "done",
+    ]  # fmt: skip
+    assert (
+        events[0][1]["skills"] == 0
+    )  # no agent skill yet: the block is empty, not missing
+    assert events[4][1] == {"input": 120, "output": 40, "thinking": 25}
+    meta = (await client.get(f"{BASE}/{conv_id}/messages", headers=ada)).json()[-1][
+        "meta"
+    ]
+    assert meta["thought"] == "They want X; so I check Y."
+    assert meta["usage"] == {"input": 120, "output": 40, "thinking": 25}
 
 
 async def test_refusals_and_first_chunk_errors_are_problem_json_not_a_stream(

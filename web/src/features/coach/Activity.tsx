@@ -3,7 +3,70 @@ import { useI18n } from '@/i18n'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { cn } from 'cn'
 import type { Citation } from './api'
-import { contextLines, noticeText, stepLabel, type Context, type Step } from './activity'
+import {
+  contextLines,
+  noticeText,
+  stepLabel,
+  type Context,
+  type Step,
+  type Usage,
+} from './activity'
+
+/** The model's own summary of its reasoning, as Claude shows it: live while it thinks. */
+function Thinking({ text, running }: { text: string; running: boolean }) {
+  const { t } = useI18n()
+  if (!text) return null
+  return (
+    <div>
+      <p className="text-xs font-medium text-muted-foreground">
+        {running ? t('coach.activity.thinking_now') : t('coach.activity.thinking')}
+      </p>
+      <p className="whitespace-pre-wrap break-words text-muted-foreground italic">{text}</p>
+    </div>
+  )
+}
+
+/** What the provider counted for the reply: the output includes the thinking (it is billed). */
+function Tokens({ usage }: { usage: Usage }) {
+  const { t, locale } = useI18n()
+  const n = (v: number) => v.toLocaleString(locale)
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t('coach.activity.tokens', {
+        input: n(usage.input),
+        output: n(usage.output),
+        thinking: n(usage.thinking),
+      })}
+    </p>
+  )
+}
+
+/** The steps it took, one line each. */
+function StepList({ steps }: { steps: Step[] }) {
+  const { t } = useI18n()
+  if (steps.length === 0) return null
+  return (
+    <ol className="space-y-1">
+      {steps.map((s) => (
+        <li key={s.id} className="flex items-center gap-2">
+          {s.status === 'running' ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          ) : s.status === 'error' ? (
+            <CircleAlert className="size-3.5 text-destructive" aria-hidden />
+          ) : (
+            <span className="size-3.5 text-center text-xs text-primary" aria-hidden>
+              ✓
+            </span>
+          )}
+          <span>{stepLabel(s, t)}</span>
+          {s.status === 'error' && (
+            <span className="text-destructive">{t('coach.activity.failed')}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 /** What the coach did for this reply, collapsed like a "worked for…" row: the steps it took,
  *  the web queries and sources, and exactly what was in its context. */
@@ -13,6 +76,8 @@ export function Activity({
   queries = [],
   citations = [],
   notices = [],
+  thought = '',
+  usage,
   running = false,
 }: {
   steps: Step[]
@@ -20,11 +85,14 @@ export function Activity({
   queries?: string[]
   citations?: Citation[]
   notices?: string[]
+  thought?: string
+  usage?: Usage | null
   running?: boolean
 }) {
   const { t, locale } = useI18n()
   const lines = context ? contextLines(context, t, locale) : []
-  if (!running && steps.length === 0 && lines.length === 0 && notices.length === 0) return null
+  if (!running && !thought && steps.length === 0 && lines.length === 0 && notices.length === 0)
+    return null
   const summary = running
     ? steps.length
       ? t('coach.activity.working_steps', { count: steps.length })
@@ -56,32 +124,14 @@ export function Activity({
           <span role={running ? 'status' : undefined}>{summary}</span>
         </summary>
         <div className="t-ui mt-1 space-y-2 border-l border-rule pl-3">
-          {steps.length > 0 && (
-            <ol className="space-y-1">
-              {steps.map((s) => (
-                <li key={s.id} className="flex items-center gap-2">
-                  {s.status === 'running' ? (
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                  ) : s.status === 'error' ? (
-                    <CircleAlert className="size-3.5 text-destructive" aria-hidden />
-                  ) : (
-                    <span className="size-3.5 text-center text-xs text-primary" aria-hidden>
-                      ✓
-                    </span>
-                  )}
-                  <span>{stepLabel(s, t)}</span>
-                  {s.status === 'error' && (
-                    <span className="text-destructive">{t('coach.activity.failed')}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
+          <Thinking text={thought} running={running} />
+          <StepList steps={steps} />
           {queries.length > 0 && (
             <p className="text-muted-foreground">
               {t('coach.activity.searched', { queries: queries.join(' · ') })}
             </p>
           )}
+          {usage && <Tokens usage={usage} />}
           {lines.length > 0 && (
             <div>
               <p className="text-xs font-medium text-muted-foreground">

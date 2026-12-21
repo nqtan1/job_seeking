@@ -2,7 +2,7 @@
 imports this for the API and the worker). An item is an ordinary assistant message in the org's
 Assistant conversation, with ``meta.inbox = {kind, link}`` and server-built text: no model call, so
 export and deletion cover it like any message. When the user linked Telegram, a task mirrors the
-line there after the commit (enqueued in the caller's transaction, so a rollback sends nothing)."""
+line there after the commit (only the ones in ``PUSHED``) (enqueued in the caller's transaction, so a rollback sends nothing)."""
 
 from datetime import UTC, datetime
 from uuid import UUID
@@ -27,6 +27,9 @@ blueprint = procrastinate.Blueprint()  # registered by the worker, namespace "co
 TELEGRAM_TASK = "coach:telegram_line"
 TEMPLATE_VERSION = "inbox-v1"  # the text is a server template: no prompt, no model
 MAX_TEXT = 500
+# Telegram is for what needs the person or went wrong; "done" lines stay in the inbox (a flow
+# that should message the person says so with its own telegram step).
+PUSHED: frozenset[str] = frozenset({"run_failed", "review_needed", "reminder"})
 _TEXT: dict[str, dict[Language, str]] = {
     "run_done": {
         "en": "{name}: done.",
@@ -115,7 +118,8 @@ async def _post(
     )
     # connections are part of agents: switched off, nothing goes to Telegram
     if (
-        not get_settings().helpers_enabled
+        kind not in PUSHED
+        or not get_settings().helpers_enabled
         or await _telegram_chat(db, org_id, user_id) is None
     ):
         return

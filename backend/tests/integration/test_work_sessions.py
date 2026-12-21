@@ -58,10 +58,11 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
     return out
 
 
-def pick(tool: str, **inputs: str) -> Next:
+def pick(tool: str, *, thought: str = "", **inputs: str) -> Next:
     return Next(
-        done=False, tool=tool, inputs=[Arg(name=k, value=v) for k, v in inputs.items()]
-    )
+        thought=thought, done=False, tool=tool,
+        inputs=[Arg(name=k, value=v) for k, v in inputs.items()],
+    )  # fmt: skip
 
 
 def answer(text: str) -> Next:
@@ -112,7 +113,7 @@ async def test_three_steps_to_done_streamed_and_private(
 ):
     org, sid = await start(client, ada)
     for plan in (
-        pick("echo_test", q="one"),
+        pick("echo_test", q="one", thought="They want an echo: one first."),
         pick("echo_test", q="two"),
         answer("Done."),
     ):
@@ -139,11 +140,18 @@ async def test_three_steps_to_done_streamed_and_private(
     r = await client.get(url, headers=ada)
     events = [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
     assert [(e["step"]["title"], e["step"]["state"]) for e in events] == [
-        ("plan", "running"), ("echo_test", "running"), ("echo_test", "ok"),
+        ("plan", "running"), ("echo_test", "running"), ("echo_test", "running"),
+        ("echo_test", "ok"),
         ("plan", "running"), ("echo_test", "running"), ("echo_test", "ok"),
         ("plan", "running"), ("answer", "ok"),
     ]  # fmt: skip
     assert events[-1]["type"] == "done"
+    # the reasoning rides on the step's event, and comes back with the steps afterwards
+    assert [e["step"].get("thought") for e in events[:3]] == [
+        None, "They want an echo: one first.", None,
+    ]  # fmt: skip
+    shown = (await client.get(f"{BASE}/sessions/{sid}/steps", headers=ada)).json()
+    assert [s["thought"] for s in shown] == ["They want an echo: one first.", "", ""]
     # another org cannot see the stream, the work or start a session on it
     assert (await client.get(url, headers=bob)).status_code == 404
     work_id = await db_session.scalar(
