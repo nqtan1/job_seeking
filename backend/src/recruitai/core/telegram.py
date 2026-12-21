@@ -6,10 +6,13 @@ every failure is a fixed code."""
 
 from dataclasses import dataclass, field
 from typing import Protocol
+from uuid import UUID
 
 import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import Settings
+from recruitai.core import secrets as sealed
 
 API = "https://api.telegram.org"
 MAX_MESSAGE = 4096  # Telegram's own limit for one message
@@ -115,3 +118,15 @@ def get_telegram(settings: Settings) -> Telegram | None:
     if not settings.telegram_bot_token or not settings.telegram_bot_username:
         return None
     return HttpTelegram(settings.telegram_bot_token, settings.telegram_bot_username)
+
+
+async def own_telegram(db: AsyncSession, org_id: UUID) -> Telegram | None:
+    """The person's own bot (token and username typed in the app), or None: callers then use the
+    platform's (``get_telegram``). A bot of their own is how they add their own channel."""
+    try:
+        return HttpTelegram(
+            await sealed.open_(db, org_id, sealed.own_name("telegram_bot_token")),
+            await sealed.open_(db, org_id, sealed.own_name("telegram_bot_username")),
+        )
+    except sealed.SecretNotSet:
+        return None

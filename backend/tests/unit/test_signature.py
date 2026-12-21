@@ -167,3 +167,19 @@ def test_fit_mm_clamps_and_keeps_aspect_and_placement_issues():
     assert "too_big" in placement_issues(2000, 2.0, 100)
     assert placement_issues(100, 2.0, 50) == ["low_resolution"]
     assert placement_issues(1600, 2.0, 50) == []
+
+
+def test_a_busy_pdf_lock_is_try_again_not_a_bad_file(monkeypatch):
+    from recruitai.core.pdfium import PdfBusy
+    from recruitai.modules.documents import signature
+
+    class Busy:
+        def __enter__(self):
+            raise PdfBusy
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(signature, "_pdfium_lock", Busy())
+    with pytest.raises(PdfBusy):
+        signature._render_pdf(pdf_bytes())

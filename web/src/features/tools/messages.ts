@@ -27,7 +27,8 @@ const tools = defineMessages({
     'tools.fix': 'Fix it',
     'tools.connections': 'Connections',
     'tools.google': 'Google Calendar',
-    'tools.google_lead': 'Reads the events of one calendar, so plans fit around them.',
+    'tools.google_lead':
+      'Reads the events of one calendar, so plans fit around them. Disconnecting removes the access at Google too.',
     'tools.telegram': 'Telegram',
     'tools.telegram_lead': 'Sends you results and reviews on your phone.',
     'tools.conn.active': 'Connected',
@@ -67,9 +68,19 @@ const tools = defineMessages({
     'tools.guide.missing': 'Server settings missing',
     'tools.guide.redirect': 'Redirect URI (paste it in Google)',
     'tools.guide.scope': 'Scope used',
-    'tools.guide.settings': 'Server settings to set',
-    'tools.guide.restart':
-      'Then restart the API so it reads them. Keys are never typed here: they stay server secrets.',
+    'tools.guide.save': 'Save',
+    'tools.guide.saved': 'Saved (type to replace)',
+    'tools.guide.saved_ok': 'Saved. Tools use your keys from now on.',
+    'tools.guide.own_note':
+      'Your keys are stored encrypted, only used for your own tools, and never shown again.',
+    'tools.key.telegram_bot_token': 'Telegram bot token',
+    'tools.key.telegram_bot_username': 'Telegram bot username',
+    'tools.key.google_oauth_client_id': 'Google client ID',
+    'tools.key.google_oauth_client_secret': 'Google client secret',
+    'tools.key.brevo_api_key': 'Brevo API key',
+    'tools.key.email_sender_address': 'Sender address (verified in Brevo)',
+    'tools.key.france_travail_client_id': 'France Travail client ID',
+    'tools.key.france_travail_client_secret': 'France Travail client secret',
     'tools.guide.google.title': 'Google Calendar',
     'tools.guide.google.1': 'In the Google Cloud console, create a project.',
     'tools.guide.google.2': 'Enable the Google Calendar API for that project.',
@@ -78,21 +89,22 @@ const tools = defineMessages({
     'tools.guide.google.4': 'Create an OAuth client of type Web application.',
     'tools.guide.google.5': 'Add the redirect URI below to that client’s authorised redirect URIs.',
     'tools.guide.google.6': 'The scope used is the one below (calendar events only).',
-    'tools.guide.google.7':
-      'Set the client ID and secret in the server settings, and APP_BASE_URL to this site’s address.',
+    'tools.guide.google.7': 'Paste the client ID and the client secret below, then save.',
     'tools.guide.telegram.title': 'Telegram',
     'tools.guide.telegram.1': 'In Telegram, open @BotFather and send /newbot to create a bot.',
     'tools.guide.telegram.2': 'Copy the bot token and the bot username it gives you.',
-    'tools.guide.telegram.3': 'Set them in the server settings below.',
+    'tools.guide.telegram.3':
+      'Paste the bot token and the bot username below, then save. Your own bot is your own channel.',
     'tools.guide.email.title': 'Send e-mail',
     'tools.guide.email.1': 'Create an account at Brevo.',
     'tools.guide.email.2': 'In Brevo, open SMTP & API, then API keys, and create a key.',
-    'tools.guide.email.3': 'Set the server settings below.',
+    'tools.guide.email.3':
+      'Paste the key below, with the sender address you verified in Brevo, then save.',
     'tools.guide.jobs.title': 'Job search',
     'tools.guide.jobs.1': 'Create an account on the francetravail.io developer portal.',
     'tools.guide.jobs.2':
       'Subscribe an application to the API “Offres d’emploi” and copy its client ID and secret.',
-    'tools.guide.jobs.3': 'Set them in the server settings below.',
+    'tools.guide.jobs.3': 'Paste the client ID and the secret below, then save.',
   },
   fr: {
     'tools.title': 'Outils',
@@ -120,7 +132,8 @@ const tools = defineMessages({
     'tools.fix': 'Corriger',
     'tools.connections': 'Connexions',
     'tools.google': 'Google Agenda',
-    'tools.google_lead': 'Lit les événements d’un agenda, pour que les plans s’y adaptent.',
+    'tools.google_lead':
+      'Lit les événements d’un agenda, pour que les plans s’y adaptent. Déconnecter retire aussi l’accès chez Google.',
     'tools.telegram': 'Telegram',
     'tools.telegram_lead': 'Vous envoie résultats et relectures sur votre téléphone.',
     'tools.conn.active': 'Connecté',
@@ -160,9 +173,19 @@ const tools = defineMessages({
     'tools.guide.missing': 'Réglages du serveur manquants',
     'tools.guide.redirect': 'URI de redirection (à coller dans Google)',
     'tools.guide.scope': 'Portée utilisée',
-    'tools.guide.settings': 'Réglages du serveur à définir',
-    'tools.guide.restart':
-      'Puis redémarrez l’API pour qu’elle les lise. Les clés ne se saisissent jamais ici : elles restent des secrets du serveur.',
+    'tools.guide.save': 'Enregistrer',
+    'tools.guide.saved': 'Enregistré (saisissez pour remplacer)',
+    'tools.guide.saved_ok': 'Enregistré. Les outils utilisent vos clés dès maintenant.',
+    'tools.guide.own_note':
+      'Vos clés sont stockées chiffrées, utilisées uniquement pour vos outils, et jamais réaffichées.',
+    'tools.key.telegram_bot_token': 'Jeton du bot Telegram',
+    'tools.key.telegram_bot_username': 'Nom d’utilisateur du bot Telegram',
+    'tools.key.google_oauth_client_id': 'Identifiant client Google',
+    'tools.key.google_oauth_client_secret': 'Secret client Google',
+    'tools.key.brevo_api_key': 'Clé API Brevo',
+    'tools.key.email_sender_address': 'Adresse d’expéditeur (vérifiée dans Brevo)',
+    'tools.key.france_travail_client_id': 'Identifiant client France Travail',
+    'tools.key.france_travail_client_secret': 'Secret client France Travail',
     'tools.guide.google.title': 'Google Agenda',
     'tools.guide.google.1': 'Dans la console Google Cloud, créez un projet.',
     'tools.guide.google.2': 'Activez l’API Google Calendar pour ce projet.',
@@ -174,21 +197,23 @@ const tools = defineMessages({
     'tools.guide.google.6':
       'La portée utilisée est celle ci-dessous (événements de l’agenda uniquement).',
     'tools.guide.google.7':
-      'Définissez l’identifiant et le secret du client dans les réglages du serveur, et APP_BASE_URL à l’adresse de ce site.',
+      'Collez l’identifiant et le secret du client ci-dessous, puis enregistrez.',
     'tools.guide.telegram.title': 'Telegram',
     'tools.guide.telegram.1':
       'Dans Telegram, ouvrez @BotFather et envoyez /newbot pour créer un bot.',
     'tools.guide.telegram.2': 'Copiez le jeton du bot et son nom d’utilisateur.',
-    'tools.guide.telegram.3': 'Définissez-les dans les réglages du serveur ci-dessous.',
+    'tools.guide.telegram.3':
+      'Collez le jeton et le nom d’utilisateur du bot ci-dessous, puis enregistrez. Votre propre bot est votre propre canal.',
     'tools.guide.email.title': 'Envoi d’e-mails',
     'tools.guide.email.1': 'Créez un compte chez Brevo.',
     'tools.guide.email.2': 'Dans Brevo, ouvrez SMTP et API, puis Clés API, et créez une clé.',
-    'tools.guide.email.3': 'Définissez les réglages du serveur ci-dessous.',
+    'tools.guide.email.3':
+      'Collez la clé ci-dessous, avec l’adresse d’expéditeur vérifiée dans Brevo, puis enregistrez.',
     'tools.guide.jobs.title': 'Recherche d’emploi',
     'tools.guide.jobs.1': 'Créez un compte sur le portail développeur francetravail.io.',
     'tools.guide.jobs.2':
       'Abonnez une application à l’API « Offres d’emploi » et copiez son identifiant et son secret.',
-    'tools.guide.jobs.3': 'Définissez-les dans les réglages du serveur ci-dessous.',
+    'tools.guide.jobs.3': 'Collez l’identifiant et le secret ci-dessous, puis enregistrez.',
   },
   vi: {
     'tools.title': 'Công cụ',
@@ -216,7 +241,8 @@ const tools = defineMessages({
     'tools.fix': 'Sửa',
     'tools.connections': 'Kết nối',
     'tools.google': 'Google Calendar',
-    'tools.google_lead': 'Đọc sự kiện của một lịch để kế hoạch khớp với lịch đó.',
+    'tools.google_lead':
+      'Đọc sự kiện của một lịch để kế hoạch khớp với lịch đó. Ngắt kết nối cũng gỡ quyền truy cập tại Google.',
     'tools.telegram': 'Telegram',
     'tools.telegram_lead': 'Gửi kết quả và yêu cầu duyệt đến điện thoại của bạn.',
     'tools.conn.active': 'Đã kết nối',
@@ -256,9 +282,19 @@ const tools = defineMessages({
     'tools.guide.missing': 'Thiếu cài đặt máy chủ',
     'tools.guide.redirect': 'URI chuyển hướng (dán vào Google)',
     'tools.guide.scope': 'Phạm vi sử dụng',
-    'tools.guide.settings': 'Cài đặt máy chủ cần đặt',
-    'tools.guide.restart':
-      'Sau đó khởi động lại API để đọc các giá trị này. Khóa không bao giờ nhập ở đây: chúng là bí mật của máy chủ.',
+    'tools.guide.save': 'Lưu',
+    'tools.guide.saved': 'Đã lưu (nhập để thay thế)',
+    'tools.guide.saved_ok': 'Đã lưu. Các công cụ dùng khóa của bạn từ bây giờ.',
+    'tools.guide.own_note':
+      'Khóa của bạn được lưu mã hóa, chỉ dùng cho công cụ của bạn và không bao giờ hiển thị lại.',
+    'tools.key.telegram_bot_token': 'Token bot Telegram',
+    'tools.key.telegram_bot_username': 'Tên người dùng bot Telegram',
+    'tools.key.google_oauth_client_id': 'Client ID của Google',
+    'tools.key.google_oauth_client_secret': 'Client secret của Google',
+    'tools.key.brevo_api_key': 'Khóa API Brevo',
+    'tools.key.email_sender_address': 'Địa chỉ người gửi (đã xác minh trong Brevo)',
+    'tools.key.france_travail_client_id': 'Client ID France Travail',
+    'tools.key.france_travail_client_secret': 'Client secret France Travail',
     'tools.guide.google.title': 'Google Calendar',
     'tools.guide.google.1': 'Trong Google Cloud console, tạo một dự án.',
     'tools.guide.google.2': 'Bật Google Calendar API cho dự án đó.',
@@ -268,21 +304,22 @@ const tools = defineMessages({
     'tools.guide.google.5':
       'Thêm URI chuyển hướng bên dưới vào danh sách URI chuyển hướng được phép của client.',
     'tools.guide.google.6': 'Phạm vi sử dụng là phạm vi bên dưới (chỉ sự kiện lịch).',
-    'tools.guide.google.7':
-      'Đặt client ID và secret trong cài đặt máy chủ, và APP_BASE_URL là địa chỉ của trang này.',
+    'tools.guide.google.7': 'Dán client ID và client secret bên dưới, rồi lưu.',
     'tools.guide.telegram.title': 'Telegram',
     'tools.guide.telegram.1': 'Trong Telegram, mở @BotFather và gửi /newbot để tạo bot.',
     'tools.guide.telegram.2': 'Sao chép token của bot và tên người dùng của bot.',
-    'tools.guide.telegram.3': 'Đặt chúng trong cài đặt máy chủ bên dưới.',
+    'tools.guide.telegram.3':
+      'Dán token và tên người dùng của bot bên dưới, rồi lưu. Bot của riêng bạn là kênh của riêng bạn.',
     'tools.guide.email.title': 'Gửi email',
     'tools.guide.email.1': 'Tạo tài khoản tại Brevo.',
     'tools.guide.email.2': 'Trong Brevo, mở SMTP & API, rồi API keys, và tạo một khóa.',
-    'tools.guide.email.3': 'Đặt các cài đặt máy chủ bên dưới.',
+    'tools.guide.email.3':
+      'Dán khóa bên dưới, cùng địa chỉ người gửi đã xác minh trong Brevo, rồi lưu.',
     'tools.guide.jobs.title': 'Tìm việc',
     'tools.guide.jobs.1': 'Tạo tài khoản trên cổng nhà phát triển francetravail.io.',
     'tools.guide.jobs.2':
       'Đăng ký một ứng dụng với API “Offres d’emploi” và sao chép client ID và secret.',
-    'tools.guide.jobs.3': 'Đặt chúng trong cài đặt máy chủ bên dưới.',
+    'tools.guide.jobs.3': 'Dán client ID và secret bên dưới, rồi lưu.',
   },
 })
 export type ToolsKey = keyof (typeof tools)['en']

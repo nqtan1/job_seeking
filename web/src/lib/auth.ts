@@ -130,6 +130,9 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+/** Ask Firebase for a new ID token now (the server refused the current one). */
+export const forceToken = async () => auth.currentUser?.getIdToken(true)
+
 /** Firebase marks the token verified only after a reload and a forced refresh: when the user
  *  comes back from the verification mail (the window regains focus), do both, so the API (which
  *  reads `email_verified` from the token) sees it at once. No timer. */

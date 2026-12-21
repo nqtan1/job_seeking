@@ -19,7 +19,7 @@ export function MessageBox({ workId }: { workId: string }) {
   const busy = BUSY.find((c) => c === code)
   return (
     <form
-      className="space-y-2 border-t-2 border-ink pt-3"
+      className="sticky bottom-0 z-10 space-y-2 border-t-2 border-ink bg-paper pt-3 pb-3"
       onSubmit={(e) => {
         e.preventDefault()
         const message = text.trim()

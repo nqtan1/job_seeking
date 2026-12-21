@@ -54,6 +54,7 @@ export function ScopeBar({ work }: { work: Work }) {
   const set = useSetScope(work.id)
   const [open, setOpen] = useState(false)
   const scope = work.scope
+  const showing = scope.length > 0 || open // no papers chosen: only a quiet "+ Add papers"
   const toggle = (p: ScopeItem) =>
     set.mutate(
       scope.some((x) => x.document_id === p.document_id)
@@ -63,8 +64,7 @@ export function ScopeBar({ work }: { work: Work }) {
   return (
     <section aria-label={t('work.papers')} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="t-caps text-soft">{t('work.papers')}</span>
-        {scope.length === 0 && <span className="t-ui text-soft">{t('work.whole_library')}</span>}
+        {showing && <span className="t-caps text-soft">{t('work.papers')}</span>}
         {scope.map((p) => (
           <span key={p.document_id} className={CHIP}>
             <span className="t-ui max-w-48 truncate">{p.title || t('work.untitled')}</span>
@@ -83,7 +83,7 @@ export function ScopeBar({ work }: { work: Work }) {
         </Button>
       </div>
       {open && <Picker scope={scope} onToggle={toggle} />}
-      <p className="t-note">{t('work.scope_note')}</p>
+      {showing && <p className="t-note">{t('work.scope_note')}</p>}
       <ErrorMessage error={set.error} />
     </section>
   )

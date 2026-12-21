@@ -15,7 +15,7 @@ import { useToday } from '@/lib/inbox'
 import { setLang } from '@/i18n'
 import { DAYBOOK_SKIN } from '@/lib/ui'
 import { cn } from 'cn'
-import { ColdStartNotice } from './ColdStartNotice'
+import { ColdStartNotice, OfflineNotice } from './ColdStartNotice'
 import { initials, PLACES, useShellWords } from './daybook-nav'
 import { MenuSheet, PhoneBar } from './PhoneBar'
 
@@ -37,7 +37,7 @@ export function DaybookShell() {
     menu?.focus()
     setMenu(null)
   }
-  useRadarTitle()
+  useRadarTitle(inbox)
   useEffect(() => {
     if (me?.language) setLang(me.language)
   }, [me?.language])
@@ -102,6 +102,7 @@ export function DaybookShell() {
         </div>
       </header>
       <ColdStartNotice />
+      <OfflineNotice />
       <main
         id="daybook-main"
         className="relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]"

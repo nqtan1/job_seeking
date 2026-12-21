@@ -51,6 +51,5 @@ agents:
   # a sentence -> a draft flow from existing blocks (one short structured call)
   flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}
 
-# Every AI call of every user per UTC day (config.py default 5000). The launch runs on the dev
-# project on free credit (2026-12-14): 500 keeps a worst-case day around a dollar or two.
-ai_daily_quota_global: 500
+# Every AI call of every user per UTC day. Launch budget, not a tripwire (per-user stays 50).
+ai_daily_quota_global: 5000

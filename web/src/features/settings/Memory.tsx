@@ -13,7 +13,7 @@ import type { components } from '@/lib/api/schema'
 import { useMemory, useSaveMemory } from './api'
 
 type FactIn = components['schemas']['FactIn']
-const MAX_FACTS = 30
+const MAX_FACTS = 60
 const MAX_CHARS = 200
 const COUNT_FROM = 160 // the character count shows only near the limit
 

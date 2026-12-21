@@ -70,7 +70,7 @@ ActionStatus = Literal["pending", "done", "cancelled", "failed", "expired"]
 class ProposalMeta(BaseModel):
     """A card the reply proposed (ADR 0042). The SSE ``proposal`` event carries the same fields
     except ``status`` and ``code``. In ``GET .../messages`` both are read live from the action, so
-    a card re-renders with its current state after a reload (pending older than 15 min: expired).
+    a card re-renders with its current state after a reload (pending older than 24 h: expired).
     ``summary`` is built by the server from ``args``; ``untrusted``: suggested after outside content
     (a web page, a job ad) was read."""
 

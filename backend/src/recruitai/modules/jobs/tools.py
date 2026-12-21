@@ -28,7 +28,7 @@ MAX_TEXT = 20_000
 async def _job_search(c: Call) -> dict[str, str]:
     found = await jobs.search(
         c.db,
-        factory.france_travail_provider(),
+        await factory.provider_for(c.db, c.org_id),
         query=c.get("query") or None,
         department=c.get("department") or None,
         limit=SEARCH_RESULTS,
@@ -78,7 +78,8 @@ async def _find_offers(c: Call) -> dict[str, str]:
     Radar and the Jobs page). Each of up to MAX_FAN_OUT is fetched in full and saved, so every
     later step reads the real offer. An offer that cannot be fetched is skipped (it comes back
     next time) and never costs the others."""
-    db, org_id, provider = c.db, c.org_id, factory.france_travail_provider()
+    db, org_id = c.db, c.org_id
+    provider = await factory.provider_for(db, org_id)
     query, department, contract = await _search_terms(
         c, c.get("query").strip(), c.get("department") or None
     )

@@ -18,10 +18,11 @@ from recruitai.core.errors import (
     Forbidden,
     NotFound,
     Unauthorized,
+    ValidationFailed,
     problem_responses,
 )
 from recruitai.core.ratelimit import rate_limit
-from recruitai.core.telegram import Telegram, get_telegram
+from recruitai.core.telegram import Telegram, get_telegram, own_telegram
 from recruitai.core.tenancy import OrgContext, get_org_context, require_role
 from recruitai.modules.agents.connections import google, service
 from recruitai.modules.agents.connections.mcp_router import router as mcp_router
@@ -58,13 +59,30 @@ class GoogleAnswerIn(BaseModel):
     state: str = Field(min_length=1, max_length=256)
 
 
+class KeysIn(BaseModel):
+    """Keys typed in the app, by server-setting name; an empty string forgets one."""
+
+    values: dict[str, str] = Field(max_length=len(service.OWN_KEYS))
+
+
+class KeysOut(BaseModel):
+    """Which keys the person saved: never a value."""
+
+    saved: list[str]
+
+
 class LinkOut(BaseModel):
     url: str
     expires_at: datetime
 
 
-def bot(settings: Annotated[Settings, Depends(get_settings)]) -> Telegram | None:
-    return get_telegram(settings)
+async def bot(
+    settings: Annotated[Settings, Depends(get_settings)],
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Telegram | None:
+    """The person's own bot when they saved one, else the platform's."""
+    return await own_telegram(db, ctx.org_id) or get_telegram(settings)
 
 
 async def _all(
@@ -83,7 +101,7 @@ async def _all(
             for c in await service.list_connections(db, ctx)
         ],
         telegram_available=tg is not None,
-        google_available=google.available(),
+        google_available=await google.available(db, ctx.org_id),
     )
 
 
@@ -201,6 +219,29 @@ async def disconnect_google(
     if not await google.disconnect(db, ctx):
         raise NotFound("Not found.")
     return Response(status_code=204)
+
+
+@router.get("/keys", response_model=KeysOut, responses=problem_responses(Unauthorized))
+async def my_keys(
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> KeysOut:
+    """Which of their own keys (Google, job search, e-mail) the person saved here."""
+    return KeysOut(saved=await service.saved_keys(db, ctx))
+
+
+@router.put(
+    "/keys",
+    response_model=KeysOut,
+    dependencies=[Depends(limit_connections), Depends(require_recent_auth)],
+    responses=problem_responses(Unauthorized, Forbidden, ValidationFailed),
+)
+async def save_keys(
+    body: KeysIn, ctx: Owner, db: Annotated[AsyncSession, Depends(get_db)]
+) -> KeysOut:
+    """Save the person's own keys, sealed (write-only: they are never sent back). A tool then uses
+    them instead of the server's. Needs a recent sign-in."""
+    return KeysOut(saved=await service.save_keys(db, ctx, body.values))
 
 
 router.include_router(mcp_router)

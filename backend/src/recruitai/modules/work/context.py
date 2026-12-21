@@ -16,6 +16,8 @@ MESSAGES_CHARS = 8_000
 MESSAGES_MAX = 12
 ITEM_CHARS = 3_000  # one message or one step never takes more
 RESULT_CHARS = 4_000  # one tool answer stored on its step
+STEPS_MIN = 4_000  # the session always sees at least this much of its own steps
+ABOUT_CHARS = 4_000  # memory + situation read by a session
 SKILLS_CHARS = 12_000  # 5 skills read per step, up to 6,000 characters each (ADR 0062)
 LESSONS_CHARS = 2_000
 PAPERS_CHARS = 2_000  # up to 20 titles of 200 characters
@@ -58,6 +60,7 @@ def build_context(
     skills: Sequence[tuple[str, str]] = (),
     lessons: Sequence[str] = (),
     papers: Sequence[str] = (),
+    about: str = "",
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
@@ -84,8 +87,10 @@ def build_context(
                 clip(listed, PAPERS_CHARS),
             )
         )
+    if about:  # memory + situation, already fenced inside their own tags
+        head.append(about.strip())
     head.append(_block("messages", "\n".join(said) or "(no messages)"))
-    room = CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200
+    room = max(CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200, STEPS_MIN)
     done = newest(
         [_step_line(s) for s in steps], len, max_items=len(steps), max_chars=room
     )

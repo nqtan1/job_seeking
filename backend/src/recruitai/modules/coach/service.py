@@ -332,6 +332,12 @@ async def stream_reply(
         content,
         language,
         settings,
+        {
+            i: st[0]
+            for i, st in (
+                await actions.states(db, org_id=org_id, conversation_id=conversation_id)
+            ).items()
+        },
     )
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language, user_id=user_id

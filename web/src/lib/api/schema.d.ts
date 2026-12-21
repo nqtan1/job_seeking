@@ -1244,7 +1244,7 @@ export interface paths {
         /**
          * Decide Action
          * @description Confirm (runs it, once) or cancel an action the chat proposed. 409 once decided, 410 after
-         *     15 minutes. A refused or failed run is a 200 with ``status: failed`` and a fixed ``code``.
+         *     24 hours. A refused or failed run is a 200 with ``status: failed`` and a fixed ``code``.
          */
         post: operations["decide_action_api_v1_coach_conversations__conversation_id__actions__action_id__post"];
         delete?: never;
@@ -2568,6 +2568,31 @@ export interface paths {
          * @description Disconnect Google Calendar: the token is forgotten here and revoked at Google.
          */
         delete: operations["disconnect_google_api_v1_connections_google_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Keys
+         * @description Which of their own keys (Google, job search, e-mail) the person saved here.
+         */
+        get: operations["my_keys_api_v1_connections_keys_get"];
+        /**
+         * Save Keys
+         * @description Save the person's own keys, sealed (write-only: they are never sent back). A tool then uses
+         *     them instead of the server's. Needs a recent sign-in.
+         */
+        put: operations["save_keys_api_v1_connections_keys_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5316,6 +5341,24 @@ export interface components {
              */
             job_id: string;
         };
+        /**
+         * KeysIn
+         * @description Keys typed in the app, by server-setting name; an empty string forgets one.
+         */
+        KeysIn: {
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * KeysOut
+         * @description Which keys the person saved: never a value.
+         */
+        KeysOut: {
+            /** Saved */
+            saved: string[];
+        };
         /** KeywordCoverage */
         KeywordCoverage: {
             /** Covered */
@@ -6214,7 +6257,7 @@ export interface components {
          * ProposalMeta
          * @description A card the reply proposed (ADR 0042). The SSE ``proposal`` event carries the same fields
          *     except ``status`` and ``code``. In ``GET .../messages`` both are read live from the action, so
-         *     a card re-renders with its current state after a reload (pending older than 15 min: expired).
+         *     a card re-renders with its current state after a reload (pending older than 24 h: expired).
          *     ``summary`` is built by the server from ``args``; ``untrusted``: suggested after outside content
          *     (a web page, a job ad) was read.
          */
@@ -17718,6 +17761,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_keys_api_v1_connections_keys_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_keys_api_v1_connections_keys_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeysIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

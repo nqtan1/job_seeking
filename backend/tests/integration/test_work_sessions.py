@@ -17,6 +17,7 @@ from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
 from recruitai.modules.agents.blocks import tools
+from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import knowledge
 from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import evidence, exfil, loop, review
@@ -642,3 +643,86 @@ async def test_a_works_papers_scope_its_searches_and_the_trace_shows_what_was_re
     for who, w in ((bob, work), (ada, uuid4())):
         r = await client.get(f"{BASE}/works/{w}/sessions/{sid}/trace", headers=who)
         assert r.status_code == 404
+
+
+async def _told(db: AsyncSession, kind: str) -> list[str]:
+    rows = await db.scalars(
+        text("SELECT content FROM messages WHERE meta->'inbox'->>'kind' = :k"),
+        {"k": kind},
+    )
+    return list(rows)
+
+
+async def test_a_session_knows_the_person_tells_them_and_ends_on_a_repeated_call(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await start(client, ada)
+    await candidates.add_fact(db_session, org_id=org, text="Remote only")
+    await db_session.commit()
+    for _ in range(3):
+        fake_llm.queue(FEATURE, pick("echo_test", q="one"))
+
+    await run(db_session, fake_llm, org, sid)
+
+    # the same call is refused once (the model sees it), the second time the session ends
+    assert await state(db_session, sid) == (
+        ("failed", "repeat", None, 3),
+        [(1, "ok", "echo_test", "ok"), (2, "failed", "echo_test", "repeat"),
+         (3, "failed", "echo_test", "repeat")],
+    )  # fmt: skip
+    first = fake_llm.calls[0]
+    assert "<known_facts>" in " ".join(p.text for p in first.parts)
+    assert "OUTPUT LANGUAGE" in first.system
+    assert await _told(db_session, "run_failed") == ["Paper: failed (repeat)."]
+
+
+async def test_a_failed_call_may_be_tried_once_more_but_not_a_third_time(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+):
+    tries: list[int] = []
+
+    async def flaky(call: registry.Call) -> dict[str, str]:
+        tries.append(1)
+        if len(tries) == 1:
+            raise registry.ToolFailed()  # a transient failure
+        return {"text": "echo"}
+
+    monkeypatch.setitem(registry._HANDLERS, "echo_test", flaky)
+    org, sid = await start(client, ada)
+    for _ in range(3):
+        fake_llm.queue(FEATURE, pick("echo_test", q="one"))
+    fake_llm.queue(FEATURE, answer("Done."))
+
+    await run(db_session, fake_llm, org, sid)
+
+    steps = (await state(db_session, sid))[1][:3]
+    assert [(n, st) for n, st, *_ in steps] == [(1, "failed"), (2, "ok"), (3, "failed")]
+    assert steps[2][3] == "repeat"  # the third identical call (one worked) is refused
+    assert len(tries) == 2  # the retry really ran, the third never did
+
+
+async def test_an_answer_that_cites_no_source_it_read_is_marked_not_checked(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    claims = []
+    for reply in ("No source here.", "As https://example.test/p says: yes."):
+        org, sid = await start(client, ada)
+        fake_llm.queue(FEATURE, pick("echo_test", q="one"))
+        assert await loop.step(db_session, fake_llm, org_id=org, session_id=sid)
+        step = await db_session.scalar(
+            text("SELECT id FROM session_steps WHERE session_id = :s"), {"s": sid}
+        )
+        page = evidence.WebPage("https://example.test/p", "P", "A page. Yes it is.")
+        await evidence.add_evidence(
+            db_session, evidence.Owner(org, step_id=step), page, "Yes it is."
+        )
+        await db_session.commit()
+        fake_llm.queue(FEATURE, answer(reply))
+        await run(db_session, fake_llm, org, sid)
+        claims.append(
+            await db_session.scalars(
+                text("SELECT verified FROM claims WHERE text = :t"), {"t": reply}
+            )
+        )
+    assert [list(c) for c in claims] == [[False], []]
+    assert await _told(db_session, "run_done") == ["Paper: done."] * 2

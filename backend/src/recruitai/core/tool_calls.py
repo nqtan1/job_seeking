@@ -22,7 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from recruitai.config import get_settings
-from recruitai.core import throttle
+from recruitai.core import secrets, throttle
 from recruitai.core import tools as registry
 from recruitai.core.authority import (
     Actor,
@@ -233,7 +233,9 @@ Reason = Literal["not_configured", "failing", "service_down"]
 Hits = list[tuple[datetime, bool, int]]  # (hourly window start, ok, count)
 
 
-async def status(db: AsyncSession | None = None) -> dict[str, Any]:
+async def status(
+    db: AsyncSession | None = None, org_id: UUID | None = None
+) -> dict[str, Any]:
     """The Tools page's health check, on demand only (an idle service must stay at zero): the
     service answers, and each tool's state from its counted outcomes (one read of ``rate_hits``)."""
     service = await _service()
@@ -243,11 +245,16 @@ async def status(db: AsyncSession | None = None) -> dict[str, Any]:
         _, tool_id, outcome = key.split(":")
         hits.setdefault(tool_id, []).append((start, outcome == "ok", count))
     settings = get_settings()
+    mine = (
+        set(await secrets.names(db, org_id, "setting.")) if db and org_id else set()
+    )  # keys the person typed in the app count as set up
     service["tools"] = {
         t.id: _entry(
             hits.get(t.id, []),
             health(
-                configured=all(getattr(settings, n) for n in t.needs),
+                configured=all(
+                    getattr(settings, n) or secrets.own_name(n) in mine for n in t.needs
+                ),
                 service_down=t.mcp and not service["ok"],
                 hits=hits.get(t.id, []),
                 now=now,

@@ -67,9 +67,21 @@ class GoogleUnavailable(UpstreamUnavailable):
 NEEDS = ("google_oauth_client_id", "google_oauth_client_secret")
 
 
-def available() -> bool:
+async def available(db: AsyncSession, org_id: UUID) -> bool:
+    """A Google OAuth client is there: the person's own (typed in the app) or the server's."""
+    return await sealed.have_all(db, org_id, NEEDS, get_settings())
+
+
+async def _client(db: AsyncSession, org_id: UUID) -> tuple[str, str]:
     s = get_settings()
-    return all(getattr(s, name) for name in NEEDS)
+    return (
+        await sealed.own(
+            db, org_id, "google_oauth_client_id", s.google_oauth_client_id
+        ),
+        await sealed.own(
+            db, org_id, "google_oauth_client_secret", s.google_oauth_client_secret
+        ),
+    )
 
 
 def _secret(user_id: UUID) -> str:
@@ -93,15 +105,14 @@ def http_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=10)
 
 
-async def _token(form: dict[str, str]) -> dict[str, Any]:
+async def _token(
+    db: AsyncSession, org_id: UUID, form: dict[str, str]
+) -> dict[str, Any]:
     """One call to Google's token endpoint. Only a refused grant (``invalid_grant``: revoked,
     expired, a wrong code) is ``NotConnected``; anything else, our own client refused included,
     is ``GoogleUnavailable`` and keeps the person's token."""
-    s = get_settings()
-    form |= {
-        "client_id": s.google_oauth_client_id,
-        "client_secret": s.google_oauth_client_secret,
-    }
+    client_id, client_secret = await _client(db, org_id)
+    form |= {"client_id": client_id, "client_secret": client_secret}
     try:
         async with http_client() as http:
             answer = await http.post(TOKEN_URL, data=form)
@@ -135,7 +146,7 @@ async def start(
 ) -> Authorize:
     """The address to send the person to. A connection already active stays so until the new
     answer arrives."""
-    if not available():
+    if not await available(db, ctx.org_id):
         raise NotAvailable()
     row = await repo.get(db, org_id=ctx.org_id, user_id=ctx.user_id, provider="google")
     if row is None:
@@ -155,7 +166,7 @@ async def start(
         .rstrip("=")
     )
     query = {
-        "client_id": get_settings().google_oauth_client_id,
+        "client_id": (await _client(db, ctx.org_id))[0],
         "redirect_uri": _redirect_uri(),
         "response_type": "code",
         "scope": SCOPE,
@@ -189,12 +200,14 @@ async def finish(
     await sealed.forget(db, ctx.org_id, _pending(ctx.user_id))
     await db.commit()
     tokens = await _token(
+        db,
+        ctx.org_id,
         {
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": _redirect_uri(),
             "code_verifier": pending["verifier"],
-        }
+        },
     )
     refresh = tokens.get("refresh_token")
     if (
@@ -222,7 +235,9 @@ async def access_token(
     except sealed.SecretNotSet:
         raise NotConnected() from None
     try:
-        tokens = await _token({"grant_type": "refresh_token", "refresh_token": refresh})
+        tokens = await _token(
+            db, org_id, {"grant_type": "refresh_token", "refresh_token": refresh}
+        )
     except NotConnected:
         row.status = "expired"
         await sealed.forget(db, org_id, _secret(user_id))

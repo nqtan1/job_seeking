@@ -66,8 +66,8 @@ def json_block(data: Any, cap: int) -> tuple[str, bool]:
 # How much past conversation goes back to the model each turn. Bounded twice (messages and
 # characters) so a very long chat can never overflow a small-context model; older turns are
 # simply left out.
-HISTORY_MAX_MESSAGES = 12
-HISTORY_MAX_CHARS = 6000
+HISTORY_MAX_MESSAGES = 30
+HISTORY_MAX_CHARS = 24000
 SAVED_JOBS_MAX = 20  # saved-jobs list shown when no job is in focus (titles only)
 
 # Profile, job, fit report and the conversation are untrusted text (ARCHITECTURE.md §4.5):
@@ -104,11 +104,21 @@ def window(messages: list[Message]) -> list[Message]:
     )
 
 
-def _transcript(messages: list[Message]) -> str:
-    return (
-        "\n".join(f"[{m.role}] {_clip(m.content)}" for m in messages)
-        or "(no messages yet)"
-    )
+def _transcript(messages: list[Message], outcomes: dict[UUID, str]) -> str:
+    """The history as text; a reply that proposed cards says how each ended, so a rejected
+    proposal is not made again."""
+
+    def line(m: Message) -> str:
+        ended = [
+            outcomes[UUID(c["action_id"])]
+            for c in (m.meta or {}).get("actions", [])
+            if UUID(c["action_id"]) in outcomes
+        ]
+        return f"[{m.role}] {_clip(m.content)}" + (
+            f" [proposed actions: {', '.join(ended)}]" if ended else ""
+        )
+
+    return "\n".join(map(line, messages)) or "(no messages yet)"
 
 
 async def helper_spec(
@@ -167,6 +177,7 @@ async def build_prompt(
     content: str,
     language: Language,
     settings: Settings,
+    outcomes: dict[UUID, str],
 ) -> Prompt:
     """Everything the model is given this turn, bounded (design §2), and a record of what that
     was (``counts``: lengths and truncation flags, never content)."""
@@ -188,7 +199,7 @@ async def build_prompt(
         "history": {"kept": len(history), "dropped": dropped},
     }
     profile_block = _profile_block(profile, counts)
-    about_block = await _about_block(db, org_id, counts)
+    about_block = await registry.about(db, org_id, candidates.MEMORY_TEXT_MAX, counts)
     job_block = fit_block = saved_block = ""
     job_ref: JobRef | None = None
     job = None
@@ -211,7 +222,7 @@ async def build_prompt(
             job=job_block,
             fit=fit_block,
             saved_jobs=saved_block,
-            history=fence(_transcript(history)),
+            history=fence(_transcript(history, outcomes)),
             message=fence(content),
             who="their assistant"
             if spec is None
@@ -261,23 +272,6 @@ async def _job_blocks(
         counts["fit"] = {"chars": len(fit_text), "truncated": fit_cut}
         fit_block = f"\n<previous_fit_analysis>\n{fit_text}\n</previous_fit_analysis>\n"
     return job_block, fit_block, job_ref
-
-
-async def _about_block(db: AsyncSession, org_id: UUID, counts: dict[str, Any]) -> str:
-    """What the user asked the assistant to keep (memory, every fact whole: up to ~6.8k
-    chars when full) and where their search stands (situation, capped by its reader), read
-    through the registry so the chat imports neither module (ADR 0042)."""
-    call = registry.Call(db, None, org_id, None, None, {})
-    out = ""
-    for source, tag in (("memory", "known_facts"), ("situation", "where_they_stand")):
-        data = await registry.read(source, call) or {}
-        # memory: every fact fits this budget; situation: its reader caps it and says so
-        about, cut = clip(data.get("text", ""), candidates.MEMORY_TEXT_MAX)
-        cut = cut or bool(data.get("truncated"))
-        counts[source] = {"chars": len(about), "truncated": cut} if about else None
-        if about:
-            out += f"\n<{tag}>\n{fence(about)}\n</{tag}>\n"
-    return out
 
 
 async def _saved_jobs_block(

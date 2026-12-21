@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
@@ -71,6 +71,20 @@ export function useAskOnce(send: (content: string) => Promise<void>, ready: bool
   }, [ask, ready, send])
 }
 
+/** The stream broke: the server may have finished the turn anyway (a card makes it run on). Look
+ *  once; the reply counts only if this turn added it (an older identical pair does not). */
+async function storedReply(
+  qc: QueryClient,
+  cid: string | null | undefined,
+  user: string,
+  before: number,
+) {
+  await new Promise((r) => setTimeout(r, 1500))
+  await qc.invalidateQueries({ queryKey: ['messages', cid] })
+  const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
+  return m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user && m.length >= before + 2
+}
+
 /** One streamed turn at a time, and what is typed in the box meanwhile. */
 export function useChatTurn(
   conversationId: string | undefined,
@@ -118,9 +132,12 @@ export function useChatTurn(
     const cards: ActionCardData[] = []
     let messageId = ''
     let answer = ''
+    let cid = conversationId
+    const before = qc.getQueryData<unknown[]>(['messages', conversationId])?.length ?? 0
     try {
       const id =
         conversationId ?? (await createConversation({ job_id: draftJob, agent_id: agentId })).id
+      cid = id
       await start(
         id,
         (name, data) => {
@@ -140,9 +157,12 @@ export function useChatTurn(
       setSaid(answer)
       if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
+      const stopped = abort.current?.signal.aborted // a stop is not an error
+      const stored = !stopped && !replacing && (await storedReply(qc, cid, user, before))
       setPending(undefined)
+      if (stored) return
       if (!replacing) setText(user)
-      if (!abort.current?.signal.aborted) setError(e) // a stop is not an error
+      if (!stopped) setError(e)
     }
   }
 

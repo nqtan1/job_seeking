@@ -22,7 +22,7 @@ export type MenuItem = {
 
 type Pos = { x: number; y: number }
 /** The target stays after closing (a handler run from the menu keeps its hooks' arguments). */
-export type MenuState<T> = { target: T; pos: Pos | null } | null
+type MenuState<T> = { target: T; pos: Pos | null } | null
 
 // ponytail: one open menu at a time, kept in a module variable (no provider needed).
 let closeOthers: (() => void) | null = null

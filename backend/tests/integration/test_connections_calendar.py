@@ -255,6 +255,18 @@ async def test_deleting_an_account_revokes_its_google_tokens_and_never_waits_on_
     assert left == 0
 
 
+async def test_disconnecting_google_revokes_at_google_and_still_disconnects_when_google_is_down(
+    client, fake_google, ada
+):
+    for down in (False, True):
+        fake_google.revoke_down = down
+        await connect(client, ada)
+        gone = await client.delete(CONNECTIONS, headers=ada)
+        assert gone.status_code == 204
+    assert fake_google.revokes == 2
+    assert (await client.delete(CONNECTIONS, headers=ada)).status_code == 404
+
+
 async def _no_identity() -> None:
     return None
 
@@ -282,3 +294,41 @@ async def test_without_a_working_google_connection_the_gate_says_not_connected(
     assert never.value.reason == expired.value.reason == "not_connected"
     assert fake_google.events == []
     assert await blocks(db_session, org) == []
+
+
+async def test_keys_typed_in_the_app_are_sealed_and_used_instead_of_the_servers(
+    client, monkeypatch, fake_google, ada, bob
+):
+    """Without server keys Google is unavailable; a person's own keys make it available for them
+    alone, are never sent back, and an unknown or oversized key is refused by name."""
+    empty = get_settings().model_copy(
+        update={"google_oauth_client_id": "", "google_oauth_client_secret": ""}
+    )
+    monkeypatch.setattr(google, "get_settings", lambda: empty)
+    keys = "/api/v1/connections/keys"
+    authorize = f"{CONNECTIONS}/authorize"
+    assert (await client.post(authorize, headers=ada, json={})).status_code == 503
+
+    own = {
+        "google_oauth_client_id": "mine-1",
+        "google_oauth_client_secret": "mine-secret",
+    }
+    saved = await client.put(keys, headers=ada, json={"values": own})
+    assert saved.json() == {
+        "saved": ["google_oauth_client_id", "google_oauth_client_secret"]
+    }
+    assert "mine-secret" not in saved.text
+    started = await client.post(authorize, headers=ada, json={})
+    assert parse_qs(urlsplit(started.json()["url"]).query)["client_id"] == ["mine-1"]
+    assert (await client.get("/api/v1/connections", headers=ada)).json()[
+        "google_available"
+    ]
+    assert (
+        await client.post(authorize, headers=bob, json={})
+    ).status_code == 503  # not bob's
+    assert (await client.get(keys, headers=bob)).json() == {"saved": []}
+
+    bad = await client.put(keys, headers=ada, json={"values": {"database_url": "x"}})
+    assert bad.status_code == 422
+    cleared = await client.put(keys, headers=ada, json={"values": {k: "" for k in own}})
+    assert cleared.json() == {"saved": []}

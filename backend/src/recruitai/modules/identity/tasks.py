@@ -1,11 +1,12 @@
-"""``identity:send_application_reminders``: the daily digest. Idempotent per day, no ``task_runs``
-row; failures are logged by type only."""
+"""``identity:send_application_reminders``: the daily digest at 08:00 UTC, no ``task_runs`` row;
+failures are logged by type only. NOT idempotent per day: a replay would send it twice."""
 
 from datetime import UTC, datetime
 from uuid import UUID
 
 import procrastinate
 
+from recruitai.core.tasks import BATCH
 from recruitai.modules.identity import service
 from recruitai.modules.radar import service as radar
 
@@ -13,7 +14,7 @@ blueprint = procrastinate.Blueprint()
 
 
 @blueprint.periodic(cron="0 8 * * *")
-@blueprint.task(name="send_application_reminders")
+@blueprint.task(name="send_application_reminders", priority=BATCH)
 async def send_application_reminders(timestamp: int) -> None:
     from recruitai.config import get_settings
     from recruitai.core.email import get_email_sender

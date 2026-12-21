@@ -220,6 +220,24 @@ test('a finished session shows no stopped notice', async () => {
   expect(screen.queryByText(/The session stopped/)).not.toBeInTheDocument()
 })
 
+test('only the latest exchange is on screen; earlier ones open on a click', async () => {
+  const user = userEvent.setup()
+  db.messages = [
+    msg('m1', 'person', 'First question'),
+    msg('m2', 'agent', 'First answer'),
+    msg('m3', 'person', 'Second question'),
+    msg('m4', 'agent', 'Second answer'),
+  ]
+  db.sessions = [session('done')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  expect(await screen.findByText('Second answer')).toBeInTheDocument()
+  expect(screen.queryByText('First question')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Show 2 earlier messages' }))
+  expect(screen.getByText('First question')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Hide earlier messages' }))
+  expect(screen.queryByText('First question')).not.toBeInTheDocument()
+})
+
 test('a 409 while the agent works or waits is said in words, not as an error', async () => {
   const user = userEvent.setup()
   mocks.POST.mockResolvedValue({ error: { status: 409, code: 'review_pending', detail: 'x' } })

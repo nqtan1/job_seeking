@@ -44,6 +44,8 @@ export const common = {
   'app.not_found_text': 'This address does not match any page. It may have moved.',
   'app.go_home': 'Go to Home',
   'app.cold_start': 'Waking up the server — this takes a few seconds after a quiet period.',
+  'app.offline': 'You are offline: changes will not save.',
+  'ai.note': 'Written by AI, it can be wrong. Check the facts.',
   'app.settings': 'Settings',
   'app.theme': 'Theme',
   'app.theme_system': 'System',

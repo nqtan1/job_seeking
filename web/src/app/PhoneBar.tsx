@@ -8,7 +8,7 @@ import { BAR, MENU, useShellWords } from './daybook-nav'
 const FOCUS =
   'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
 const TAB = cn(
-  'grid min-h-12 place-items-center px-1 font-ui text-[11px] font-semibold tracking-[.08em] uppercase',
+  'grid min-h-12 place-items-center px-1 font-ui text-xs font-semibold tracking-[.08em] uppercase',
   FOCUS,
 )
 

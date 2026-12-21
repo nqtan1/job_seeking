@@ -1,6 +1,11 @@
 import { api } from '@/lib/api/client'
 
-vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer tok' }) }))
+const end = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/session', () => ({ endSession: end }))
+vi.mock('@/lib/auth', () => ({
+  getAuthHeaders: async () => ({ Authorization: 'Bearer tok' }),
+  forceToken: async () => 'fresh',
+}))
 vi.mock('@/lib/app-check', () => ({
   getAppCheckHeaders: async () => ({ 'X-Firebase-AppCheck': 'ac' }),
 }))
@@ -46,4 +51,12 @@ describe('streamMessage', () => {
       detail: 'Upload your CV first.',
     })
   })
+})
+
+test('a 401 refreshes the token once; a second 401 ends the session', async () => {
+  const f = vi.fn(async () => Response.json({ code: 'unauthorized' }, { status: 401 }))
+  await api.GET('/api/v1/me', { fetch: f })
+  expect(end).not.toHaveBeenCalled()
+  await api.GET('/api/v1/me', { fetch: f })
+  expect(end).toHaveBeenCalledWith('reauth')
 })
