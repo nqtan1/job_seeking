@@ -5812,6 +5812,13 @@ export interface components {
             };
             /** Steps */
             steps?: components["schemas"]["StepMeta"][];
+            /**
+             * Thought
+             * @description The model's own summary of its reasoning (clipped).
+             * @default
+             */
+            thought: string;
+            usage?: components["schemas"]["TokenUse"] | null;
             /** Citations */
             citations?: components["schemas"]["Citation"][];
             /** Queries */
@@ -7222,6 +7229,11 @@ export interface components {
             /** Tool Id */
             tool_id: string | null;
             /**
+             * Thought
+             * @description What the model reasoned before choosing this step.
+             */
+            thought: string;
+            /**
              * Reason
              * @description A reason code, or a tool's own error code.
              */
@@ -7667,6 +7679,24 @@ export interface components {
             results: components["schemas"]["TodayItem"][];
             /** Calendar */
             calendar: components["schemas"]["TodayItem"][];
+        };
+        /**
+         * TokenUse
+         * @description What the model's provider counted for a whole reply (all its model calls).
+         */
+        TokenUse: {
+            /** Input */
+            input: number;
+            /**
+             * Output
+             * @description Everything the model produced, its thinking included.
+             */
+            output: number;
+            /**
+             * Thinking
+             * @description The part of output spent thinking before answering.
+             */
+            thinking: number;
         };
         /** ToolCheckOut */
         ToolCheckOut: {

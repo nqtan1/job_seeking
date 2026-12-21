@@ -19,6 +19,7 @@ from recruitai.ai.gateway import (
     LLMGateway,
     Source,
     TextDelta,
+    ThoughtDelta,
     ToolCall,
     ToolCalls,
     ToolCallTurn,
@@ -26,6 +27,7 @@ from recruitai.ai.gateway import (
     ToolResultTurn,
     ToolSpec,
     Turn,
+    Usage,
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
@@ -54,6 +56,7 @@ from recruitai.modules.coach.schemas import (
     ProposalMeta,
     Role,
     StepMeta,
+    TokenUse,
 )
 from recruitai.modules.jobs import service as jobs
 
@@ -256,6 +259,7 @@ def _meta(raw: dict[str, Any] | None) -> MessageMeta | None:
 
 Event = tuple[str, dict[str, Any]]
 TOOL_TIMEOUT_S = 25.0
+THOUGHT_MAX = 8_000  # stored with the reply: what the person can read back later
 MAX_CALLS_PER_ROUND = 4
 MAX_WEB_SEARCHES_PER_TURN = 2  # each one is a metered, billed grounded call
 
@@ -290,6 +294,10 @@ class _TurnState:
     degraded: list[str]
     read_untrusted: bool  # outside text other than the job in focus (web, history...)
     texts: list[str] = field(default_factory=list)
+    thoughts: list[str] = field(default_factory=list)
+    used: list[int] = field(
+        default_factory=lambda: [0, 0, 0]
+    )  # input, output, thinking
     steps: list[StepMeta] = field(default_factory=list)
     sources: dict[str, Source] = field(default_factory=dict)
     queries: list[str] = field(default_factory=list)
@@ -515,6 +523,16 @@ async def _model_round(
             if isinstance(event, TextDelta):
                 state.texts.append(event.text)
                 yield "token", {"text": event.text}
+            elif isinstance(event, ThoughtDelta):
+                state.thoughts.append(event.text)
+                yield "thought", {"text": event.text}
+            elif isinstance(event, Usage):
+                state.used = [
+                    a + b
+                    for a, b in zip(
+                        state.used, (event.input, event.output, event.thinking)
+                    )
+                ]
             elif isinstance(event, ToolCalls):
                 state.pending = event
 
@@ -647,18 +665,25 @@ async def _store_reply(
         )
     if state.suggestions:
         yield "suggestions", {"html": state.suggestions}
+    used = state.used
     meta = MessageMeta(
         prompt_version=PROMPT_VERSION,
         model=llm.model_name("smart", PROMPT_VERSION),
         job_ref=prompt.job_ref,
         context=prompt.counts,
         steps=state.steps,
+        thought="".join(state.thoughts).strip()[:THOUGHT_MAX],
+        usage=TokenUse(input=used[0], output=used[1], thinking=used[2])
+        if any(used)
+        else None,
         citations=[Citation(**asdict(s)) for s in sources.values()],
         queries=state.queries,
         search_suggestions_html=state.suggestions,
         degraded=list(dict.fromkeys(state.degraded)),
         actions=state.proposals,
     )
+    if meta.usage:
+        yield "usage", meta.usage.model_dump()
     if replaced:
         await actions.drop_pending(db, org_id=org_id, metas=[m.meta for m in replaced])
         removed = await repository.delete_messages(

@@ -26,10 +26,11 @@ export function LiveSteps({ view }: { view: RunView }) {
       <p className="t-caps text-soft">{t('work.live')}</p>
       <ol className="space-y-1">
         {steps.map((s, i) => (
-          <li key={s.id} className="t-ui flex items-baseline gap-3">
+          <li key={s.id} className="t-ui flex flex-wrap items-baseline gap-x-3">
             <span className="w-5 font-display text-lg text-vermilion">{i + 1}</span>
             <span className="flex-1 text-ink">{name(s.title, s.tool_id)}</span>
             <span className={STATE[s.state]}>{t(`work.st.${s.state}`)}</span>
+            {s.thought && <p className="basis-full pl-8 text-soft italic">{s.thought}</p>}
           </li>
         ))}
       </ol>

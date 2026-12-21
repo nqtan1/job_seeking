@@ -30,12 +30,14 @@ from recruitai.ai.gateway import (
     T,
     TextDelta,
     TextPart,
+    ThoughtDelta,
     ToolCall,
     ToolCalls,
     ToolCallTurn,
     ToolResultTurn,
     ToolSpec,
     Turn,
+    Usage,
     UserTurn,
     provider_errors,
     without_nul,
@@ -91,6 +93,32 @@ def _model_name(
 ) -> str:
     tier = settings.gemini_flash_lite if model == "fast" else settings.gemini_flash
     return settings.agent_model(feature, tier)
+
+
+def _counted(usage: types.GenerateContentResponseUsageMetadata) -> tuple[int, int, int]:
+    """(input, output, thinking) tokens of one call. Gemini reports the thinking apart from the
+    answer (``candidates_token_count``), yet bills both as output: the true output is the sum."""
+    thinking = usage.thoughts_token_count or 0
+    return (
+        usage.prompt_token_count or 0,
+        (usage.candidates_token_count or 0) + thinking,
+        thinking,
+    )
+
+
+# Calls that reason before they answer (the chat, agent sessions); the rest stay quick and cheap.
+_THINKS = frozenset({"coach", "helper", "helper_smart"})
+
+
+def _thinking(
+    settings: Settings, feature: str, *, show: bool
+) -> types.ThinkingConfig | None:
+    if feature.split("@")[0] not in _THINKS:
+        return None
+    return types.ThinkingConfig(
+        include_thoughts=show,
+        thinking_level=types.ThinkingLevel(settings.ai_thinking_level.upper()),
+    )
 
 
 def _to_genai_part(part: Part) -> types.Part:
@@ -200,6 +228,7 @@ class GeminiGateway:
             system_instruction=system,
             response_mime_type="application/json",
             response_schema=schema,
+            thinking_config=_thinking(self._settings, feature, show=False),
         )
         async with self._tracked(feature, model_name) as call:
             with provider_errors(*_SDK_ERRORS):
@@ -210,8 +239,7 @@ class GeminiGateway:
                 )
             usage = response.usage_metadata
             if usage is not None:
-                call.input_tokens = usage.prompt_token_count or 0
-                call.output_tokens = usage.candidates_token_count or 0
+                call.input_tokens, call.output_tokens, _ = _counted(usage)
             parsed = response.parsed
             if not isinstance(parsed, schema):
                 # The model failed to honor response_schema: an upstream failure, not a
@@ -280,9 +308,8 @@ class GeminiGateway:
                     except StopAsyncIteration:
                         break
                     if chunk.usage_metadata is not None:
-                        call.input_tokens = chunk.usage_metadata.prompt_token_count or 0
-                        call.output_tokens = (
-                            chunk.usage_metadata.candidates_token_count or 0
+                        call.input_tokens, call.output_tokens, _ = _counted(
+                            chunk.usage_metadata
                         )
                     if chunk.text:
                         yield chunk.text
@@ -310,6 +337,7 @@ class GeminiGateway:
         ]
         config = types.GenerateContentConfig(
             system_instruction=system,
+            thinking_config=_thinking(self._settings, feature, show=True),
             tools=[types.Tool(function_declarations=declarations)]
             if declarations
             else None,
@@ -340,6 +368,7 @@ class GeminiGateway:
                 iterator = chunks.__aiter__()
                 parts: list[types.Part] = []
                 calls: list[ToolCall] = []
+                counted: tuple[int, int, int] | None = None
                 while True:
                     try:
                         chunk = await asyncio.wait_for(
@@ -348,10 +377,8 @@ class GeminiGateway:
                     except StopAsyncIteration:
                         break
                     if chunk.usage_metadata is not None:
-                        call.input_tokens = chunk.usage_metadata.prompt_token_count or 0
-                        call.output_tokens = (
-                            chunk.usage_metadata.candidates_token_count or 0
-                        )
+                        counted = _counted(chunk.usage_metadata)
+                        call.input_tokens, call.output_tokens, _ = counted
                     candidate = chunk.candidates[0] if chunk.candidates else None
                     for part in (
                         (candidate.content.parts or [])
@@ -366,8 +393,12 @@ class GeminiGateway:
                                     args=dict(part.function_call.args or {}),
                                 )
                             )
-                        elif part.text and not part.thought:
+                        elif part.text and part.thought:
+                            yield ThoughtDelta(part.text)
+                        elif part.text:
                             yield TextDelta(part.text)
+        if counted:
+            yield Usage(*counted[:2], thinking=counted[2])
         if calls:
             yield ToolCalls(calls=calls, raw=types.Content(role="model", parts=parts))
 
@@ -390,8 +421,7 @@ class GeminiGateway:
                 )
             usage = response.usage_metadata
             if usage is not None:
-                call.input_tokens = usage.prompt_token_count or 0
-                call.output_tokens = usage.candidates_token_count or 0
+                call.input_tokens, call.output_tokens, _ = _counted(usage)
         candidate = response.candidates[0] if response.candidates else None
         meta = candidate.grounding_metadata if candidate else None
         sources: list[Source] = []

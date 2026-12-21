@@ -30,6 +30,11 @@ export function HowIGotThis({ sessionId, at }: { sessionId: string; at: string }
           <span className="font-display text-2xl text-vermilion">{s.n}</span>
           <div className="space-y-1">
             <p className="t-body font-semibold text-ink">{name(s.title, s.tool_id)}</p>
+            {s.thought && (
+              <p className="t-ui break-words text-soft italic">
+                {t('work.thought')}: {s.thought}
+              </p>
+            )}
             {line(s.inputs) && (
               <p className="t-ui break-words text-soft">
                 {t('work.given')}: {line(s.inputs)}

@@ -50,6 +50,9 @@ vi.mock('@/features/coach/api', () => ({
     ) => {
       onEvent('context', { job: { title: 'AI Engineer', chars: 1134, truncated: false } })
       onEvent('step', { id: '1.0', tool: 'get_job', label: 'Reading the job', status: 'done' })
+      onEvent('thought', { text: 'They want a CV review; ' })
+      onEvent('thought', { text: 'I read the job first.' })
+      onEvent('usage', { input: 1200, output: 340, thinking: 210 })
       onEvent('token', { text: 'Hello **' })
       onEvent('token', { text: 'there**' })
       onEvent('notice', { code: 'web_unavailable' })
@@ -78,6 +81,9 @@ test('a suggestion starts a conversation and streams the reply', async () => {
   )
   // what the coach did and what it had in context are visible, and degraded modes are said
   expect(screen.getByText('Reading the job')).toBeInTheDocument()
+  // its reasoning and what the provider counted are shown, as in a "thinking" row
+  expect(screen.getByText('They want a CV review; I read the job first.')).toBeInTheDocument()
+  expect(screen.getByText(/1,200 read · 340 written \(210 of them thinking\)/)).toBeInTheDocument()
   expect(screen.getByText(/1,134 characters/)).toBeInTheDocument()
   expect(screen.getByText('Web research is unavailable with this model.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()

@@ -382,7 +382,6 @@ async def test_converse_calls_a_tool_then_answers_over_the_openai_wire(db_sessio
     from openai import AsyncOpenAI
 
     from recruitai.ai.gateway import (
-        ToolCalls,
         ToolCallTurn,
         ToolResult,
         ToolResultTurn,
@@ -466,7 +465,8 @@ async def test_converse_calls_a_tool_then_answers_over_the_openai_wire(db_sessio
             system="s", turns=turns, tools=[spec], feature="coach@1"
         )
     ]
-    assert len(first) == 1 and isinstance(first[0], ToolCalls)
+    assert [type(e).__name__ for e in first] == ["Usage", "ToolCalls"]
+    first = first[1:]
     assert first[0].calls[0].name == "get_job" and first[0].calls[0].args == {
         "job_id": "j1"
     }
@@ -486,7 +486,10 @@ async def test_converse_calls_a_tool_then_answers_over_the_openai_wire(db_sessio
             continuation=True,
         )
     ]
-    assert [e.text for e in second] == ["Fits ", "well."]
+    assert [e.text for e in second if type(e).__name__ == "TextDelta"] == [
+        "Fits ",
+        "well.",
+    ]
 
     assert bodies[0]["tools"] == [
         {

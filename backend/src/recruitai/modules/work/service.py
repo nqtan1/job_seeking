@@ -301,6 +301,7 @@ def _step_out(step: SessionStep) -> SessionStepOut:
             "title": title,
             "state": step.state,
             "tool_id": step.tool_id,
+            "thought": plan.get("thought", ""),
             "reason": step.reason,
             "inputs": {a["name"]: a["value"] for a in plan.get("inputs", [])},
             "result": step.result,

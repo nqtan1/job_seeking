@@ -114,6 +114,9 @@ class SessionStepOut(BaseModel):
     )
     state: Literal["queued", "planning", "planned", "acting", "ok", "failed", "waiting"]
     tool_id: str | None
+    thought: str = Field(
+        description="What the model reasoned before choosing this step."
+    )
     reason: str | None = Field(description="A reason code, or a tool's own error code.")
     inputs: dict[str, str] = Field(description="What the step gives its tool.")
     result: dict[str, str] | None = Field(

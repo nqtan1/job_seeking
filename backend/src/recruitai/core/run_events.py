@@ -72,10 +72,13 @@ def step_payload(
     tool: str | None = None,
     node: uuid.UUID | None = None,
     reason: str | None = None,
+    thought: str = "",
 ) -> dict[str, Any]:
     """An event's ``step`` in the wire shape of the contract (01-contracts §4): ``step`` is the
-    step's id (the run's for its end), ``node`` its graph node (a flow's only)."""
+    step's id (the run's for its end), ``node`` its graph node (a flow's only). ``thought``: the
+    model's reasoning for this step, only when it gave one (an agent session's)."""
     return {
+        **({"thought": thought} if thought else {}),
         "id": str(step),
         "node_id": None if node is None else str(node),
         "title": title,

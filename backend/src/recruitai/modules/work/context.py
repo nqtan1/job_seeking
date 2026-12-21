@@ -48,7 +48,8 @@ def _step_line(step: Any) -> str:
     if step.reason and step.reason != "ok":
         head += f" ({step.reason})"
     body = compact_json(step.result) if step.result else ""
-    return clip(f"{head}\n{body}".strip(), ITEM_CHARS)
+    why = f"(my reasoning: {clip(plan['thought'], 300)})" if plan.get("thought") else ""
+    return clip(f"{head}\n{why}\n{body}".strip(), ITEM_CHARS)
 
 
 def build_context(

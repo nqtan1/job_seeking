@@ -26,12 +26,14 @@ from recruitai.ai.gateway import (
     T,
     TextDelta,
     TextPart,
+    ThoughtDelta,
     ToolCall,
     ToolCalls,
     ToolCallTurn,
     ToolResultTurn,
     ToolSpec,
     Turn,
+    Usage,
     UserTurn,
     provider_errors,
     without_nul,
@@ -398,9 +400,13 @@ class QwenGateway:
                         if tc.function is not None:
                             slot["name"] += tc.function.name or ""
                             slot["arguments"] += tc.function.arguments or ""
+                    reasoning = getattr(delta, "reasoning_content", None)
+                    if isinstance(reasoning, str) and reasoning:
+                        yield ThoughtDelta(reasoning)  # a reasoning model's own summary
                     if delta is not None and delta.content:
                         texts.append(delta.content)
                         yield TextDelta(delta.content)
+        yield Usage(call.input_tokens, call.output_tokens)
         if pending:
             yield _tool_calls(pending, "".join(texts))
 

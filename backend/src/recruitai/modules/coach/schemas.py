@@ -59,6 +59,18 @@ class StepMeta(BaseModel):
     ms: int
 
 
+class TokenUse(BaseModel):
+    """What the model's provider counted for a whole reply (all its model calls)."""
+
+    input: int
+    output: int = Field(
+        description="Everything the model produced, its thinking included."
+    )
+    thinking: int = Field(
+        description="The part of output spent thinking before answering."
+    )
+
+
 class JobRef(BaseModel):
     job_id: UUID
     content_hash: str = Field(description="sha256 of the job data used for this reply.")
@@ -106,6 +118,10 @@ class MessageMeta(BaseModel):
         description="What the prompt held: lengths and truncation flags of job, profile, fit, history.",
     )
     steps: list[StepMeta] = Field(default_factory=list)
+    thought: str = Field(
+        default="", description="The model's own summary of its reasoning (clipped)."
+    )
+    usage: TokenUse | None = None
     citations: list[Citation] = Field(default_factory=list)
     queries: list[str] = Field(default_factory=list)
     search_suggestions_html: str | None = Field(

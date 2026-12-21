@@ -146,6 +146,9 @@ class Settings(BaseSettings):
     demo_enabled: bool = False
     demo_daily_cap: int = Field(200, ge=0)
     ai_call_timeout_s: float = 30.0
+    # How hard Gemini thinks before it answers in the chat and in agent sessions (its thinking is
+    # billed as output and shown to the person as a summary).
+    ai_thinking_level: Literal["low", "medium", "high"] = "medium"
     ai_max_retries: int = 3
     # config.yaml `agents:`; every name in AGENTS must be present.
     agents: dict[str, AgentLLM] = {}
