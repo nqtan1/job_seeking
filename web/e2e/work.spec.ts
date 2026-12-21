@@ -1,5 +1,10 @@
-import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, signUp } from './support.ts'
+import { expect, type Page, test } from '@playwright/test'
+import { expectNoA11yViolations, narrow, signUp } from './support.ts'
+
+// On a phone the conversation comes first; the sources pane is one tap away.
+const openPane = async (page: Page) => {
+  if (narrow(page)) await page.getByRole('button', { name: 'Show sources' }).click()
+}
 
 // The scripted worker has no answer for an agent session's plan, so a session cannot run here:
 // this covers creating a work, finding it in the list and opening it (live steps: vitest).
@@ -15,6 +20,7 @@ test('Daybook work: start a work, find it in the list, open it', async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Long-context methods' })).toBeVisible()
   await expect(page.getByText('Ask a question to start.', { exact: false })).toBeVisible()
   await expect(page.getByLabel('Message')).toBeVisible()
+  await openPane(page)
   await expect(page.getByText('No sources yet', { exact: false })).toBeVisible()
   await expectNoA11yViolations(page)
 
@@ -22,6 +28,7 @@ test('Daybook work: start a work, find it in the list, open it', async ({ page }
   const list = page.getByRole('list', { name: 'Your works' })
   await list.getByRole('link', { name: /Long-context methods/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Long-context methods' })).toBeVisible()
+  await openPane(page)
   await page.getByRole('button', { name: 'How I got this' }).click()
   await expect(page.getByText('No step yet.')).toBeVisible()
 })

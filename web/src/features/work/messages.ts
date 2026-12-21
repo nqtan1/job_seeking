@@ -19,12 +19,11 @@ const work = defineMessages({
     'work.back': 'All works',
     'work.conversation': 'Conversation',
     'work.start': 'Ask a question to start. The agent works step by step, and you see each step.',
-    'work.show_older': 'Show {n} earlier messages',
-    'work.hide_older': 'Hide earlier messages',
     'work.you': 'You',
     'work.agent': 'Agent',
     'work.message': 'Message',
-    'work.message_ph': 'Write to the agent, or steer the work',
+    'work.message_ph':
+      'Write to the agent, or steer the work (Enter sends, Shift+Enter adds a line)',
     'work.send': 'Send',
     'work.busy.session_running':
       'The agent is still working on your last message. Wait for it to finish, then write again.',
@@ -105,12 +104,11 @@ const work = defineMessages({
     'work.conversation': 'Conversation',
     'work.start':
       'Posez une question pour commencer. L’agent avance étape par étape, et vous voyez chaque étape.',
-    'work.show_older': 'Afficher les {n} messages précédents',
-    'work.hide_older': 'Masquer les messages précédents',
     'work.you': 'Vous',
     'work.agent': 'Agent',
     'work.message': 'Message',
-    'work.message_ph': 'Écrivez à l’agent, ou orientez le travail',
+    'work.message_ph':
+      'Écrivez à l’agent, ou orientez le travail (Entrée envoie, Maj+Entrée ajoute une ligne)',
     'work.send': 'Envoyer',
     'work.busy.session_running':
       'L’agent travaille encore sur votre dernier message. Attendez qu’il termine, puis écrivez à nouveau.',
@@ -191,12 +189,11 @@ const work = defineMessages({
     'work.back': 'Tất cả công việc',
     'work.conversation': 'Hội thoại',
     'work.start': 'Đặt một câu hỏi để bắt đầu. Agent làm từng bước, và bạn thấy từng bước.',
-    'work.show_older': 'Hiện {n} tin nhắn trước đó',
-    'work.hide_older': 'Ẩn các tin nhắn trước đó',
     'work.you': 'Bạn',
     'work.agent': 'Agent',
     'work.message': 'Tin nhắn',
-    'work.message_ph': 'Viết cho agent, hoặc định hướng công việc',
+    'work.message_ph':
+      'Viết cho agent, hoặc định hướng công việc (Enter để gửi, Shift+Enter xuống dòng)',
     'work.send': 'Gửi',
     'work.busy.session_running':
       'Agent vẫn đang xử lý tin nhắn trước của bạn. Hãy chờ xong rồi viết tiếp.',

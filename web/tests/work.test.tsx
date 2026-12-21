@@ -65,10 +65,11 @@ let db: {
   sources: object[]
   claims: object[]
   steps: object[]
+  scope: object[]
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  db = { messages: [], sessions: [], sources: [], claims: [], steps: [] }
+  db = { messages: [], sessions: [], sources: [], claims: [], steps: [], scope: [] }
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/works/{work_id}')
       return {
@@ -78,7 +79,6 @@ beforeEach(() => {
           group: null,
           status: 'open',
           created_at: AT,
-          scope: [],
           ...db,
         },
       }
@@ -220,8 +220,9 @@ test('a finished session shows no stopped notice', async () => {
   expect(screen.queryByText(/The session stopped/)).not.toBeInTheDocument()
 })
 
-test('only the latest exchange is on screen; earlier ones open on a click', async () => {
+test('the whole conversation is one thread, oldest first; Enter sends, Shift+Enter adds a line', async () => {
   const user = userEvent.setup()
+  mocks.POST.mockResolvedValue({ data: { session_id: 's1', task_id: 't1' } })
   db.messages = [
     msg('m1', 'person', 'First question'),
     msg('m2', 'agent', 'First answer'),
@@ -231,11 +232,36 @@ test('only the latest exchange is on screen; earlier ones open on a click', asyn
   db.sessions = [session('done')]
   renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
   expect(await screen.findByText('Second answer')).toBeInTheDocument()
-  expect(screen.queryByText('First question')).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Show 2 earlier messages' }))
   expect(screen.getByText('First question')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Hide earlier messages' }))
-  expect(screen.queryByText('First question')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /earlier messages/ })).not.toBeInTheDocument()
+  const box = screen.getByLabelText('Message')
+  await user.type(box, 'And B?{Shift>}{Enter}{/Shift}more')
+  expect(mocks.POST).not.toHaveBeenCalled()
+  expect(box).toHaveValue('And B?\nmore')
+  await user.type(box, '{Enter}')
+  await waitFor(() => expect(mocks.POST).toHaveBeenCalledTimes(1))
+  expect(mocks.POST).toHaveBeenCalledWith(
+    '/api/v1/works/{work_id}/messages',
+    expect.objectContaining({ body: { message: 'And B?\nmore' } }),
+  )
+  await waitFor(() => expect(box).toHaveValue(''))
+})
+
+test('the sources open the first paper by themselves, and a chosen paper opens on a click', async () => {
+  const user = userEvent.setup()
+  db.sources = [source]
+  db.scope = [{ document_id: 'd2', title: 'Paper B' }]
+  renderWithApp(
+    <>
+      <WorkPage />
+      <Where />
+    </>,
+    { at: '/work/w1', path: '/work/:id' },
+  )
+  expect(await screen.findByText('reader d1 page 7')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Paper B' }))
+  expect(await screen.findByText('reader d2 page -')).toBeInTheDocument()
+  expect(screen.getByLabelText('url')).toHaveTextContent('doc=d2')
 })
 
 test('a 409 while the agent works or waits is said in words, not as an error', async () => {

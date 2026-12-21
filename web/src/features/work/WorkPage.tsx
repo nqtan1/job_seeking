@@ -10,6 +10,7 @@ import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
 import { useClaims, useSources, useWork } from './api'
 import { Conversation } from './Conversation'
+import { wideNow } from './lib'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
 import { SessionReview } from './SessionReview'
@@ -32,11 +33,17 @@ export function WorkPage() {
   const liveId = latest?.status === 'running' || latest?.status === 'waiting' ? latest.id : null
   const live = useRunEvents('session', liveId)
   const qc = useQueryClient()
-  const [side, setSide] = useState(true)
+  const [side, setSide] = useState(wideNow)
   const [copied, setCopied] = useState(false)
   const copy = async (text: string) => {
     await navigator.clipboard?.writeText(text)
     setCopied(true)
+  }
+  const show = (patch: Parameters<typeof set>[0]) => {
+    setSide(true)
+    set(patch)
+    // on a phone the pane sits under the conversation: bring it into view
+    setTimeout(() => document.getElementById('work-pane')?.scrollIntoView?.({ block: 'nearest' }))
   }
   const done = live.steps.filter((x) => x.state !== 'running').length
   useEffect(() => {
@@ -86,7 +93,7 @@ export function WorkPage() {
           </Button>
         </div>
       </header>
-      <ScopeBar work={work.data} />
+      <ScopeBar work={work.data} onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })} />
       {waiting && liveId && (
         <SessionReview key={waiting.id} sessionId={liveId} stepId={waiting.id} />
       )}
@@ -96,14 +103,8 @@ export function WorkPage() {
           sources={sources.data ?? []}
           claims={claims.data ?? []}
           live={liveId ? { id: liveId, view: live } : null}
-          onCite={(src) => {
-            setSide(true)
-            set({ pane: '', doc: src.document_id ?? '', cite: src.id, page: '' })
-          }}
-          onHow={(session) => {
-            setSide(true)
-            set({ pane: 'steps', session })
-          }}
+          onCite={(src) => show({ pane: '', doc: src.document_id ?? '', cite: src.id, page: '' })}
+          onHow={(session) => show({ pane: 'steps', session })}
         />
         {side && (
           <SidePane

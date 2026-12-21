@@ -49,7 +49,7 @@ function Picker({ scope, onToggle }: { scope: ScopeItem[]; onToggle: (p: ScopeIt
 
 /** "Papers" under the header: what the agent searches, set inside the conversation window.
  *  Chips remove a paper; "Add papers" opens a search with tick boxes; empty = the whole library. */
-export function ScopeBar({ work }: { work: Work }) {
+export function ScopeBar({ work, onOpen }: { work: Work; onOpen: (documentId: string) => void }) {
   const t = useWorkText()
   const set = useSetScope(work.id)
   const [open, setOpen] = useState(false)
@@ -67,7 +67,13 @@ export function ScopeBar({ work }: { work: Work }) {
         {showing && <span className="t-caps text-soft">{t('work.papers')}</span>}
         {scope.map((p) => (
           <span key={p.document_id} className={CHIP}>
-            <span className="t-ui max-w-48 truncate">{p.title || t('work.untitled')}</span>
+            <button
+              type="button"
+              onClick={() => onOpen(p.document_id)}
+              className={`t-ui max-w-48 truncate ${FOCUS}`}
+            >
+              {p.title || t('work.untitled')}
+            </button>
             <button
               type="button"
               aria-label={t('work.remove_paper', { title: p.title || t('work.untitled') })}
