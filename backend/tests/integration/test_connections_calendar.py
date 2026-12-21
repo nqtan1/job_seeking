@@ -341,7 +341,7 @@ async def test_keys_typed_in_the_app_are_sealed_and_used_instead_of_the_servers(
 
 
 async def test_today_lists_the_persons_own_google_events(
-    client, fake_google: FakeGoogle, ada
+    client, db_session, fake_llm, fake_google: FakeGoogle, ada
 ) -> None:
     """Their own events show on Today (all-day and cancelled ones left out), nothing before they
     connect, and Google down leaves the rest of Today working."""
@@ -365,3 +365,12 @@ async def test_today_lists_the_persons_own_google_events(
     lines = (await today()).json()["calendar"]
     assert [i["title"] for i in lines] == ["Dentist Call"]
     assert lines[0]["link"] == {"route": "calendar", "ids": {}}
+
+    org, user = await state_of(
+        client, who
+    )  # the Assistant reads the same events as a tool
+    call = registry.Call(db_session, fake_llm, org, user, None, {})
+    tool = registry.get("calendar_events")
+    assert tool.chat and tool.effect == "read"
+    out = await tool_calls.invoke(tool, call, actor=Actor(org, user, "owner", "chat"))
+    assert "Dentist Call" in out["text"] and "Holiday" not in out["text"]
