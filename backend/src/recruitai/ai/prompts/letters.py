@@ -111,6 +111,12 @@ STYLE
 - Write like a person, not a brochure. Avoid stock phrases such as "solide expérience", "expertise approfondie", "scalabilité", "je suis convaincu que", "fort de", "au sein de vos équipes", "dynamique", "passionné par", "proven track record", "I am confident that", "I am passionate", "ideal environment", "environnement idéal", "critical operational risk". Prefer a plain fact to an adjective.
 """
 
+# One retry after the code check (letters/quality.py rule_violations) found broken rules.
+RETRY_INSTRUCTION = """Your previous draft broke these rules, rewrite the whole letter fixing them:
+<rule_violations>
+{violations}
+</rule_violations>"""
+
 REGENERATE_INSTRUCTION = """
 BLOCK REWRITE TASK:
 - You are rewriting ONE block of an existing letter: the block named "{block}". The current letter is given to you.

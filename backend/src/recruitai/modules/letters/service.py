@@ -1,6 +1,7 @@
 """Letters: generate from the profile + a job, edit one block, keep every change as a version.
 No FastAPI imports; other modules are reached only through their services."""
 
+import logging
 import unicodedata
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -15,6 +16,7 @@ from recruitai.ai.prompts.letters import (
     IDEAS_PROMPT_VERSION,
     PROMPT_VERSION,
     QUESTIONS_PROMPT_VERSION,
+    RETRY_INSTRUCTION,
     SPELLCHECK_PROMPT_VERSION,
     get_assist_system_prompt,
     get_block_system_prompt,
@@ -91,6 +93,8 @@ _ARGUMENT = """<fit_analysis>
 </personal_motivation>"""
 
 MAX_BLOCK_CHARS = 5000
+
+log = logging.getLogger(__name__)
 
 
 def _build_content(
@@ -267,13 +271,13 @@ async def generate(
             own_text=_own_words_text(answers or [], motivation),
         )
     else:
-        draft = await generate_retrying_invalid(
+        draft = await _ai_draft(
             llm,
-            schema=LetterDraft,
             system=get_system_prompt(company_type, tone, language, length),
-            parts=[TextPart(f"Write the cover letter.\n\n{context}\n\n{argument}")],
-            feature=PROMPT_VERSION,
-            model="smart",
+            prompt=f"Write the cover letter.\n\n{context}\n\n{argument}",
+            motivation=_motivation_for_prompt(answers or [], motivation),
+            profile=profile,
+            job=job,
         )
     today = (now or datetime.now(UTC)).date().isoformat()
     content = _build_content(draft, profile, job, today)
@@ -291,6 +295,46 @@ async def generate(
     )
     await db.commit()
     return letter
+
+
+async def _ai_draft(
+    llm: LLMGateway,
+    *,
+    system: str,
+    prompt: str,
+    motivation: str,
+    profile: dict[str, Any],
+    job: dict[str, Any],
+) -> LetterDraft:
+    """The model writes, code checks the rules it sometimes ignores; at most ONE retry that
+    names the broken rules, and the draft with fewer violations is kept."""
+
+    async def write(extra: str = "") -> tuple[LetterDraft, list[str]]:
+        draft = await generate_retrying_invalid(
+            llm,
+            schema=LetterDraft,
+            system=system,
+            parts=[TextPart(prompt + extra)],
+            feature=PROMPT_VERSION,
+            model="smart",
+        )
+        found = quality.rule_violations(
+            _build_content(draft, profile, job, ""),
+            motivation=motivation,
+            job=job,
+            profile=profile,
+        )
+        return draft, found
+
+    first, found = await write()
+    if not found:
+        return first
+    log.info("letter rules broken, retrying once", extra={"violations": len(found)})
+    lines = "\n".join(f"- {v}" for v in found)
+    second, found_again = await write(
+        "\n\n" + RETRY_INSTRUCTION.format(violations=lines)
+    )
+    return second if len(found_again) < len(found) else first
 
 
 # The letter the user writes themself: code fills the formulaic blocks, their own text is kept
