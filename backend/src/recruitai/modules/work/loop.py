@@ -25,6 +25,7 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.documents import library
 from recruitai.modules.work import exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import RESULT_CHARS, build_context, clip
@@ -218,6 +219,9 @@ async def _plan(
     skills, lessons = await helpers.guidance(
         db, org_id=org, agent_id=session.agent_id, work_id=session.work_id
     )
+    chosen = await library.titles(
+        db, org_id=org, ids=[UUID(i) for i in (work.scope if work else None) or ()]
+    )
     system, parts = build_context(
         title=work.title if work else "",
         messages=[(m.role, m.text) for m in said],
@@ -225,6 +229,7 @@ async def _plan(
         tools=list((await offered(db, org, settings)).values()),
         skills=skills,
         lessons=lessons,
+        papers=[t or "(untitled)" for t in chosen.values()],
     )
     await db.commit()  # nothing held open across the model call
     try:
@@ -343,7 +348,11 @@ async def _run_tool(
         db, session, "step", _event(current, "running", title=tool.id, tool=tool.id)
     )
     await db.commit()  # the claim and the event are visible before the tool runs
-    call = SessionCall(db, llm, org, session.user_id, None, values, session.id)
+    work = await repo.get_work(db, org_id=org, work_id=session.work_id)
+    call = SessionCall(
+        db, llm, org, session.user_id, None, values,
+        scope=tuple(work.scope or ()) if work else (), session_id=session.id,
+    )  # fmt: skip
     try:
         out = await tool_calls.invoke(tool, call, actor=actor)
     except AppError as exc:

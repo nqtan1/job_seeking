@@ -5,6 +5,7 @@ until every item is on the new one, then the old goes (blue/green). No FastAPI i
 
 import hashlib
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -136,10 +137,17 @@ async def index_document(
 
 
 async def search(
-    db: AsyncSession, llm: LLMGateway, *, org_id: UUID, query: str, k: int
+    db: AsyncSession,
+    llm: LLMGateway,
+    *,
+    org_id: UUID,
+    query: str,
+    k: int,
+    document_ids: Sequence[UUID] | None = None,
 ) -> list[Hit]:
-    """The ``k`` chunks of the org's library closest to ``query``, on the index that serves now
-    (the old one while a rebuild runs). One model call; none when nothing is indexed."""
+    """The ``k`` chunks of the org's library (only ``document_ids`` when given) closest to
+    ``query``, on the index that serves now (the old one while a rebuild runs). One model call;
+    none when nothing is indexed."""
     keys = await repo.keys(db, org_id=org_id)
     if not keys:
         return []
@@ -147,6 +155,7 @@ async def search(
     await db.commit()  # nothing held open across the model call
     [vector] = await llm.embed([query], feature=FEATURE, model=key[0])
     rows = await repo.nearest(
-        db, org_id=org_id, key=key, vector=vector, k=max(1, min(k, MAX_K))
-    )
+        db, org_id=org_id, key=key, vector=vector, k=max(1, min(k, MAX_K)),
+        document_ids=document_ids,
+    )  # fmt: skip
     return [Hit(*row) for row in rows]

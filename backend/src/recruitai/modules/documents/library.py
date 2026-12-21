@@ -98,6 +98,13 @@ async def _item(db: AsyncSession, org_id: UUID, doc_id: UUID) -> Document:
     return document
 
 
+async def titles(
+    db: AsyncSession, *, org_id: UUID, ids: list[UUID]
+) -> dict[UUID, str | None]:
+    """Titles of the org's library items among ``ids``; ids that are not its items are absent."""
+    return await repo.titles(db, org_id=org_id, ids=ids) if ids else {}
+
+
 def _page_out(p: DocumentPage) -> PageOut:
     return PageOut.model_validate(
         {

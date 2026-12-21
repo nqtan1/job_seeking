@@ -1,6 +1,7 @@
 """All SQL of the library (ADR 0058). Row-level security (ADR 0055): every function binds the org
 first; every query also filters ``org_id``."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -57,6 +58,21 @@ async def list_items(
         stmt.order_by(Document.created_at.desc(), Document.id.desc()).limit(limit)
     )
     return list(rows.scalars())
+
+
+async def titles(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]
+) -> dict[UUID, str | None]:
+    """Title of each of the org's library items among ``ids`` (an unknown or foreign id is absent)."""
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(Document.id, Document.title).where(
+            Document.org_id == org_id,
+            Document.id.in_(ids),
+            Document.kind.in_(LIBRARY_KINDS),
+        )
+    )
+    return {i: t for i, t in rows}
 
 
 async def get_item(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | None:
