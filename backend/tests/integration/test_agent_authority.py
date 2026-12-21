@@ -181,11 +181,18 @@ async def test_a_permission_lets_a_level_4_agent_send_three_times_then_it_asks(
     made = await client.post(f"{BASE}/permissions", headers=ada, json=grant())
     assert made.status_code == 201, made.text
     org, sid = await session_of(client, ada, agent_id)
-    for _ in range(4):
-        fake_llm.queue(FEATURE, pick("mail_test", to="Me@example.test"))
+    for to in (
+        "Me@example.test",
+        "ME@example.test",
+        "mE@example.test",
+        "me@Example.test",
+    ):
+        fake_llm.queue(
+            FEATURE, pick("mail_test", to=to)
+        )  # same call again would be refused
 
     assert await run(db_session, fake_llm, org, sid) == 4
-    assert sent == ["Me@example.test"] * 3
+    assert sent == ["Me@example.test", "ME@example.test", "mE@example.test"]
     assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
     audit = await db_session.execute(
         text(

@@ -20,11 +20,12 @@ def test_context_stays_within_budget_keeping_the_newest_and_fencing_data():
 
     system, parts = build_context(
         title="Paper", messages=messages, steps=steps,
-        tools=list(registry.all().values()),
+        tools=list(registry.all().values()), about="\n<known_facts>\n- Remote\n</known_facts>\n",
     )  # fmt: skip
     prompt = system + "".join(p.text for p in parts)
 
     assert len(prompt) <= CONTEXT_CHARS
+    assert "<known_facts>\n- Remote" in prompt
     assert "step 39" in prompt and "step 1 " not in prompt
     assert "message 29" in prompt and "message 0 " not in prompt
     assert '<data name="tools">send' not in prompt

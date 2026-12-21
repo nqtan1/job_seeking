@@ -13,6 +13,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.text import fence
 from recruitai.core.errors import AppError
 
 # outside = leaves the app (e-mail, message)
@@ -172,6 +173,27 @@ async def read(source: str, call: Call) -> dict[str, Any] | None:
     """None too when no module registered ``source`` (its pack is not loaded)."""
     reader = _READERS.get(source)
     return None if reader is None else await reader(call)
+
+
+async def about(
+    db: AsyncSession, org_id: UUID, cap: int, counts: dict[str, Any] | None = None
+) -> str:
+    """What the user asked the assistant to keep (memory) and where their search stands (situation),
+    as fenced prompt blocks, read through the readers so no caller imports those modules (ADR 0042).
+    Memory is cut at ``cap`` (it all fits); situation is capped and flagged by its reader. ``counts``
+    (chat's prompt report) gets chars + truncated per source."""
+    call = Call(db, None, org_id, None, None, {})
+    out = ""
+    for source, tag in (("memory", "known_facts"), ("situation", "where_they_stand")):
+        data = await read(source, call) or {}
+        full = data.get("text", "")
+        about = full[:cap]
+        if counts is not None:
+            cut = len(full) > cap or bool(data.get("truncated"))
+            counts[source] = {"chars": len(about), "truncated": cut} if about else None
+        if about:
+            out += f"\n<{tag}>\n{fence(about)}\n</{tag}>\n"
+    return out
 
 
 # Tools that belong to one org (a person's own MCP servers), known by an id prefix. The module

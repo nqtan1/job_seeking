@@ -58,6 +58,7 @@ def build_context(
     skills: Sequence[tuple[str, str]] = (),
     lessons: Sequence[str] = (),
     papers: Sequence[str] = (),
+    about: str = "",
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
@@ -84,6 +85,8 @@ def build_context(
                 clip(listed, PAPERS_CHARS),
             )
         )
+    if about:  # memory + situation, already fenced inside their own tags
+        head.append(about.strip())
     head.append(_block("messages", "\n".join(said) or "(no messages)"))
     room = CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200
     done = newest(
