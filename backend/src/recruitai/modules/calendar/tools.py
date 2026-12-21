@@ -44,10 +44,29 @@ async def _events(c: Call) -> dict[str, str]:
         limit=service.MAX_BLOCKS,
     )  # fmt: skip
     lines = [
-        f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']}"
+        f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']} [id {e['id']}]"
         for e in found
     ]
-    return {"text": "\n".join(lines) or "No timed events coming up."}
+    calendar = await google.calendar_id(c.db, org_id=c.org_id, user_id=_user(c)) or ""
+    lines.append(f"(calendar_id: {calendar})")  # what update/delete ask for
+    return {"text": "\n".join(lines), "calendar_id": calendar}
+
+
+async def _update_event(c: Call) -> dict[str, str]:
+    status = await service.change_event(
+        c.db, org_id=c.org_id, user_id=_user(c), event_id=c.get("event_id"),
+        calendar_id=c.get("calendar_id"), title=c.get("title"), start=c.get("start"),
+        end=c.get("end"), tz_name=c.get("timezone"),
+    )  # fmt: skip
+    return {"status": status}
+
+
+async def _delete_event(c: Call) -> dict[str, str]:
+    status = await service.delete_event(
+        c.db, org_id=c.org_id, user_id=_user(c), event_id=c.get("event_id"),
+        calendar_id=c.get("calendar_id"),
+    )  # fmt: skip
+    return {"status": status}
 
 
 async def _add_blocks(c: Call) -> dict[str, str]:
@@ -96,6 +115,50 @@ register(
     _add_blocks,
 )
 
+register(
+    Tool(
+        "calendar_update_event",
+        "calendar",
+        (
+            ("event_id", True),
+            ("calendar_id", True),
+            ("title", False),
+            ("start", False),
+            ("end", False),
+            ("timezone", False),
+        ),
+        ("status",),
+        effect="outside",
+        cap=Cap(20, once=False),  # a repeat sets the same values again: safe to resume
+        target="calendar_id",
+        needs=google.NEEDS,
+        description=(
+            "Rename and/or move ONE existing event of the user's Google Calendar. event_id comes "
+            "from calendar_events ([id ...]); start and end are ISO date-times, given together."
+        ),
+    ),
+    _update_event,
+)
+register(
+    Tool(
+        "calendar_delete_event",
+        "calendar",
+        (("event_id", True), ("calendar_id", True)),
+        ("status",),
+        effect="outside",
+        cap=Cap(
+            10, once=False
+        ),  # deleting twice is the same as once (a gone event is refused)
+        target="calendar_id",
+        needs=google.NEEDS,
+        description=(
+            "Delete ONE event of the user's Google Calendar (event_id from calendar_events). "
+            "Only when the user asked for it."
+        ),
+    ),
+    _delete_event,
+)
+
 
 async def _next_blocks(c: Call) -> dict[str, Any] | None:
     """The Today brief's ``calendar_next`` source: the person's next blocks, soonest first, in one
@@ -134,7 +197,7 @@ register(
         "calendar_events",
         "calendar",
         (("timezone", False),),
-        ("text",),
+        ("text", "calendar_id"),
         chat=True,
         untrusted=True,  # event titles are written by whoever invited the person
         needs=google.NEEDS,

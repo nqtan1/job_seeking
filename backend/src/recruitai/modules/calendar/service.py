@@ -6,6 +6,7 @@ block's id, so Google itself refuses a second copy (409). Nothing that overlaps 
 time is ever written: the time is checked again just before. Logs carry ids and counts only,
 never titles or calendar ids."""
 
+import re
 import time as clock
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -237,6 +238,81 @@ async def write_blocks(
         await repo.mark_written(db, org_id=org_id, block_id=block_id)
         await db.commit()
     return len(todo)
+
+
+_EVENT_ID = re.compile(r"[A-Za-z0-9_]{5,1024}")  # Google's own alphabet, never a path
+
+
+def _forget(user_id: UUID) -> None:
+    """The person's change shows at once, not a minute later."""
+    for key in [k for k in _events if k[0] == user_id]:
+        del _events[key]
+
+
+def _event_path(event_id: str) -> str:
+    if not _EVENT_ID.fullmatch(event_id.strip()):
+        raise CalendarInvalid()
+    return f"/calendars/{{calendar}}/events/{event_id.strip()}"
+
+
+def _when(text: str, tz: ZoneInfo) -> datetime:
+    try:
+        at = datetime.fromisoformat(text.strip())
+    except ValueError:
+        raise CalendarInvalid() from None
+    return at if at.tzinfo else at.replace(tzinfo=tz)
+
+
+async def change_event(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    event_id: str,
+    calendar_id: str,
+    title: str,
+    start: str,
+    end: str,
+    tz_name: str,
+) -> str:
+    """Rename and/or move one event of the person's own calendar (only what is given changes).
+    A moved event must still end after it starts. Returns what changed, for the step's result."""
+    if calendar_id.strip() != await _calendar(db, org_id, user_id):
+        raise CalendarInvalid()  # only the calendar the person connected
+    body: dict[str, Any] = {}
+    if title.strip():
+        body["summary"] = one_line(title)[:200]
+    if bool(start.strip()) != bool(end.strip()):
+        raise CalendarInvalid()  # a move gives both ends
+    if start.strip():
+        tz = zone(tz_name)
+        first, last = _when(start, tz), _when(end, tz)
+        if last <= first:
+            raise CalendarInvalid()
+        body["start"], body["end"] = (
+            {"dateTime": first.isoformat()},
+            {"dateTime": last.isoformat()},
+        )
+    if not body:
+        raise CalendarInvalid()
+    await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path=_event_path(event_id), body=body,
+        method="PATCH",
+    )  # fmt: skip
+    _forget(user_id)
+    return "updated"
+
+
+async def delete_event(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, event_id: str, calendar_id: str
+) -> str:
+    if calendar_id.strip() != await _calendar(db, org_id, user_id):
+        raise CalendarInvalid()
+    await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path=_event_path(event_id), method="DELETE"
+    )
+    _forget(user_id)
+    return "deleted"
 
 
 async def upcoming(

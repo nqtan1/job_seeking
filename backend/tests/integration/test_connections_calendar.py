@@ -40,6 +40,7 @@ class FakeGoogle:
             dict[str, Any]
         ] = []  # events already in the person's calendar
         self.refused = False  # the refresh token was revoked at Google
+        self.changes: list[tuple[str, str, Any]] = []  # (method, event id, body)
         self.revokes = 0  # revoke calls received
         self.revoke_down = False  # Google does not answer a revoke
         self.busy_until = datetime.now(UTC) + timedelta(days=1)
@@ -54,6 +55,14 @@ class FakeGoogle:
             if self.refused:
                 return httpx.Response(400, json={"error": "invalid_grant"})
             return httpx.Response(200, json=TOKENS)
+        if request.method in ("PATCH", "DELETE"):  # a change to one existing event
+            if request.url.path.endswith("/gone1"):
+                return httpx.Response(404, json={"error": {"code": 404}})
+            body = json.loads(request.content) if request.content else None
+            self.changes.append(
+                (request.method, request.url.path.rsplit("/", 1)[1], body)
+            )
+            return httpx.Response(204 if body is None else 200, json=body or None)
         if request.method == "GET":  # the person's next events
             return httpx.Response(200, json={"items": self.agenda})
         body = json.loads(request.content)
@@ -420,3 +429,40 @@ async def test_calendar_range_has_events_and_planned_blocks_for_their_person_onl
     assert (await calendar(ada, **span(46))).status_code == 422
     assert (await calendar(ada, **span(-1))).status_code == 422
     assert (await calendar(bob, **span(7))).json() == {"connected": False, "items": []}
+
+
+async def test_the_assistant_can_rename_move_and_delete_one_event_of_their_own_calendar(
+    client, db_session, fake_llm, task_app, fake_google, ada, bob
+):
+    """Update and delete are level-3 writes on the person's connected calendar only: a moved event
+    ends after it starts, an id is never a path, a gone event is reported, and the change shows at
+    once (the minute cache is dropped)."""
+    await connect(client, ada)
+    org, user = await state_of(client, ada)
+    who = tool_calls.person_actor(org, user, "confirm")
+
+    async def run(name: str, **inputs: str):
+        call = registry.Call(db_session, fake_llm, org, user, None, inputs)
+        return await tool_calls.invoke(registry.get(name), call, actor=who)
+
+    base = {"event_id": "abc12345", "calendar_id": CALENDAR}
+    assert (await run("calendar_update_event", **base, title="Dentist (moved)",
+        start="2030-01-02T10:00:00+01:00", end="2030-01-02T11:00:00+01:00"))["status"] == "updated"  # fmt: skip
+    assert (await run("calendar_delete_event", **base))["status"] == "deleted"
+    assert [(m, i) for m, i, _ in fake_google.changes] == [
+        ("PATCH", "abc12345"),
+        ("DELETE", "abc12345"),
+    ]
+    assert fake_google.changes[0][2]["summary"] == "Dentist (moved)"
+    for bad in (
+        {"start": "2030-01-02T10:00:00+01:00"},  # one end only
+        {"start": "2030-01-02T11:00:00+01:00", "end": "2030-01-02T10:00:00+01:00"},
+        {},  # nothing to change
+        {"event_id": "../calendars", "title": "x"},
+        {"calendar_id": "someone@else.test", "title": "x"},
+    ):
+        with pytest.raises(CalendarInvalid):
+            await run("calendar_update_event", **{**base, **bad})
+    with pytest.raises(google.EventGone):
+        await run("calendar_delete_event", **{**base, "event_id": "gone1"})
+    assert len(fake_google.changes) == 2  # nothing refused reached Google

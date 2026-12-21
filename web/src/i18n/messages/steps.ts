@@ -69,6 +69,14 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.name': 'Add blocks to my calendar',
     'helpers.tool.calendar_add_blocks.short': 'Writes blocks',
     'helpers.tool.calendar_add_blocks.about': 'Writes the proposed blocks to your Google Calendar.',
+    'helpers.tool.calendar_update_event.name': 'Change a calendar event',
+    'helpers.tool.calendar_update_event.short': 'Edits an event',
+    'helpers.tool.calendar_update_event.about':
+      'Renames or moves one event of your Google Calendar. You approve it first.',
+    'helpers.tool.calendar_delete_event.name': 'Delete a calendar event',
+    'helpers.tool.calendar_delete_event.short': 'Deletes an event',
+    'helpers.tool.calendar_delete_event.about':
+      'Deletes one event of your Google Calendar. You approve it first.',
     'helpers.tool.run_routine.name': 'Run a flow',
     'helpers.tool.run_routine.short': 'Starts a flow',
     'helpers.tool.run_routine.about': 'Starts one of your flows now, by its name.',
@@ -240,6 +248,14 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.short': 'Écrit des plages',
     'helpers.tool.calendar_add_blocks.about':
       'Écrit les plages proposées dans votre Google Agenda.',
+    'helpers.tool.calendar_update_event.name': 'Modifier un événement',
+    'helpers.tool.calendar_update_event.short': 'Modifie un événement',
+    'helpers.tool.calendar_update_event.about':
+      'Renomme ou déplace un événement de votre Google Agenda. Vous l’approuvez d’abord.',
+    'helpers.tool.calendar_delete_event.name': 'Supprimer un événement',
+    'helpers.tool.calendar_delete_event.short': 'Supprime un événement',
+    'helpers.tool.calendar_delete_event.about':
+      'Supprime un événement de votre Google Agenda. Vous l’approuvez d’abord.',
     'helpers.tool.run_routine.name': 'Lancer un flux',
     'helpers.tool.run_routine.short': 'Lance un flux',
     'helpers.tool.run_routine.about': 'Lance maintenant un de vos flux, par son nom.',
@@ -422,6 +438,14 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.short': 'Ghi khung giờ',
     'helpers.tool.calendar_add_blocks.about':
       'Ghi các khung giờ đã đề xuất vào Google Calendar của bạn.',
+    'helpers.tool.calendar_update_event.name': 'Sửa sự kiện lịch',
+    'helpers.tool.calendar_update_event.short': 'Sửa một sự kiện',
+    'helpers.tool.calendar_update_event.about':
+      'Đổi tên hoặc dời một sự kiện trong Google Lịch. Bạn duyệt trước.',
+    'helpers.tool.calendar_delete_event.name': 'Xóa sự kiện lịch',
+    'helpers.tool.calendar_delete_event.short': 'Xóa một sự kiện',
+    'helpers.tool.calendar_delete_event.about':
+      'Xóa một sự kiện trong Google Lịch. Bạn duyệt trước.',
     'helpers.tool.run_routine.name': 'Chạy một quy trình',
     'helpers.tool.run_routine.short': 'Bắt đầu quy trình',
     'helpers.tool.run_routine.about': 'Chạy ngay một trong các quy trình của bạn, theo tên.',
