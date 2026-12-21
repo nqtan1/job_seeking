@@ -2,8 +2,8 @@
 next on the calendar; every line carries the link that opens exactly its thing.
 
 Read-only: no table, no AI call. Each source is read through its module's ``service.py`` in one
-query (the whole brief stays within six). Calendar blocks come from the ``calendar_next`` reader
-(registered by the calendar module, card B13); unregistered, the calendar part is empty."""
+query (the whole brief stays within six). Calendar blocks and the person's own Google events (ADR 0064) come from the ``calendar_next``
+reader (registered by the calendar module, card B13); unregistered, the calendar part is empty."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -69,6 +69,15 @@ class CalendarBlock(BaseModel):
     starts_at: datetime
     ends_at: datetime
     work_id: UUID | None = None
+
+
+class CalendarEvent(BaseModel):
+    """One of the person's own Google events, as the reader returns it under ``events``."""
+
+    id: str
+    title: str
+    starts_at: datetime
+    ends_at: datetime
 
 
 def _link(route: Route, **ids: UUID | None) -> Link:
@@ -154,7 +163,8 @@ async def _calendar(db: AsyncSession, org_id: UUID, user_id: UUID) -> list[Today
     )  # fmt: skip
     raw = await registry.read(CALENDAR_SOURCE, call) or {}
     blocks = [CalendarBlock.model_validate(b) for b in raw.get("blocks", [])]
-    return [
+    written = {b.id.hex for b in blocks}  # a block already in Google is shown once
+    items = [
         TodayItem(
             kind="calendar_block",
             title=b.title,
@@ -162,8 +172,20 @@ async def _calendar(db: AsyncSession, org_id: UUID, user_id: UUID) -> list[Today
             ends_at=b.ends_at,
             link=_link("calendar", block_id=b.id, work_id=b.work_id),
         )
-        for b in blocks[:CALENDAR_SHOWN]
+        for b in blocks
     ]
+    items += [
+        TodayItem(
+            kind="calendar_block",
+            title=e.title,
+            at=e.starts_at,
+            ends_at=e.ends_at,
+            link=_link("calendar"),
+        )
+        for e in map(CalendarEvent.model_validate, raw.get("events", []))
+        if e.id not in written
+    ]
+    return sorted(items, key=lambda i: i.at)[:CALENDAR_SHOWN]
 
 
 async def brief(

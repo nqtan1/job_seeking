@@ -85,17 +85,23 @@ register(
 
 async def _next_blocks(c: Call) -> dict[str, Any] | None:
     """The Today brief's ``calendar_next`` source: the person's next blocks, soonest first, in one
-    query (the caller has bound the org). None without a person."""
+    query (the caller has bound the org), and their next Google events (ADR 0064). None without a
+    person."""
     if c.user_id is None:
         return None
     try:
         limit = max(1, min(int(c.get("limit", "5")), service.MAX_BLOCKS))
     except ValueError:
         limit = 5
+    now = datetime.now(UTC)
     blocks = await service.upcoming(
-        c.db, org_id=c.org_id, user_id=c.user_id, now=datetime.now(UTC), limit=limit
+        c.db, org_id=c.org_id, user_id=c.user_id, now=now, limit=limit
+    )
+    events = await service.upcoming_events(
+        c.db, org_id=c.org_id, user_id=c.user_id, now=now, limit=limit
     )
     return {
+        "events": events,
         "blocks": [
             {
                 "id": b.id,
@@ -104,7 +110,7 @@ async def _next_blocks(c: Call) -> dict[str, Any] | None:
                 "ends_at": b.ends_at,
             }
             for b in blocks
-        ]
+        ],
     }
 
 

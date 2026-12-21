@@ -4,6 +4,7 @@ says ``not_connected``. Google is a fake transport: no real call."""
 
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import UUID, uuid4
 
@@ -35,6 +36,9 @@ class FakeGoogle:
 
     def __init__(self) -> None:
         self.events: list[dict[str, str]] = []
+        self.agenda: list[
+            dict[str, Any]
+        ] = []  # events already in the person's calendar
         self.refused = False  # the refresh token was revoked at Google
         self.revokes = 0  # revoke calls received
         self.revoke_down = False  # Google does not answer a revoke
@@ -50,6 +54,8 @@ class FakeGoogle:
             if self.refused:
                 return httpx.Response(400, json={"error": "invalid_grant"})
             return httpx.Response(200, json=TOKENS)
+        if request.method == "GET":  # the person's next events
+            return httpx.Response(200, json={"items": self.agenda})
         body = json.loads(request.content)
         if request.url.path.endswith("/freeBusy"):
             busy = {
@@ -332,3 +338,30 @@ async def test_keys_typed_in_the_app_are_sealed_and_used_instead_of_the_servers(
     assert bad.status_code == 422
     cleared = await client.put(keys, headers=ada, json={"values": {k: "" for k in own}})
     assert cleared.json() == {"saved": []}
+
+
+async def test_today_lists_the_persons_own_google_events(
+    client, fake_google: FakeGoogle, ada
+) -> None:
+    """Their own events show on Today (all-day and cancelled ones left out), nothing before they
+    connect, and Google down leaves the rest of Today working."""
+    who = ada
+    start = datetime.now(UTC) + timedelta(hours=2)
+
+    def at(h: int) -> dict[str, str]:
+        return {"dateTime": (start + timedelta(hours=h)).isoformat()}
+
+    fake_google.agenda = [
+        {"id": "e1", "summary": "Dentist\nCall", "start": at(0), "end": at(1)},
+        {"id": "e2", "summary": "Holiday", "start": {"date": "2030-01-01"}, "end": {"date": "2030-01-02"}},
+        {"id": "e3", "summary": "Gone", "status": "cancelled", "start": at(2), "end": at(3)},
+    ]  # fmt: skip
+
+    async def today() -> httpx.Response:
+        return await client.get("/api/v1/today", headers=who)
+
+    assert (await today()).json()["calendar"] == []
+    await connect(client, who)
+    lines = (await today()).json()["calendar"]
+    assert [i["title"] for i in lines] == ["Dentist Call"]
+    assert lines[0]["link"] == {"route": "calendar", "ids": {}}

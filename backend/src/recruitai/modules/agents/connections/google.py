@@ -265,18 +265,21 @@ async def calendar_call(
     org_id: UUID,
     user_id: UUID,
     path: str,
-    body: dict[str, Any],
+    body: dict[str, Any] | None = None,
+    params: dict[str, str] | None = None,
 ) -> dict[str, Any] | None:
-    """One POST to the Calendar API as the person; ``{calendar}`` in ``path`` becomes their
-    calendar. None: Google answered 409 (an event with the id asked for already exists). Nothing
-    else of Google's answers is logged but the status."""
+    """One call to the Calendar API as the person (a POST with ``body``, a GET without);
+    ``{calendar}`` in ``path`` becomes their calendar. None: Google answered 409 (an event with
+    the id asked for already exists). Nothing else of Google's answers is logged but the status."""
     access, calendar = await access_token(db, org_id=org_id, user_id=user_id)
     await db.commit()  # nothing held open while Google answers
     try:
         async with http_client() as http:
-            answer = await http.post(
+            answer = await http.request(
+                "GET" if body is None else "POST",
                 CALENDAR_API + path.format(calendar=calendar),
                 json=body,
+                params=params,
                 headers={"Authorization": f"Bearer {access}"},
             )
     except httpx.HTTPError as exc:

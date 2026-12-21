@@ -54,7 +54,7 @@ export function Section({
       ) : (
         <ul>
           {items.map((i) => (
-            <li key={`${i.kind}:${Object.values(i.link.ids).join(':')}`}>
+            <li key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}>
               <Line item={i} now={now} on={!!block && i.link.ids.block_id === block} />
             </li>
           ))}

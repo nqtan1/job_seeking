@@ -6,6 +6,7 @@ block's id, so Google itself refuses a second copy (409). Nothing that overlaps 
 time is ever written: the time is checked again just before. Logs carry ids and counts only,
 never titles or calendar ids."""
 
+import time as clock
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
@@ -243,6 +244,57 @@ async def upcoming(
 ) -> list[CalendarBlock]:
     """The person's blocks not over yet, soonest first. One query: the caller binds the org."""
     return await repo.upcoming(db, org_id=org_id, user_id=user_id, now=now, limit=limit)
+
+
+EVENTS_TTL = 60.0  # Today polls every 30 s: Google is asked once a minute per person
+_events: dict[
+    UUID, tuple[float, list[dict[str, Any]]]
+] = {}  # ponytail: per instance, no shared cache
+
+
+async def upcoming_events(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
+) -> list[dict[str, Any]]:
+    """The person's next events in their own Google calendar (id, title, start, end), read live and
+    never stored or logged. Empty when not connected or Google does not answer. All-day events are
+    left out (no time to show). ponytail: Google Tasks are a different API and are not read."""
+    hit = _events.get(user_id)
+    if hit and clock.monotonic() - hit[0] < EVENTS_TTL:
+        return hit[1][:limit]
+    if await google.calendar_id(db, org_id=org_id, user_id=user_id) is None:
+        return []
+    params = {
+        "timeMin": now.isoformat(),
+        "singleEvents": "true",
+        "orderBy": "startTime",
+        "maxResults": str(MAX_BLOCKS),
+    }
+    try:
+        data = await google.calendar_call(
+            db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
+            params=params,
+        )  # fmt: skip
+    except (google.NotConnected, google.GoogleUnavailable):
+        return []
+    found: list[dict[str, Any]] = []
+    for e in (data or {}).get("items") or []:
+        start, end = (e.get("start") or {}), (e.get("end") or {})
+        if (
+            e.get("status") == "cancelled"
+            or "dateTime" not in start
+            or "dateTime" not in end
+        ):
+            continue
+        found.append(
+            {
+                "id": str(e.get("id", "")),
+                "title": one_line(str(e.get("summary") or ""))[:200] or "(no title)",
+                "starts_at": _instant(start["dateTime"]),
+                "ends_at": _instant(end["dateTime"]),
+            }
+        )
+    _events[user_id] = (clock.monotonic(), found)
+    return found[:limit]
 
 
 async def export_data(
