@@ -54,8 +54,8 @@ class Telegram(Protocol):
 
 class HttpTelegram:
     def __init__(self, token: str, username: str) -> None:
-        self._token = token
-        self.username = username
+        self._token = token.strip()
+        self.username = username.strip().lstrip("@")  # t.me/@name is not a bot address
 
     async def _call(self, method: str, **params: object) -> object:
         try:
