@@ -69,7 +69,9 @@ test('the Papers row adds and removes a paper with one PATCH each, and explains 
   mocks.PATCH.mockResolvedValueOnce({ data: work([]) }).mockResolvedValueOnce({
     error: { status: 422, code: 'scope_invalid', title: 'x' },
   })
-  renderWithApp(<ScopeBar work={work([{ document_id: 'd1', title: 'Paper A' }])} />)
+  renderWithApp(
+    <ScopeBar work={work([{ document_id: 'd1', title: 'Paper A' }])} onOpen={() => {}} />,
+  )
   await user.click(screen.getByRole('button', { name: 'Remove Paper A' }))
   expect(mocks.PATCH).toHaveBeenLastCalledWith('/api/v1/works/{work_id}', {
     params: { path: { work_id: 'w1' } },
