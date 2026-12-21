@@ -17,7 +17,7 @@ from recruitai.ai.dependencies import get_llm_gateway
 from recruitai.ai.gateway import LLMGateway
 from recruitai.config import Settings, get_settings
 from recruitai.core.app_check import verify_app_check
-from recruitai.core.db import get_db
+from recruitai.core.db import bind_org, get_db
 from recruitai.core.errors import (
     AppError,
     Conflict,
@@ -80,6 +80,16 @@ HEARTBEAT_S = 15.0
 _FINISHING: set[asyncio.Task[None]] = (
     set()
 )  # strong refs: a task nobody holds can be collected
+
+
+async def _own_session(
+    db: AsyncSession, llm: LLMGateway, settings: Settings, **kw: Any
+) -> AsyncGenerator[tuple[str, dict[str, Any]]]:
+    """The turn outlives the request (``_finish``): it gets its own session, closed with it."""
+    async with AsyncSession(bind=db.bind, expire_on_commit=False) as own:
+        await bind_org(own, kw["org_id"])
+        async for event in service.stream_reply(own, llm, settings, **kw):
+            yield event
 
 
 async def _finish(
@@ -314,7 +324,7 @@ async def send_message(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> StreamingResponse:
     return await _stream(
-        service.stream_reply(
+        _own_session(
             db,
             llm,
             settings,
@@ -349,7 +359,7 @@ async def regenerate(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> StreamingResponse:
     return await _stream(
-        service.stream_reply(
+        _own_session(
             db,
             llm,
             settings,

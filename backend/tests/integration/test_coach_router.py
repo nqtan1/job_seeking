@@ -755,3 +755,87 @@ async def test_a_reply_is_stored_even_when_the_client_disconnects_mid_stream():
     await stream.aclose()
 
     await asyncio.wait_for(stored.wait(), 2)
+
+
+async def test_a_disconnect_mid_reply_still_stores_it_after_the_request_session_closed(
+    real_app: FastAPI,
+    real_client: httpx.AsyncClient,
+    fake_llm: FakeLLMGateway,
+    users,
+    db_engine,
+    monkeypatch,
+):
+    """Real lifecycle: the client leaves after the first token and the request's session is torn
+    down while the model is still writing; the reply must still be stored."""
+    import asyncio
+
+    from recruitai.modules.coach import repository
+
+    ada = users["ada"]
+    conv_id = await _conversation(real_client, fake_llm, ada)
+    fake_llm.queue_stream(PROMPT_VERSION, ["Bon", "jour"])
+    inner = fake_llm.stream
+
+    async def slow(**kw):
+        async for chunk in inner(**kw):
+            await asyncio.sleep(0.2)
+            yield chunk
+
+    monkeypatch.setattr(fake_llm, "stream", slow)
+    left = asyncio.Event()
+    add_turn = repository.add_turn
+
+    async def storing(db, **kw):  # the client leaves while the turn is being written
+        left.set()
+        await db.execute(text("SELECT pg_sleep(0.5)"))
+        return await add_turn(db, **kw)
+
+    monkeypatch.setattr(repository, "add_turn", storing)
+    body = json.dumps({"content": "Salut"}).encode()
+    asked = False
+
+    async def receive():
+        nonlocal asked
+        if not asked:
+            asked = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        await left.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        pass
+
+    headers = [(b"content-type", b"application/json")] + [
+        (k.lower().encode(), v.encode()) for k, v in ada.items()
+    ]
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+        "method": "POST", "scheme": "http", "path": f"{BASE}/{conv_id}/messages",
+        "raw_path": f"{BASE}/{conv_id}/messages".encode(), "query_string": b"",
+        "root_path": "", "headers": headers, "client": ("test", 1),
+        "server": ("test", 80),
+    }  # fmt: skip
+    await real_app(scope, receive, send)
+
+    for _ in range(40):  # the detached turn finishes on its own
+        stored = (
+            await real_client.get(f"{BASE}/{conv_id}/messages", headers=ada)
+        ).json()
+        if stored:
+            break
+        await asyncio.sleep(0.1)
+    assert [(m["role"], m["content"]) for m in stored] == [
+        ("user", "Salut"),
+        ("assistant", "Bonjour"),
+    ]
+    await asyncio.sleep(0.2)
+    async with (
+        db_engine.connect() as conn
+    ):  # the turn's session was closed: no leaked connection
+        leaked = await conn.scalar(
+            text(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+                " AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()"
+            )
+        )
+    assert leaked == 0
