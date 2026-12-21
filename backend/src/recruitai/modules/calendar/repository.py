@@ -49,6 +49,29 @@ async def upcoming(
     return list(rows.scalars())
 
 
+async def between(
+    session: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    start: datetime,
+    end: datetime,
+) -> list[CalendarBlock]:
+    """The person's blocks (proposed or written) that touch ``start`` to ``end``, in time order."""
+    rows = await session.execute(
+        select(CalendarBlock)
+        .where(
+            CalendarBlock.org_id == org_id,
+            CalendarBlock.user_id == user_id,
+            CalendarBlock.status.in_(("proposed", "written")),
+            CalendarBlock.starts_at < end,
+            CalendarBlock.ends_at > start,
+        )
+        .order_by(CalendarBlock.starts_at)
+    )
+    return list(rows.scalars())
+
+
 async def mark_written(session: AsyncSession, *, org_id: UUID, block_id: UUID) -> None:
     await session.execute(
         update(CalendarBlock)

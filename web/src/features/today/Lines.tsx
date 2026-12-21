@@ -18,6 +18,7 @@ export function Section({
   block,
   alert,
   action,
+  footer,
 }: {
   id: string
   title: string
@@ -28,6 +29,8 @@ export function Section({
   alert?: boolean
   /** The one next step shown under an empty state. */
   action?: { to: string; label: string }
+  /** A link kept under the lines too (the empty state shows `action` instead). */
+  footer?: { to: string; label: string }
 }) {
   return (
     <section
@@ -59,6 +62,13 @@ export function Section({
             </li>
           ))}
         </ul>
+      )}
+      {footer && items.length > 0 && (
+        <p className="mt-2">
+          <Link to={footer.to} className={cn('t-ui text-vermilion underline', FOCUS)}>
+            {footer.label}
+          </Link>
+        </p>
       )}
     </section>
   )

@@ -246,29 +246,43 @@ async def upcoming(
     return await repo.upcoming(db, org_id=org_id, user_id=user_id, now=now, limit=limit)
 
 
-EVENTS_TTL = 60.0  # Today polls every 30 s: Google is asked once a minute per person
+EVENTS_TTL = (
+    60.0  # Today polls every 30 s: Google is asked once a minute per person and range
+)
 _events: dict[
-    UUID, tuple[float, list[dict[str, Any]]]
-] = {}  # ponytail: per instance, no shared cache
+    tuple[UUID, str], tuple[float, list[dict[str, Any]]]
+] = {}  # ponytail: per instance
+RANGE_MAX = timedelta(days=45)  # a month view with its edges
+RANGE_EVENTS = 250  # Google's page size; a month of one person's calendar fits
 
 
-async def upcoming_events(
-    db: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
+async def events_between(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    start: datetime,
+    end: datetime | None,
+    limit: int,
 ) -> list[dict[str, Any]]:
-    """The person's next events in their own Google calendar (id, title, start, end), read live and
-    never stored or logged. Empty when not connected or Google does not answer. All-day events are
-    left out (no time to show). ponytail: Google Tasks are a different API and are not read."""
-    hit = _events.get(user_id)
+    """The person's timed events in their own Google calendar from ``start`` (to ``end``, or
+    onward) as id, title, start, end: read live, never stored or logged. Empty when not connected
+    or Google does not answer. All-day events are left out (no time to show). ponytail: Google
+    Tasks are a different API and are not read."""
+    key = (user_id, f"{start.isoformat()}|{end.isoformat() if end else ''}")
+    hit = _events.get(key)
     if hit and clock.monotonic() - hit[0] < EVENTS_TTL:
         return hit[1][:limit]
     if await google.calendar_id(db, org_id=org_id, user_id=user_id) is None:
         return []
     params = {
-        "timeMin": now.isoformat(),
+        "timeMin": start.isoformat(),
         "singleEvents": "true",
         "orderBy": "startTime",
-        "maxResults": str(MAX_BLOCKS),
+        "maxResults": str(min(limit, RANGE_EVENTS)),
     }
+    if end is not None:
+        params["timeMax"] = end.isoformat()
     try:
         data = await google.calendar_call(
             db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
@@ -278,23 +292,55 @@ async def upcoming_events(
         return []
     found: list[dict[str, Any]] = []
     for e in (data or {}).get("items") or []:
-        start, end = (e.get("start") or {}), (e.get("end") or {})
-        if (
-            e.get("status") == "cancelled"
-            or "dateTime" not in start
-            or "dateTime" not in end
-        ):
+        a, b = (e.get("start") or {}), (e.get("end") or {})
+        if e.get("status") == "cancelled" or "dateTime" not in a or "dateTime" not in b:
             continue
         found.append(
             {
                 "id": str(e.get("id", "")),
                 "title": one_line(str(e.get("summary") or ""))[:200] or "(no title)",
-                "starts_at": _instant(start["dateTime"]),
-                "ends_at": _instant(end["dateTime"]),
+                "starts_at": _instant(a["dateTime"]),
+                "ends_at": _instant(b["dateTime"]),
             }
         )
-    _events[user_id] = (clock.monotonic(), found)
+    _events[key] = (clock.monotonic(), found)
     return found[:limit]
+
+
+async def upcoming_events(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
+) -> list[dict[str, Any]]:
+    """The next events from now (ADR 0064): Today and the Assistant's calendar tool."""
+    return await events_between(
+        db, org_id=org_id, user_id=user_id, start=now, end=None, limit=limit
+    )
+
+
+async def calendar_range(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> tuple[bool, list[dict[str, Any]]]:
+    """Everything of the person's between ``start`` and ``end`` for the calendar screen: whether
+    Google is connected, and their Google events plus the blocks planned here, in time order.
+    A block already written to Google is shown once (Google's event id is the block's id)."""
+    if not timedelta(0) < end - start <= RANGE_MAX:
+        raise CalendarInvalid()
+    blocks = await repo.between(
+        db, org_id=org_id, user_id=user_id, start=start, end=end
+    )
+    connected = await google.calendar_id(db, org_id=org_id, user_id=user_id) is not None
+    events = await events_between(
+        db, org_id=org_id, user_id=user_id, start=start, end=end, limit=RANGE_EVENTS
+    )
+    written = {b.id.hex for b in blocks}
+    items = [
+        {"id": b.id.hex, "title": b.title, "starts_at": b.starts_at, "ends_at": b.ends_at, "source": "block", "status": b.status}
+        for b in blocks
+    ] + [
+        {**e, "source": "google", "status": "busy"}
+        for e in events
+        if e["id"] not in written
+    ]  # fmt: skip
+    return connected, sorted(items, key=lambda i: i["starts_at"])
 
 
 async def export_data(

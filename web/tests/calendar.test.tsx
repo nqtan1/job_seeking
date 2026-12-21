@@ -1,0 +1,89 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
+import { daysOf, parseDay, rangeOf } from '@/features/calendar/lib'
+import { renderWithApp } from './utils'
+
+const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: mocks }))
+
+const at = (day: string, hm: string) => new Date(`${day}T${hm}:00`).toISOString()
+const ITEMS = [
+  {
+    id: 'e1',
+    title: 'Dentist',
+    source: 'google',
+    status: 'busy',
+    starts_at: at('2026-12-21', '09:00'),
+    ends_at: at('2026-12-21', '10:00'),
+  },
+  {
+    id: 'b1',
+    title: 'Write report',
+    source: 'block',
+    status: 'proposed',
+    starts_at: at('2026-12-23', '14:00'),
+    ends_at: at('2026-12-23', '15:30'),
+  },
+]
+let connected = true
+beforeEach(() => {
+  vi.clearAllMocks()
+  connected = true
+  mocks.GET.mockImplementation(async () => ({ data: { connected, items: connected ? ITEMS : [] } }))
+})
+
+function Where() {
+  const { search } = useLocation()
+  return <p data-testid="where">{search}</p>
+}
+const open = (search: string) =>
+  renderWithApp(
+    <>
+      <CalendarPage />
+      <Where />
+    </>,
+    { at: `/calendar${search}`, path: '/calendar' },
+  )
+const asked = () => {
+  const { start, end } = mocks.GET.mock.calls.at(-1)![1].params.query
+  return (new Date(end).getTime() - new Date(start).getTime()) / 864e5
+}
+
+test('the date helpers make a day, a Monday-first week and a month of six weeks (within 45 days)', () => {
+  const d = parseDay('2026-12-21')
+  expect(daysOf(rangeOf('day', d))).toHaveLength(1)
+  const week = daysOf(rangeOf('week', d))
+  expect([week.length, week[0]!.getDay(), week[6]!.getDay()]).toEqual([7, 1, 0])
+  expect(daysOf(rangeOf('month', d))).toHaveLength(42)
+  expect(parseDay('2026-02-31', d).getTime()).not.toBe(parseDay('2026-02-28').getTime()) // not a real day: today
+})
+
+test('day, week and month each ask for their own range; a day of the month opens the day', async () => {
+  const user = userEvent.setup()
+  open('?date=2026-12-21')
+  expect(await screen.findByText('Dentist')).toBeInTheDocument()
+  expect(screen.queryByText(/Write report/)).not.toBeInTheDocument() // the 23rd is not today's view
+  expect(asked()).toBe(1)
+
+  await user.click(screen.getByRole('button', { name: 'Week' }))
+  expect(await screen.findByText(/Write report/)).toBeInTheDocument()
+  expect(screen.getByText(/·\s*planned/)).toBeInTheDocument() // a proposed block says so
+  expect(asked()).toBe(7)
+
+  await user.click(screen.getByRole('button', { name: 'Month' }))
+  expect(asked()).toBe(42)
+  const cell = await screen.findByRole('button', { name: /Open .*23/ })
+  expect(within(cell).getByText(/Write report/)).toBeInTheDocument()
+  await user.click(cell)
+  expect(screen.getByTestId('where')).toHaveTextContent('date=2026-12-23')
+  expect(screen.getByTestId('where')).not.toHaveTextContent('view=')
+  expect(await screen.findByText(/Write report/)).toBeInTheDocument()
+})
+
+test('not connected: the page says so and points to Tools', async () => {
+  connected = false
+  open('?date=2026-12-21')
+  expect(await screen.findByRole('link', { name: 'Open Tools.' })).toHaveAttribute('href', '/tools')
+})

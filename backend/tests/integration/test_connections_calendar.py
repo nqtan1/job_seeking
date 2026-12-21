@@ -374,3 +374,49 @@ async def test_today_lists_the_persons_own_google_events(
     assert tool.chat and tool.effect == "read"
     out = await tool_calls.invoke(tool, call, actor=Actor(org, user, "owner", "chat"))
     assert "Dentist Call" in out["text"] and "Holiday" not in out["text"]
+
+
+async def test_calendar_range_has_events_and_planned_blocks_for_their_person_only(
+    client, db_session, fake_llm, task_app, fake_google, ada, bob
+):
+    """Day, Week and Month read one range: Google events and planned blocks in time order; a range
+    that is reversed or longer than 45 days is refused; nobody else sees any of it."""
+    start = datetime.now(UTC)
+    fake_google.agenda = [
+        {
+            "id": "e1",
+            "summary": "Dentist",
+            "start": {"dateTime": (start + timedelta(days=2)).isoformat()},
+            "end": {"dateTime": (start + timedelta(days=2, hours=1)).isoformat()},
+        }
+    ]
+
+    def span(days: int, begin: datetime = start) -> dict[str, str]:
+        return {
+            "start": begin.isoformat(),
+            "end": (begin + timedelta(days=days)).isoformat(),
+        }
+
+    async def calendar(who, **q):
+        return await client.get("/api/v1/calendar", headers=who, params=q)
+
+    before = (await calendar(ada, **span(7))).json()
+    assert before == {
+        "connected": False,
+        "items": [],
+    }  # not connected: nothing, no error
+    await waiting_for_approval(client, db_session, fake_llm, ada, fake_google)
+    got = (await calendar(ada, **span(7))).json()
+    assert got["connected"]
+    assert sorted(i["source"] for i in got["items"]) == ["block", "block", "google"]
+    assert [i["starts_at"] for i in got["items"]] == sorted(
+        i["starts_at"] for i in got["items"]
+    )
+    assert {i["status"] for i in got["items"] if i["source"] == "block"} == {"proposed"}
+
+    assert (
+        await calendar(ada, **span(45))
+    ).status_code == 200  # the longest month view
+    assert (await calendar(ada, **span(46))).status_code == 422
+    assert (await calendar(ada, **span(-1))).status_code == 422
+    assert (await calendar(bob, **span(7))).json() == {"connected": False, "items": []}
