@@ -17,13 +17,16 @@ export function MessageBox({ workId }: { workId: string }) {
   const [text, setText] = useState('')
   const code = (post.error as { code?: string } | null)?.code
   const busy = BUSY.find((c) => c === code)
+  const send = () => {
+    const message = text.trim()
+    if (message) post.mutate(message, { onSuccess: () => setText('') })
+  }
   return (
     <form
       className="sticky bottom-0 z-10 space-y-2 border-t-2 border-ink bg-paper pt-3 pb-3"
       onSubmit={(e) => {
         e.preventDefault()
-        const message = text.trim()
-        if (message) post.mutate(message, { onSuccess: () => setText('') })
+        send()
       }}
     >
       <Label htmlFor={id} className="sr-only">
@@ -36,6 +39,13 @@ export function MessageBox({ workId }: { workId: string }) {
           value={text}
           placeholder={t('work.message_ph')}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends, Shift+Enter adds a line, an IME composition keeps its Enter
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              send()
+            }
+          }}
         />
         <Button type="submit" loading={post.isPending}>
           {t('work.send')}
