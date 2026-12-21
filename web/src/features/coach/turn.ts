@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
@@ -69,6 +69,20 @@ export function useAskOnce(send: (content: string) => Promise<void>, ready: bool
     }, 0)
     return () => clearTimeout(timer)
   }, [ask, ready, send])
+}
+
+/** The stream broke: the server may have finished the turn anyway (a card makes it run on). Look
+ *  once; the reply counts only if this turn added it (an older identical pair does not). */
+async function storedReply(
+  qc: QueryClient,
+  cid: string | null | undefined,
+  user: string,
+  before: number,
+) {
+  await new Promise((r) => setTimeout(r, 1500))
+  await qc.invalidateQueries({ queryKey: ['messages', cid] })
+  const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
+  return m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user && m.length >= before + 2
 }
 
 /** One streamed turn at a time, and what is typed in the box meanwhile. */
@@ -144,20 +158,9 @@ export function useChatTurn(
       if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
-      // The stream broke but the server may have finished the turn (a card makes it run on):
-      // look once, and show the stored reply instead of the error.
-      if (!stopped) await new Promise((r) => setTimeout(r, 1500))
-      if (!stopped) await qc.invalidateQueries({ queryKey: ['messages', cid] })
-      const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
+      const stored = !stopped && !replacing && (await storedReply(qc, cid, user, before))
       setPending(undefined)
-      if (
-        !stopped &&
-        !replacing &&
-        m?.at(-1)?.role === 'assistant' &&
-        m.at(-2)?.content === user &&
-        m.length >= before + 2
-      )
-        return
+      if (stored) return
       if (!replacing) setText(user)
       if (!stopped) setError(e)
     }
