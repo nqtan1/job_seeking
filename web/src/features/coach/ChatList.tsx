@@ -1,6 +1,8 @@
 import { Briefcase, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink } from 'react-router'
+import { MenuButton } from '@/components/ContextMenu'
+import { useContextMenu } from '@/components/contextMenu'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
@@ -8,12 +10,14 @@ import { useI18n } from '@/i18n'
 import { relTime, when } from '@/lib/time'
 import { cn } from 'cn'
 import { useChats } from './api'
+import { ChatMenu, type ChatTarget } from './ChatMenu'
 
 /** The chats, newest first: one line each with its date. Beside the chat on wide screens, in a
  *  drawer below. */
 export function ChatList({ onPick }: { onPick?: () => void } = {}) {
   const { t, locale } = useI18n()
   const chats = useChats()
+  const menu = useContextMenu<ChatTarget>()
   const [now] = useState(Date.now)
   return (
     <div className="space-y-2">
@@ -27,13 +31,13 @@ export function ChatList({ onPick }: { onPick?: () => void } = {}) {
       ) : (
         <ul className="divide-y divide-rule border-y border-rule">
           {chats.data.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} {...menu.rowProps(c)} className="group flex items-center">
               <NavLink
                 to={`/chat/${c.id}`}
                 onClick={onPick}
                 className={({ isActive }) =>
                   cn(
-                    't-ui flex items-center gap-2 px-1 py-2 hover:text-vermilion',
+                    't-ui flex min-w-0 flex-1 items-center gap-2 px-1 py-2 hover:text-vermilion',
                     isActive && 'font-semibold text-vermilion',
                   )
                 }
@@ -52,10 +56,12 @@ export function ChatList({ onPick }: { onPick?: () => void } = {}) {
                   {relTime(c.updated_at, locale, now, true)}
                 </time>
               </NavLink>
+              <MenuButton menu={menu} target={c} />
             </li>
           ))}
         </ul>
       )}
+      <ChatMenu menu={menu} onPick={onPick} />
     </div>
   )
 }

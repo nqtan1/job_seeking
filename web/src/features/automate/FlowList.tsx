@@ -1,12 +1,15 @@
 import { Link } from 'react-router'
 import { useState } from 'react'
+import { MenuButton } from '@/components/ContextMenu'
+import { useContextMenu } from '@/components/contextMenu'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from 'cn'
-import { useCreateFlow, useFlows } from './api'
+import { type FlowItem, useCreateFlow, useFlows } from './api'
+import { FlowMenu } from './FlowMenu'
 import { blankLine, graphOf } from './lib'
 import { useAutomateText } from './messages'
 
@@ -15,6 +18,7 @@ export function FlowList({ chosen, onPick }: { chosen: string; onPick: (id: stri
   const t = useAutomateText()
   const flows = useFlows()
   const create = useCreateFlow()
+  const menu = useContextMenu<FlowItem>()
   const [name, setName] = useState('')
   const list = (flows.data ?? []).filter((f) => !f.archived)
   return (
@@ -28,22 +32,24 @@ export function FlowList({ chosen, onPick }: { chosen: string; onPick: (id: stri
       ) : (
         <ul className="divide-y divide-rule border-y border-ink">
           {list.map((f) => (
-            <li key={f.id}>
+            <li key={f.id} {...menu.rowProps(f)} className="group flex items-center">
               <button
                 type="button"
                 aria-current={f.id === chosen || undefined}
                 onClick={() => onPick(f.id)}
                 className={cn(
-                  't-body min-h-11 w-full px-2 text-left font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion',
+                  't-body min-h-11 min-w-0 flex-1 px-2 text-left font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion',
                   f.id === chosen && 'bg-sheet shadow-[inset_2px_0_0_var(--vermilion)]',
                 )}
               >
                 {f.name}
               </button>
+              <MenuButton menu={menu} target={f} />
             </li>
           ))}
         </ul>
       )}
+      <FlowMenu menu={menu} chosen={chosen} onPick={onPick} />
       <form
         className="space-y-2"
         onSubmit={(e) => {

@@ -12,6 +12,9 @@ import { isLive, useRun } from '@/lib/flowRun'
 import { safeLink } from '@/lib/links'
 import { cn } from 'cn'
 import type { Citation, useMessages } from './api'
+import { useContextMenu } from '@/components/contextMenu'
+import { CiteMenu, type CiteTarget } from './CiteMenu'
+import { sameCite } from './lib'
 import { contextLines, noticeText, stepsFromMeta, stepLabel, type Context } from './activity'
 import { paneMessage, type PaneSet, type PaneState } from './lib'
 
@@ -48,6 +51,7 @@ function SourcesView({
   set: PaneSet
 }) {
   const t = useT()
+  const menu = useContextMenu<CiteTarget>(sameCite)
   const list = message?.meta?.citations ?? []
   if (!list.length) return <p className="t-note">{t('coach.pane.no_sources')}</p>
   const chosen = list[Number(cite)]
@@ -58,7 +62,10 @@ function SourcesView({
         className="divide-y divide-rule border-y border-rule"
       >
         {list.map((c, i) => (
-          <li key={c.uri}>
+          <li
+            key={c.uri}
+            {...menu.rowProps({ c, open: () => set({ pane: 'sources', cite: String(i) }) })}
+          >
             <button
               type="button"
               aria-current={String(i) === cite || undefined}
@@ -76,6 +83,7 @@ function SourcesView({
           </li>
         ))}
       </ul>
+      <CiteMenu menu={menu} />
       {chosen ? (
         <CitationView c={chosen} />
       ) : (

@@ -19,6 +19,8 @@ export type FlowDetail = S['FlowDetail']
 export const useFlows = () =>
   useQuery({ queryKey: K.flows, queryFn: async () => unwrap(await api.GET('/api/v1/flows')) })
 
+export type FlowItem = NonNullable<ReturnType<typeof useFlows>['data']>[number]
+
 export const useFlow = (id: string) =>
   useQuery({
     queryKey: K.flow(id),

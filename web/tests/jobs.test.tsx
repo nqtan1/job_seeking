@@ -376,3 +376,32 @@ test('offers load 25 at a time with a total; typing searches the server from the
     params: { query: { limit: 25, offset: 0, q: 'old' } },
   })
 })
+
+test('right click on an offer lists its actions; Delete asks again, and the browser menu stays in fields', async () => {
+  const user = userEvent.setup()
+  const listed = { ...job, data: { ...job.data, source_meta: { apply_url: null } } }
+  mocks.GET.mockImplementation(async (url: string) =>
+    url === '/api/v1/jobs' ? { data: [listed] } : { data: [] },
+  )
+  mocks.DELETE.mockResolvedValue({ data: undefined })
+  renderPage()
+  const row = (await screen.findByRole('list', { name: 'Offers' })).querySelector('li')!
+  expect(fireEvent.contextMenu(row)).toBe(false) // default prevented: our menu
+  const menu = await screen.findByRole('menu')
+  const names = within(menu)
+    .getAllByRole('menuitem')
+    .map((i) => i.textContent)
+  expect(names).toEqual([
+    'Open',
+    'Write a cover letter',
+    'Add to my tracker',
+    'Check my fit',
+    'Ask the Assistant',
+    'Copy title',
+    'Delete',
+  ])
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled()
+  await user.click(within(menu).getByRole('menuitem', { name: 'Confirm delete' }))
+  await waitFor(() => expect(mocks.DELETE).toHaveBeenCalledTimes(1))
+})

@@ -1,7 +1,10 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Children, type ReactNode } from 'react'
+import { useContextMenu } from '@/components/contextMenu'
 import type { Citation } from './api'
+import { CiteMenu, type CiteTarget } from './CiteMenu'
+import { sameCite } from './lib'
 
 // Raw HTML in a reply is never rendered (react-markdown escapes it) and `javascript:` URLs are
 // dropped by its default URL transform. Links open in a new tab, without referrer.
@@ -36,6 +39,26 @@ const components: Components = {
   td: ({ children }) => <td className="border px-2 py-1">{children}</td>,
 }
 
+/** One "[2]" marker: opens its source in the pane; right click for the page and the link. */
+function CiteMarker({ c, n, onCite }: { c: Citation; n: number; onCite: (i: number) => void }) {
+  const menu = useContextMenu<CiteTarget>(sameCite)
+  const target = { c, open: () => onCite(n - 1) }
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={c.title}
+        onClick={target.open}
+        {...menu.rowProps(target)}
+        className="mx-0.5 rounded px-0.5 align-super text-[0.7em] font-semibold text-vermilion underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
+      >
+        [{n}]
+      </button>
+      <CiteMenu menu={menu} />
+    </>
+  )
+}
+
 /** Turns a marker like "[2]" in a text into a button that opens source 2 in the pane. */
 function withCites(node: ReactNode, cites: Citation[], onCite: (i: number) => void): ReactNode {
   return Children.map(node, (child) =>
@@ -44,19 +67,7 @@ function withCites(node: ReactNode, cites: Citation[], onCite: (i: number) => vo
       : child.split(/(\[\d{1,2}\])/).map((part, k) => {
           const i = /^\[(\d{1,2})\]$/.exec(part)?.[1]
           const c = i ? cites[Number(i) - 1] : undefined
-          return c ? (
-            <button
-              key={k}
-              type="button"
-              aria-label={c.title}
-              onClick={() => onCite(Number(i) - 1)}
-              className="mx-0.5 rounded px-0.5 align-super text-[0.7em] font-semibold text-vermilion underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
-            >
-              [{i}]
-            </button>
-          ) : (
-            part
-          )
+          return c ? <CiteMarker key={k} c={c} n={Number(i)} onCite={onCite} /> : part
         }),
   )
 }

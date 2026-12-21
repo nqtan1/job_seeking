@@ -1,4 +1,4 @@
-import type { DragEventHandler, ReactNode } from 'react'
+import type { DragEventHandler, HTMLAttributes, ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { reasonText } from '@/lib/reasons'
 import type { RunStep } from '@/lib/useRunEvents'
@@ -17,6 +17,39 @@ const GAP = {
   after: 'after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:bg-vermilion',
 }
 
+/** The number, kind, live state word and title of a step. */
+function StepHead({
+  n,
+  kind,
+  title,
+  live,
+  review,
+}: Pick<Parameters<typeof StepRow>[0], 'n' | 'kind' | 'title' | 'live' | 'review'>) {
+  const t = useAutomateText()
+  const state = live?.state
+  const word =
+    state === 'waiting'
+      ? review
+        ? t('a.st.waiting')
+        : t('a.st.wait')
+      : state && t(`a.st.${state}`)
+  return (
+    <>
+      <span className="flex items-baseline gap-3">
+        {n !== null && <span className="t-display-m text-vermilion">{n}</span>}
+        <span className="t-caps text-soft">{kind}</span>
+        <span className="flex-1" />
+        {word && (
+          <span aria-live="polite" className={cn('t-ui font-semibold', STATE[state!])}>
+            {word}
+          </span>
+        )}
+      </span>
+      <span className="t-body block font-semibold">{title}</span>
+    </>
+  )
+}
+
 /** One step of the list: its number, kind and name, its live state in a run (a running step
  *  pulses, unless motion is reduced), its problems, and what waits for the person below it. */
 export function StepRow({
@@ -32,6 +65,7 @@ export function StepRow({
   gap,
   onDragOver,
   onDrop,
+  menu,
   children,
 }: {
   n: number | null
@@ -48,38 +82,20 @@ export function StepRow({
   gap?: 'before' | 'after' | null
   onDragOver?: DragEventHandler<HTMLLIElement>
   onDrop?: DragEventHandler<HTMLLIElement>
+  /** The context menu: the row's handlers and its "..." button. */
+  menu?: { row: HTMLAttributes<HTMLLIElement>; button: ReactNode }
   children?: ReactNode
 }) {
-  const t = useAutomateText()
   const { lang } = useI18n()
   const state = live?.state
-  const word =
-    state === 'waiting'
-      ? review
-        ? t('a.st.waiting')
-        : t('a.st.wait')
-      : state && t(`a.st.${state}`)
-  const head = (
-    <>
-      <span className="flex items-baseline gap-3">
-        {n !== null && <span className="t-display-m text-vermilion">{n}</span>}
-        <span className="t-caps text-soft">{kind}</span>
-        <span className="flex-1" />
-        {word && (
-          <span aria-live="polite" className={cn('t-ui font-semibold', STATE[state!])}>
-            {word}
-          </span>
-        )}
-      </span>
-      <span className="t-body block font-semibold">{title}</span>
-    </>
-  )
+  const head = <StepHead n={n} kind={kind} title={title} live={live} review={review} />
   return (
     <li
+      {...menu?.row}
       onDragOver={onDragOver}
       onDrop={onDrop}
       className={cn(
-        'relative',
+        'group relative',
         gap && GAP[gap],
         'after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:bg-vermilion',
         'rounded-(--control-radius) border border-rule bg-sheet px-4 py-2 transition-colors duration-(--motion-base)',
@@ -114,6 +130,7 @@ export function StepRow({
           ))}
           {children}
         </div>
+        {menu?.button}
       </div>
     </li>
   )

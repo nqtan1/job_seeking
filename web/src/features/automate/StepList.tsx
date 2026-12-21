@@ -1,3 +1,6 @@
+import { MenuButton } from '@/components/ContextMenu'
+import { type ContextMenuApi, useContextMenu } from '@/components/contextMenu'
+import type { ComponentProps } from 'react'
 import { FlowReview } from '@/components/agent/FlowReview'
 import { useT } from '@/i18n'
 import type { RunStep } from '@/lib/useRunEvents'
@@ -8,6 +11,7 @@ import { Grip } from './Grip'
 import type { Line, Step } from './lib'
 import { useListDrag } from './useListDrag'
 import { useAutomateText } from './messages'
+import { StepMenu, type StepTarget } from './StepMenu'
 import { StepRow } from './StepRow'
 
 /** Start, the numbered steps, Result, with each one's live state in a run; a step waiting for a
@@ -23,6 +27,7 @@ export function StepList({
   onSelect,
   onAdd,
   onReorder,
+  onRemove,
 }: {
   line: Line
   placed: ReadonlyMap<string, RunStep>
@@ -35,24 +40,20 @@ export function StepList({
   onAdd: (tool: string, at?: number) => void
   /** Move a step so it ends at index `to`. */
   onReorder: (id: string, to: number) => void
+  onRemove: (id: string) => void
 }) {
   const t = useAutomateText()
   const tt = useT()
-  const reviewRun = useReviewRun() // one waiting review at a time; refreshes the run, Today, Inbox
+  const reviewRun = useReviewRun() // one waiting review at a time
   const count = line.steps.length
-  const { gap, setGap, lift, setLift, said, say, root, over, drop } = useListDrag(
-    line.steps,
-    onReorder,
-    onAdd,
-  )
+  const menu = useContextMenu<StepTarget>((a, b) => a.id === b.id)
+  const drag = useListDrag(line.steps, onReorder, onAdd)
+  const { gap, setGap, lift, setLift, said, say, root, over, drop } = drag
   const end = (kind: string, node: Line['input'] | Line['output'], at: number) => (
-    <StepRow
-      n={null}
+    <EndRow
       kind={kind}
-      title={node.fields.map((f) => f.label).join(', ')}
+      node={node}
       live={placed.get(node.id)}
-      review={false}
-      selected={false}
       problems={problems(node.id)}
       gap={gap === at && (at > 0 || !count) ? (at ? 'before' : 'after') : null}
       onDragOver={over(() => at)}
@@ -73,6 +74,7 @@ export function StepList({
         selected={x.id === selected}
         problems={problems(x.id)}
         onSelect={() => onSelect(x.id)}
+        menu={stepMenu(menu, x.id, i)}
         handle={
           <Grip
             id={x.id}
@@ -107,10 +109,28 @@ export function StepList({
         {line.steps.map(row)}
         {end(t('a.result'), line.output, count)}
       </ol>
+      <StepMenu menu={menu} count={count} acts={{ onSelect, onReorder, onRemove }} />
       <Hints said={said} count={count} />
       <AddStep tools={tools} onAdd={onAdd} />
     </section>
   )
+}
+
+const stepMenu = (menu: ContextMenuApi<StepTarget>, id: string, i: number) => ({
+  row: menu.rowProps({ id, i }),
+  button: <MenuButton menu={menu} target={{ id, i }} />,
+})
+
+/** The fixed first (Start) and last (Result) rows: no number, no menu. */
+function EndRow({
+  node,
+  ...rest
+}: { node: Line['input'] | Line['output'] } & Omit<
+  ComponentProps<typeof StepRow>,
+  'n' | 'title' | 'review' | 'selected'
+>) {
+  const title = node.fields.map((f) => f.label).join(', ')
+  return <StepRow n={null} title={title} review={false} selected={false} {...rest} />
 }
 
 /** The screen-reader announcements of the drag, then the hint line (or the empty note). */
