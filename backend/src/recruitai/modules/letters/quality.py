@@ -325,6 +325,68 @@ def cv_recap(c: LetterContent, profile: dict[str, Any]) -> bool:
     return sum(1 for f in _profile_facts(profile) if f in text) > MAX_PROFILE_FACTS
 
 
+_AD_OPENER = re.compile(
+    r"^(?:votre|ton|notre)\s+(?:equipe|entreprise|societe)(?:\s*,[^,]{1,40},)?\s+"
+    r"(?:recherche|recrute|concoit|developpe|cherche|propose)\b"
+    r"|^(?:your|the)\s+(?:team|company)(?:\s*,[^,]{1,40},)?\s+"
+    r"(?:is looking|seeks|designs|develops|builds)\b"
+)
+_WORD = re.compile(r"[a-z0-9+#]+")
+MIN_JOB_TERMS = 2
+MIN_MISSION_WORD = 5
+
+
+def _job_terms(job: dict[str, Any]) -> set[str]:
+    """Tech names and the words of the missions: what a sentence that restates the ad is made of."""
+    terms = {norm(str(t)) for t in job.get("tech_stack") or []}
+    for mission in job.get("missions") or []:
+        terms.update(
+            w for w in _WORD.findall(norm(str(mission))) if len(w) >= MIN_MISSION_WORD
+        )
+    return {t for t in terms if t} - _STOPWORDS
+
+
+def _restates_job(sentence: str, terms: set[str], facts: set[str]) -> list[str]:
+    """The job terms the sentence repeats when it only echoes the ad (no CV fact, no own story)."""
+    low = norm(sentence)
+    if _AD_OPENER.search(low):
+        return sorted(terms & set(_WORD.findall(low))) or ["the job ad"]
+    if any(f in low for f in facts):
+        return []
+    hits = sorted(terms & set(_WORD.findall(low)))
+    return hits if len(hits) >= MIN_JOB_TERMS else []
+
+
+def rule_violations(
+    c: LetterContent, *, motivation: str, job: dict[str, Any], profile: dict[str, Any]
+) -> list[str]:
+    """Rules the prompt states but a model sometimes ignores, checked by code (the model proposes,
+    code verifies). Short machine-readable lines, no letter text, so they can be fed back to a retry."""
+    out: list[str] = []
+    prose = _letter_text(c)
+    for number in dict.fromkeys(re.findall(r"\d+", motivation)):
+        if not re.search(rf"(?<!\d){number}(?!\d)", prose):
+            out.append(
+                f"number {number} must be written as digits as given: you wrote it in words"
+            )
+    terms, facts = _job_terms(job), _profile_facts(profile)
+    blocks = [
+        ("opening", c.opening),
+        *((f"paragraph {i}", t) for i, t in enumerate(c.body, 1)),
+    ]
+    for label, text in blocks:
+        for sentence in _sentences(text):
+            hits = _restates_job(sentence, terms, facts)
+            if hits:
+                out.append(
+                    f"{label} restates the job ad ({', '.join(hits)}): "
+                    "say one thing about the employer instead"
+                )
+    if cv_recap(c, profile):
+        out.append("recap: more than 2 profile facts or a CV recap phrase")
+    return out
+
+
 def check(
     c: LetterContent, profile: dict[str, Any], job: dict[str, Any], length: str
 ) -> LetterCheck:

@@ -428,7 +428,10 @@ async def test_answers_become_the_personal_heart_and_empty_means_none_given(
 ):
     org, job = await _tenant(db_session, "ans")
     fake_llm.queue(FIT_VERSION, FIT)
-    fake_llm.queue(PROMPT_VERSION, DRAFT)
+    fake_llm.queue(
+        PROMPT_VERSION,
+        DRAFT.model_copy(update={"opening": "À 14 ans, j'ai visité ITER."}),
+    )
     fake_llm.queue(PROMPT_VERSION, DRAFT)
     answers = [
         Answer(question="Pourquoi le CEA ?", answer="J'ai visité ITER à 14 ans."),
@@ -445,3 +448,33 @@ async def test_answers_become_the_personal_heart_and_empty_means_none_given(
     await service.generate(db_session, fake_llm, org_id=org.id, job_id=job.id, now=NOW)
     sent = " ".join(p.text for p in fake_llm.calls[-1].parts if isinstance(p, TextPart))
     assert "(none given)" in sent
+
+
+async def test_generate_retries_once_when_the_code_check_finds_broken_rules(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway
+):
+    org, job = await _tenant(db_session, "retry")
+    fake_llm.queue(FIT_VERSION, FIT)
+    bad = DRAFT.model_copy(update={"opening": "À douze ans, j'ai réparé une station."})
+    good = DRAFT.model_copy(update={"opening": "À 12 ans, j'ai réparé une station."})
+
+    async def run(*drafts: LetterDraft) -> tuple[dict, int]:
+        before = sum(c.feature == PROMPT_VERSION for c in fake_llm.calls)
+        for d in drafts:
+            fake_llm.queue(PROMPT_VERSION, d)
+        letter = await service.generate(
+            db_session, fake_llm, org_id=org.id, job_id=job.id, language="fr",
+            motivation="À 12 ans j'ai réparé la station.", now=NOW,
+        )  # fmt: skip
+        return letter.content, sum(
+            c.feature == PROMPT_VERSION for c in fake_llm.calls
+        ) - before
+
+    content, calls = await run(bad, good)  # fixed on the retry: 2 calls
+    assert calls == 2 and content["opening"] == good.opening
+    sent = " ".join(p.text for p in fake_llm.calls[-1].parts if isinstance(p, TextPart))
+    assert "number 12 must be written as digits" in sent and "<rule_violations>" in sent
+    content, calls = await run(good)  # clean first draft: 1 call
+    assert calls == 1 and content["opening"] == good.opening
+    content, calls = await run(bad, bad)  # both break: kept, still 2 calls
+    assert calls == 2 and content["opening"] == bad.opening
