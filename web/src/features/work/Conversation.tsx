@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
@@ -28,11 +30,24 @@ export function Conversation({
   const { lang } = useI18n()
   const last = work.sessions[0]
   const byId = new Map(sources.map((s) => [s.id, s]))
+  // like a chat app: the latest exchange (your last message and what came after) is on screen,
+  // older ones are one click away
+  const [older, setOlder] = useState(false)
+  const from = Math.max(
+    0,
+    work.messages.findLastIndex((m) => m.role === 'person'),
+  )
+  const shown = older ? work.messages : work.messages.slice(from)
   return (
     <section aria-label={t('work.conversation')} className="min-w-0 space-y-4">
       {!work.messages.length && !live && <p className="t-note">{t('work.start')}</p>}
+      {from > 0 && (
+        <Button variant="outline" size="sm" aria-expanded={older} onClick={() => setOlder(!older)}>
+          {older ? t('work.hide_older') : t('work.show_older', { n: from })}
+        </Button>
+      )}
       <ol className="divide-y divide-rule">
-        {work.messages.map((m) => (
+        {shown.map((m) => (
           <li key={m.id} className="py-4">
             {m.role === 'person' ? (
               <>
