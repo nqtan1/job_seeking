@@ -42,8 +42,8 @@ export const permissionBody = (d: PermissionDraft, agentId: string): S['Permissi
   expires_at: d.expiry ? new Date(`${d.expiry}T00:00:00`).toISOString() : null,
 })
 
-export const SKILL_MAX = 800 // backend: instructions limit
-export const SKILL_NAME_MAX = 80
+export const SKILL_TEXT_MAX = 6000 // backend: instructions limit
+export const SKILL_NAME_MAX = 200 // backend: name limit
 export const SKILL_CAP = { agent: 3, all: 2 } as const // active skills per agent / for every agent
 
 /** The error codes of the skills routes that have their own sentence. */
@@ -68,3 +68,50 @@ export const skillPatch = (
   ...(d.enabled !== s.enabled && { enabled: d.enabled }),
   ...(d.instructions !== s.instructions && { instructions: d.instructions, based_on: s.version }),
 })
+
+export const SKILL_FILE_MAX = 100_000 // bytes: a skill file is a few lines, never a book
+export type SkillDraft = { name: string; instructions: string }
+export type SkillFileProblem = 'big' | 'binary' | 'empty'
+
+/** A `.md` file as a skill. Front matter (`---` lines with `name:` / `description:`, other keys ignored),
+ *  else the first `# Heading`, else the file name gives the name. The text stays plain text (untrusted). */
+export function parseSkillMd(raw: string, fileName: string): SkillDraft {
+  const lines = raw.replace(/\r\n?/g, '\n').split('\n')
+  const meta: Record<string, string> = {}
+  if (lines[0]?.trim() === '---') {
+    const end = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
+    if (end > 0) {
+      for (const l of lines.splice(0, end + 1).slice(1, -1)) {
+        const m = /^\s*([\w-]+)\s*:\s*(.*)$/.exec(l)
+        if (m) meta[m[1].toLowerCase()] = m[2].trim().replace(/^(["'])(.*)\1$/, '$2')
+      }
+    }
+  }
+  const h = lines.findIndex((l) => /^#\s+\S/.test(l))
+  const heading = h >= 0 ? lines.splice(h, 1)[0].replace(/^#\s+/, '').trim() : ''
+  const stem = fileName.replace(/\.[^.]*$/, '')
+  const name = (meta.name || heading || stem).trim().slice(0, SKILL_NAME_MAX)
+  const body = lines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return { name, instructions: [meta.description, body].filter(Boolean).join('\n\n') }
+}
+
+/** Why a file cannot be read as a skill, or null. `text` is the decoded content. */
+export const skillFileProblem = (size: number, text: string): SkillFileProblem | null =>
+  size > SKILL_FILE_MAX ? 'big' : text.includes('\0') ? 'binary' : null
+
+/** A skill as a `.md` file the import reads back: name in the front matter, then the instructions. */
+export const skillToMd = (s: SkillDraft) =>
+  `---\nname: ${s.name.replace(/\s+/g, ' ')}\n---\n\n${s.instructions}\n`
+
+/** Save text as a file in the browser (no server round trip). */
+export function downloadText(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName.replace(/[\\/:*?"<>|]+/g, '-')
+  a.click()
+  URL.revokeObjectURL(url)
+}

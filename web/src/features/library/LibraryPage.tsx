@@ -5,19 +5,22 @@ import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { useSearchState } from '@/lib/useSearchState'
 import { IndexTable } from './IndexTable'
+import { ResearchBar } from './PaperSelect'
 import { Preview } from './Preview'
+import type { Paper } from './research'
 import { Collections, TidySuggestions, UploadPaper } from './SidePanels'
 import { GROUPS, KINDS } from './lib'
 import { useLibraryText } from './messages'
 
-const KEYS = ['group', 'kind', 'q', 'doc'] as const
+const KEYS = ['group', 'kind', 'q', 'doc', 'page'] as const
 
 /** `/library`: the index on the left (filters kept in the URL), the chosen item on the right.
- *  `?doc=<id>` opens that item straight away. */
+ *  `?doc=<id>&page=<n>` opens that item (at that page) straight away. */
 export function LibraryPage() {
   const t = useLibraryText()
   const [s, set] = useSearchState(KEYS)
   const [text, setText] = useState(s.q)
+  const [picked, setPicked] = useState<Paper[]>([])
   useEffect(() => {
     const id = setTimeout(() => text !== s.q && set({ q: text }), 250) // one request per pause, not per key
     return () => clearTimeout(id)
@@ -66,12 +69,23 @@ export function LibraryPage() {
               ))}
             </NativeSelect>
           </search>
-          <IndexTable filters={s} doc={s.doc} onOpen={(id) => set({ doc: id })} />
+          <IndexTable
+            filters={s}
+            doc={s.doc}
+            onOpen={(id) => set({ doc: id, page: '' })}
+            picked={picked}
+            onPick={(p) =>
+              setPicked((all) =>
+                all.some((x) => x.id === p.id) ? all.filter((x) => x.id !== p.id) : [...all, p],
+              )
+            }
+          />
           <UploadPaper />
+          <ResearchBar picked={picked} onClear={() => setPicked([])} />
         </div>
         <div className="min-w-0 space-y-8">
           {s.doc ? (
-            <Preview key={s.doc} docId={s.doc} />
+            <Preview key={s.doc} docId={s.doc} page={Number(s.page) || 0} />
           ) : (
             <p className="t-note">{t('library.pick')}</p>
           )}

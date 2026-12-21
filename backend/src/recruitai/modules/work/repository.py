@@ -22,9 +22,17 @@ MESSAGES_READ = 50  # newest messages read for a prompt (the window keeps what f
 
 
 async def add_work(
-    db: AsyncSession, *, org_id: UUID, user_id: UUID, title: str, group: str | None
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    title: str,
+    group: str | None,
+    scope: list[str] | None = None,
 ) -> Work:
-    work = Work(org_id=org_id, user_id=user_id, title=title, group_name=group)
+    work = Work(
+        org_id=org_id, user_id=user_id, title=title, group_name=group, scope=scope
+    )
     db.add(work)
     await db.flush()
     await db.refresh(work)
@@ -37,6 +45,32 @@ async def get_work(
     """``lock``: hold the row until commit (one message at a time on a work)."""
     query = select(Work).where(Work.org_id == org_id, Work.id == work_id)
     return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def set_scope(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, scope: list[str] | None
+) -> bool:
+    done = await db.execute(
+        update(Work)
+        .where(Work.org_id == org_id, Work.id == work_id)
+        .values(scope=scope)
+    )
+    return rows_affected(done) > 0
+
+
+async def step_proofs(
+    db: AsyncSession, *, org_id: UUID, step_ids: list[UUID]
+) -> tuple[list[Evidence], list[Claim]]:
+    """The evidence and claims the given session steps kept."""
+    ev = await db.scalars(
+        select(Evidence).where(
+            Evidence.org_id == org_id, Evidence.step_id.in_(step_ids)
+        )
+    )
+    cl = await db.scalars(
+        select(Claim).where(Claim.org_id == org_id, Claim.step_id.in_(step_ids))
+    )
+    return list(ev), list(cl)
 
 
 async def list_works(

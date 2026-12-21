@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useRef } from 'react'
+import { Link } from 'react-router'
 import { useT } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { toolText, useTools, useToolsStatus } from '@/lib/tools'
@@ -27,8 +28,8 @@ export function AddMenu({
   const health = useToolsStatus().data?.tools
   const ref = useRef<HTMLDetailsElement>(null)
   const item =
-    'block w-full rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
-  const head = 'px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground'
+    't-ui block min-h-9 w-full px-2 py-1.5 text-left outline-offset-[-2px] hover:bg-paper focus-visible:outline-2 focus-visible:outline-vermilion'
+  const head = 't-caps px-2 pt-2 pb-1 text-soft'
   const pick = (f: () => void) => () => {
     if (ref.current) ref.current.open = false
     f()
@@ -46,25 +47,24 @@ export function AddMenu({
       className="relative"
       onKeyDown={(e) => e.key === 'Escape' && ref.current && (ref.current.open = false)}
     >
-      <summary className="inline-flex h-7 cursor-pointer list-none items-center gap-1 rounded-lg border bg-background px-2.5 text-sm font-medium outline-none select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex h-7 cursor-pointer list-none items-center gap-1 border border-ink bg-sheet px-2.5 t-ui font-semibold outline-offset-2 select-none hover:bg-paper focus-visible:outline-2 focus-visible:outline-vermilion pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
         <Plus aria-hidden className="size-4" />
         {t('helpers.flow.add')}
       </summary>
-      <div className="absolute top-full left-0 z-20 mt-1 max-h-96 w-60 overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg">
-        {helpers.length > 0 && (
-          <>
-            <p className={head}>{t('helpers.node.agent')}</p>
-            {helpers.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                className={item}
-                onClick={pick(() => onHelper(a.id))}
-              >
-                {a.name}
-              </button>
-            ))}
-          </>
+      <div className="absolute top-full left-0 z-20 mt-1 max-h-96 w-60 overflow-y-auto border border-ink bg-sheet p-1 shadow-lg">
+        <p className={head}>{t('helpers.node.agent')}</p>
+        {helpers.map((a) => (
+          <button key={a.id} type="button" className={item} onClick={pick(() => onHelper(a.id))}>
+            {a.name}
+          </button>
+        ))}
+        {helpers.length === 0 && (
+          <p className="t-note px-2 pb-1">
+            {t('helpers.flow.no_agent')}{' '}
+            <Link to="/agents" className="text-vermilion underline underline-offset-2">
+              {t('helpers.flow.new_agent')}
+            </Link>
+          </p>
         )}
         <p className={head}>{t('helpers.node.tool')}</p>
         {(tools.data ?? []).map(({ id }) => (

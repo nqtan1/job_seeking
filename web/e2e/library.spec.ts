@@ -32,6 +32,10 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   await page.getByLabel('Group').selectOption('')
   await expect(row).toBeVisible()
 
+  // a long title is cut in its row, it never widens the index under the preview
+  const table = page.getByRole('table', { name: 'Library items' })
+  expect(await table.evaluate((e) => e.scrollWidth <= e.parentElement!.clientWidth)).toBe(true)
+
   await row.click()
   await expect(page).toHaveURL(/doc=/)
   await expect(page.getByRole('region', { name: 'Document viewer' })).toBeVisible()

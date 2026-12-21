@@ -96,9 +96,14 @@ export function QualityPanel({ letterId }: { letterId: string }) {
               </>
             )}
           </p>
-          {q.cliches.length > 0 && (
-            <p>{t('letters.quality.cliches', { list: q.cliches.join(', ') })}</p>
+          {q.cliches.some((c) => c !== 'cv_recap') && (
+            <p>
+              {t('letters.quality.cliches', {
+                list: q.cliches.filter((c) => c !== 'cv_recap').join(', '),
+              })}
+            </p>
           )}
+          {q.cliches.includes('cv_recap') && <p>{t('letters.quality.cv_recap')}</p>}
           {check.data.unsupported_claims.length === 0 ? (
             <p className="text-primary">{t('letters.quality.supported')}</p>
           ) : (

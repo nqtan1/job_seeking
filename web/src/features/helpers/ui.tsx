@@ -167,7 +167,11 @@ export function Result({
   // a web search's Google Search Suggestions: shown as Google's chip, never as a field
   const html = value[SUGGESTIONS]
   const keys = Object.keys(value).filter(
-    (k) => !k.startsWith('_') && k !== 'branch' && k !== SUGGESTIONS,
+    (k) =>
+      !k.startsWith('_') &&
+      k !== 'branch' &&
+      k !== SUGGESTIONS &&
+      !(value[k] == null || value[k] === '' || (Array.isArray(value[k]) && !value[k].length)),
   )
   // one written answer (a text result, or a single text field) reads as plain text
   const onlyText = keys.length === 1 && typeof value[keys[0]] === 'string'

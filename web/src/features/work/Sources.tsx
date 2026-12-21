@@ -23,17 +23,19 @@ export function Sources({
   query,
   cite,
   doc,
+  page,
   onPick,
 }: {
   query: UseQueryResult<Source[]>
   cite: string
   doc: string
+  page: number
   onPick: (s: Source) => void
 }) {
   const t = useWorkText()
   if (query.error) return <ErrorMessage error={query.error} />
   if (!query.data) return <ListSkeleton />
-  if (!query.data.length) return <p className="t-note">{t('work.no_sources')}</p>
+  if (!query.data.length && !doc) return <p className="t-note">{t('work.no_sources')}</p>
   const chosen = query.data.find((s) => s.id === cite)
   const docId = chosen?.document_id ?? doc
   return (
@@ -78,7 +80,7 @@ export function Sources({
           <Reader
             key={docId}
             docId={docId}
-            cite={chosen?.cite ?? undefined}
+            cite={chosen?.cite ?? (page ? { page, boxes: [] } : undefined)}
             height={READER_HEIGHT}
           />
         </Suspense>

@@ -48,7 +48,7 @@ export default {
   'candidate.p.replace': 'Remplacer votre CV',
   'candidate.p.start': 'Commencez avec votre CV',
   'candidate.p.upload_hint':
-    'Importez un PDF, un fichier Word ou une image. Nous extrayons votre profil ; vous le relisez et le modifiez.',
+    'Importez un PDF, un fichier Word, une image ou un fichier texte. Nous extrayons votre profil ; vous le relisez et le modifiez.',
   'candidate.p.cv_file': 'Fichier du CV',
   'candidate.p.extracting': 'Extraction de votre profil…',
   'candidate.p.extract': 'Extraire le profil',
@@ -59,7 +59,7 @@ export default {
   'candidate.p.update_cv': 'Mettre à jour le CV',
   'candidate.p.edit': 'Modifier le profil',
   'candidate.p.drop': 'Déposez votre CV ici, ou choisissez un fichier',
-  'candidate.p.formats': 'PDF, Word ou image',
+  'candidate.p.formats': 'PDF, Word, image ou texte',
   'candidate.p.cv_card': 'Votre CV',
   'candidate.p.from_file': 'Construit à partir de votre CV',
   'candidate.p.by_hand': 'Saisi à la main',

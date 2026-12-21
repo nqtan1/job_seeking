@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,17 +36,41 @@ async def update_data(
     return job
 
 
+def _org_jobs(org_id: UUID, q: str | None) -> Select[JobPosting]:
+    """The org's jobs; ``q`` matches the title or the company, case-insensitively."""
+    stmt = select(JobPosting).where(JobPosting.org_id == org_id)
+    if q:
+        stmt = stmt.where(
+            or_(
+                JobPosting.title.icontains(q, autoescape=True),
+                JobPosting.company.icontains(q, autoescape=True),
+            )
+        )
+    return stmt
+
+
 async def list_for_org(
-    session: AsyncSession, *, org_id: UUID, limit: int, offset: int
+    session: AsyncSession,
+    *,
+    org_id: UUID,
+    limit: int,
+    offset: int,
+    q: str | None = None,
 ) -> list[JobPosting]:
     rows = await session.execute(
-        select(JobPosting)
-        .where(JobPosting.org_id == org_id)
+        _org_jobs(org_id, q)
         .order_by(JobPosting.created_at.desc(), JobPosting.id.desc())
         .limit(limit)
         .offset(offset)
     )
     return list(rows.scalars())
+
+
+async def count_for_org(
+    session: AsyncSession, *, org_id: UUID, q: str | None = None
+) -> int:
+    count = select(func.count()).select_from(_org_jobs(org_id, q).subquery())
+    return (await session.execute(count)).scalar_one()
 
 
 async def add(

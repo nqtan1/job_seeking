@@ -17,6 +17,7 @@ vi.mock('@/features/job-search/api', () => ({
   }),
 }))
 vi.mock('@/features/helpers/api', () => ({
+  useAgents: () => ({ data: [{ id: 'a1', name: 'Mira' }] }),
   useAgent: (id?: string) => ({
     data: id && {
       name: 'Mira',
@@ -64,9 +65,6 @@ test('without a CV the chat still works, with a hint to add one', () => {
 test('a suggestion starts a conversation and streams the reply', async () => {
   mocks.profile = { data: { id: 'p' }, isPending: false }
   renderWithApp(<ChatPage />, { at: '/', path: '/' })
-  // the other chats sit beside this one
-  const list = screen.getByRole('complementary', { name: 'Chats' })
-  expect(within(list).getByRole('link', { name: /Older chat/ })).toHaveAttribute('href', '/chat/c9')
   await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
   expect(await screen.findByText('there', { selector: 'strong' })).toBeInTheDocument()
   expect(streamMessage).toHaveBeenCalledWith(
@@ -83,6 +81,23 @@ test('a suggestion starts a conversation and streams the reply', async () => {
   mocks.finish()
 })
 
+test('the layout has a top bar, a conversation, a pinned message box; chats open in a drawer', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  renderWithApp(<ChatPage />, { at: '/', path: '/' })
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Assistant')
+  expect(screen.getByRole('region', { name: 'Conversation' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'New chat' })).toHaveAttribute('href', '/chat')
+  expect(
+    screen.getAllByRole('button', { name: /^(Review my CV|Prepare|Which job|Write a)/ }),
+  ).toHaveLength(4)
+  await userEvent.click(screen.getByRole('button', { name: 'Chats' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Chats' })
+  expect(within(drawer).getByRole('link', { name: /Older chat/ })).toHaveAttribute(
+    'href',
+    '/chat/c9',
+  )
+})
+
 test('"Discuss this job" opens a chat focused on that job, the draft in the box', async () => {
   mocks.profile = { data: { id: 'p' }, isPending: false }
   renderWithApp(<ChatPage />, { at: askCoachUrl('j1', 'Help me prepare'), path: '/chat' })
@@ -97,6 +112,16 @@ test('"Chat" on an agent card opens a chat with that agent', async () => {
   mocks.profile = { data: { id: 'p' }, isPending: false }
   renderWithApp(<ChatPage />, { at: '/chat?agent=a1', path: '/chat' })
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Mira')
+  await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
+  expect(createConversation).toHaveBeenLastCalledWith({ job_id: null, agent_id: 'a1' })
+  mocks.finish()
+})
+
+test('the agent picker starts a chat with the chosen agent', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  renderWithApp(<ChatPage />, { at: '/chat', path: '/chat' })
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Agent' }), 'a1')
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Mira')
   await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
   expect(createConversation).toHaveBeenLastCalledWith({ job_id: null, agent_id: 'a1' })
   mocks.finish()
@@ -194,5 +219,58 @@ test('an inbox message renders as a row with its link, not a reply', () => {
   expect(screen.getByText('Morning hunt finished: 3 new matches.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/automations/runs/r1')
   expect(screen.queryByRole('button', { name: 'Copy answer' })).toBeNull()
+  mocks.messages = undefined
+})
+
+const answer = {
+  id: 'm1',
+  role: 'assistant',
+  content: 'Solar grew fast [1].',
+  meta: {
+    citations: [{ title: 'Solar report', uri: 'https://example.org/solar', domain: 'example.org' }],
+    queries: ['solar capacity 2025'],
+    steps: [{ tool: 'web_research', status: 'done' }],
+    context: { profile: { chars: 900 } },
+    degraded: [],
+  },
+}
+
+test('a citation marker opens its source in the side pane, which closes again', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = [answer]
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  await userEvent.click(screen.getByRole('button', { name: 'Solar report' }))
+  const pane = await screen.findByRole('dialog', { name: /^Pane/ })
+  expect(within(pane).getAllByText('example.org')).toHaveLength(2) // the list and the chosen source
+  expect(within(pane).getByRole('link', { name: /Open the page/ })).toHaveAttribute(
+    'href',
+    'https://example.org/solar',
+  )
+  await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog', { name: /^Pane/ })).toBeNull()
+  // the composer was never hidden
+  expect(screen.getByRole('textbox', { name: /message/i })).toBeInTheDocument()
+  mocks.messages = undefined
+})
+
+test('from xl the pane sits beside the chat, and the URL brings back what it showed', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = [answer]
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+  renderWithApp(<ChatPage />, {
+    at: '/chat/c1?pane=steps&msg=m1',
+    path: '/chat/:conversationId',
+  })
+  const pane = screen.getByRole('complementary', { name: /^Pane/ })
+  expect(within(pane).getByText('solar capacity 2025')).toBeInTheDocument()
+  expect(
+    within(pane).getByText('Read your profile'.replace('Read your profile', 'Searched the web')),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  vi.unstubAllGlobals()
   mocks.messages = undefined
 })

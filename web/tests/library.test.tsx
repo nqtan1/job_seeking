@@ -111,7 +111,7 @@ test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', a
   )
 })
 
-test('after an upload the drop zone forgets the old file name; the Added column hides on a phone', async () => {
+test('after an upload the drop zone is fresh and the file shows as added; the Added column hides on a phone', async () => {
   open()
   const input = await screen.findByLabelText('Add a paper')
   await userEvent.upload(input, new File(['%PDF'], 'multi.pdf', { type: 'application/pdf' }))
@@ -119,6 +119,27 @@ test('after an upload the drop zone forgets the old file name; the Added column 
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/documents', expect.anything()),
   )
   expect(await screen.findByText('Drop a PDF here, or choose a file')).toBeInTheDocument()
-  expect(screen.queryByText('multi.pdf')).toBeNull()
+  expect(screen.getByRole('list', { name: 'Upload progress' })).toHaveTextContent(
+    /multi\.pdf\s*Added/,
+  )
   expect(screen.getByRole('columnheader', { name: 'Added' })).toHaveClass('hidden', 'sm:table-cell')
+})
+
+test('several PDFs upload one after another; one failure shows its reason and the rest go on', async () => {
+  mocks.POST.mockResolvedValueOnce({ data: { document_id: 'a' } })
+    .mockResolvedValueOnce({ error: { code: 'file_too_large', detail: 'File is too large.' } })
+    .mockResolvedValueOnce({ data: { document_id: 'c' } })
+  open()
+  const pdf = (n: string) => new File(['%PDF'], n, { type: 'application/pdf' })
+  await userEvent.upload(await screen.findByLabelText('Add a paper'), [
+    pdf('a.pdf'),
+    pdf('b.pdf'),
+    pdf('c.pdf'),
+  ])
+  expect(await screen.findByText(/File is too large/)).toBeInTheDocument()
+  const status = screen.getByRole('list', { name: 'Upload progress' })
+  await waitFor(() =>
+    expect(status).toHaveTextContent(/a\.pdf\s*Added.*b\.pdf\s*Failed.*c\.pdf\s*Added/s),
+  )
+  expect(mocks.POST).toHaveBeenCalledTimes(3)
 })

@@ -87,6 +87,12 @@ def _tenant(meta: Any) -> tuple[UUID, UUID, UUID | None] | None:
         return None
 
 
+def _scope(meta: Any) -> tuple[str, ...]:
+    ctx = meta.get(META) if isinstance(meta, dict) else None
+    ids = ctx.get("scope") if isinstance(ctx, dict) else None
+    return tuple(str(i) for i in ids) if isinstance(ids, list) else ()
+
+
 def build_server(
     settings: Settings, sessions: async_sessionmaker[AsyncSession], llm_for: LLMFor
 ) -> Server[Any]:
@@ -109,7 +115,15 @@ def build_server(
             try:
                 llm = await llm_for(db, org_id, user_id)
                 out = await registry.handler(tool.id)(
-                    registry.Call(db, llm, org_id, user_id, job_id, values)
+                    registry.Call(
+                        db,
+                        llm,
+                        org_id,
+                        user_id,
+                        job_id,
+                        values,
+                        scope=_scope(params.meta),
+                    )
                 )
                 await db.commit()
             except AppError as exc:

@@ -42,8 +42,15 @@ class FocusJob(BaseModel):
 
 class Citation(BaseModel):
     title: str
-    uri: str
+    uri: str = Field(
+        description="A web page, or `/library?doc=<id>&page=<n>` for a paper."
+    )
     domain: str | None = None
+    document_id: UUID | None = Field(None, description="The library item, for a paper.")
+    page: int | None = Field(None, description="Page number (from 1), for a paper.")
+    quote: str | None = Field(
+        None, max_length=300, description="The passage, shortened."
+    )
 
 
 class StepMeta(BaseModel):

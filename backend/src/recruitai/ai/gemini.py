@@ -121,6 +121,15 @@ class GeminiGateway:
         self._org_id = org_id
         self._user_id = user_id
 
+    def _embed_client(self) -> genai.Client:
+        """Embeddings come from ``embed_location``; text generation keeps its own location."""
+        s = self._settings
+        if s.gemini_auth != "vertex" or s.embed_location == s.google_cloud_location:
+            return self._client
+        return genai.Client(
+            vertexai=True, project=s.google_cloud_project, location=s.embed_location
+        )
+
     def model_name(
         self, model: Literal["fast", "smart"] = "fast", feature: str | None = None
     ) -> str:
@@ -220,13 +229,14 @@ class GeminiGateway:
         size = _EMBED_BATCH[self._settings.gemini_auth]
         config = types.EmbedContentConfig(output_dimensionality=EMBED_DIM)
         vectors: list[list[float]] = []
+        client = self._embed_client()
         async with self._tracked(feature, model_name):
             with provider_errors(*_SDK_ERRORS):
                 for i in range(0, len(texts), size):
                     batch: list[types.ContentUnion] = [*texts[i : i + size]]
                     response = await self._retrying(
                         partial(
-                            self._client.aio.models.embed_content,
+                            client.aio.models.embed_content,
                             model=model_name,
                             contents=batch,
                             config=config,

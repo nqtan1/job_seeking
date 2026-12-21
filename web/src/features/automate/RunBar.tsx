@@ -15,12 +15,14 @@ export function RunBar({
   flowId,
   fields,
   dirty,
+  empty,
   state,
   onStarted,
 }: {
   flowId: string
   fields: Field[]
   dirty: boolean
+  empty: boolean
   state: RunState | null
   onStarted: (runId: string) => void
 }) {
@@ -33,6 +35,7 @@ export function RunBar({
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault()
+        if (empty) return
         start.mutate(inputs, { onSuccess: (run) => onStarted(run.id) })
       }}
     >
@@ -50,10 +53,22 @@ export function RunBar({
             />
           </div>
         ))}
-        <Button type="submit" disabled={dirty || busy} loading={start.isPending}>
+        <Button
+          type="submit"
+          disabled={dirty || busy}
+          aria-disabled={empty || undefined}
+          aria-describedby={empty ? 'run-empty' : undefined}
+          className={empty ? 'opacity-50' : undefined}
+          loading={start.isPending}
+        >
           {busy ? t('a.running') : t('a.run')}
         </Button>
       </div>
+      {empty && (
+        <p id="run-empty" className="t-ui text-soft">
+          {t('a.run_empty')}
+        </p>
+      )}
       {dirty && <p className="t-ui text-soft">{t('a.save_first')}</p>}
       {state && (
         <p role="status" className="t-ui text-soft">

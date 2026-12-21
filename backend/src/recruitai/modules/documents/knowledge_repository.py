@@ -153,11 +153,18 @@ async def drop_other_keys(db: AsyncSession, *, org_id: UUID, key: Key) -> None:
 
 
 async def nearest(
-    db: AsyncSession, *, org_id: UUID, key: Key, vector: list[float], k: int
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    key: Key,
+    vector: list[float],
+    k: int,
+    document_ids: Sequence[UUID] | None = None,
 ) -> list[tuple[UUID, str | None, int, str]]:
-    """(item id, item title, page, text) of the ``k`` chunks closest to ``vector`` (cosine)."""
+    """(item id, item title, page, text) of the ``k`` chunks closest to ``vector`` (cosine), only
+    from ``document_ids`` when given."""
     await bind_org(db, org_id)
-    rows = await db.execute(
+    query = (
         select(Chunk.document_id, Document.title, Chunk.page, Chunk.text)
         .join(
             Document,
@@ -171,6 +178,9 @@ async def nearest(
         .order_by(Chunk.embedding.cosine_distance(vector), Chunk.id)
         .limit(k)
     )
+    if document_ids is not None:
+        query = query.where(Chunk.document_id.in_(document_ids))
+    rows = await db.execute(query)
     return [(d, t, p, x) for d, t, p, x in rows]
 
 

@@ -46,7 +46,7 @@ export const candidate = {
   'candidate.p.replace': 'Replace your CV',
   'candidate.p.start': 'Start with your CV',
   'candidate.p.upload_hint':
-    'Upload a PDF, Word file or image. We extract your profile; you review and edit it.',
+    'Upload a PDF, Word file, image or text file. We extract your profile; you review and edit it.',
   'candidate.p.cv_file': 'CV file',
   'candidate.p.extracting': 'Extracting your profile…',
   'candidate.p.extract': 'Extract profile',
@@ -56,7 +56,7 @@ export const candidate = {
   'candidate.p.update_cv': 'Update CV',
   'candidate.p.edit': 'Edit profile',
   'candidate.p.drop': 'Drop your CV here, or choose a file',
-  'candidate.p.formats': 'PDF, Word or image',
+  'candidate.p.formats': 'PDF, Word, image or text',
   'candidate.p.cv_card': 'Your CV',
   'candidate.p.from_file': 'Built from your uploaded CV',
   'candidate.p.by_hand': 'Filled in by hand',

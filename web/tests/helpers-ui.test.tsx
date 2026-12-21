@@ -237,6 +237,67 @@ test('a finished run leads with its summary and the result, then the steps', asy
   )
 })
 
+test('a research run prints its answer as prose, numbered sources with their domain, and a Copy button', async () => {
+  const N = { i: 'n-input', r: 'n-research', o: 'n-output' }
+  const graph = {
+    schema_version: 1,
+    nodes: [
+      { type: 'input', id: N.i, fields: [{ name: 'q', label: 'Q' }] },
+      { type: 'tool', id: N.r, tool: 'web_search', settings: {} },
+      { type: 'output', id: N.o, fields: [{ name: 'report', label: 'R' }] },
+    ],
+    edges: [],
+  }
+  const step = (node_id: string, position: number, output: Record<string, unknown>) => ({
+    node_id,
+    position,
+    status: 'done',
+    output,
+    error_code: null,
+    model: null,
+    latency_ms: 300,
+    started_at: null,
+    finished_at: null,
+  })
+  const run = {
+    id: 'r3',
+    flow_id: 'f1',
+    flow_version_id: 'fv1',
+    status: 'done',
+    error_code: null,
+    created_at: '2026-11-02T10:00:00Z',
+    started_at: '2026-11-02T10:00:00Z',
+    finished_at: '2026-11-02T10:00:04Z',
+    inputs: {},
+    job_id: null,
+    result: { report: 'Solar capacity **grew** [1].' },
+    handoffs: [],
+    steps: [
+      step(N.i, 0, {}),
+      step(N.r, 1, { sources: '1. Example research: https://www.example.com/a/b' }),
+      step(N.o, 2, {}),
+    ],
+  }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/flow-runs/{run_id}') return { data: run }
+    if (url === '/api/v1/flows/{flow_id}/versions')
+      return { data: [{ id: 'fv1', flow_id: 'f1', version: 1, graph, note: '', created_at: '' }] }
+    return { data: [] }
+  })
+  open(<RunPage />, '/automations/runs/:runId', '/automations/runs/r3')
+
+  const answer = await screen.findByRole('region', { name: 'Result' })
+  expect(within(answer).getByText('grew').tagName).toBe('STRONG') // markdown, not raw asterisks
+  const source = within(answer).getByRole('region', { name: 'Sources' })
+  expect(within(source).getByRole('link', { name: 'Example research' })).toHaveAttribute(
+    'href',
+    'https://www.example.com/a/b',
+  )
+  expect(source).toHaveTextContent('example.com') // the domain, not the whole address
+  expect(within(answer).getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+  expect(answer).not.toHaveTextContent('JSON')
+})
+
 test('recent runs link back to their run page, newest first', async () => {
   mocks.GET.mockResolvedValue({
     data: [
@@ -330,6 +391,20 @@ describe('the flow editor', () => {
     mocks.POST.mockResolvedValue({ data: { issues: [] } })
   })
 
+  test('a flow that is not found shows the not-found state with a way back to Automate', async () => {
+    mocks.GET.mockImplementation(async (url: string) =>
+      url === '/api/v1/flows/{flow_id}'
+        ? { error: { status: 404, code: 'not_found', detail: 'x' } }
+        : { data: [] },
+    )
+    renderEditor()
+    expect(await screen.findByText('Page not found')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Back to flows' }).at(-1)).toHaveAttribute(
+      'href',
+      '/automate',
+    )
+  })
+
   test('the Result step is always last in a target list, and the transform is "Clean text" to people', () => {
     const ids = graph.nodes.map((n) => n.id)
     const [start, result] = ids
@@ -361,6 +436,17 @@ describe('the flow editor', () => {
       .map((o) => o.textContent)
     expect(labels.at(-1)).toBe('Result')
     expect(labels).toContain('Clean text')
+  })
+
+  test('the Add menu always has an Agent group: with no agent it says so and links to create one', async () => {
+    const user = userEvent.setup()
+    mocks.GET.mockImplementation(async (url: string) =>
+      url === '/api/v1/flows/{flow_id}' ? { data: FLOW } : { data: [] },
+    )
+    renderEditor()
+    await user.click((await screen.findAllByText('Add'))[0])
+    expect(await screen.findByText(/No agent yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Create an agent' })).toHaveAttribute('href', '/agents')
   })
 
   test('the status line says Ready, or lists clickable problems naming the step', async () => {

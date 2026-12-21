@@ -9,6 +9,7 @@ from collections.abc import AsyncGenerator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -114,6 +115,10 @@ class Source:
     title: str
     uri: str
     domain: str | None = None
+    # a library passage (the chat's ``knowledge_search``): the paper, its page, the quote
+    document_id: UUID | None = None
+    page: int | None = None
+    quote: str | None = None
 
 
 @dataclass(frozen=True)

@@ -148,3 +148,50 @@ def test_adjacent_numbers_stay_separate_and_a_cue_must_be_a_whole_word():
     assert [(c.kind, c.term) for c in unsupported_claims(cue, PROFILE, JOB)] == [
         ("name", "Google")
     ]
+
+
+def test_cv_recap_flags_a_cv_retelling_and_passes_a_motivation_letter():
+    recap = letter(
+        "Mon parcours m'a mené chez Brightwave SAS comme Software Development Intern.",
+        "Titulaire d'un Bachelor, j'ai corrigé 25 bugs sur Flask pendant 3 ans.",
+        closing="Cordialement.",
+    )
+    assert "cv_recap" in check(recap, PROFILE, JOB, "short").quality.cliches
+    pattern_only = letter("Avec 5 ans d'expérience, je postule.", "Texte.")
+    assert "cv_recap" in check(pattern_only, PROFILE, JOB, "short").quality.cliches
+    motivated = letter(
+        "Depuis la panne de la station météo de mon village, je veux des API fiables.",
+        "Vos données de capteurs à Lyon me parlent: c'est pour cela que j'ai corrigé 25 bugs.",
+    )
+    assert "cv_recap" not in check(motivated, PROFILE, JOB, "short").quality.cliches
+    stock = letter("Je suis passionné par vos produits.", "Texte.")
+    assert "passionne par" in check(stock, PROFILE, JOB, "short").quality.cliches
+
+
+def test_rule_violations_flag_spelled_numbers_and_job_ad_restatement():
+    from recruitai.modules.letters.quality import rule_violations
+
+    job = {
+        "tech_stack": ["Python", "Flask"],
+        "missions": ["Développer des API avec Flask", "Écrire des tests pytest"],
+    }
+    motivation = "À 14 ans j'ai réparé la station pour 12 capteurs."
+
+    def found(opening: str, *body: str) -> list[str]:
+        c = letter(opening, *body)
+        return rule_violations(c, motivation=motivation, job=job, profile=PROFILE)
+
+    bad = found(
+        "À quatorze ans, j'ai réparé la station pour douze capteurs.",
+        "Votre entreprise, Acme, conçoit des API avec Flask et valide son code avec pytest.",
+        "Votre entreprise recrute un profil technique pour concevoir des API.",
+        "Votre équipe développe des outils.",
+    )
+    assert "number 14 must be written as digits as given: you wrote it in words" in bad
+    assert sum("restates the job ad" in v for v in bad) == 3
+    good = found(
+        "À 14 ans, j'ai réparé la station pour 12 capteurs.",
+        "Your organization presents an opportunity to study offline synchronization at 300 shops.",
+        "J'ai écrit des endpoints REST avec Flask et des tests pytest chez Brightwave SAS.",
+    )
+    assert good == []

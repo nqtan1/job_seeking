@@ -30,9 +30,11 @@ from recruitai.modules.work.schemas import (
     SessionStarted,
     SessionStepOut,
     SourcesOut,
+    TraceOut,
     WorkDetail,
     WorkIn,
     WorkOut,
+    WorkScopeIn,
     WorksOut,
 )
 
@@ -65,14 +67,14 @@ async def list_works(
     status_code=status.HTTP_201_CREATED,
     response_model=WorkOut,
     dependencies=_SPENDS,
-    responses=problem_responses(Unauthorized),
+    responses=problem_responses(Unauthorized, ValidationFailed),
 )
 async def create_work(body: WorkIn, ctx: Ctx, db: Db) -> WorkOut:
     """Start a piece of work: a title, and a group to file it under. With a first `message`, an
     agent session starts on it at once (as with a message on the work)."""
     work = await service.create_work(
         db, org_id=ctx.org_id, user_id=ctx.user_id, title=body.title, group=body.group,
-        message=body.message,
+        message=body.message, scope=body.scope,
     )  # fmt: skip
     return service.work_out(work)
 
@@ -81,6 +83,32 @@ async def create_work(body: WorkIn, ctx: Ctx, db: Db) -> WorkOut:
 async def get_work(work_id: UUID, ctx: Ctx, db: Db) -> WorkDetail:
     """One work with its newest messages and sessions."""
     return await service.get_work(db, org_id=ctx.org_id, work_id=work_id)
+
+
+@router.patch(
+    "/works/{work_id}",
+    response_model=WorkDetail,
+    responses=problem_responses(Unauthorized, NotFound, ValidationFailed),
+)
+async def set_scope(work_id: UUID, body: WorkScopeIn, ctx: Ctx, db: Db) -> WorkDetail:
+    """Change the papers the agent searches, between two questions: the list replaces the old one
+    (empty = the whole library). Every id must be one of your library items (`scope_invalid`)."""
+    return await service.set_scope(
+        db, org_id=ctx.org_id, work_id=work_id, scope=body.scope
+    )
+
+
+@router.get(
+    "/works/{work_id}/sessions/{session_id}/trace",
+    response_model=TraceOut,
+    responses=_404,
+)
+async def get_trace(work_id: UUID, session_id: UUID, ctx: Ctx, db: Db) -> TraceOut:
+    """What the agent did, step by step: what it asked, the passages it read (paper, page, quote),
+    what it decided, and the claims it made from them."""
+    return await service.session_trace(
+        db, org_id=ctx.org_id, work_id=work_id, session_id=session_id
+    )
 
 
 @router.post(

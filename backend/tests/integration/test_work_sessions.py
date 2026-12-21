@@ -17,10 +17,12 @@ from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
 from recruitai.modules.agents.blocks import tools
+from recruitai.modules.documents import knowledge
 from recruitai.modules.privacy import service as privacy
-from recruitai.modules.work import exfil, loop, review
+from recruitai.modules.work import evidence, exfil, loop, review
 from recruitai.modules.work.loop import Arg, Next
 from tests.integration.test_flows import org_of
+from tests.integration.test_knowledge import _paper
 
 BASE = "/api/v1"
 ECHO = registry.Tool(
@@ -555,3 +557,88 @@ async def test_every_work_and_session_route_is_private_to_its_org(
         assert r.status_code == 404, path
     assert (await client.get(f"{BASE}/works", headers=bob)).json()["items"] == []
     assert sent == [] and (await state(db_session, sid))[0][0] == "waiting"
+
+
+async def test_a_works_papers_scope_its_searches_and_the_trace_shows_what_was_read(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, bob
+):
+    org_a, org_b = await org_of(client, ada), await org_of(client, bob)
+    user = {
+        o: await db_session.scalar(
+            text("SELECT user_id FROM memberships WHERE org_id = :o"), {"o": o}
+        )
+        for o in (org_a, org_b)
+    }
+    salmon = await _paper(db_session, org_a, user[org_a], "Salmon swim up cold rivers.")
+    tax = await _paper(db_session, org_a, user[org_a], "Value added tax on goods.")
+    foreign = await _paper(db_session, org_b, user[org_b], "Secret of the other org.")
+    await db_session.execute(
+        text("UPDATE documents SET title = 'Salmon paper' WHERE id = :i"), {"i": salmon}
+    )
+    for org, doc in ((org_a, salmon), (org_a, tax), (org_b, foreign)):
+        await knowledge.index_document(
+            db_session, fake_llm, org_id=org, document_id=doc
+        )
+    await db_session.commit()
+
+    # a foreign or unknown id is refused the same way, on create and on change
+    for bad in (foreign, uuid4()):
+        r = await client.post(
+            f"{BASE}/works", headers=ada, json={"title": "T", "scope": [str(bad)]}
+        )
+        assert (r.status_code, r.json()["code"]) == (422, "scope_invalid")
+    made = await client.post(
+        f"{BASE}/works", headers=ada, json={"title": "T", "scope": [str(tax)]}
+    )
+    work = made.json()["id"]
+    r = await client.patch(
+        f"{BASE}/works/{work}", headers=ada, json={"scope": [str(salmon), str(foreign)]}
+    )
+    assert (r.status_code, r.json()["code"]) == (422, "scope_invalid")
+    assert (await client.patch(  # another org's work is not found
+        f"{BASE}/works/{work}", headers=bob, json={"scope": []}
+    )).status_code == 404  # fmt: skip
+    ok = await client.patch(
+        f"{BASE}/works/{work}", headers=ada, json={"scope": [str(salmon), str(salmon)]}
+    )
+    assert ok.json()["scope"] == [{"document_id": str(salmon), "title": "Salmon paper"}]
+
+    # the session searches only the chosen paper; the trace lists what it read and claimed
+    sent_ = await client.post(
+        f"{BASE}/works/{work}/messages", headers=ada, json={"message": "Salmon?"}
+    )
+    sid = UUID(sent_.json()["session_id"])
+    fake_llm.queue(FEATURE, pick("knowledge_search", query="salmon rivers", k="9"))
+    fake_llm.queue(FEATURE, answer("They swim up."))
+    assert await run(db_session, fake_llm, org_a, sid) == 2
+    step = await db_session.scalar(
+        text("SELECT id FROM session_steps WHERE session_id = :s AND n = 1"), {"s": sid}
+    )
+    owner = evidence.Owner(org_a, step_id=step)
+    kept = await evidence.add_evidence(db_session, owner, salmon, "Salmon swim up", 1)
+    await evidence.check_claim(db_session, owner, "Salmon swim upstream.", [kept])
+    await db_session.commit()
+
+    trace = (
+        await client.get(f"{BASE}/works/{work}/sessions/{sid}/trace", headers=ada)
+    ).json()
+    first, last = trace["steps"]
+    assert (first["tool_id"], first["state"], first["query"]) == (
+        "knowledge_search", "ok", "salmon rivers",
+    )  # fmt: skip
+    assert first["plan_summary"].startswith("knowledge_search(query=salmon rivers")
+    assert {p["document_id"] for p in first["passages"]} == {
+        str(salmon)
+    }  # never the tax paper
+    assert (
+        first["passages"][0]["page"] == 1
+        and "Salmon swim" in first["passages"][0]["quote"]
+    )
+    assert first["claims"][0]["verified"] and first["claims"][0]["evidence_ids"] == [
+        str(kept)
+    ]
+    assert last["plan_summary"] == "answer: They swim up."
+    # another org, or another work's id: not found
+    for who, w in ((bob, work), (ada, uuid4())):
+        r = await client.get(f"{BASE}/works/{w}/sessions/{sid}/trace", headers=who)
+        assert r.status_code == 404

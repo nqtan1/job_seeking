@@ -142,6 +142,7 @@ async def test_letter_without_a_profile_is_a_422(
     job_id = await _add_job(client, fake_llm, ada)
     resp = await client.post("/api/v1/letters", headers=ada, json={"job_id": job_id})
     assert resp.status_code == 422
+    assert resp.json()["code"] == "cv_required"
 
 
 async def test_org_b_cannot_read_edit_regenerate_or_restore_org_as_letter(
@@ -342,7 +343,7 @@ async def test_motivation_questions_endpoint_contract(
     _, job_id = await _letter(client, fake_llm, ada, new_letter)
     url = "/api/v1/letters/motivation-questions"
     q = MotivationQuestion(question="Pourquoi ce poste ?", hint="Un détail")
-    fake_llm.queue("letter@questions1", MotivationQuestions(questions=[q, q, q]))
+    fake_llm.queue("letter@questions2", MotivationQuestions(questions=[q, q, q]))
 
     ok = await client.post(url, headers=ada, json={"job_id": job_id, "language": "fr"})
     assert ok.status_code == 200 and len(ok.json()["questions"]) == 3

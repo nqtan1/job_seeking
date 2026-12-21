@@ -43,50 +43,51 @@ const open = async (user: ReturnType<typeof userEvent.setup>, job = 'j1') => {
   await user.selectOptions(screen.getByLabelText('Job'), job)
 }
 
-test('tailored questions, real answers and tapped strengths all go to the letter request', async () => {
+test('questions load on job choice; the letter stays locked until a real answer, then sends the answers', async () => {
   const user = userEvent.setup()
   await open(user)
 
-  // With nothing answered, the form says plainly that the letter will stay factual.
-  expect(screen.getByText(/No personal motivation yet/)).toBeInTheDocument()
-
-  await user.click(screen.getByRole('button', { name: 'Ask me 3 questions about this job' }))
+  // No button to press: the three questions come as soon as the job is chosen.
   await waitFor(() =>
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/letters/motivation-questions', {
       body: { job_id: 'j1', language: 'en' },
     }),
   )
+  const generate = screen.getByRole('button', { name: 'Write my letter from my answers' })
+  expect(generate).toBeDisabled()
   await user.click(await screen.findByRole('button', { name: 'Python depuis 5 ans' }))
-  await user.type(await screen.findByLabelText(/1\. Qu'est-ce qui vous attire/), LONG)
-  expect(screen.getByText(/Answer at least two questions/)).toBeInTheDocument() // one is not enough
-  await user.type(screen.getByLabelText(/2\. Un moment chez Alpha/), `${LONG} (à Alpha)`)
-  expect(screen.queryByText(/Answer at least two questions/)).not.toBeInTheDocument()
+  const first = await screen.findByLabelText(/1\. Qu'est-ce qui vous attire/)
+  await user.type(first, 'trop court')
+  expect(generate).toBeDisabled() // a slogan is not a reason
+  await user.clear(first)
+  await user.type(first, LONG)
+  expect(generate).toBeEnabled()
 
-  await user.click(screen.getByRole('button', { name: 'Generate letter' }))
+  await user.click(generate)
   await waitFor(() =>
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/letters', {
       body: expect.objectContaining({
         job_id: 'j1',
         highlights: ['Python depuis 5 ans'],
         // Only the answered questions are sent, each with its question.
-        answers: [
-          { question: QUESTIONS[0].question, answer: LONG },
-          { question: QUESTIONS[1].question, answer: `${LONG} (à Alpha)` },
-        ],
+        answers: [{ question: QUESTIONS[0].question, answer: LONG }],
       }),
     }),
   )
 })
 
-test('switching job drops the questions and answers of the previous one', async () => {
+test('writing without reasons needs an explicit choice; switching job drops the answers', async () => {
   const user = userEvent.setup()
   await open(user)
-  await user.click(screen.getByRole('button', { name: 'Ask me 3 questions about this job' }))
   await user.type(await screen.findByLabelText(/1\. Qu'est-ce qui vous attire/), LONG)
-
   await user.selectOptions(screen.getByLabelText('Job'), 'j2')
-  expect(screen.queryByLabelText(/1\. Qu'est-ce qui vous attire/)).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Generate letter' }))
+  expect(await screen.findByLabelText(/1\. Qu'est-ce qui vous attire/)).toHaveValue('') // the new job's questions
+  const generate = screen.getByRole('button', { name: 'Write my letter from my answers' })
+  expect(generate).toBeDisabled()
+
+  await user.click(screen.getByRole('button', { name: /Write it without my reasons/ }))
+  expect(screen.getByText(/short and generic/)).toBeInTheDocument()
+  await user.click(generate)
   await waitFor(() =>
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/letters', {
       body: expect.objectContaining({ job_id: 'j2', answers: [] }),
@@ -94,14 +95,13 @@ test('switching job drops the questions and answers of the previous one', async 
   )
   // the background task failed: its code is said, and the form is usable again
   expect(await screen.findByRole('alert')).toHaveTextContent('today’s limit for AI actions')
-  expect(screen.getByRole('button', { name: 'Generate letter' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Write my letter from my answers' })).toBeEnabled()
 })
 
 test('"I write it myself" sends the own_words mode with the user\'s note', async () => {
   const user = userEvent.setup()
   await open(user)
   await user.click(screen.getByRole('radio', { name: /I write it myself/ }))
-  await user.click(screen.getByRole('button', { name: 'Ask me 3 questions about this job' }))
   await user.type(await screen.findByLabelText(/Anything else, in your own words/), 'Mon texte')
   await user.click(screen.getByRole('button', { name: 'Create my letter with ideas' }))
 

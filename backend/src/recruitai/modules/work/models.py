@@ -68,6 +68,8 @@ class Work(Base):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="open"
     )
+    # library item ids (strings) the work's sessions search; null = the whole library (0067)
+    scope: Mapped[list[str] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
 
 

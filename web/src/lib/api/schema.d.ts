@@ -520,7 +520,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Jobs */
+        /**
+         * List Jobs
+         * @description Newest first. ``q`` filters on title or company; the header ``X-Total-Count`` is the
+         *     number of matches over all pages.
+         */
         get: operations["list_jobs_api_v1_jobs_get"];
         put?: never;
         /** Add Job */
@@ -1739,6 +1743,32 @@ export interface paths {
          * @description One work with its newest messages and sessions.
          */
         get: operations["get_work_api_v1_works__work_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Scope
+         * @description Change the papers the agent searches, between two questions: the list replaces the old one
+         *     (empty = the whole library). Every id must be one of your library items (`scope_invalid`).
+         */
+        patch: operations["set_scope_api_v1_works__work_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/sessions/{session_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trace
+         * @description What the agent did, step by step: what it asked, the passages it read (paper, page, quote),
+         *     what it decided, and the claims it made from them.
+         */
+        get: operations["get_trace_api_v1_works__work_id__sessions__session_id__trace_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3796,10 +3826,28 @@ export interface components {
         Citation: {
             /** Title */
             title: string;
-            /** Uri */
+            /**
+             * Uri
+             * @description A web page, or `/library?doc=<id>&page=<n>` for a paper.
+             */
             uri: string;
             /** Domain */
             domain?: string | null;
+            /**
+             * Document Id
+             * @description The library item, for a paper.
+             */
+            document_id?: string | null;
+            /**
+             * Page
+             * @description Page number (from 1), for a paper.
+             */
+            page?: number | null;
+            /**
+             * Quote
+             * @description The passage, shortened.
+             */
+            quote?: string | null;
         };
         /** CitePoint */
         CitePoint: {
@@ -6957,6 +7005,16 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** ScopeItem */
+        ScopeItem: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Title */
+            title: string | null;
+        };
         /**
          * SearchJobIn
          * @description Save one France Travail search result to the inbox.
@@ -7680,6 +7738,95 @@ export interface components {
                 [key: string]: components["schemas"]["ToolHealthOut"];
             };
         };
+        /** TraceClaim */
+        TraceClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Verified */
+            verified: boolean;
+            /** Evidence Ids */
+            evidence_ids: string[];
+        };
+        /** TraceOut */
+        TraceOut: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Steps */
+            steps: components["schemas"]["TraceStep"][];
+        };
+        /**
+         * TracePassage
+         * @description Something a step read: a library passage (`document_id`, `page`) or a web page (`url`).
+         */
+        TracePassage: {
+            /** Document Id */
+            document_id: string | null;
+            /** Url */
+            url: string | null;
+            /** Title */
+            title: string | null;
+            /** Page */
+            page: number | null;
+            /**
+             * Quote
+             * @description Shortened to 300 characters.
+             */
+            quote: string;
+            /**
+             * Evidence Id
+             * @description Set when the agent kept it as a source.
+             */
+            evidence_id: string | null;
+        };
+        /**
+         * TraceStep
+         * @description One step of a session as it happened, for the Work side pane.
+         */
+        TraceStep: {
+            /** N */
+            n: number;
+            /** Tool Id */
+            tool_id: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "planning" | "planned" | "acting" | "ok" | "failed" | "waiting";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Ms */
+            ms: number | null;
+            /**
+             * Query
+             * @description What the step asked its tool, as one line.
+             */
+            query: string | null;
+            /**
+             * Plan Summary
+             * @description What the model decided, as one line.
+             */
+            plan_summary: string | null;
+            /** Passages */
+            passages: components["schemas"]["TracePassage"][];
+            /**
+             * Claims
+             * @description What the agent stated from this step.
+             */
+            claims: components["schemas"]["TraceClaim"][];
+        };
         /** TransformNode */
         TransformNode: {
             /**
@@ -7992,6 +8139,11 @@ export interface components {
              */
             created_at: string;
             /**
+             * Scope
+             * @description The library items its sessions search; empty = the whole library.
+             */
+            scope: components["schemas"]["ScopeItem"][];
+            /**
              * Messages
              * @description The newest messages, oldest first.
              */
@@ -8008,6 +8160,11 @@ export interface components {
             title: string;
             /** Group */
             group?: string | null;
+            /**
+             * Scope
+             * @description Library items the agent searches; none = the whole library.
+             */
+            scope?: string[] | null;
             /**
              * Message
              * @description A first message: an agent session starts on the work at once.
@@ -8057,6 +8214,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** WorkScopeIn */
+        WorkScopeIn: {
+            /**
+             * Scope
+             * @description Library items the agent searches from now on (replaces the old list); empty = the whole library. An id that is not one of your library items is refused (`scope_invalid`).
+             */
+            scope: string[];
         };
         /** WorksOut */
         WorksOut: {
@@ -9836,6 +10001,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                q?: string | null;
             };
             header?: {
                 "X-Org-Id"?: string | null;
@@ -14598,13 +14764,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request could not be processed because some values are invalid. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -14630,6 +14796,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_scope_api_v1_works__work_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkScopeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_trace_api_v1_works__work_id__sessions__session_id__trace_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceOut"];
                 };
             };
             /** @description Authentication is required or the provided credentials are invalid. */

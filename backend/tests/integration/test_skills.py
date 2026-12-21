@@ -18,6 +18,24 @@ async def make(client, who, name="Cite", instructions="Quote every source.", **e
     )
 
 
+async def test_a_skill_can_be_as_long_as_an_imported_file(client, ada):
+    """6,000 characters of instructions and a 200-character name are accepted (0066), one more is not."""
+    agent_id = await agent(client, ada)
+    made = await make(
+        client, ada, name="n" * 200, instructions="x" * 6000, agent_id=agent_id
+    )
+    assert made.status_code == 201, made.text
+    path = f"{BASE}/{made.json()['id']}"
+    longer = await client.patch(
+        path, headers=ada, json={"instructions": "y" * 6000, "based_on": 1}
+    )
+    assert longer.status_code == 200 and longer.json()["version"] == 2, longer.text
+    too = await client.patch(
+        path, headers=ada, json={"instructions": "z" * 6001, "based_on": 2}
+    )
+    assert too.status_code == 422
+
+
 async def test_create_edit_toggle_delete_and_versions(client, db_session, ada):
     agent_id = await agent(client, ada)
     made = await make(client, ada, name="  Cite  ", agent_id=agent_id)
@@ -97,7 +115,8 @@ async def test_caps_names_and_agent_scope(client, db_session, ada, bob):
     )
     assert rename.status_code == 409
 
-    assert (await make(client, ada, instructions="x" * 801)).status_code == 422
+    assert (await make(client, ada, instructions="x" * 6001)).status_code == 422
+    assert (await make(client, ada, name="n" * 201)).status_code == 422
     assert (await make(client, ada, instructions="   ")).status_code == 422
     assert (await make(client, ada, name="Y", agent_id=theirs)).status_code == 404
     assert (await make(client, ada, name="Z", agent_id=str(uuid4()))).status_code == 404

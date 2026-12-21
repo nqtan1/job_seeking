@@ -31,7 +31,8 @@ test('Daybook job search: paste an ad → fit → letter (PDF) → tracker', asy
 
   // Letter, then its PDF.
   await page.getByRole('link', { name: 'Write a cover letter' }).click()
-  await page.getByRole('button', { name: 'Generate letter' }).click()
+  await page.getByRole('button', { name: /Write it without my reasons/ }).click()
+  await page.getByRole('button', { name: 'Write my letter from my answers' }).click()
   await expect(page.getByLabel('Paragraph 1', { exact: true })).toBeVisible({ timeout: 120_000 })
   await expect(tabs.getByRole('link', { name: 'Letters' })).toHaveAttribute('aria-current', 'page')
   if (process.env.E2E_RENDER) {

@@ -397,9 +397,22 @@ async def patch_job(
 
 
 async def list_jobs(
-    db: AsyncSession, *, org_id: UUID, limit: int = 50, offset: int = 0
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    limit: int = 50,
+    offset: int = 0,
+    q: str | None = None,
 ) -> list[JobPosting]:
-    return await repository.list_for_org(db, org_id=org_id, limit=limit, offset=offset)
+    return await repository.list_for_org(
+        db, org_id=org_id, limit=limit, offset=offset, q=q
+    )
+
+
+async def count_matching(
+    db: AsyncSession, *, org_id: UUID, q: str | None = None
+) -> int:
+    return await repository.count_for_org(db, org_id=org_id, q=q)
 
 
 async def export_data(

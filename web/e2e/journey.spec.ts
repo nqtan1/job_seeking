@@ -60,7 +60,8 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
 
   // Letter: generate, edit a paragraph, run the quality check, export as text.
   await page.getByRole('link', { name: 'Write a cover letter' }).click()
-  await page.getByRole('button', { name: 'Generate letter' }).click()
+  await page.getByRole('button', { name: /Write it without my reasons/ }).click()
+  await page.getByRole('button', { name: 'Write my letter from my answers' }).click()
   const paragraph = page.getByLabel('Paragraph 1', { exact: true })
   await expect(paragraph).toBeVisible({ timeout: 120_000 })
   await paragraph.fill('Un paragraphe modifié.')

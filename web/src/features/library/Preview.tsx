@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { useCollections, useItem, useToggleMember } from './api'
 import { isGroup, PREVIEW_HEIGHT } from './lib'
+import { ResearchThis } from './PaperSelect'
 import { useLibraryText } from './messages'
 
 // The viewer (and pdf.js behind it) loads only when an item is opened.
@@ -16,7 +17,7 @@ const Frame = () => (
 )
 
 /** The chosen item: its title, the Reader in a fixed-height frame (whole page), and its collections. */
-export function Preview({ docId }: { docId: string }) {
+export function Preview({ docId, page }: { docId: string; page: number }) {
   const t = useLibraryText()
   const item = useItem(docId)
   const cols = useCollections()
@@ -31,11 +32,13 @@ export function Preview({ docId }: { docId: string }) {
           {t(`library.kind.${d.kind as 'paper' | 'web'}`)}
           {isGroup(d.group) && ` · ${t(`library.group.${d.group}`)}`}
         </Kicker>
-        <h2 className="t-display-m">{d.title || t('library.untitled')}</h2>
+        <h2 className="t-display-m break-words">{d.title || t('library.untitled')}</h2>
       </div>
+      <ResearchThis paper={{ id: d.id, title: d.title ?? '' }} />
       <Suspense fallback={<Frame />}>
         <Reader
           docId={d.id}
+          cite={page ? { page, boxes: [] } : undefined}
           mode="fit"
           height={PREVIEW_HEIGHT}
           kind={d.kind === 'web' ? 'web' : 'pdf'}

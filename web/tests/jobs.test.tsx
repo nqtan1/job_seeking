@@ -345,3 +345,63 @@ test('arrow keys move the selection; the actions sit in the detail header, above
   expect(screen.getByRole('article', { name: 'BI Analyst' })).toBeInTheDocument()
   expect(within(offers).getByRole('button', { name: /BI Analyst/ })).toHaveFocus()
 })
+
+test('offers load 25 at a time with a total; typing searches the server from the first page', async () => {
+  const user = userEvent.setup()
+  const mk = (from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...job,
+      id: `j${from + i}`,
+      data: { ...job.data, source_meta: {}, title: `Offer ${from + i}` },
+    }))
+  mocks.GET.mockImplementation(
+    async (url: string, opts?: { params?: { query?: { offset?: number; q?: string } } }) => {
+      if (url !== '/api/v1/jobs') return { data: [] }
+      const { offset = 0, q } = opts?.params?.query ?? {}
+      const all = q ? mk(900, 1) : mk(0, 30)
+      return {
+        data: all.slice(offset, offset + 25),
+        response: { headers: new Headers({ 'X-Total-Count': String(all.length) }) },
+      }
+    },
+  )
+  renderPage()
+  expect(await screen.findByText('Showing 25 of 30')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Show 5 more (5 left)' }))
+  expect(await screen.findByText('Showing 30 of 30')).toBeInTheDocument()
+
+  await user.type(screen.getByLabelText('Search saved offers'), 'old')
+  expect(await screen.findByText('Showing 1 of 1')).toBeInTheDocument()
+  expect(mocks.GET).toHaveBeenCalledWith('/api/v1/jobs', {
+    params: { query: { limit: 25, offset: 0, q: 'old' } },
+  })
+})
+
+test('right click on an offer lists its actions; Delete asks again, and the browser menu stays in fields', async () => {
+  const user = userEvent.setup()
+  const listed = { ...job, data: { ...job.data, source_meta: { apply_url: null } } }
+  mocks.GET.mockImplementation(async (url: string) =>
+    url === '/api/v1/jobs' ? { data: [listed] } : { data: [] },
+  )
+  mocks.DELETE.mockResolvedValue({ data: undefined })
+  renderPage()
+  const row = (await screen.findByRole('list', { name: 'Offers' })).querySelector('li')!
+  expect(fireEvent.contextMenu(row)).toBe(false) // default prevented: our menu
+  const menu = await screen.findByRole('menu')
+  const names = within(menu)
+    .getAllByRole('menuitem')
+    .map((i) => i.textContent)
+  expect(names).toEqual([
+    'Open',
+    'Write a cover letter',
+    'Add to my tracker',
+    'Check my fit',
+    'Ask the Assistant',
+    'Copy title',
+    'Delete',
+  ])
+  await user.click(within(menu).getByRole('menuitem', { name: 'Delete' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled()
+  await user.click(within(menu).getByRole('menuitem', { name: 'Confirm delete' }))
+  await waitFor(() => expect(mocks.DELETE).toHaveBeenCalledTimes(1))
+})

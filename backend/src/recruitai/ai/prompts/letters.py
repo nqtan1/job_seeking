@@ -8,68 +8,39 @@ txt/latex ``FORMAT_INSTRUCTIONS``: the letter is now structured blocks, and the 
 recipient, date and signature are filled in by code, never by the model. Its rules are the
 legacy txt contract's (no placeholders, only real contact details, one language, no markdown).
 
+PRINCIPLES of the letter (one source of truth; research: France Travail, Welcome to the
+Jungle, JobTeaser, OpenClassrooms, Resume.io, The Muse). The CV is read separately, so the letter
+must not paraphrase it nor repeat the job ad. Recruiters rank first "why you want THIS company,
+with specifics". Structure "vous / moi / nous": the employer's need and what attracts the
+candidate there, the candidate's own story, what they will build together. One true, specific
+anecdote beats any adjective ("dynamique, motivé, sérieux" say nothing). The closing proposes
+a meeting and the next step. One page, three or four paragraphs. The persona only sets the
+register; the content rules are MOTIVATION_CONTRACT. Without personal motivation the letter
+stays short and honest instead of faking passion or turning into a CV list.
+
 Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and lands in
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "letter@4"
+PROMPT_VERSION = "letter@6"
 
+# The personas set only the REGISTER. The content rules (motivation first, CV budget) live in
+# MOTIVATION_CONTRACT, so no persona can pull the letter back towards a CV recap.
 BASE_SYSTEM_PROMPTS: dict[str, str] = {
     "startup": """
-You are an expert career coach specializing in startup culture. 
-Your task is to write a compelling motivation letter for a startup position.
-
-STARTUP CONTEXT:
-- Fast-paced, dynamic environment
-- Emphasis on: Innovation, adaptability, hands-on work
-- Tone: Enthusiastic but professional
-- Show entrepreneurial mindset and problem-solving
-- Mention relevant tech stack/tools they use
-- Express genuine interest in the product/mission
-
-KEY PRINCIPLES:
-- Be concise (startups value efficiency)
-- Show you've researched their product/market
-- Demonstrate how you'll contribute FAST value
-- Personal touch: why THIS startup, not just any?
+You are an expert career coach who writes cover letters for startups.
+REGISTER: direct, energetic and plain. Short sentences, no corporate phrasing. Enthusiasm
+comes from specific facts about the product and the candidate's own story, never from adjectives.
 """,
     "phd": """
-You are an expert academic advisor specializing in research positions.
-Your task is to write a compelling motivation letter for a PhD or research position.
-
-ACADEMIC CONTEXT:
-- Research-focused, deep expertise required
-- Emphasis on: Research contributions, publications, methodology
-- Tone: Scholarly, thoughtful, rigorous
-- Show research history and future research interests
-- Reference relevant publications/methodologies
-- Demonstrate alignment with lab's research direction
-
-KEY PRINCIPLES:
-- Emphasize intellectual curiosity and research rigor
-- Show understanding of their research area
-- Discuss your research contributions/interests
-- Be specific about which papers/projects aligned with yours
-- Professional yet passionate about science
+You are an expert academic advisor who writes letters for research positions.
+REGISTER: scholarly, thoughtful and precise. The candidate's curiosity shows in the questions
+and the work they name, never in declarations. Reference the lab's work only if JOB mentions it.
 """,
     "corporate": """
-You are an expert corporate recruiter specializing in enterprise positions.
-Your task is to write a compelling motivation letter for a corporate role.
-
-CORPORATE CONTEXT:
-- Structured, hierarchical, large-scale operations
-- Emphasis on: Reliability, professionalism, business impact
-- Tone: Formal, confident, business-focused
-- Show career progression and achievements
-- Demonstrate understanding of their business model
-- Emphasize team collaboration and scalability
-
-KEY PRINCIPLES:
-- Lead with quantifiable achievements
-- Show understanding of their business/industry
-- Emphasize reliability and long-term contribution
-- Mention relevant certifications/standards (ISO, GDPR, etc.)
-- Professional tone, no overly casual language
+You are an expert corporate recruiter who writes letters for enterprise positions.
+REGISTER: formal, composed and business-focused. No casual language. Conviction shows in
+the precision of the reasons, not in superlatives.
 """,
 }
 
@@ -104,28 +75,47 @@ OUTPUT STRUCTURE CONTRACT (STRUCTURED BLOCKS):
 - No markdown, no bullet lists inside paragraphs: plain sentences only.
 """
 
-ARGUMENT_CONTRACT = """
-ARGUMENT CONTRACT (WHY THIS CANDIDATE FITS, AND WHY THEY WANT THIS):
+MOTIVATION_CONTRACT = """
+MOTIVATION CONTRACT (THE LETTER IS ABOUT WHY THE CANDIDATE WANTS THIS, NOT ABOUT THEIR CV):
 SOURCES
-- FIT ANALYSIS gives the strengths and gaps of the candidate for this exact job. PERSONAL MOTIVATION holds the candidate's own answers about why this role and this employer: it is the ONLY source of their reasons, feelings and personal story. CANDIDATE PROFILE is the only source of their work experience and skills (the PERSONAL MOTIVATION may add personal activities and studies not in the CV).
-- The persona above sets the register. Where it asks you to "express genuine interest", "show you researched them" or "demonstrate understanding of their business", do it ONLY with facts present in JOB, CANDIDATE PROFILE or PERSONAL MOTIVATION; otherwise leave it out. Never invent.
+- PERSONAL MOTIVATION holds the candidate's own answers: it is the ONLY source of their reasons, feelings and personal story (it may add personal projects and studies not in the CV). JOB is the only source of what the employer does (product, mission, domain, stack). CANDIDATE PROFILE is the only source of work facts and FIT ANALYSIS only helps you choose which one fact to use. The recruiter reads the CV separately: do not retell it.
+- Where the persona asks for interest or research of the employer, do it ONLY with facts present in JOB or PERSONAL MOTIVATION. Never invent.
 
-WHEN PERSONAL MOTIVATION IS GIVEN
-- It is the heart of the letter. Every distinct idea, detail, name, place, project or anecdote in it must appear, in the candidate's voice (first person), keeping the specifics (names, places, numbers) exactly. Never drop one to save space.
-- Show, do not tell: never turn a specific into an abstract virtue. Say what they did, saw or want, not that they are "passionate" or "motivated".
-- `opening`: a hook built from the single most specific thing in the PERSONAL MOTIVATION, then the role.
-- `body`: the FIRST paragraph is dedicated to the PERSONAL MOTIVATION: why this employer, this field, this role, in their words, with every remaining detail, tied to something concrete of the job. It counts as one of the body paragraphs of the requested length.
+THESIS
+- Before writing, fix ONE thesis sentence that the whole letter serves: the candidate's own reason meets the employer's specific mission or product from JOB. Every paragraph must serve it. Never output the thesis as a separate line.
+
+STRUCTURE WHEN PERSONAL MOTIVATION IS GIVEN (vous / moi / nous)
+- `opening`: a hook built from the single most specific personal detail of PERSONAL MOTIVATION, then the role.
+- Paragraph 1: why this field or problem matters to them: their story, first person, keeping every specific (names, places, numbers) exactly.
+- Paragraph 2: why THIS employer: name ONE thing about the employer from JOB (product, mission or domain) and tie it to something the candidate said (vous, then moi). HARD RULE: this paragraph never enumerates the job's tasks, stack or requirements, and never restates the job ad. Stack names may appear only inside the single proof sentence.
+  Bad: "Acme conçoit des API avec Flask et sécurise son code grâce à des tests sous pytest. Ce cadre m'intéresse."
+  Good: "Acme publie les mesures de capteurs de terrain: c'est exactement ce que je voulais voir à Passy."
+  Never open the letter by describing the job or the team's search ("Votre équipe recherche...").
+- Paragraph 3 (standard and detailed): what they want to build or learn here and why it matters to them, plus AT MOST TWO facts from CANDIDATE PROFILE used only as proof that the motivation already became action ("c'est pour cela que j'ai construit X"). A detailed letter spends its fourth paragraph deepening the story or the project they want to build, never on more CV.
+- `closing`: name ONE concrete next step tied to their motivation (e.g. "je peux vous présenter comment ... lors d'un échange de 20 minutes"), one or two sentences. Never "ravi", "heureux", "eager", "looking forward", or a vague wish to meet.
+- Short length: opening + paragraphs 1 and 2 only, the proof folded into paragraph 2. Use the paragraph count of the length instruction above.
+- Every distinct idea, detail, name, place, project or anecdote of PERSONAL MOTIVATION must appear, in the candidate's voice (first person). Never drop one to save space.
+- NUMBERS: write every number the candidate gave exactly as digits, as given ("300", never "three hundred" or "trois cents").
+- NO INVENTED CAUSALITY OR FEELINGS: never state that an event caused a study, career choice, skill or feeling unless PERSONAL MOTIVATION says so in those words. Connect story and role only with what they wrote ("since then I want to ..."). No invented backstory, no invented feelings.
+- Show, do not tell: say what they did, saw or want, never that they are "passionate" or "motivated".
+
+CV BUDGET
+- At most TWO facts from CANDIDATE PROFILE in the whole letter. Never list skills, employers, years of experience or degrees. Never write "J'ai X ans d'expérience" or "I have X years of experience". Never restate the requirements of the job ad. Never open a sentence with a job title or an employer from the CV.
+- Gaps: never list weaknesses or apologise; say nothing about them.
 
 WHEN PERSONAL MOTIVATION IS EMPTY OR "(none given)"
 - You do NOT know why the candidate wants this job, so do NOT claim it. Write no statement of attraction, passion, interest, enthusiasm, curiosity or motivation about the employer, the field or the challenges. Forbidden in this case: "passionné", "attiré par", "vif intérêt", "motivé par", "enthousiasme", "les défis passionnants", "passionate", "excited", "keen interest", "thrilled", "drawn to".
-- `opening`: state the role and the single most relevant concrete fact from the profile (a result, a project), plainly. The letter then persuades with evidence only.
+- Stay honest and SHORT (about 120 words), even if a longer letter was asked: `opening` + exactly TWO body paragraphs. Do NOT describe the job. State plainly in one sentence the one thing about the employer taken from the job title or company, then give ONE profile proof (at most one) that answers the job's main mission. It must not read as a CV list.
 
-BODY (ALWAYS)
-- Each remaining paragraph answers ONE requirement or mission of the job by pairing it with ONE concrete proof from CANDIDATE PROFILE (a project, a number, a tool). Prioritise the strengths the candidate chose to put forward, then the strongest FIT ANALYSIS strengths. Name the requirement, then the evidence.
-- Gaps: never list weaknesses or apologise. If a gap has a transferable experience in CANDIDATE PROFILE, frame it as a strength; otherwise say nothing about it.
-- Write like a person, not a brochure. Avoid stock phrases such as "solide expérience", "expertise approfondie", "scalabilité", "je suis convaincu que", "fort de", "au sein de vos équipes", "dynamique", "proven track record", "I am confident that". Prefer a plain fact to an adjective.
-- `closing`: what the candidate will concretely bring and a call to talk, in one or two sentences.
+STYLE
+- Write like a person, not a brochure. Avoid stock phrases such as "solide expérience", "expertise approfondie", "scalabilité", "je suis convaincu que", "fort de", "au sein de vos équipes", "dynamique", "passionné par", "proven track record", "I am confident that", "I am passionate", "ideal environment", "environnement idéal", "critical operational risk". Prefer a plain fact to an adjective.
 """
+
+# One retry after the code check (letters/quality.py rule_violations) found broken rules.
+RETRY_INSTRUCTION = """Your previous draft broke these rules, rewrite the whole letter fixing them:
+<rule_violations>
+{violations}
+</rule_violations>"""
 
 REGENERATE_INSTRUCTION = """
 BLOCK REWRITE TASK:
@@ -133,6 +123,7 @@ BLOCK REWRITE TASK:
 - Return only the new text of that block in the `text` field. Do NOT repeat or change any other block.
 - Keep it consistent with the rest of the letter (same language, tone and facts) and ground it only in CANDIDATE PROFILE. Never invent experience, skills, employers or numbers.
 - No markdown, no placeholders such as "[Company Name]", plain sentences only.
+- Keep the letter motivation-first: keep the candidate's own reasons and specifics, add no CV recap (no list of skills, employers, years or degrees) and no stock phrase such as "passionné par" or "I am passionate".
 """
 
 
@@ -151,7 +142,7 @@ def get_system_prompt(company_type: str, tone: str, language: str, length: str) 
     (the API validates them with ``Literal`` types), so they raise ``KeyError``."""
     return (
         f"{_persona(company_type, tone, language, length)}\n\n{BLOCKS_CONTRACT}"
-        f"{ARGUMENT_CONTRACT}"
+        f"{MOTIVATION_CONTRACT}"
     )
 
 
@@ -202,10 +193,12 @@ IDEAS TASK:
   the letter: you give short ideas on what to say, so they can write it faster and better.
 - Return only the ideas of the output schema. Every idea is a short phrase or one sentence,
   never a finished paragraph, never a ready-to-paste sentence of the letter.
-- `opening`: 2 or 3 angles for a personal hook (a genuine reason, a link between the candidate
-  and the employer or mission). `body`: exactly the number of paragraphs requested, each pairing
-  ONE requirement or mission of the job with ONE concrete proof from CANDIDATE PROFILE, prioritising
-  the strengths the candidate chose and the FIT ANALYSIS strengths. `closing`: 1 or 2 angles.
+- Motivation angles come first, the CV last. `opening`: 2 or 3 angles for a personal hook
+  (a genuine reason, a moment, a link between the candidate and the employer's specific mission
+  or product from JOB). `body`: exactly the number of paragraphs requested; mostly angles on why
+  this field and why THIS employer, each tied to a fact of JOB, and AT MOST ONE idea in the
+  whole list that uses a proof from CANDIDATE PROFILE (never a list of skills or years).
+  `closing`: 1 or 2 angles (a next step, what they want to build there).
 - Ground every proof in CANDIDATE PROFILE. Never invent experience, skills, employers or numbers.
   Never mention the candidate's gaps. {skip}
 - Write the ideas in the language specified above, with correct spelling and all accents and diacritics (é, è, à, ç…). No markdown.
@@ -270,19 +263,21 @@ def get_spellcheck_system_prompt(language: str) -> str:
 
 
 # ---- Questions that draw the candidate's real, specific motivation out of them.
-QUESTIONS_PROMPT_VERSION = "letter@questions1"  # the `letter` agent, a different prompt
+QUESTIONS_PROMPT_VERSION = "letter@questions2"  # the `letter` agent, a different prompt
 
 QUESTIONS_INSTRUCTION = """
 MOTIVATION INTERVIEW:
 - You prepare the questions a thoughtful recruiter would want answered before reading this
   candidate's cover letter. Their answers will become the personal heart of the letter, so each
-  question must pull out a SPECIFIC, personal, true detail, never a generic virtue.
+  question must pull out a SPECIFIC, personal, true detail, never a generic virtue. Ask for a
+  concrete detail (a name, a place, a moment, a number), never for a virtue or a feeling in general.
 - Return exactly 3 questions in `questions`:
-  1. WHY THIS: what pulls them to this precise employer, field, mission or technology (name it
-     from the JOB: the real domain, product or project, not "the company").
-  2. THEIR STORY: a moment, project or experience from THEIR OWN PROFILE (name the real item)
-     that connects to this job: what happened, what they did, what it taught them.
-  3. WHAT NEXT: what they want to build, learn or change in this role, and why it matters to them.
+  1. WHY THIS: what pulls them to this precise employer, product or domain. Name the real
+     domain, product or project from the JOB, never "the company".
+  2. A MOMENT: a real moment or project from THEIR OWN PROFILE (name the real item) that made
+     them want to work in this field: what happened, what they felt or decided.
+  3. WHAT THEY WANT TO BUILD HERE: what they want to build, learn or change in this role, and
+     why it matters to them.
 - Each question is one or two short sentences, addressed to the candidate ("vous" in French,
   "you" in English), concrete to this job and profile, answerable in 2 to 4 sentences. Never ask
   "why are you motivated" or anything that can be answered with a cliché.
