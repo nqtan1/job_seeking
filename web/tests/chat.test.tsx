@@ -1,4 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderHook, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { useChatTurn } from '@/features/coach/turn'
 import userEvent from '@testing-library/user-event'
 import { ChatPage } from '@/features/coach/ChatPage'
 import { createConversation, decideAction, streamMessage } from '@/features/coach/api'
@@ -273,4 +276,27 @@ test('from xl the pane sits beside the chat, and the URL brings back what it sho
   expect(screen.queryByRole('dialog')).toBeNull()
   vi.unstubAllGlobals()
   mocks.messages = undefined
+})
+
+test('a broken stream shows the reply the server stored, not an error', async () => {
+  vi.mocked(streamMessage).mockRejectedValueOnce(new Error('network'))
+  const qc = new QueryClient()
+  qc.setQueryData(
+    ['messages', 'c1'],
+    [
+      { role: 'user', content: 'Save it' },
+      { role: 'assistant', content: 'Done.' },
+    ],
+  )
+  const wrap = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  )
+  const { result } = renderHook(() => useChatTurn('c1', null, null, '', undefined), {
+    wrapper: wrap,
+  })
+  await result.current.send('Save it')
+  await waitFor(() => expect(result.current.pending).toBeUndefined())
+  expect(result.current.error).toBeUndefined()
 })

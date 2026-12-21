@@ -118,9 +118,11 @@ export function useChatTurn(
     const cards: ActionCardData[] = []
     let messageId = ''
     let answer = ''
+    let cid = conversationId
     try {
       const id =
         conversationId ?? (await createConversation({ job_id: draftJob, agent_id: agentId })).id
+      cid = id
       await start(
         id,
         (name, data) => {
@@ -140,9 +142,17 @@ export function useChatTurn(
       setSaid(answer)
       if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
+      const stopped = abort.current?.signal.aborted // a stop is not an error
+      // The stream broke but the server may have finished the turn (a card makes it run on):
+      // look once, and show the stored reply instead of the error.
+      if (!stopped) await new Promise((r) => setTimeout(r, 1500))
+      if (!stopped) await qc.invalidateQueries({ queryKey: ['messages', cid] })
+      const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
       setPending(undefined)
+      if (!stopped && !replacing && m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user)
+        return
       if (!replacing) setText(user)
-      if (!abort.current?.signal.aborted) setError(e) // a stop is not an error
+      if (!stopped) setError(e)
     }
   }
 

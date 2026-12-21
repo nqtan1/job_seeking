@@ -51,6 +51,8 @@ export default {
   'app.go_home': 'Aller à l’accueil',
   'app.cold_start':
     'Réveil du serveur en cours : cela prend quelques secondes après une période d’inactivité.',
+  'app.offline': 'Vous êtes hors ligne : les modifications ne seront pas enregistrées.',
+  'ai.note': 'Écrit par l’IA, il peut contenir des erreurs. Vérifiez les faits.',
   'app.settings': 'Paramètres',
   'app.theme': 'Thème',
   'app.theme_system': 'Système',

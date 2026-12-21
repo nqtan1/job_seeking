@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react'
+import { AiNote } from '@/components/AiNote'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { useBlocker } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -122,6 +123,7 @@ export function ReviewView({ review }: { review: Review }) {
           <SummaryLists summary={summary} />
         </div>
       </Panel>
+      <AiNote />
 
       <Tabs tab={tab} setTab={setTab} />
 

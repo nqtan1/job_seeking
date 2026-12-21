@@ -145,8 +145,6 @@ export default {
   'letters.page.rendering': 'Génération du PDF…',
   'letters.page.render': 'Générer le PDF',
   'letters.page.download_pdf': 'Télécharger le PDF',
-  'letters.page.ai_note':
-    'Rédigée par l’IA à partir de votre profil et de l’offre. Relisez-la, appropriez-vous-la et vérifiez chaque fait avant de l’envoyer.',
   'letters.page.checking_all': 'Vérification de l’orthographe…',
   'letters.page.check_all': 'Vérifier l’orthographe de toute la lettre',
   'letters.page.apply_all': 'Appliquer les {n} corrections',

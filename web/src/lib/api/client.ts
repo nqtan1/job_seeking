@@ -1,9 +1,11 @@
 import createClient from 'openapi-fetch'
 import { analyticsMiddleware } from '@/lib/analytics'
 import { getAppCheckHeaders } from '@/lib/app-check'
-import { getAuthHeaders } from '@/lib/auth'
+import { forceToken, getAuthHeaders } from '@/lib/auth'
 import { endSession } from '@/lib/session'
 import type { paths } from './schema'
+
+let refreshed = false // a 401 already made us fetch a new token; the next 401 ends the session
 
 export const api = createClient<paths>({ baseUrl: window.location.origin })
 
@@ -25,7 +27,12 @@ api.use({
         .json()
         .catch(() => null)
       if (body?.code === 'reauth_required' && body.recent === false) endSession('reauth')
-    }
+      else if (body?.code !== 'reauth_required') {
+        if (refreshed)
+          endSession('reauth') // a fresh token was refused too: the sign-in is over
+        else refreshed = !!(await forceToken().catch(() => null))
+      }
+    } else if (response.ok) refreshed = false
     return response
   },
 })

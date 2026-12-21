@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AiNote } from '@/components/AiNote'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useSearchState } from '@/lib/useSearchState'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -91,6 +92,7 @@ export function ChatPage() {
               regenerate={regenerate}
               show={show}
             />
+            {all.at(-1)?.role === 'assistant' && !pending && <AiNote />}
             {error != null && <ErrorMessage error={error} />}
             {/* The visible transcript is not live (streamed tokens and a reload of the history
               would be read out piecemeal); each finished answer is announced once here. */}

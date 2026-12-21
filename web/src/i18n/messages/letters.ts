@@ -138,8 +138,6 @@ export const letters = {
   'letters.page.rendering': 'Rendering PDF…',
   'letters.page.render': 'Render PDF',
   'letters.page.download_pdf': 'Download PDF',
-  'letters.page.ai_note':
-    'Drafted with AI from your profile and the job. Read it, make it yours, and check every fact before you send it.',
   'letters.page.checking_all': 'Checking spelling…',
   'letters.page.check_all': 'Check spelling of the whole letter',
   'letters.page.apply_all': 'Apply all {n} corrections',
