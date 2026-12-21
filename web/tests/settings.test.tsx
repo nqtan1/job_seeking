@@ -75,7 +75,7 @@ test('memory: editing a fact saves the full list with PUT', async () => {
     body: { facts: [{ id: 'f1', text: 'Lives in Paris', created_at: '2026-11-01' }] },
   })
   expect(await screen.findByText('Lives in Paris')).toBeInTheDocument()
-  expect(screen.getByText('1/30')).toBeInTheDocument()
+  expect(screen.getByText('1/60')).toBeInTheDocument()
 })
 
 test('the privacy section (from the URL) requests the export and shows the download link', async () => {
