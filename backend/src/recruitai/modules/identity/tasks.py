@@ -1,5 +1,5 @@
-"""``identity:send_application_reminders``: the daily digest. Idempotent per day, no ``task_runs``
-row; failures are logged by type only."""
+"""``identity:send_application_reminders``: the daily digest at 08:00 UTC, no ``task_runs`` row;
+failures are logged by type only. NOT idempotent per day: a replay would send it twice."""
 
 from datetime import UTC, datetime
 from uuid import UUID

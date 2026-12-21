@@ -1244,7 +1244,7 @@ export interface paths {
         /**
          * Decide Action
          * @description Confirm (runs it, once) or cancel an action the chat proposed. 409 once decided, 410 after
-         *     15 minutes. A refused or failed run is a 200 with ``status: failed`` and a fixed ``code``.
+         *     24 hours. A refused or failed run is a 200 with ``status: failed`` and a fixed ``code``.
          */
         post: operations["decide_action_api_v1_coach_conversations__conversation_id__actions__action_id__post"];
         delete?: never;
@@ -6214,7 +6214,7 @@ export interface components {
          * ProposalMeta
          * @description A card the reply proposed (ADR 0042). The SSE ``proposal`` event carries the same fields
          *     except ``status`` and ``code``. In ``GET .../messages`` both are read live from the action, so
-         *     a card re-renders with its current state after a reload (pending older than 15 min: expired).
+         *     a card re-renders with its current state after a reload (pending older than 24 h: expired).
          *     ``summary`` is built by the server from ``args``; ``untrusted``: suggested after outside content
          *     (a web page, a job ad) was read.
          */
