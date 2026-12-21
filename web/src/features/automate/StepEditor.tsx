@@ -88,6 +88,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
     setLine({ ...line, steps })
     setDirty(true)
   }
+  const remove = (id: string) => (edit(line.steps.filter((x) => x.id !== id)), set({ step: '' }))
   const bad = (save.error as FieldErrors)?.errors ?? []
   const problems = (id: string) =>
     bad.some((e) => e.node_id === id)
@@ -136,6 +137,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
             tools={p.list}
             onSelect={(id) => set({ step: id === s.step ? '' : id })}
             onReorder={(id, to) => edit(moveTo(line.steps, id, to))}
+            onRemove={remove}
             onAdd={(tool, at = line.steps.length) => {
               const id = crypto.randomUUID()
               edit(
@@ -156,10 +158,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
               tools={tools}
               error={save.error}
               onMove={(by) => edit(move(line.steps, line.steps[i].id, by))}
-              onRemove={() => {
-                edit(line.steps.filter((_, j) => j !== i))
-                set({ step: '' })
-              }}
+              onRemove={() => remove(line.steps[i].id)}
               onSettings={(c) =>
                 edit(line.steps.map((x, j) => (j === i ? applySettings(x, c) : x)))
               }

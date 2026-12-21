@@ -28,3 +28,7 @@ type Message = NonNullable<ReturnType<typeof useMessages>['data']>[number]
 export const paneMessage = (all: Message[], id: string) =>
   all.find((m) => m.id === id && m.role === 'assistant') ??
   [...all].reverse().find((m) => m.role === 'assistant' && m.meta)
+
+/** Two citation targets of the context menu are the same source. */
+export const sameCite = (a: { c: { uri: string } }, b: { c: { uri: string } }) =>
+  a.c.uri === b.c.uri

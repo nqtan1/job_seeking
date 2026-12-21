@@ -1,11 +1,14 @@
 import { FolderOpen } from 'lucide-react'
 import { cn } from 'cn'
+import { MenuButton } from '@/components/ContextMenu'
+import { useContextMenu } from '@/components/contextMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { type Filters, useLibrary } from './api'
+import { ItemMenu, type ItemTarget } from './ItemMenu'
 import { DOT, isGroup } from './lib'
 import { useLibraryText } from './messages'
 
@@ -22,6 +25,7 @@ export function IndexTable({
   const t = useLibraryText()
   const { lang } = useI18n()
   const q = useLibrary(filters)
+  const menu = useContextMenu<ItemTarget>((a, b) => a.id === b.id)
   if (q.error) return <ErrorMessage error={q.error} />
   if (!q.data) return <ListSkeleton rows={5} />
   const items = q.data.pages.flatMap((p) => p.items)
@@ -58,14 +62,15 @@ export function IndexTable({
           {items.map((i) => (
             <tr
               key={i.id}
+              {...menu.rowProps({ id: i.id, title: i.title ?? '' })}
               aria-current={i.id === doc || undefined}
-              className={cn('border-b border-rule', i.id === doc && 'bg-sheet')}
+              className={cn('group border-b border-rule', i.id === doc && 'bg-sheet')}
             >
-              <td className="py-1 pr-2">
+              <td className="flex items-center py-1 pr-2">
                 <button
                   type="button"
                   onClick={() => onOpen(i.id)}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-(--control-radius) text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
+                  className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-(--control-radius) text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
                 >
                   {isGroup(i.group) ? (
                     <>
@@ -85,6 +90,7 @@ export function IndexTable({
                     {i.title || t('library.untitled')}
                   </span>
                 </button>
+                <MenuButton menu={menu} target={{ id: i.id, title: i.title ?? '' }} />
               </td>
               <td className="px-2 py-1 whitespace-nowrap text-soft">
                 {t(`library.kind.${i.kind as 'paper' | 'web'}`)}
@@ -96,6 +102,7 @@ export function IndexTable({
           ))}
         </tbody>
       </table>
+      <ItemMenu menu={menu} onOpen={onOpen} />
       {q.hasNextPage && (
         <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
           {t('library.more')}

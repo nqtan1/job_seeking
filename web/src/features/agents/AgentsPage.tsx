@@ -1,4 +1,6 @@
 import { Navigate } from 'react-router'
+import { MenuButton } from '@/components/ContextMenu'
+import { useContextMenu } from '@/components/contextMenu'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { LevelBadge } from '@/components/agent/LevelBadge'
 import type { Level } from '@/components/agent/lib'
@@ -12,6 +14,7 @@ import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
 import { type AgentItem, useAgents, useCreateAgent, useSkills } from './api'
 import { SKILL_CAP } from './lib'
+import { AgentMenu } from './AgentMenu'
 import { AgentPanel } from './AgentPanel'
 import { useAgentsText } from './messages'
 import { SkillList } from './SkillList'
@@ -32,6 +35,7 @@ function Board() {
   const t = useAgentsText()
   const [s, set] = useSearchState(KEYS)
   const agents = useAgents()
+  const menu = useContextMenu<AgentItem>()
   const list = (agents.data ?? []).filter((a) => !a.archived)
   const chosen = list.find((a) => a.id === s.agent)
   return (
@@ -60,18 +64,26 @@ function Board() {
           ) : (
             <ul className="divide-y divide-rule border-y border-ink">
               {list.map((a) => (
-                <li key={a.id}>
-                  <AgentRow
-                    agent={a}
-                    here={a.id === s.agent}
-                    onOpen={() => set({ agent: a.id, tab: '' })}
-                    onSkills={() => set({ agent: a.id, tab: 'skills' })}
-                  />
+                <li key={a.id} {...menu.rowProps(a)} className="group flex items-start">
+                  <div className="min-w-0 flex-1">
+                    <AgentRow
+                      agent={a}
+                      here={a.id === s.agent}
+                      onOpen={() => set({ agent: a.id, tab: '' })}
+                      onSkills={() => set({ agent: a.id, tab: 'skills' })}
+                    />
+                  </div>
+                  <MenuButton menu={menu} target={a} />
                 </li>
               ))}
             </ul>
           )}
         </section>
+        <AgentMenu
+          menu={menu}
+          onOpen={(id) => set({ agent: id, tab: '' })}
+          onSkills={(id) => set({ agent: id, tab: 'skills' })}
+        />
         <div className={cn('min-w-0', chosen && 'max-lg:order-first')}>
           {chosen ? (
             <AgentPanel

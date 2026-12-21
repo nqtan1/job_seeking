@@ -2,6 +2,8 @@ import { SearchX } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { cn } from 'cn'
+import { MenuButton } from '@/components/ContextMenu'
+import { type ContextMenuApi, useContextMenu } from '@/components/contextMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { FitRing } from '@/components/FitRing'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -9,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
+import { OfferMenu } from './OfferMenu'
 import {
   byCompany,
   chipsFor,
@@ -99,13 +102,20 @@ type ItemProps = {
   fromRadar: Set<string>
 }
 
-function OfferItem({ o, selected, onSelect, fromRadar }: ItemProps & { o: Offer }) {
+function OfferItem({
+  o,
+  selected,
+  onSelect,
+  fromRadar,
+  menu,
+}: ItemProps & { o: Offer; menu: ContextMenuApi<Offer> }) {
   const { t, locale } = useI18n()
   const on = o.key === selected
   return (
     <li
+      {...menu.rowProps(o)}
       className={cn(
-        'flex items-center gap-2 border-b border-l-2 px-2 py-1.5',
+        'group flex items-center gap-2 border-b border-l-2 px-2 py-1.5',
         on ? 'border-l-primary bg-accent/60' : 'border-l-transparent hover:bg-muted/40',
       )}
     >
@@ -134,6 +144,7 @@ function OfferItem({ o, selected, onSelect, fromRadar }: ItemProps & { o: Offer 
           {t('jobs.check_my_fit')}
         </Link>
       )}
+      <MenuButton menu={menu} target={o} />
     </li>
   )
 }
@@ -152,12 +163,18 @@ function moveWithArrows(e: KeyboardEvent<HTMLUListElement>, select: (key: string
 
 /** The offers pane: a fit ring only when a fit exists, else "Check my fit" for a saved job.
  *  Grouped: one titled list per employer. */
-export function OfferList({
+function Offers({
   offers,
   grouped,
   onClear,
+  menu,
   ...item
-}: ItemProps & { offers: Offer[]; grouped?: boolean; onClear?: () => void }) {
+}: ItemProps & {
+  offers: Offer[]
+  grouped?: boolean
+  onClear?: () => void
+  menu: ContextMenuApi<Offer>
+}) {
   const t = useT()
   if (offers.length === 0)
     return (
@@ -182,7 +199,7 @@ export function OfferList({
         onKeyDown={(e) => moveWithArrows(e, item.onSelect)}
       >
         {offers.map((o) => (
-          <OfferItem key={o.key} o={o} {...item} />
+          <OfferItem key={o.key} o={o} menu={menu} {...item} />
         ))}
       </ul>
     )
@@ -201,12 +218,27 @@ export function OfferList({
             </h3>
             <ul aria-label={name} className="border-t">
               {g.offers.map((o) => (
-                <OfferItem key={o.key} o={o} {...item} />
+                <OfferItem key={o.key} o={o} menu={menu} {...item} />
               ))}
             </ul>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+/** The offers pane with its right-click menu (and the hint that says so). */
+export function OfferList(
+  props: ItemProps & { offers: Offer[]; grouped?: boolean; onClear?: () => void },
+) {
+  const t = useT()
+  const menu = useContextMenu<Offer>()
+  return (
+    <>
+      {props.offers.length > 0 && <p className="t-note mb-1">{t('menu.hint')}</p>}
+      <Offers {...props} menu={menu} />
+      <OfferMenu menu={menu} onOpen={props.onSelect} />
+    </>
   )
 }

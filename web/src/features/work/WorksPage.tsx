@@ -1,23 +1,21 @@
 import { NotebookPen } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
-import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useI18n } from '@/i18n'
 import { useCreateWork, useWorks } from './api'
 import { useWorkText } from './messages'
+import { WorkList } from './WorkList'
 
 const ORDER = { open: 0, done: 1, archived: 2 }
 
 /** `/work`: start a work (a title), and every work, newest first. */
 export function WorksPage() {
   const t = useWorkText()
-  const { lang } = useI18n()
   const id = useId()
   const navigate = useNavigate()
   const works = useWorks()
@@ -68,25 +66,7 @@ export function WorksPage() {
       ) : !works.data?.items.length ? (
         <EmptyState icon={NotebookPen} title={t('work.empty')} description={t('work.empty_hint')} />
       ) : (
-        <ul aria-label={t('work.list')} className="divide-y divide-rule border-y border-rule">
-          {items.map((w) => (
-            <li key={w.id}>
-              <Link
-                to={`/work/${w.id}`}
-                className="flex min-h-11 items-baseline gap-3 py-1.5 outline-offset-2 hover:bg-sheet focus-visible:outline-2 focus-visible:outline-vermilion"
-              >
-                <span className="t-body flex-1 text-ink">{w.title}</span>
-                {w.group && <span className="t-ui hidden text-soft sm:inline">{w.group}</span>}
-                <StatusBadge tone={w.status === 'open' ? 'info' : 'neutral'}>
-                  {t(`work.status.${w.status}`)}
-                </StatusBadge>
-                <span className="t-ui hidden text-soft sm:inline">
-                  {new Date(w.created_at).toLocaleDateString(lang)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <WorkList items={items} />
       )}
     </div>
   )
