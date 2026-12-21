@@ -113,7 +113,7 @@ async def test_a_person_adds_their_own_telegram_bot_and_the_old_link_goes(
         "telegram_available"
     ]  # no platform bot in tests
 
-    keys = {"telegram_bot_token": "123:synthetic", "telegram_bot_username": "ada_bot"}
+    keys = {"telegram_bot_token": "123:synthetic", "telegram_bot_username": " @ada_bot"}
     saved = await client.put(
         f"{BASE}/connections/keys", headers=ada, json={"values": keys}
     )

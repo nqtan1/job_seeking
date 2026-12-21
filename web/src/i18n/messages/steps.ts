@@ -62,6 +62,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_plan_week.short': 'Plan a week',
     'helpers.tool.calendar_plan_week.about':
       'Proposes work blocks in the free time of your Google Calendar this week. Writes nothing yet.',
+    'helpers.tool.calendar_events.name': 'Read my calendar',
+    'helpers.tool.calendar_events.short': 'Lists next events',
+    'helpers.tool.calendar_events.about':
+      'Reads the next timed events of your Google Calendar so the Assistant can check your agenda. Changes nothing.',
     'helpers.tool.calendar_add_blocks.name': 'Add blocks to my calendar',
     'helpers.tool.calendar_add_blocks.short': 'Writes blocks',
     'helpers.tool.calendar_add_blocks.about': 'Writes the proposed blocks to your Google Calendar.',
@@ -228,6 +232,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_plan_week.short': 'Planifie la semaine',
     'helpers.tool.calendar_plan_week.about':
       'Propose des plages de travail dans le temps libre de votre Google Agenda cette semaine. N’écrit encore rien.',
+    'helpers.tool.calendar_events.name': 'Lire mon agenda',
+    'helpers.tool.calendar_events.short': 'Liste les prochains événements',
+    'helpers.tool.calendar_events.about':
+      "Lit les prochains événements horaires de votre Google Agenda pour que l'Assistant vérifie votre emploi du temps. Ne modifie rien.",
     'helpers.tool.calendar_add_blocks.name': 'Ajouter des plages à mon agenda',
     'helpers.tool.calendar_add_blocks.short': 'Écrit des plages',
     'helpers.tool.calendar_add_blocks.about':
@@ -406,6 +414,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_plan_week.short': 'Lên kế hoạch tuần',
     'helpers.tool.calendar_plan_week.about':
       'Đề xuất các khung giờ làm việc vào thời gian trống trong Google Calendar tuần này. Chưa ghi gì.',
+    'helpers.tool.calendar_events.name': 'Đọc lịch của tôi',
+    'helpers.tool.calendar_events.short': 'Liệt kê sự kiện sắp tới',
+    'helpers.tool.calendar_events.about':
+      'Đọc các sự kiện có giờ sắp tới trong Google Calendar để Trợ lý kiểm tra lịch của bạn. Không thay đổi gì.',
     'helpers.tool.calendar_add_blocks.name': 'Thêm khung giờ vào lịch',
     'helpers.tool.calendar_add_blocks.short': 'Ghi khung giờ',
     'helpers.tool.calendar_add_blocks.about':

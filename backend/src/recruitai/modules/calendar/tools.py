@@ -36,6 +36,20 @@ async def _plan_week(c: Call) -> dict[str, str]:
     }
 
 
+async def _events(c: Call) -> dict[str, str]:
+    """The person's next Google events as text for an agent to reason about (ADR 0064)."""
+    tz = service.zone(c.get("timezone"))
+    found = await service.upcoming_events(
+        c.db, org_id=c.org_id, user_id=_user(c), now=datetime.now(UTC),
+        limit=service.MAX_BLOCKS,
+    )  # fmt: skip
+    lines = [
+        f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']}"
+        for e in found
+    ]
+    return {"text": "\n".join(lines) or "No timed events coming up."}
+
+
 async def _add_blocks(c: Call) -> dict[str, str]:
     try:
         ids = [UUID(i) for i in c.get("block_ids").replace(",", " ").split()]
@@ -85,17 +99,23 @@ register(
 
 async def _next_blocks(c: Call) -> dict[str, Any] | None:
     """The Today brief's ``calendar_next`` source: the person's next blocks, soonest first, in one
-    query (the caller has bound the org). None without a person."""
+    query (the caller has bound the org), and their next Google events (ADR 0064). None without a
+    person."""
     if c.user_id is None:
         return None
     try:
         limit = max(1, min(int(c.get("limit", "5")), service.MAX_BLOCKS))
     except ValueError:
         limit = 5
+    now = datetime.now(UTC)
     blocks = await service.upcoming(
-        c.db, org_id=c.org_id, user_id=c.user_id, now=datetime.now(UTC), limit=limit
+        c.db, org_id=c.org_id, user_id=c.user_id, now=now, limit=limit
+    )
+    events = await service.upcoming_events(
+        c.db, org_id=c.org_id, user_id=c.user_id, now=now, limit=limit
     )
     return {
+        "events": events,
         "blocks": [
             {
                 "id": b.id,
@@ -104,8 +124,24 @@ async def _next_blocks(c: Call) -> dict[str, Any] | None:
                 "ends_at": b.ends_at,
             }
             for b in blocks
-        ]
+        ],
     }
 
 
 register_reader("calendar_next", _next_blocks)
+register(
+    Tool(
+        "calendar_events",
+        "calendar",
+        (("timezone", False),),
+        ("text",),
+        chat=True,
+        untrusted=True,  # event titles are written by whoever invited the person
+        needs=google.NEEDS,
+        description=(
+            "List the next timed events of the user's Google Calendar (title, day, hours), to "
+            "check their agenda or find free time. Reads only; changes nothing."
+        ),
+    ),
+    _events,
+)
