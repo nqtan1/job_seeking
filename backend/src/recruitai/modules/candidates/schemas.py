@@ -17,7 +17,7 @@ from recruitai.core.tools import visible
 
 SCHEMA_VERSION = 1
 MEMORY_SCHEMA_VERSION = 1  # of ``user_memory.facts``
-MEMORY_MAX_FACTS = 30
+MEMORY_MAX_FACTS = 60
 MEMORY_MAX_CHARS = 200
 
 

@@ -135,7 +135,7 @@ async def test_memory_round_trip_limits_and_tenant_isolation(
         "facts": facts[1:]
     }
 
-    for bad in ([{"text": "x"}] * 31, [{"text": "x" * 201}], [{"text": "  "}]):
+    for bad in ([{"text": "x"}] * 61, [{"text": "x" * 201}], [{"text": "  "}]):
         resp = await client.put(
             "/api/v1/profile/memory", headers=ada, json={"facts": bad}
         )
@@ -149,6 +149,10 @@ async def test_memory_round_trip_limits_and_tenant_isolation(
     assert (await client.get("/api/v1/profile/memory", headers=ada)).json() == {
         "facts": facts[1:]
     }
+    ok = await client.put(
+        "/api/v1/profile/memory", headers=ada, json={"facts": [{"text": "x"}] * 60}
+    )
+    assert ok.status_code == 200  # the limit itself is accepted
 
 
 async def test_remember_tool_and_memory_reader(db_session):
@@ -175,11 +179,11 @@ async def test_remember_tool_and_memory_reader(db_session):
     await candidates.put_memory(db_session, org_id=org.id, facts=[FactIn(text=raw)])
     assert await said(raw) == {"status": "already saved"}
     assert await said("Wants a Paris job") == {"status": "already saved"}
-    for i in range(29):
+    for i in range(59):
         await said(f"fact {i}")
     with pytest.raises(MemoryFull):
         await said("one too many")
     memory = await registry.read("memory", call())
     assert memory is not None
     assert memory["text"].startswith("- Wants a Paris job\n- fact 0")
-    assert memory["text"].count("\n") == 29
+    assert memory["text"].count("\n") == 59

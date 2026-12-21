@@ -66,8 +66,8 @@ def json_block(data: Any, cap: int) -> tuple[str, bool]:
 # How much past conversation goes back to the model each turn. Bounded twice (messages and
 # characters) so a very long chat can never overflow a small-context model; older turns are
 # simply left out.
-HISTORY_MAX_MESSAGES = 12
-HISTORY_MAX_CHARS = 6000
+HISTORY_MAX_MESSAGES = 30
+HISTORY_MAX_CHARS = 24000
 SAVED_JOBS_MAX = 20  # saved-jobs list shown when no job is in focus (titles only)
 
 # Profile, job, fit report and the conversation are untrusted text (ARCHITECTURE.md §4.5):
@@ -104,11 +104,21 @@ def window(messages: list[Message]) -> list[Message]:
     )
 
 
-def _transcript(messages: list[Message]) -> str:
-    return (
-        "\n".join(f"[{m.role}] {_clip(m.content)}" for m in messages)
-        or "(no messages yet)"
-    )
+def _transcript(messages: list[Message], outcomes: dict[UUID, str]) -> str:
+    """The history as text; a reply that proposed cards says how each ended, so a rejected
+    proposal is not made again."""
+
+    def line(m: Message) -> str:
+        ended = [
+            outcomes[UUID(c["action_id"])]
+            for c in (m.meta or {}).get("actions", [])
+            if UUID(c["action_id"]) in outcomes
+        ]
+        return f"[{m.role}] {_clip(m.content)}" + (
+            f" [proposed actions: {', '.join(ended)}]" if ended else ""
+        )
+
+    return "\n".join(map(line, messages)) or "(no messages yet)"
 
 
 async def helper_spec(
@@ -167,6 +177,7 @@ async def build_prompt(
     content: str,
     language: Language,
     settings: Settings,
+    outcomes: dict[UUID, str],
 ) -> Prompt:
     """Everything the model is given this turn, bounded (design §2), and a record of what that
     was (``counts``: lengths and truncation flags, never content)."""
@@ -211,7 +222,7 @@ async def build_prompt(
             job=job_block,
             fit=fit_block,
             saved_jobs=saved_block,
-            history=fence(_transcript(history)),
+            history=fence(_transcript(history, outcomes)),
             message=fence(content),
             who="their assistant"
             if spec is None

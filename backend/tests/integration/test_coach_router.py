@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from recruitai.ai.gateway import FakeLLMGateway, QuotaExceeded
+from recruitai.ai.gateway import FakeLLMGateway, QuotaExceeded, TextDelta
 from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.errors import UpstreamUnavailable
@@ -527,7 +527,7 @@ async def test_confirm_runs_the_action_once_and_the_card_survives_a_reload(
     ]
 
     # a full memory is a fixed code at confirm, never a 500
-    full = {"facts": [{"text": f"fact {n}"} for n in range(30)]}
+    full = {"facts": [{"text": f"fact {n}"} for n in range(60)]}
     await client.put("/api/v1/profile/memory", headers=ada, json=full)
     refused = await client.post(
         f"{BASE}/{conv_id}/actions/{late}", headers=ada, json={"decision": "confirm"}
@@ -560,12 +560,39 @@ async def test_cancel_or_a_regenerated_reply_drops_the_action(
     assert await _facts(client, ada) == []
 
 
-async def test_an_action_older_than_15_minutes_expires(
+async def test_the_next_turn_tells_the_model_how_the_cards_ended(
+    app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+):
+    conv_id, [action_id, _] = await _proposed(app, client, fake_llm, ada, "A", "B")
+    await client.post(
+        f"{BASE}/{conv_id}/actions/{action_id}",
+        headers=ada,
+        json={"decision": "cancel"},
+    )
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Ok.")])
+    await client.post(
+        f"{BASE}/{conv_id}/messages", headers=ada, json={"content": "Et alors ?"}
+    )
+    assert (
+        "[proposed actions: cancelled, pending]"
+        in fake_llm.converse_calls[-1]["turns"][0].text
+    )
+
+
+async def test_an_action_older_than_24_hours_expires(
     app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, db_session
 ):
     conv_id, [action_id] = await _proposed(app, client, fake_llm, ada, "Likes Rust")
+    await db_session.execute(  # just inside the limit: still pending
+        text(
+            "UPDATE coach_actions SET created_at = now() - interval '23 hours 59 minutes'"
+        )
+    )
+    assert [c["status"] for c in await _cards(client, ada, conv_id)] == ["pending"]
     await db_session.execute(
-        text("UPDATE coach_actions SET created_at = now() - interval '16 minutes'")
+        text(
+            "UPDATE coach_actions SET created_at = now() - interval '24 hours 1 minute'"
+        )
     )
     assert [c["status"] for c in await _cards(client, ada, conv_id)] == ["expired"]
     url = f"{BASE}/{conv_id}/actions/{action_id}"
@@ -702,3 +729,113 @@ async def test_a_card_holds_exactly_what_runs_and_dies_with_its_helper(
     off = await client.post(f"{url}/{remember['action_id']}", headers=ada, json=confirm)
     assert off.json() == {"status": "failed", "result": None, "code": "tool_off"}
     assert await _facts(client, ada) == []
+
+
+async def test_a_reply_is_stored_even_when_the_client_disconnects_mid_stream():
+    import asyncio
+
+    from recruitai.modules.coach.router import _events
+
+    stored = asyncio.Event()
+
+    async def turn():
+        yield "token", {"text": "a"}
+        await asyncio.sleep(0.05)  # the model is still working
+        yield "token", {"text": "b"}
+        stored.set()  # what _store_reply does at the end
+        yield "done", {}
+
+    stream = _events(turn(), ("token", {"text": "first"}))
+    reader = asyncio.ensure_future(anext(aiter(stream)))
+    await reader
+    reader = asyncio.ensure_future(anext(aiter(stream)))  # waiting on the model
+    await asyncio.sleep(0.01)
+    reader.cancel()  # the disconnect
+    await asyncio.gather(reader, return_exceptions=True)
+    await stream.aclose()
+
+    await asyncio.wait_for(stored.wait(), 2)
+
+
+async def test_a_disconnect_mid_reply_still_stores_it_after_the_request_session_closed(
+    real_app: FastAPI,
+    real_client: httpx.AsyncClient,
+    fake_llm: FakeLLMGateway,
+    users,
+    db_engine,
+    monkeypatch,
+):
+    """Real lifecycle: the client leaves after the first token and the request's session is torn
+    down while the model is still writing; the reply must still be stored."""
+    import asyncio
+
+    from recruitai.modules.coach import repository
+
+    ada = users["ada"]
+    conv_id = await _conversation(real_client, fake_llm, ada)
+    fake_llm.queue_stream(PROMPT_VERSION, ["Bon", "jour"])
+    inner = fake_llm.stream
+
+    async def slow(**kw):
+        async for chunk in inner(**kw):
+            await asyncio.sleep(0.2)
+            yield chunk
+
+    monkeypatch.setattr(fake_llm, "stream", slow)
+    left = asyncio.Event()
+    add_turn = repository.add_turn
+
+    async def storing(db, **kw):  # the client leaves while the turn is being written
+        left.set()
+        await db.execute(text("SELECT pg_sleep(0.5)"))
+        return await add_turn(db, **kw)
+
+    monkeypatch.setattr(repository, "add_turn", storing)
+    body = json.dumps({"content": "Salut"}).encode()
+    asked = False
+
+    async def receive():
+        nonlocal asked
+        if not asked:
+            asked = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        await left.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        pass
+
+    headers = [(b"content-type", b"application/json")] + [
+        (k.lower().encode(), v.encode()) for k, v in ada.items()
+    ]
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+        "method": "POST", "scheme": "http", "path": f"{BASE}/{conv_id}/messages",
+        "raw_path": f"{BASE}/{conv_id}/messages".encode(), "query_string": b"",
+        "root_path": "", "headers": headers, "client": ("test", 1),
+        "server": ("test", 80),
+    }  # fmt: skip
+    await real_app(scope, receive, send)
+
+    for _ in range(40):  # the detached turn finishes on its own
+        stored = (
+            await real_client.get(f"{BASE}/{conv_id}/messages", headers=ada)
+        ).json()
+        if stored:
+            break
+        await asyncio.sleep(0.1)
+    assert [(m["role"], m["content"]) for m in stored] == [
+        ("user", "Salut"),
+        ("assistant", "Bonjour"),
+    ]
+    await asyncio.sleep(0.2)
+    async with (
+        db_engine.connect() as conn
+    ):  # the turn's session was closed: no leaked connection
+        leaked = await conn.scalar(
+            text(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+                " AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()"
+            )
+        )
+    assert leaked == 0
