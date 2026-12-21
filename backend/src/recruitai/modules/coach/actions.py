@@ -30,7 +30,7 @@ from recruitai.modules.coach.tools import ToolContext, ToolRun, inputs
 logger = logging.getLogger(__name__)
 
 MAX_PER_TURN = 3
-EXPIRES = timedelta(minutes=15)
+EXPIRES = timedelta(hours=24)
 ARG_CHARS = 4000  # one input, like one chat message
 OUTPUT_CHARS = 2000  # one output kept on a done card
 RESULT_CHARS = 6000  # all of them (ids aside)
@@ -295,7 +295,7 @@ async def decide(
     helper_off: bool,
 ) -> ActionOutcome:
     """Run or drop a proposed action, once (the row is locked: a double click waits, then gets
-    409). 404 for another org's or an unknown one, 410 after 15 minutes. A refused or failed run
+    409). 404 for another org's or an unknown one, 410 after 24 hours. A refused or failed run
     is an outcome with a fixed code, never exception text. ``helper_off``: the chat's helper was
     archived or helpers switched off since: nothing it proposed runs."""
     action = await repository.lock_action(
@@ -427,7 +427,7 @@ State = tuple[ActionStatus, str | None, dict[str, str] | None]
 
 
 def _status(stored: str, created_at: datetime) -> ActionStatus:
-    """The DB CHECK keeps ``stored`` one of the five; a pending one past 15 min reads expired."""
+    """The DB CHECK keeps ``stored`` one of the five; a pending one past 24 h reads expired."""
     if stored == "pending" and _stale(created_at):
         return "expired"
     return cast(ActionStatus, stored)
@@ -437,7 +437,7 @@ async def states(
     db: AsyncSession, *, org_id: UUID, conversation_id: UUID
 ) -> dict[UUID, State]:
     """Each action's live (status, code, result), to re-render cards; a pending one past
-    15 min is expired."""
+    24 h is expired."""
     rows = await repository.action_states(
         db, org_id=org_id, conversation_id=conversation_id
     )

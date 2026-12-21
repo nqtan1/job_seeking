@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from recruitai.ai.gateway import FakeLLMGateway, QuotaExceeded
+from recruitai.ai.gateway import FakeLLMGateway, QuotaExceeded, TextDelta
 from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.errors import UpstreamUnavailable
@@ -527,7 +527,7 @@ async def test_confirm_runs_the_action_once_and_the_card_survives_a_reload(
     ]
 
     # a full memory is a fixed code at confirm, never a 500
-    full = {"facts": [{"text": f"fact {n}"} for n in range(30)]}
+    full = {"facts": [{"text": f"fact {n}"} for n in range(60)]}
     await client.put("/api/v1/profile/memory", headers=ada, json=full)
     refused = await client.post(
         f"{BASE}/{conv_id}/actions/{late}", headers=ada, json={"decision": "confirm"}
@@ -560,12 +560,39 @@ async def test_cancel_or_a_regenerated_reply_drops_the_action(
     assert await _facts(client, ada) == []
 
 
-async def test_an_action_older_than_15_minutes_expires(
+async def test_the_next_turn_tells_the_model_how_the_cards_ended(
+    app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+):
+    conv_id, [action_id, _] = await _proposed(app, client, fake_llm, ada, "A", "B")
+    await client.post(
+        f"{BASE}/{conv_id}/actions/{action_id}",
+        headers=ada,
+        json={"decision": "cancel"},
+    )
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Ok.")])
+    await client.post(
+        f"{BASE}/{conv_id}/messages", headers=ada, json={"content": "Et alors ?"}
+    )
+    assert (
+        "[proposed actions: cancelled, pending]"
+        in fake_llm.converse_calls[-1]["turns"][0].text
+    )
+
+
+async def test_an_action_older_than_24_hours_expires(
     app: FastAPI, client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, db_session
 ):
     conv_id, [action_id] = await _proposed(app, client, fake_llm, ada, "Likes Rust")
+    await db_session.execute(  # just inside the limit: still pending
+        text(
+            "UPDATE coach_actions SET created_at = now() - interval '23 hours 59 minutes'"
+        )
+    )
+    assert [c["status"] for c in await _cards(client, ada, conv_id)] == ["pending"]
     await db_session.execute(
-        text("UPDATE coach_actions SET created_at = now() - interval '16 minutes'")
+        text(
+            "UPDATE coach_actions SET created_at = now() - interval '24 hours 1 minute'"
+        )
     )
     assert [c["status"] for c in await _cards(client, ada, conv_id)] == ["expired"]
     url = f"{BASE}/{conv_id}/actions/{action_id}"
@@ -702,3 +729,29 @@ async def test_a_card_holds_exactly_what_runs_and_dies_with_its_helper(
     off = await client.post(f"{url}/{remember['action_id']}", headers=ada, json=confirm)
     assert off.json() == {"status": "failed", "result": None, "code": "tool_off"}
     assert await _facts(client, ada) == []
+
+
+async def test_a_reply_is_stored_even_when_the_client_disconnects_mid_stream():
+    import asyncio
+
+    from recruitai.modules.coach.router import _events
+
+    stored = asyncio.Event()
+
+    async def turn():
+        yield "token", {"text": "a"}
+        await asyncio.sleep(0.05)  # the model is still working
+        yield "token", {"text": "b"}
+        stored.set()  # what _store_reply does at the end
+        yield "done", {}
+
+    stream = _events(turn(), ("token", {"text": "first"}))
+    reader = asyncio.ensure_future(anext(aiter(stream)))
+    await reader
+    reader = asyncio.ensure_future(anext(aiter(stream)))  # waiting on the model
+    await asyncio.sleep(0.01)
+    reader.cancel()  # the disconnect
+    await asyncio.gather(reader, return_exceptions=True)
+    await stream.aclose()
+
+    await asyncio.wait_for(stored.wait(), 2)

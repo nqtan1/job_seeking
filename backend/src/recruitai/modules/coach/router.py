@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import suppress
 from typing import Annotated, Any, cast
 from uuid import UUID
 
@@ -76,6 +77,22 @@ def _error(code: str, detail: str) -> str:
 
 
 HEARTBEAT_S = 15.0
+_FINISHING: set[asyncio.Task[None]] = (
+    set()
+)  # strong refs: a task nobody holds can be collected
+
+
+async def _finish(
+    replies: AsyncGenerator[tuple[str, dict[str, Any]]],
+    pending: asyncio.Future[tuple[str, dict[str, Any]]] | None,
+) -> None:
+    """The client left mid-reply: run the turn to its end so it is stored (found on reload)."""
+    with suppress(Exception):
+        if pending is not None:
+            await pending
+        async for _ in replies:
+            pass
+    await replies.aclose()
 
 
 async def _events(
@@ -83,6 +100,7 @@ async def _events(
     first: tuple[str, dict[str, Any]],
 ) -> AsyncIterator[str]:
     pending: asyncio.Future[tuple[str, dict[str, Any]]] | None = None
+    finished = False
     try:
         yield _event(*first)
         while True:
@@ -97,21 +115,25 @@ async def _events(
             try:
                 name, data = pending.result()
             except StopAsyncIteration:
+                finished = True
                 break
             finally:
                 pending = None
             yield _event(name, data)
     except AppError as exc:
+        finished = True
         yield _error(exc.code, exc.detail)
     except Exception as exc:  # noqa: BLE001  (the stream has started: report, don't crash it)
+        finished = True
         logger.error("coach stream failed", extra={"error_type": type(exc).__name__})
         yield _error("internal_error", "Something went wrong.")
     finally:
-        if pending is not None:
-            pending.cancel()
-            # let the cancelled ``anext`` finish: closing a generator that is still running fails
-            await asyncio.gather(pending, return_exceptions=True)
-        await replies.aclose()  # also runs when the client disconnects mid-reply
+        if finished:
+            await replies.aclose()
+        else:  # the client disconnected: the shielded task outlives this cancelled one
+            task = asyncio.ensure_future(_finish(replies, pending))
+            _FINISHING.add(task)
+            task.add_done_callback(_FINISHING.discard)
 
 
 async def _stream(
@@ -360,7 +382,7 @@ async def decide_action(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ActionOutcome:
     """Confirm (runs it, once) or cancel an action the chat proposed. 409 once decided, 410 after
-    15 minutes. A refused or failed run is a 200 with ``status: failed`` and a fixed ``code``."""
+    24 hours. A refused or failed run is a 200 with ``status: failed`` and a fixed ``code``."""
     return await service.decide_action(
         db,
         llm,
