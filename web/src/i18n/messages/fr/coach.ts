@@ -40,6 +40,8 @@ export default {
   'coach.pane.open_page': 'Ouvrir la page',
   'coach.pane.no_sources': 'Aucune source dans cette réponse.',
   'coach.pane.pick_source': 'Choisissez une source pour la voir ici.',
+  'coach.pane.paper_page': 'Page {n}',
+  'coach.pane.open_library': 'Ouvrir dans la bibliothèque',
   'coach.pane.no_steps': 'Rien à montrer pour cette réponse.',
   'coach.pane.how': 'Comment je l’ai obtenu',
   'coach.pane.job': 'Offre',

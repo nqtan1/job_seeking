@@ -5,6 +5,7 @@ export const common = {
   'err.upload_cv': 'Upload my CV',
   'err.cv_required': 'Upload your CV first: your fit, letters and advice start from it.',
   'err.generic': 'Something went wrong. Please try again.',
+  'err.scope_invalid': 'The papers you chose are no longer in your library. Pick them again.',
   'err.tools_unavailable': 'The tools service did not answer. Try again in a minute.',
   'err.request_id': 'request id: {id}',
   'err.crash': 'Something went wrong',

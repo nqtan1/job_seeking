@@ -16,6 +16,7 @@ import { useContextMenu } from '@/components/contextMenu'
 import { CiteMenu, type CiteTarget } from './CiteMenu'
 import { sameCite } from './lib'
 import { contextLines, noticeText, stepsFromMeta, stepLabel, type Context } from './activity'
+import { PaperCitation } from './PaperCitation'
 import { paneMessage, type PaneSet, type PaneState } from './lib'
 
 type Message = NonNullable<ReturnType<typeof useMessages>['data']>[number]
@@ -27,6 +28,7 @@ const LINK =
 
 function CitationView({ c }: { c: Citation }) {
   const t = useT()
+  if (c.document_id) return <PaperCitation c={c} />
   const link = safeLink(c.uri)
   return (
     <figure className="space-y-2 border-l-2 border-vermilion pl-3">

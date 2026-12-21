@@ -10,6 +10,9 @@ export type Source = S['SourceOut']
 export type Claim = S['ClaimOut']
 export type Step = S['SessionStepOut']
 export type Arg = S['Arg']
+export type ScopeItem = S['ScopeItem']
+export type TraceStep = S['TraceStep']
+export type TracePassage = S['TracePassage']
 
 const PAGE = 50 // ponytail: first page only (works, sources, claims); add "Show more" when one holds more
 
@@ -62,11 +65,14 @@ export const useSteps = (sessionId: string, at: string) =>
       ),
   })
 
+/** A title alone, or with the papers to search (`scope`) and a first message (a session starts at once). */
+export type NewWork = string | { title: string; scope?: string[]; message?: string }
+
 export function useCreateWork() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (title: string) =>
-      unwrap(await api.POST('/api/v1/works', { body: { title } })),
+    mutationFn: async (w: NewWork) =>
+      unwrap(await api.POST('/api/v1/works', { body: typeof w === 'string' ? { title: w } : w })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: K.list }),
   })
 }
@@ -109,4 +115,41 @@ export const useDecide = (sessionId: string) =>
               }),
       )
     },
+  })
+
+/** Replace the papers the work searches (empty = the whole library). The list updates at once and
+ *  goes back if the server refuses (`scope_invalid`). */
+export function useSetScope(workId: string) {
+  const qc = useQueryClient()
+  const key = K.work(workId)
+  return useMutation({
+    mutationFn: async (scope: ScopeItem[]) =>
+      unwrap(
+        await api.PATCH('/api/v1/works/{work_id}', {
+          params: { path: { work_id: workId } },
+          body: { scope: scope.map((p) => p.document_id) },
+        }),
+      ),
+    onMutate: async (scope) => {
+      await qc.cancelQueries({ queryKey: key })
+      const before = qc.getQueryData<Work>(key)
+      if (before) qc.setQueryData<Work>(key, { ...before, scope })
+      return { before }
+    },
+    onError: (_e, _s, ctx) => ctx?.before && qc.setQueryData(key, ctx.before),
+    onSuccess: (w) => qc.setQueryData(key, w),
+  })
+}
+
+/** What a session read, step by step. `at` changes as the live session moves on, so it is read again. */
+export const useTrace = (workId: string, sessionId: string, at: string) =>
+  useQuery({
+    queryKey: K.trace(workId, sessionId, at),
+    enabled: !!sessionId,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/works/{work_id}/sessions/{session_id}/trace', {
+          params: { path: { work_id: workId, session_id: sessionId } },
+        }),
+      ).steps,
   })
