@@ -8,7 +8,7 @@ from uuid import UUID
 import procrastinate
 from procrastinate import JobContext
 
-from recruitai.core.tasks import fail_stale, mark_done, mark_failed
+from recruitai.core.tasks import BATCH, fail_stale, mark_done, mark_failed
 from recruitai.modules.privacy import service
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ async def export_user_data(
 
 
 @blueprint.periodic(cron="5 * * * *")
-@blueprint.task(name="sweep_job_search_cache")
+@blueprint.task(name="sweep_job_search_cache", priority=BATCH)
 async def sweep_job_search_cache(timestamp: int) -> None:
     from recruitai.worker import session_factory
 
@@ -67,7 +67,7 @@ async def sweep_job_search_cache(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="50 * * * *")
-@blueprint.task(name="sweep_stale_tasks")
+@blueprint.task(name="sweep_stale_tasks", priority=BATCH)
 async def sweep_stale_tasks(timestamp: int) -> None:
     from recruitai.worker import session_factory
 
@@ -77,7 +77,7 @@ async def sweep_stale_tasks(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="20 * * * *")
-@blueprint.task(name="sweep_exports")
+@blueprint.task(name="sweep_exports", priority=BATCH)
 async def sweep_exports(timestamp: int) -> None:
     from recruitai.worker import session_factory, storage
 
@@ -86,7 +86,7 @@ async def sweep_exports(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="30 3 * * *")
-@blueprint.task(name="sweep_ai_calls")
+@blueprint.task(name="sweep_ai_calls", priority=BATCH)
 async def sweep_ai_calls(timestamp: int) -> None:
     from recruitai.worker import session_factory
 
@@ -95,7 +95,7 @@ async def sweep_ai_calls(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="40 3 * * *")
-@blueprint.task(name="sweep_radar_runs")
+@blueprint.task(name="sweep_radar_runs", priority=BATCH)
 async def sweep_radar_runs(timestamp: int) -> None:
     from recruitai.worker import session_factory
 
@@ -104,7 +104,7 @@ async def sweep_radar_runs(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="45 3 * * *")
-@blueprint.task(name="sweep_flow_runs")
+@blueprint.task(name="sweep_flow_runs", priority=BATCH)
 async def sweep_flow_runs(timestamp: int) -> None:
     from recruitai.worker import session_factory
 
@@ -113,7 +113,7 @@ async def sweep_flow_runs(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="*/10 * * * *")
-@blueprint.task(name="fail_stale_sessions")
+@blueprint.task(name="fail_stale_sessions", priority=BATCH)
 async def fail_stale_sessions(timestamp: int) -> None:
     """A killed worker never ends its session: this does, past the session's time limit."""
     from recruitai.worker import session_factory
@@ -123,7 +123,7 @@ async def fail_stale_sessions(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="0 4 * * *")
-@blueprint.task(name="sweep_inactive_accounts")
+@blueprint.task(name="sweep_inactive_accounts", priority=BATCH)
 async def sweep_inactive_accounts(timestamp: int) -> None:
     from firebase_admin import auth as firebase_auth
 
