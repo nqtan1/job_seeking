@@ -17,6 +17,8 @@ locals {
     SENTRY_DSN                = var.sentry_dsn                      # ADR 0040; empty = error tracking off
     TOOLS_URL                 = "${local.tools_base}/mcp"           # ADR 0043; the tools service drops it
     APP_BASE_URL              = "https://${var.project_id}.web.app" # links in e-mails; custom domain: change here + hosting_domains
+    SECRETS_BACKEND           = "kms"                               # people's secrets (ADR 0056); the migrate job does not get it
+    SECRETS_KMS_KEY           = google_kms_crypto_key.secrets.id
   }
   # Deterministic Cloud Run URL (name + project number + region): known before the service exists,
   # unchanged by deploys. Never rename recruitai-tools.
@@ -113,6 +115,29 @@ resource "google_project_iam_member" "run" {
   project = var.project_id
   role    = each.value.role
   member  = google_service_account.run[each.value.sa].member
+}
+
+# Key for people's secrets (OAuth/MCP tokens). The tools service runs as the api account.
+resource "google_kms_key_ring" "app" {
+  name       = "recruitai"
+  location   = var.region
+  depends_on = [google_project_service.api]
+}
+
+resource "google_kms_crypto_key" "secrets" {
+  name            = "user-secrets"
+  key_ring        = google_kms_key_ring.app.id
+  rotation_period = "7776000s" # 90 days
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "google_kms_crypto_key_iam_member" "secrets" {
+  for_each      = local.runners
+  crypto_key_id = google_kms_crypto_key.secrets.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = google_service_account.run[each.key].member
 }
 
 resource "google_storage_bucket_iam_member" "files" {
@@ -414,7 +439,7 @@ resource "google_cloud_run_v2_job" "migrate" {
         command = ["sh", "-c", "alembic upgrade head && (procrastinate --app=recruitai.worker.app schema --apply || true) && python -m recruitai.core.db_grants"]
         dynamic "env" {
           # No e-mail here: the migrate SA cannot read BREVO_API_KEY, and Settings rejects brevo without it.
-          for_each = { for k, v in local.plain_env : k => v if k != "EMAIL_BACKEND" }
+          for_each = { for k, v in local.plain_env : k => v if !contains(["EMAIL_BACKEND", "SECRETS_BACKEND", "SECRETS_KMS_KEY"], k) }
           content {
             name  = env.key
             value = env.value

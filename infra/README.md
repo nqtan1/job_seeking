@@ -56,6 +56,11 @@ The Tools screen shows "Server settings missing" until these four secrets have a
 | `recruitai-telegram-bot-token`, `recruitai-telegram-bot-username` | Telegram, chat with @BotFather, `/newbot`: the token, and the bot name without `@`. |
 All four need a value before the apply (a revision that reads a secret without a version fails to start). A placeholder is not "off": the connect button would then fail at Google or Telegram.
 
+People's tokens are sealed with a Cloud KMS key (`recruitai/user-secrets`, `run.tf`; `SECRETS_BACKEND=kms` on api, worker, tools; the migrate job gets none).
+One time per env: the plan enables `cloudkms.googleapis.com` and creates the key ring and key, so `./deploy.sh plan dev`, then apply (owner), dev then prod.
+Key rings and keys cannot be deleted in GCP (`prevent_destroy` guards the key); rotation is every 90 days, old versions stay for decrypting.
+Without the apply, the new API/worker revision cannot start (`SECRETS_KMS_KEY` unset): apply first, then deploy images.
+
 ## Rollback
 `rollback.yml` (workflow_dispatch). On prod, start it from a `v*` tag ("Use workflow from" = the tag): the prod
 deploy identity only accepts tag refs (`cd.tf`), so a run from `main` fails to authenticate. Prod keeps the 10
