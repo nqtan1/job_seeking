@@ -282,3 +282,41 @@ async def test_without_a_working_google_connection_the_gate_says_not_connected(
     assert never.value.reason == expired.value.reason == "not_connected"
     assert fake_google.events == []
     assert await blocks(db_session, org) == []
+
+
+async def test_keys_typed_in_the_app_are_sealed_and_used_instead_of_the_servers(
+    client, monkeypatch, fake_google, ada, bob
+):
+    """Without server keys Google is unavailable; a person's own keys make it available for them
+    alone, are never sent back, and an unknown or oversized key is refused by name."""
+    empty = get_settings().model_copy(
+        update={"google_oauth_client_id": "", "google_oauth_client_secret": ""}
+    )
+    monkeypatch.setattr(google, "get_settings", lambda: empty)
+    keys = "/api/v1/connections/keys"
+    authorize = f"{CONNECTIONS}/authorize"
+    assert (await client.post(authorize, headers=ada, json={})).status_code == 503
+
+    own = {
+        "google_oauth_client_id": "mine-1",
+        "google_oauth_client_secret": "mine-secret",
+    }
+    saved = await client.put(keys, headers=ada, json={"values": own})
+    assert saved.json() == {
+        "saved": ["google_oauth_client_id", "google_oauth_client_secret"]
+    }
+    assert "mine-secret" not in saved.text
+    started = await client.post(authorize, headers=ada, json={})
+    assert parse_qs(urlsplit(started.json()["url"]).query)["client_id"] == ["mine-1"]
+    assert (await client.get("/api/v1/connections", headers=ada)).json()[
+        "google_available"
+    ]
+    assert (
+        await client.post(authorize, headers=bob, json={})
+    ).status_code == 503  # not bob's
+    assert (await client.get(keys, headers=bob)).json() == {"saved": []}
+
+    bad = await client.put(keys, headers=ada, json={"values": {"database_url": "x"}})
+    assert bad.status_code == 422
+    cleared = await client.put(keys, headers=ada, json={"values": {k: "" for k in own}})
+    assert cleared.json() == {"saved": []}

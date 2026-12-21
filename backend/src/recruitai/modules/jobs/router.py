@@ -23,7 +23,7 @@ from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.jobs import service
 from recruitai.modules.jobs.models import JobPosting
 from recruitai.modules.jobs.providers.base import JobProvider
-from recruitai.modules.jobs.providers.factory import france_travail_provider
+from recruitai.modules.jobs.providers.factory import provider_for
 from recruitai.modules.jobs.schemas import (
     FileJobIn,
     JobIn,
@@ -40,8 +40,11 @@ from recruitai.modules.jobs.schemas import (
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
 
-def get_job_provider() -> JobProvider:
-    return france_travail_provider()
+async def get_job_provider(
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JobProvider:
+    return await provider_for(db, ctx.org_id)
 
 
 def _out(job: JobPosting) -> JobOut:

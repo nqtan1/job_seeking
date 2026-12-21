@@ -156,3 +156,26 @@ export function useRunChecks() {
       }, CHECKS_SETTLE_MS),
   })
 }
+
+/** Which of their own keys the person saved (never a value). */
+export const useOwnKeys = () =>
+  useQuery({
+    queryKey: K.ownKeys,
+    queryFn: async () => unwrap(await api.GET('/api/v1/connections/keys')).saved,
+  })
+
+/** Save keys typed in the app (sealed on the server, needs a recent sign-in); an empty value forgets one. */
+export function useSaveOwnKeys() {
+  const qc = useQueryClient()
+  const stepUp = useStepUp()
+  return useMutation({
+    mutationFn: async (values: Record<string, string>) =>
+      stepUp.run(async () =>
+        unwrap(await api.PUT('/api/v1/connections/keys', { body: { values } })),
+      ),
+    onSuccess: () =>
+      [K.ownKeys, K.status, K.connections].forEach((queryKey) =>
+        qc.invalidateQueries({ queryKey }),
+      ),
+  })
+}

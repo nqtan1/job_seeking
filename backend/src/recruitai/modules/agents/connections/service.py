@@ -13,12 +13,60 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import get_settings
-from recruitai.core.errors import AppError, Conflict, NotFound
+from recruitai.core import secrets as sealed
+from recruitai.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from recruitai.core.telegram import Telegram, TelegramError
 from recruitai.core.tenancy import OrgContext
 from recruitai.modules.agents.connections import repository as repo
 from recruitai.modules.agents.connections.models import Connection
 from recruitai.modules.identity import service as identity
+
+# The server settings a person may give their own value for, in the app (a tool uses it instead
+# of the server's). A person's own Telegram bot is polled when they press "check" while linking
+# (the platform's bot is polled in the background for everyone).
+OWN_KEYS = (
+    "google_oauth_client_id",
+    "google_oauth_client_secret",
+    "france_travail_client_id",
+    "france_travail_client_secret",
+    "brevo_api_key",
+    "email_sender_address",  # a sender the person verified at Brevo
+    "telegram_bot_token",  # their own bot: their own channel
+    "telegram_bot_username",
+)
+MAX_KEY = 512
+
+
+async def saved_keys(db: AsyncSession, ctx: OrgContext) -> list[str]:
+    mine = set(await sealed.names(db, ctx.org_id, "setting."))
+    return [k for k in OWN_KEYS if sealed.own_name(k) in mine]
+
+
+async def save_keys(
+    db: AsyncSession, ctx: OrgContext, values: dict[str, str]
+) -> list[str]:
+    """Seal each key (an empty one is forgotten). Errors name the key, never the value."""
+    bad = [
+        {"field": k, "code": "unknown" if k not in OWN_KEYS else "invalid"}
+        for k, v in values.items()
+        if k not in OWN_KEYS or len(v) > MAX_KEY
+    ]
+    if bad:
+        raise ValidationFailed(errors=bad)
+    for k, v in values.items():
+        if v.strip():
+            await sealed.seal(db, ctx.org_id, sealed.own_name(k), v.strip())
+        else:
+            await sealed.forget(db, ctx.org_id, sealed.own_name(k))
+    if any(
+        k.startswith("telegram_") for k in values
+    ):  # another bot: the old chat is not theirs
+        await repo.delete_for_user(
+            db, org_id=ctx.org_id, user_id=ctx.user_id, provider="telegram"
+        )
+    await db.commit()
+    return await saved_keys(db, ctx)
+
 
 LINK_VALID = timedelta(minutes=15)
 CODE_PREFIX = "/start "

@@ -165,12 +165,12 @@ async def telegram_line(
     task_run_id: str, org_id: str, user_id: str, message_id: str
 ) -> None:
     """Not retried: a blind retry after an unanswered send could deliver the line twice."""
-    from recruitai.core.telegram import get_telegram
+    from recruitai.core.telegram import get_telegram, own_telegram
     from recruitai.worker import session_factory
 
     settings = get_settings()
-    bot = get_telegram(settings)
     async with session_factory() as session:
+        bot = await own_telegram(session, UUID(org_id)) or get_telegram(settings)
         code = None
         if bot is not None:  # no bot configured: the inbox message is the whole item
             code = await mirror(

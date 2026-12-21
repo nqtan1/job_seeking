@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Modal } from '@/components/Modal'
 import { Kicker } from '@/components/type/Kicker'
 import { Button } from '@/components/ui/button'
-import { GOOGLE_SCOPE, GUIDES, type GuideId, googleRedirect } from './guides'
-import { useToolsText } from './messages'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useOwnKeys, useSaveOwnKeys } from './api'
+import { GOOGLE_SCOPE, GUIDES, type Guide, type GuideId, googleRedirect } from './guides'
+import { type ToolsKey, useToolsText } from './messages'
 
 /** A read-only value with a Copy button; "Copied" shows for a moment. */
 function CopyBox({ label, value }: { label: string; value: string }) {
@@ -34,9 +38,51 @@ function CopyBox({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** "How to set this up": a popup with the steps, the values to copy and the server settings to
- *  set. Keys are never typed here: they stay server secrets. `ready` (when known) = the server
- *  already has its settings. */
+/** The keys the person types here: sealed on the server, never shown again (only "Saved"), and
+ *  used by the tool instead of the server's. Leave a box empty to keep what is saved. */
+function KeysForm({ own }: { own: Guide['own'] }) {
+  const t = useToolsText()
+  const saved = useOwnKeys().data ?? []
+  const save = useSaveOwnKeys()
+  const [values, setValues] = useState<Record<string, string>>({})
+  const typed = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()))
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate(typed, { onSuccess: () => setValues({}) })
+      }}
+    >
+      {own.map((k) => (
+        <div key={k.key} className="space-y-1">
+          <Label htmlFor={`key-${k.key}`}>{t(`tools.key.${k.key}` as ToolsKey)}</Label>
+          <Input
+            id={`key-${k.key}`}
+            type={k.secret ? 'password' : 'text'}
+            autoComplete="off"
+            value={values[k.key] ?? ''}
+            placeholder={saved.includes(k.key) ? t('tools.guide.saved') : ''}
+            onChange={(e) => setValues({ ...values, [k.key]: e.target.value })}
+          />
+        </div>
+      ))}
+      <p className="t-note">{t('tools.guide.own_note')}</p>
+      <Button type="submit" disabled={!Object.keys(typed).length || save.isPending}>
+        {t('tools.guide.save')}
+      </Button>
+      {save.isSuccess && (
+        <p role="status" className="t-note">
+          {t('tools.guide.saved_ok')}
+        </p>
+      )}
+      {save.error && <ErrorMessage error={save.error} />}
+    </form>
+  )
+}
+
+/** "How to set this up": a popup with the steps, the values to copy and the form for the person's
+ *  own keys. `ready` (when known) = the tool already has what it needs. */
 export function SetupGuideButton({ id, ready }: { id: GuideId; ready?: boolean }) {
   const t = useToolsText()
   const [open, setOpen] = useState(false)
@@ -66,17 +112,7 @@ export function SetupGuideButton({ id, ready }: { id: GuideId; ready?: boolean }
               <CopyBox label={t('tools.guide.scope')} value={GOOGLE_SCOPE} />
             </>
           )}
-          <div className="space-y-2">
-            <p className="t-ui font-semibold">{t('tools.guide.settings')}</p>
-            <ul className="space-y-1">
-              {guide.settings.map((s) => (
-                <li key={s}>
-                  <code className="t-note break-all">{s}</code>
-                </li>
-              ))}
-            </ul>
-            <p className="t-note">{t('tools.guide.restart')}</p>
-          </div>
+          <KeysForm own={guide.own} />
           <Button type="button" onClick={close}>
             {t('tools.guide.close')}
           </Button>

@@ -215,3 +215,29 @@ async def names(db: AsyncSession, org_id: uuid.UUID, prefix: str = "") -> list[s
         .order_by(Secret.name)
     )
     return list(rows.scalars())
+
+
+# ---- keys the person types in the app, instead of the server's settings -------------------------
+
+
+def own_name(setting: str) -> str:
+    return f"setting.{setting}"
+
+
+async def own(
+    db: AsyncSession, org_id: uuid.UUID, setting: str, server: str | None
+) -> str:
+    """A server setting (a key a tool needs): the person's own sealed value when they saved one in
+    the app, else the server's (``""`` when neither)."""
+    try:
+        return await open_(db, org_id, own_name(setting))
+    except SecretNotSet:
+        return server or ""
+
+
+async def have_all(
+    db: AsyncSession, org_id: uuid.UUID, settings: tuple[str, ...], server: Any
+) -> bool:
+    """Is every setting there, from the person or from the server (``server`` = the Settings)?"""
+    mine = set(await names(db, org_id, "setting."))
+    return all(own_name(s) in mine or getattr(server, s, None) for s in settings)

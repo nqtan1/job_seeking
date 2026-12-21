@@ -12,16 +12,19 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
 from recruitai.config import get_settings
+from recruitai.core import secrets as sealed
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor
 from recruitai.core.email import EmailSender, get_email_sender
+from recruitai.core.email_brevo import BrevoEmailSender
 from recruitai.core.errors import ValidationFailed
 from recruitai.core.telegram import (
     MAX_MESSAGE,
@@ -29,6 +32,7 @@ from recruitai.core.telegram import (
     Telegram,
     TelegramError,
     get_telegram,
+    own_telegram,
 )
 from recruitai.core.tools import SUGGESTIONS, Call, one_line
 from recruitai.modules.agents import authority_facts
@@ -210,6 +214,24 @@ def _left_unanswered(exc: Exception) -> bool:
     return isinstance(cause, httpx.TransportError) and not isinstance(cause, NOT_SENT)
 
 
+async def _mail_for(db: AsyncSession, org_id: UUID, server: EmailSender) -> EmailSender:
+    """The person's own Brevo account (key + verified sender, typed in the app) when both are
+    saved, else the server's mail."""
+    try:
+        key = await sealed.open_(db, org_id, sealed.own_name("brevo_api_key"))
+        address = await sealed.open_(
+            db, org_id, sealed.own_name("email_sender_address")
+        )
+    except sealed.SecretNotSet:
+        return server
+    return BrevoEmailSender(
+        httpx.AsyncClient(timeout=15),
+        api_key=key,
+        sender_email=address,
+        sender_name=get_settings().email_sender_name or get_settings().app_name,
+    )
+
+
 async def _send_email(c: Ctx) -> dict[str, str]:
     """One email to an allowed address. Subject is one line; the body is plain text and capped."""
     db, kit, run, node, values = c.db, c.kit, c.run, c.node, c.values
@@ -236,9 +258,10 @@ async def _send_email(c: Ctx) -> dict[str, str]:
         "sender_email": sender,
         "unsubscribe_url": f"{settings.app_base_url}/api/public/email/unsubscribe?t={verdict.unsubscribe_token}",
     }
+    mail = await _mail_for(db, run.org_id, kit.mail)
     await db.commit()  # nothing held open while the mail provider answers
     try:
-        await kit.mail.send(to, "flow_message", context)
+        await mail.send(to, "flow_message", context)
     except Exception as exc:
         # Unless the request left and no answer came (the provider may have sent it), nothing went
         # out: give the slot back, or a Resume would skip this step and the mail never be sent.
@@ -256,15 +279,17 @@ async def _telegram_send(c: Ctx) -> dict[str, str]:
     text = c.get("text").strip()[:MAX_MESSAGE]
     if not text:
         raise MessageEmpty()
-    if run.user_id is None or kit.chat is None:
+    org_id = run.org_id  # a rollback below expires `run`
+    chat = await own_telegram(db, org_id) or kit.chat  # the person's own bot first
+    if run.user_id is None or chat is None:
         raise NotConnected()
-    org_id, user_id = run.org_id, run.user_id  # a rollback below expires `run`
+    user_id = run.user_id
     chat_id = await connections.active_chat(db, org_id=org_id, user_id=user_id)
     if chat_id is None:
         raise NotConnected()
     await db.commit()  # nothing held open while Telegram answers
     try:
-        await kit.chat.send(chat_id, text)
+        await chat.send(chat_id, text)
     except TelegramError as exc:
         if exc.unknown:
             raise DeliveryUnknown() from None  # keep the slot: a Resume must not send twice

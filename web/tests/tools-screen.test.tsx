@@ -10,8 +10,11 @@ import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
+const stepup = vi.hoisted(() => ({ run: vi.fn((call: () => Promise<unknown>) => call()) }))
+vi.mock('@/lib/stepup', () => ({ useStepUp: () => stepup })) // saving keys asks for a recent sign-in
+const me = vi.hoisted(() => ({ admin: false }))
 vi.mock('@/lib/me', () => ({
-  useMe: () => ({ isPending: false, data: { helpers_enabled: true } }),
+  useMe: () => ({ isPending: false, data: { helpers_enabled: true, is_admin: me.admin } }),
 }))
 
 const field = (key: string, kind: string, more: object = {}) => ({
@@ -221,11 +224,19 @@ test('a not set up calendar tool opens a guide with the redirect address and the
     if (url === '/api/v1/tools/{tool_id}/settings') return { data: { fields: [], values: {} } }
     return { data: { items: [] } }
   })
+  me.admin = false // the person types their own keys: no server names, no restart
+  mocks.PUT.mockResolvedValue({ data: { saved: ['google_oauth_client_id'] } })
   renderWithApp(<ToolsPage />, { at: '/tools?tool=calendar_plan_week', path: '/tools' })
   await userEvent.click(await screen.findByRole('button', { name: 'How to set this up' }))
   const dialog = await screen.findByRole('dialog', { name: 'How to set this up' })
   expect(dialog).toHaveTextContent(`${window.location.origin}/connections/google`)
-  expect(dialog).toHaveTextContent('GOOGLE_OAUTH_CLIENT_SECRET')
+  expect(dialog).not.toHaveTextContent('GOOGLE_OAUTH_CLIENT_SECRET')
   await userEvent.click(screen.getByRole('button', { name: /Copy: Redirect URI/ }))
   expect(await screen.findByText('Copied')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Google client ID'), 'my-id')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/Tools use your keys/)).toBeInTheDocument()
+  expect(mocks.PUT).toHaveBeenCalledWith('/api/v1/connections/keys', {
+    body: { values: { google_oauth_client_id: 'my-id' } },
+  })
 })

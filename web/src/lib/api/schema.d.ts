@@ -2573,6 +2573,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Keys
+         * @description Which of their own keys (Google, job search, e-mail) the person saved here.
+         */
+        get: operations["my_keys_api_v1_connections_keys_get"];
+        /**
+         * Save Keys
+         * @description Save the person's own keys, sealed (write-only: they are never sent back). A tool then uses
+         *     them instead of the server's. Needs a recent sign-in.
+         */
+        put: operations["save_keys_api_v1_connections_keys_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/mcp-servers": {
         parameters: {
             query?: never;
@@ -5315,6 +5340,24 @@ export interface components {
              * Format: uuid
              */
             job_id: string;
+        };
+        /**
+         * KeysIn
+         * @description Keys typed in the app, by server-setting name; an empty string forgets one.
+         */
+        KeysIn: {
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * KeysOut
+         * @description Which keys the person saved: never a value.
+         */
+        KeysOut: {
+            /** Saved */
+            saved: string[];
         };
         /** KeywordCoverage */
         KeywordCoverage: {
@@ -17718,6 +17761,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_keys_api_v1_connections_keys_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_keys_api_v1_connections_keys_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeysIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

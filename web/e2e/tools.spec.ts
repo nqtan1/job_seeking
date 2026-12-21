@@ -43,7 +43,7 @@ test('Daybook tools: each tool with its level and state, its settings, and the c
   await expectNoA11yViolations(page)
 })
 
-test('Tools: a connection that is not set up has a guide with the redirect address and key names', async ({
+test('Tools: a person types their own Google keys in the guide, no server settings', async ({
   page,
 }) => {
   await signUp(page, 'guide')
@@ -51,8 +51,8 @@ test('Tools: a connection that is not set up has a guide with the redirect addre
   await page.getByRole('button', { name: 'How to set this up' }).click()
   const guide = page.getByRole('dialog', { name: 'How to set this up' })
   await expect(guide).toContainText('/connections/google')
-  await expect(guide).toContainText('GOOGLE_OAUTH_CLIENT_ID')
-  await expect(guide).toContainText('GOOGLE_OAUTH_CLIENT_SECRET')
+  await expect(guide.getByLabel('Google client ID')).toBeVisible()
+  await expect(guide).not.toContainText('GOOGLE_OAUTH_CLIENT_ID')
   await expectNoA11yViolations(page)
   await page.setViewportSize({ width: 390, height: 800 })
   await expectNoA11yViolations(page)

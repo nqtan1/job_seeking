@@ -98,3 +98,32 @@ async def test_telegram_links_with_a_one_time_code_and_a_flow_messages_only_that
     assert (
         await client.delete(f"{BASE}/connections/telegram", headers=ada)
     ).status_code == 404
+
+
+async def test_a_person_adds_their_own_telegram_bot_and_the_old_link_goes(
+    client, app, ada, bob
+):
+    """Their own bot (typed in the app) is theirs alone, makes Telegram available without a
+    platform bot, and drops a link that belonged to another bot."""
+    app.dependency_overrides.pop(
+        bot, None
+    )  # the real choice: own bot, else the platform's
+    conns = lambda who: client.get(f"{BASE}/connections", headers=who)
+    assert not (await conns(ada)).json()[
+        "telegram_available"
+    ]  # no platform bot in tests
+
+    keys = {"telegram_bot_token": "123:synthetic", "telegram_bot_username": "ada_bot"}
+    saved = await client.put(
+        f"{BASE}/connections/keys", headers=ada, json={"values": keys}
+    )
+    assert saved.status_code == 200 and "123:synthetic" not in saved.text
+    assert (await conns(ada)).json()["telegram_available"]
+    link = await client.post(f"{BASE}/connections/telegram/link", headers=ada)
+    assert link.json()["url"].startswith("https://t.me/ada_bot?start=")
+    assert not (await conns(bob)).json()["telegram_available"]  # not bob's bot
+
+    await client.put(f"{BASE}/connections/keys", headers=ada, json={"values": keys})
+    assert (await conns(ada)).json()[
+        "items"
+    ] == []  # a new bot: the pending link is dropped

@@ -217,7 +217,7 @@ async def tools_status(ctx: Ctx, db: Db) -> ToolsStatusOut:
     """Is the tools service alive, which tools does it serve, and is each tool working:
     ``working``, ``unavailable`` (``not_configured``, ``service_down``, ``failing``) or
     ``untried``, from the outcomes of the last 24 h (ADR 0043). Checked on demand only."""
-    return ToolsStatusOut.model_validate(await tool_calls.status(db))
+    return ToolsStatusOut.model_validate(await tool_calls.status(db, ctx.org_id))
 
 
 @router.post(

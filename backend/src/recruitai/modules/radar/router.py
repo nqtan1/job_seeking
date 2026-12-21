@@ -22,7 +22,7 @@ from recruitai.core.errors import (
 from recruitai.core.ratelimit import limit_ai
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.jobs.providers.base import JobProvider
-from recruitai.modules.jobs.providers.factory import france_travail_provider
+from recruitai.modules.jobs.providers.factory import provider_for
 from recruitai.modules.radar import service
 from recruitai.modules.radar.models import RadarRun, RadarSearch
 from recruitai.modules.radar.schemas import (
@@ -45,8 +45,11 @@ from recruitai.modules.radar.schemas import (
 router = APIRouter(prefix="/api/v1/radar", tags=["radar"])
 
 
-def get_provider() -> JobProvider:
-    return france_travail_provider()
+async def get_provider(
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JobProvider:
+    return await provider_for(db, ctx.org_id)
 
 
 def _run_out(r: RadarRun) -> RadarRunOut:

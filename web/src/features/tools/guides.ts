@@ -2,9 +2,12 @@ import type { ToolsKey } from './messages'
 
 export type GuideId = 'google' | 'telegram' | 'email' | 'jobs'
 
+/** A key the person types in the app (sealed on the server, used instead of the server's). */
+export type OwnKey = { key: string; secret: boolean }
+
 export type Guide = {
-  /** The server settings (env names, as in the backend `Settings`) the person's admin must set. */
-  settings: string[]
+  /** What the person types here (server-setting names, as in the backend `Settings`). */
+  own: OwnKey[]
   /** Plain steps, in order (messages `tools.guide.<id>.<n>`). */
   steps: ToolsKey[]
 }
@@ -12,18 +15,25 @@ export type Guide = {
 const steps = (id: GuideId, n: number) =>
   Array.from({ length: n }, (_, i) => `tools.guide.${id}.${i + 1}` as ToolsKey)
 
+const text = (key: string): OwnKey => ({ key, secret: false })
+const secret = (key: string): OwnKey => ({ key, secret: true })
+
 export const GUIDES: Record<GuideId, Guide> = {
   google: {
-    settings: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'APP_BASE_URL'],
+    own: [text('google_oauth_client_id'), secret('google_oauth_client_secret')],
     steps: steps('google', 7),
   },
+  // their own bot is their own channel (the platform's bot is the fallback)
   telegram: {
-    settings: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_BOT_USERNAME'],
+    own: [secret('telegram_bot_token'), text('telegram_bot_username')],
     steps: steps('telegram', 3),
   },
-  email: { settings: ['EMAIL_BACKEND=brevo', 'BREVO_API_KEY'], steps: steps('email', 3) },
+  email: {
+    own: [secret('brevo_api_key'), text('email_sender_address')],
+    steps: steps('email', 3),
+  },
   jobs: {
-    settings: ['FRANCE_TRAVAIL_CLIENT_ID', 'FRANCE_TRAVAIL_CLIENT_SECRET'],
+    own: [text('france_travail_client_id'), secret('france_travail_client_secret')],
     steps: steps('jobs', 3),
   },
 }
