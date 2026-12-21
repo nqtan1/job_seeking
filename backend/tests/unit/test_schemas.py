@@ -280,3 +280,29 @@ def test_persona_prompt_is_chosen_by_company_type_and_unknown_is_a_validation_er
     assert fit.PROMPT_VERSION == "fit@1"
     with pytest.raises(ValidationFailed):
         fit.get_system_prompt_by_company_type("ngo")
+
+
+def test_a_library_hit_becomes_a_citation_that_opens_the_reader():
+    import json
+    from dataclasses import asdict
+    from uuid import uuid4
+
+    from recruitai.ai.gateway import Source
+    from recruitai.modules.coach.schemas import Citation
+    from recruitai.modules.coach.tools import _library_sources
+
+    doc = uuid4()
+    hit = {
+        "document_id": str(doc),
+        "title": "Salmon",
+        "page": 3,
+        "text": "x  y\n" * 200,
+    }
+    [source] = _library_sources(json.dumps([hit]))
+    assert source.uri == f"/library?doc={doc}&page=3" and len(source.quote or "") == 300
+    cite = Citation(**asdict(source)).model_dump(mode="json")
+    assert (cite["document_id"], cite["page"]) == (str(doc), 3)
+    # a web source keeps its old shape (the new fields are empty)
+    web = Citation(**asdict(Source("a", "https://a.test", "a.test")))
+    assert web.document_id is None and web.quote is None
+    assert _library_sources("not json") == []

@@ -195,6 +195,7 @@ async def _invoke(tool: Tool, call: Call, *, local: bool = False) -> dict[str, s
                 "org_id": str(call.org_id),
                 "user_id": str(call.user_id) if call.user_id else None,
                 "job_id": str(call.job_id) if call.job_id else None,
+                "scope": list(call.scope),
             }
         },
     )

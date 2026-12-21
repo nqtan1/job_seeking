@@ -6,7 +6,7 @@ import logging
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -634,7 +634,7 @@ async def _store_reply(
             "citations",
             {
                 "items": [
-                    {"title": s.title, "uri": s.uri, "domain": s.domain}
+                    Citation(**asdict(s)).model_dump(mode="json")
                     for s in sources.values()
                 ]
             },
@@ -647,10 +647,7 @@ async def _store_reply(
         job_ref=prompt.job_ref,
         context=prompt.counts,
         steps=state.steps,
-        citations=[
-            Citation(title=s.title, uri=s.uri, domain=s.domain)
-            for s in sources.values()
-        ],
+        citations=[Citation(**asdict(s)) for s in sources.values()],
         queries=state.queries,
         search_suggestions_html=state.suggestions,
         degraded=list(dict.fromkeys(state.degraded)),

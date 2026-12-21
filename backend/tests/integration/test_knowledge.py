@@ -192,6 +192,15 @@ async def test_search_finds_the_closest_passage_of_its_own_org_only(
     assert {r["document_id"] for r in results} == {str(salmon), str(tax)}
     assert results[0]["document_id"] == str(salmon) and results[0]["page"] == 1
 
+    # a work's scope (carried by the call) limits the search to its papers
+    scoped = await registry.handler("knowledge_search")(
+        registry.Call(
+            db_session, fake_llm, mine, me, None,
+            {"query": "salmon in cold rivers", "k": "9"}, scope=(str(tax),),
+        )
+    )  # fmt: skip
+    assert {r["document_id"] for r in json.loads(scoped["results"])} == {str(tax)}
+
     # row-level security as a role that is not the table owner: only the bound org's rows
     await db_session.execute(text("CREATE ROLE rls_knowledge_test NOSUPERUSER"))
     await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_knowledge_test"))

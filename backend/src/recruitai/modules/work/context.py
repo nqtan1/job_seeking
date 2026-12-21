@@ -18,6 +18,7 @@ ITEM_CHARS = 3_000  # one message or one step never takes more
 RESULT_CHARS = 4_000  # one tool answer stored on its step
 SKILLS_CHARS = 12_000  # 5 skills read per step, up to 6,000 characters each (ADR 0062)
 LESSONS_CHARS = 2_000
+PAPERS_CHARS = 2_000  # up to 20 titles of 200 characters
 
 
 def clip(text: str, cap: int) -> str:
@@ -56,11 +57,12 @@ def build_context(
     tools: Sequence[Tool],
     skills: Sequence[tuple[str, str]] = (),
     lessons: Sequence[str] = (),
+    papers: Sequence[str] = (),
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
     result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
-    ``agents.helpers.service.guidance``. The newest messages and steps that fit are kept; older
+    ``agents.helpers.service.guidance``. ``papers``: titles of the work's chosen papers. The newest messages and steps that fit are kept; older
     ones are left out."""
     said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
     said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)
@@ -74,6 +76,14 @@ def build_context(
     if lessons:
         learnt = "\n".join(f"- {clip(text, 500)}" for text in lessons)
         head.append(_block("lessons", clip(learnt, LESSONS_CHARS)))
+    if papers:
+        listed = "\n".join(f"- {clip(' '.join(t.split()), 200)}" for t in papers)
+        head.append(
+            _block(
+                "papers (knowledge_search looks only in these)",
+                clip(listed, PAPERS_CHARS),
+            )
+        )
     head.append(_block("messages", "\n".join(said) or "(no messages)"))
     room = CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200
     done = newest(

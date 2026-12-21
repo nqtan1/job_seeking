@@ -1,5 +1,7 @@
 """The library's tool (ADR 0058): ``knowledge_search``, registered in core.tools."""
 
+from uuid import UUID
+
 from recruitai.ai.text import compact_json, fence
 from recruitai.core.tools import Call, Tool, ToolFailed, one_line, register
 from recruitai.modules.documents import knowledge
@@ -14,7 +16,12 @@ async def _knowledge_search(c: Call) -> dict[str, str]:
     if not query:
         raise ToolFailed(code="query_missing")
     k = int(c.get("k")) if c.get("k").strip().isdigit() else DEFAULT_K
-    hits = await knowledge.search(c.db, c.llm, org_id=c.org_id, query=query, k=k)
+    scope = [
+        UUID(i) for i in c.scope
+    ] or None  # the work's papers, if it has chosen some
+    hits = await knowledge.search(
+        c.db, c.llm, org_id=c.org_id, query=query, k=k, document_ids=scope
+    )
     # written by the papers' authors: fenced, so a passage cannot pose as our instructions
     results = [
         {

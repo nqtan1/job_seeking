@@ -15,9 +15,17 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Message = Annotated[Text, StringConstraints(max_length=MESSAGE_CHARS)]
 
 
+MAX_SCOPE = 20
+
+
 class WorkIn(BaseModel):
     title: Annotated[Text, StringConstraints(max_length=200)]
     group: Annotated[Text, StringConstraints(max_length=64)] | None = None
+    scope: list[UUID] | None = Field(
+        None,
+        max_length=MAX_SCOPE,
+        description="Library items the agent searches; none = the whole library.",
+    )
     message: Message | None = Field(
         None,
         description="A first message: an agent session starts on the work at once.",
@@ -72,7 +80,24 @@ class SessionOut(BaseModel):
     ended_at: datetime | None
 
 
+class ScopeItem(BaseModel):
+    document_id: UUID
+    title: str | None
+
+
+class WorkScopeIn(BaseModel):
+    scope: list[UUID] = Field(
+        max_length=MAX_SCOPE,
+        description="Library items the agent searches from now on (replaces the old list); "
+        "empty = the whole library. An id that is not one of your library items is refused "
+        "(`scope_invalid`).",
+    )
+
+
 class WorkDetail(WorkOut):
+    scope: list[ScopeItem] = Field(
+        description="The library items its sessions search; empty = the whole library."
+    )
     messages: list[WorkMessageOut] = Field(
         description="The newest messages, oldest first."
     )
@@ -164,3 +189,45 @@ class ReviewOut(BaseModel):
     status: Literal["running", "waiting", "done", "failed"] = Field(
         description="The session after your decision; its next steps stream as events."
     )
+
+
+class TracePassage(BaseModel):
+    """Something a step read: a library passage (`document_id`, `page`) or a web page (`url`)."""
+
+    document_id: UUID | None
+    url: str | None
+    title: str | None
+    page: int | None
+    quote: str = Field(description="Shortened to 300 characters.")
+    evidence_id: UUID | None = Field(
+        description="Set when the agent kept it as a source."
+    )
+
+
+class TraceClaim(BaseModel):
+    id: UUID
+    text: str
+    verified: bool
+    evidence_ids: list[UUID]
+
+
+class TraceStep(BaseModel):
+    """One step of a session as it happened, for the Work side pane."""
+
+    n: int
+    tool_id: str | None
+    state: Literal["queued", "planning", "planned", "acting", "ok", "failed", "waiting"]
+    started_at: datetime
+    ended_at: datetime | None
+    ms: int | None
+    query: str | None = Field(description="What the step asked its tool, as one line.")
+    plan_summary: str | None = Field(description="What the model decided, as one line.")
+    passages: list[TracePassage]
+    claims: list[TraceClaim] = Field(
+        description="What the agent stated from this step."
+    )
+
+
+class TraceOut(BaseModel):
+    session_id: UUID
+    steps: list[TraceStep]

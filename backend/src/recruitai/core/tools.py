@@ -7,7 +7,7 @@ on any feature module."""
 
 import unicodedata
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
 
@@ -31,6 +31,8 @@ class Call:
     user_id: UUID | None
     job_id: UUID | None  # the job the run or the chat is about, if any
     values: dict[str, str]
+    # ids a tool should stay inside (a work's papers); empty = no limit. Opaque to core.
+    scope: tuple[str, ...] = field(default=(), kw_only=True)
 
     def get(self, name: str, default: str = "") -> str:
         return self.values.get(name, default)
