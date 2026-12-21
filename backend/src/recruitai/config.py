@@ -128,6 +128,8 @@ class Settings(BaseSettings):
     gemini_flash: str = "gemini-2.5-flash"
     # The library's knowledge index (ADR 0058): a change re-indexes beside the old index, then switches.
     embed_model: str = "gemini-embedding-001"
+    # Not served from the "eu" multi-region (Vertex answers 404, dev 2026-12-20), so it has its own EU location.
+    embed_location: str = "europe-west9"
     ai_daily_quota_per_user: int = 50
     # Until the user verifies their e-mail (ai/usage.py ``effective_quota``).
     ai_daily_quota_unverified: int = Field(5, ge=0)
