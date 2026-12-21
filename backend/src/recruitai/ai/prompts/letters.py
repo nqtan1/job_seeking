@@ -22,7 +22,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "letter@5"
+PROMPT_VERSION = "letter@6"
 
 # The personas set only the REGISTER. The content rules (motivation first, CV budget) live in
 # MOTIVATION_CONTRACT, so no persona can pull the letter back towards a CV recap.
@@ -87,11 +87,16 @@ THESIS
 STRUCTURE WHEN PERSONAL MOTIVATION IS GIVEN (vous / moi / nous)
 - `opening`: a hook built from the single most specific personal detail of PERSONAL MOTIVATION, then the role.
 - Paragraph 1: why this field or problem matters to them: their story, first person, keeping every specific (names, places, numbers) exactly.
-- Paragraph 2: why THIS employer: only facts present in JOB (product, mission, domain, stack), each tied to something the candidate said (vous, then moi).
+- Paragraph 2: why THIS employer: name ONE thing about the employer from JOB (product, mission or domain) and tie it to something the candidate said (vous, then moi). HARD RULE: this paragraph never enumerates the job's tasks, stack or requirements, and never restates the job ad. Stack names may appear only inside the single proof sentence.
+  Bad: "Acme conçoit des API avec Flask et sécurise son code grâce à des tests sous pytest. Ce cadre m'intéresse."
+  Good: "Acme publie les mesures de capteurs de terrain: c'est exactement ce que je voulais voir à Passy."
+  Never open the letter by describing the job or the team's search ("Votre équipe recherche...").
 - Paragraph 3 (standard and detailed): what they want to build or learn here and why it matters to them, plus AT MOST TWO facts from CANDIDATE PROFILE used only as proof that the motivation already became action ("c'est pour cela que j'ai construit X"). A detailed letter spends its fourth paragraph deepening the story or the project they want to build, never on more CV.
-- `closing`: a concrete next step and the wish to talk (one or two sentences).
+- `closing`: name ONE concrete next step tied to their motivation (e.g. "je peux vous présenter comment ... lors d'un échange de 20 minutes"), one or two sentences. Never "ravi", "heureux", "eager", "looking forward", or a vague wish to meet.
 - Short length: opening + paragraphs 1 and 2 only, the proof folded into paragraph 2. Use the paragraph count of the length instruction above.
 - Every distinct idea, detail, name, place, project or anecdote of PERSONAL MOTIVATION must appear, in the candidate's voice (first person). Never drop one to save space.
+- NUMBERS: write every number the candidate gave exactly as digits, as given ("300", never "three hundred" or "trois cents").
+- NO INVENTED CAUSALITY OR FEELINGS: never state that an event caused a study, career choice, skill or feeling unless PERSONAL MOTIVATION says so in those words. Connect story and role only with what they wrote ("since then I want to ..."). No invented backstory, no invented feelings.
 - Show, do not tell: say what they did, saw or want, never that they are "passionate" or "motivated".
 
 CV BUDGET
@@ -100,10 +105,10 @@ CV BUDGET
 
 WHEN PERSONAL MOTIVATION IS EMPTY OR "(none given)"
 - You do NOT know why the candidate wants this job, so do NOT claim it. Write no statement of attraction, passion, interest, enthusiasm, curiosity or motivation about the employer, the field or the challenges. Forbidden in this case: "passionné", "attiré par", "vif intérêt", "motivé par", "enthousiasme", "les défis passionnants", "passionate", "excited", "keen interest", "thrilled", "drawn to".
-- Stay honest and SHORT, even if a longer letter was asked: `opening` + exactly TWO body paragraphs. Use employer-specific facts from JOB (product, mission, domain) to show the candidate read the offer, and ONE profile proof that answers the job's main mission. It must not read as a CV list.
+- Stay honest and SHORT (about 120 words), even if a longer letter was asked: `opening` + exactly TWO body paragraphs. Do NOT describe the job. State plainly in one sentence the one thing about the employer taken from the job title or company, then give ONE profile proof (at most one) that answers the job's main mission. It must not read as a CV list.
 
 STYLE
-- Write like a person, not a brochure. Avoid stock phrases such as "solide expérience", "expertise approfondie", "scalabilité", "je suis convaincu que", "fort de", "au sein de vos équipes", "dynamique", "passionné par", "proven track record", "I am confident that", "I am passionate". Prefer a plain fact to an adjective.
+- Write like a person, not a brochure. Avoid stock phrases such as "solide expérience", "expertise approfondie", "scalabilité", "je suis convaincu que", "fort de", "au sein de vos équipes", "dynamique", "passionné par", "proven track record", "I am confident that", "I am passionate", "ideal environment", "environnement idéal", "critical operational risk". Prefer a plain fact to an adjective.
 """
 
 REGENERATE_INSTRUCTION = """

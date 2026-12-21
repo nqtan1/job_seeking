@@ -175,6 +175,7 @@ _CLICHES = (
     "hard working", "detail-oriented", "results-driven", "go-getter", "fast learner",
     "i am writing to apply", "perfect candidate", "dream job", "synergy",
     "vif interet", "i am passionate", "i am motivated",
+    "ideal environment", "environnement ideal", "critical operational risk",
 )  # fmt: skip
 # A letter that retells the CV instead of giving the candidate's reasons (owner request, ADR-free
 # heuristic: it only warns). Recap phrases, or more than two profile facts echoed in the prose.
