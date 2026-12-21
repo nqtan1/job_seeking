@@ -67,6 +67,25 @@ class _IamConnection(psycopg.AsyncConnection):
         return await super().connect(conninfo, **kwargs)
 
 
+BATCH = -10  # priority of background batches: interactive jobs (0) are fetched first
+
+NEVER_RETRY = "work:session_step"  # a paid step: a killed worker fails it, the work sweep ends the session
+
+
+async def fail_stalled_steps(manager: procrastinate.manager.JobManager) -> int:
+    """Fail the paid-step jobs a dead worker left 'doing' (Procrastinate's heartbeat decides)."""
+    jobs = list(
+        await manager.get_stalled_jobs(
+            task_name=NEVER_RETRY, seconds_since_heartbeat=60
+        )
+    )
+    for job in jobs:
+        await manager.finish_job(
+            job, procrastinate.jobs.Status.FAILED, delete_job=False
+        )
+    return len(jobs)
+
+
 def build_app(settings: Settings) -> procrastinate.App:
     """Procrastinate's connector wants a plain psycopg DSN, not the SQLAlchemy URL form."""
     conninfo = database_url(settings).set(drivername="postgresql")

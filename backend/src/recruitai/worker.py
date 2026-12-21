@@ -10,7 +10,13 @@ from recruitai.core.db import create_engine, create_session_factory
 from recruitai.core.logging import configure_logging
 from recruitai.core.observability import init_sentry
 from recruitai.core.storage import get_storage
-from recruitai.core.tasks import build_app, mark_done, mark_failed
+from recruitai.core.tasks import (
+    BATCH,
+    build_app,
+    fail_stalled_steps,
+    mark_done,
+    mark_failed,
+)
 from recruitai.modules.agents import tasks as agents_tasks
 from recruitai.modules.coach import inbox as coach_inbox
 from recruitai.modules.cvreview import tasks as cvreview_tasks
@@ -55,3 +61,9 @@ async def dummy(task_run_id: str, should_fail: bool = False) -> None:
             await mark_failed(session, UUID(task_run_id), error_code="dummy_failure")
             raise RuntimeError("simulated dummy task failure")
         await mark_done(session, UUID(task_run_id))
+
+
+@app.periodic(cron="*/5 * * * *")
+@app.task(name="core.tasks.fail_stalled_steps", priority=BATCH)
+async def fail_stalled(timestamp: int) -> None:
+    await fail_stalled_steps(app.job_manager)
