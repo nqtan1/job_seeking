@@ -9,8 +9,9 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
   await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible()
   await page.getByRole('button', { name: 'New agent' }).click() // a blank agent opens at once
   await expect(page).toHaveURL(/agent=/)
-  const index = page.getByRole('region', { name: 'Your agents' })
-  await expect(index.getByRole('button').first()).toContainText(/My agent.*A\d/)
+  // the cards only: the region starts with the skills shared by every agent
+  const cards = page.getByRole('list', { name: 'Your agents' })
+  await expect(cards.getByRole('button').first()).toContainText(/My agent.*A\d/)
   await expect(page.getByLabel('Instructions')).toContainText('Describe what this agent')
   await expectNoA11yViolations(page)
 
@@ -33,7 +34,7 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
     mimeType: 'text/markdown',
     buffer: Buffer.from('# Calm tone\nStay calm and kind.'),
   })
-  await expect(page.getByLabel('Name')).toHaveValue('Calm tone')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Calm tone')
   await expect(page.getByLabel('Instructions')).toHaveValue('Stay calm and kind.')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await skills.getByRole('button', { name: 'Add a skill' }).click()
