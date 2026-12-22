@@ -29,7 +29,7 @@ export function PdfView({
   byId: Record<string, Comment>
 }) {
   const t = useT()
-  const { texts, original, sel, pin, cites, select, lineOf } = useContext(ViewCtx)
+  const { texts, original, sel, pin, cites, select, lineOf, numberOf } = useContext(ViewCtx)
   // The mark the scroll below looks for: the first highlighted piece, else the selected block's first line.
   useEffect(() => {
     document.querySelector('[data-cvr-focus]')?.scrollIntoView?.({ block: 'center' })
@@ -76,6 +76,18 @@ export function PdfView({
                     sel === b.id && 'ring-2 ring-ring',
                   )}
                 />,
+                ...(i === 0 && c
+                  ? [
+                      <span
+                        key={`${b.id}-n`}
+                        aria-hidden
+                        style={{ left: `${(l.x - 0.03) * 100}%`, top: `${l.y * 100}%` }}
+                        className="pointer-events-none absolute grid size-4 -translate-y-1/4 place-items-center rounded-full bg-ink text-[10px] font-semibold text-paper"
+                      >
+                        {numberOf(b.id)}
+                      </span>,
+                    ]
+                  : []),
                 ...hits.map(([a, z], j) => (
                   <span
                     key={`${b.id}-${i}-${j}`}

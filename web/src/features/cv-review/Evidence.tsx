@@ -146,6 +146,19 @@ export function DimensionRow({
   )
 }
 
+/** A comment's number: the same on the CV line, on the PDF and on its card, so the eye can jump. */
+export function Num({ n }: { n: number | undefined }) {
+  if (n === undefined) return null
+  return (
+    <span
+      aria-hidden
+      className="grid size-5 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold text-paper tabular-nums"
+    >
+      {n}
+    </span>
+  )
+}
+
 export function CommentCard({
   c,
   weight,
@@ -156,7 +169,7 @@ export function CommentCard({
   signals: string[]
 }) {
   const t = useT()
-  const { texts, sel, select } = useContext(ViewCtx)
+  const { texts, sel, select, numberOf } = useContext(ViewCtx)
   const { block_id: id, rewrite } = c
   const r = RATING[c.rating]
   const Icon = r.icon
@@ -176,6 +189,7 @@ export function CommentCard({
         onClick={() => select(id)}
         className={cn('flex w-full items-center gap-2 text-left', FOCUS)}
       >
+        <Num n={numberOf(id)} />
         <StatusBadge tone={r.tone}>
           <Icon aria-hidden className="mr-1 size-3" />
           {t(`cvr.rating.${c.rating}`)}
@@ -277,7 +291,8 @@ function RewriteBox({ id, rewrite }: { id: string; rewrite: string }) {
  *  only `editing` (click/Enter/Space on the read view, or focusing the textarea) opens the textarea. */
 export function BlockRow({ b, c }: { b: Block; c: Comment | undefined }) {
   const t = useT()
-  const { texts, original, setText, lineOf, sel, pin, cites, select } = useContext(ViewCtx)
+  const { texts, original, setText, lineOf, numberOf, sel, pin, cites, select } =
+    useContext(ViewCtx)
   const [editing, setEditing] = useState(false)
   const text = texts[b.id]
   const n = lineOf(b.id)
@@ -303,6 +318,7 @@ export function BlockRow({ b, c }: { b: Block; c: Comment | undefined }) {
       )}
     >
       <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <Num n={numberOf(b.id)} />
         <Icon aria-hidden className="size-3" />
         {c ? t(`cvr.rating.${c.rating}`) : t('cvr.rating.none')} · {t('cvr.line', { n })}
       </div>

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import type { Key } from '@/i18n'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { useTask } from '@/lib/api/tasks'
@@ -15,7 +16,7 @@ export type Quote = S['Quote']
 type CvIn = S['CvReviewIn']
 export type Track = CvIn['track']
 export type Level = CvIn['level']
-export const TRACKS: Track[] = [
+export const TRACKS: string[] = [
   'backend',
   'frontend',
   'fullstack',
@@ -23,7 +24,21 @@ export const TRACKS: Track[] = [
   'devops',
   'ml',
   'mobile',
+  'marketing',
+  'sales',
+  'finance',
+  'hr',
+  'design',
+  'health',
+  'education',
+  'engineering',
+  'operations',
+  'legal',
 ]
+
+/** A preset field in the person's language, or the words they typed. */
+export const trackLabel = (track: string, t: (k: Key) => string) =>
+  (TRACKS as string[]).includes(track) ? t(`cvr.track.${track}` as Key) : track
 export const LEVELS: Level[] = ['intern', 'junior', 'mid', 'senior', 'staff']
 
 const THI = {
@@ -168,6 +183,8 @@ type View = {
   original: Record<string, string>
   setText: (id: string, text: string) => void
   lineOf: (id: string) => number
+  /** The comment's number (1, 2, 3 … in CV order), shown on the line and on its card. */
+  numberOf: (id: string) => number | undefined
   sel: string | null
   pin: Pin | null
   cites: Quote[]

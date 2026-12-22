@@ -86,7 +86,11 @@ async def test_review_flow_grounding_edit_tenancy_flag_and_recheck(
         return r.json()["document_id"]
 
     doc = await upload(ada, CV, "cv.txt")
-    body = {"document_id": doc, "track": "backend", "level": "junior"}
+    body = {
+        "document_id": doc, "level": "junior",
+        "track": "  Marketing   digital ",  # any field, in the person's words
+        "name": "CV  Marketing",
+    }  # fmt: skip
 
     # (a) grounded review; b10 (skills) is skipped by the model and gets a rule comment
     fake_llm.queue(
@@ -101,6 +105,13 @@ async def test_review_flow_grounding_edit_tenancy_flag_and_recheck(
         ),
     )  # fmt: skip
     first = await _run(task_app, real_client, ada, body)
+    assert (first["track"], first["name"]) == ("Marketing digital", "CV Marketing")
+    # the same name again (case and spaces aside) is refused before any paid call (the web offers the date)
+    taken = await real_client.post(
+        BASE, headers=ada, json={**body, "name": "cv marketing"}
+    )
+    assert (taken.status_code, taken.json()["code"]) == (409, "cv_review_name_taken")
+    body.pop("name")  # the rest of the flow reviews unnamed copies
     cs = {c["block_id"]: c for c in first["data"]["comments"]}
     assert list(cs) == ["b4", "b6", "b7", "b8", "b10"]
     quotes = lambda k: [q["quote"] for q in cs[k]["citations"]]

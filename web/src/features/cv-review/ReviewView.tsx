@@ -67,6 +67,10 @@ export function ReviewView({ review }: { review: Review }) {
   const [tab, setTab] = useState<'cv' | 'comments'>('cv')
 
   const byId = useMemo(() => Object.fromEntries(comments.map((c) => [c.block_id, c])), [comments])
+  const numbers = useMemo(
+    () => Object.fromEntries(blocks.filter((b) => byId[b.id]).map((b, i) => [b.id, i + 1])),
+    [blocks, byId],
+  )
   const dirty = blocks.some((b) => texts[b.id] !== original[b.id])
   const { body, recheck, live, fresh } = useLiveCheck(review, texts, dirty)
   const { run, running: evaluating, error } = useReviewRun()
@@ -77,6 +81,7 @@ export function ReviewView({ review }: { review: Review }) {
     original,
     setText: (id: string, text: string) => setTexts((x) => ({ ...x, [id]: text })),
     lineOf: (id: string) => blocks.findIndex((b) => b.id === id) + 1,
+    numberOf: (id: string) => numbers[id],
     sel,
     pin,
     cites,
@@ -127,7 +132,8 @@ export function ReviewView({ review }: { review: Review }) {
 
       <Tabs tab={tab} setTab={setTab} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* two blocks of the same height, each scrolling by itself */}
+      <div className="grid gap-4 lg:h-[max(34rem,calc(100dvh-10rem))] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
         <CvColumn review={review} hidden={tab !== 'cv'} byId={byId} />
         <Findings review={review} byId={byId} signals={live?.signals} hidden={tab !== 'comments'} />
       </div>
@@ -152,7 +158,10 @@ function Findings({
   return (
     <section
       aria-label={t('cvr.col.comments')}
-      className={cn('space-y-3', hidden && 'max-lg:hidden')}
+      className={cn(
+        'min-h-0 space-y-3 rounded-md border border-rule p-3 lg:overflow-y-auto',
+        hidden && 'max-lg:hidden',
+      )}
     >
       <h2 className="text-sm font-semibold">{t('cvr.col.comments')}</h2>
       {SEVERITY.map((rating) => {
@@ -358,7 +367,13 @@ function CvColumn({
   const layout = usePdfLayout(review.id)
   const pdf = layout.data // only for a PDF upload
   return (
-    <section aria-label={t('cvr.col.cv')} className={cn('space-y-1', hidden && 'max-lg:hidden')}>
+    <section
+      aria-label={t('cvr.col.cv')}
+      className={cn(
+        'min-h-0 space-y-1 rounded-md border border-rule p-3 lg:overflow-y-auto',
+        hidden && 'max-lg:hidden',
+      )}
+    >
       <h2 className="sr-only">{t('cvr.col.cv')}</h2>
       {pdf && (
         <div className="flex gap-2">

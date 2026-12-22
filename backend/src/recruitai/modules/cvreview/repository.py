@@ -20,6 +20,7 @@ async def add(
     parent_id: UUID | None,
     track: str,
     level: str,
+    name: str | None = None,
     score: int,
     data: ReviewData,
     model: str,
@@ -29,6 +30,7 @@ async def add(
         org_id=org_id,
         document_id=document_id,
         parent_id=parent_id,
+        name=name,
         track=track,
         level=level,
         score=score,
@@ -41,6 +43,16 @@ async def add(
     await session.flush()
     await session.refresh(row)  # server-side created_at
     return row
+
+
+async def name_taken(session: AsyncSession, *, org_id: UUID, name: str) -> bool:
+    """Whether the org already has a review with this name (case and spaces aside)."""
+    found = await session.execute(
+        select(CvReview.id)
+        .where(CvReview.org_id == org_id, func.lower(CvReview.name) == name.lower())
+        .limit(1)
+    )
+    return found.first() is not None
 
 
 async def get(

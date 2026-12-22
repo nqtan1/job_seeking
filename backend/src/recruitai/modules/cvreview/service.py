@@ -16,7 +16,7 @@ from recruitai.ai.gateway import (
 from recruitai.ai.prompts.cv_review import PROMPT_VERSION, SYSTEM_PROMPT
 from recruitai.ai.prompts.language import with_language
 from recruitai.ai.text import compact_json
-from recruitai.core.errors import NotFound, ValidationFailed
+from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
 from recruitai.core.storage import Storage
@@ -128,6 +128,12 @@ async def request_review(
             f"You can keep at most {MAX_REVIEWS_PER_ORG} CV reviews: delete one first.",
             code="cv_review_limit",
         )
+    if payload.name and await repository.name_taken(
+        db, org_id=org_id, name=payload.name
+    ):  # the web offers to keep both by adding the date
+        raise Conflict(
+            "A CV review already has this name.", code="cv_review_name_taken"
+        )
     blocks = [b.model_dump() for b in payload.blocks] if payload.blocks else None
     await load_source(
         db, storage, org_id=org_id, document_id=payload.document_id,
@@ -146,6 +152,7 @@ async def request_review(
             "blocks": blocks,
             "track": payload.track,
             "level": payload.level,
+            "name": payload.name,
         },
     )  # fmt: skip
     await db.commit()
@@ -160,6 +167,7 @@ async def evaluate(
     language: Language,
     track: str,
     level: str,
+    name: str | None = None,
     source: tuple[list[s.Block], int, UUID | None, bool],
     parent_id: UUID | None,
 ) -> CvReview:
@@ -223,7 +231,7 @@ async def evaluate(
     )  # fmt: skip
     row = await repository.add(
         db, org_id=org_id, document_id=document_id, parent_id=parent_id,
-        track=track, level=level,
+        track=track, level=level, name=name,
         score=checks.overall(scores, level), data=data,
         model=llm.model_name("smart", PROMPT_VERSION), prompt_version=PROMPT_VERSION,
     )  # fmt: skip
