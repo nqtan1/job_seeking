@@ -11,6 +11,8 @@ import {
 } from './api'
 import { cardFromEvent, saveLiveActions, type ActionCardData } from './actions'
 import type { Context, Step, Usage } from './activity'
+import type { TeamCheckData } from './FlowTeam'
+import { StreamCut } from './lib'
 
 /** The reply being streamed: everything the events have said so far. */
 export type Pending = {
@@ -24,8 +26,20 @@ export type Pending = {
   suggestions?: string
   notices: string[]
   proposals: ActionCardData[]
+  check?: TeamCheckData
   replacing: boolean // regenerating: the stored last reply is hidden meanwhile
 }
+
+const fresh = (user: string, replacing: boolean): Pending => ({
+  user,
+  assistant: '',
+  steps: [],
+  thought: '',
+  citations: [],
+  notices: [],
+  proposals: [],
+  replacing,
+})
 
 function applyEvent(p: Pending, name: string, data: StreamData): Pending {
   switch (name) {
@@ -51,6 +65,8 @@ function applyEvent(p: Pending, name: string, data: StreamData): Pending {
       return { ...p, notices: [...p.notices, String(data.code)] }
     case 'proposal':
       return { ...p, proposals: [...p.proposals, cardFromEvent(data)] }
+    case 'check':
+      return { ...p, check: data as unknown as TeamCheckData }
     default:
       return p
   }
@@ -77,18 +93,31 @@ export function useAskOnce(send: (content: string) => Promise<void>, ready: bool
   }, [ask, ready, send])
 }
 
-/** The stream broke: the server may have finished the turn anyway (a card makes it run on). Look
- *  once; the reply counts only if this turn added it (an older identical pair does not). */
+const LOOK_EVERY_MS = 3000
+const LOOKS_AFTER_CUT = 20 // a flow's agents may work for a minute after the proxy hung up
+
+/** The line dropped (a refusal is a plain object with a `detail`). */
+const cut = (e: unknown) => e instanceof StreamCut || e instanceof TypeError
+
+/** The stream broke: the server may have finished the turn anyway. Look once, or for a minute when
+ *  the line was cut (not refused); the reply counts only if this turn added it (an older identical
+ *  pair does not). */
 async function storedReply(
   qc: QueryClient,
   cid: string | null | undefined,
   user: string,
   before: number,
+  looks: number,
+  signal: AbortSignal | undefined,
 ) {
-  await new Promise((r) => setTimeout(r, 1500))
-  await qc.invalidateQueries({ queryKey: ['messages', cid] })
-  const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
-  return m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user && m.length >= before + 2
+  for (let i = 0; i < looks && !signal?.aborted; i++) {
+    await new Promise((r) => setTimeout(r, i ? LOOK_EVERY_MS : 1500))
+    await qc.invalidateQueries({ queryKey: ['messages', cid] })
+    const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
+    if (m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user && m.length >= before + 2)
+      return true
+  }
+  return false
 }
 
 /** One streamed turn at a time, and what is typed in the box meanwhile. */
@@ -98,6 +127,7 @@ export function useChatTurn(
   agentId: string | null,
   initialText: string,
   messages: unknown,
+  flowId: string | null = null,
 ) {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -110,6 +140,7 @@ export function useChatTurn(
   const [said, setSaid] = useState(() => (location.state as { said?: string } | null)?.said ?? '')
   const end = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController>(undefined)
+  const inFlow = flowId ? { flow_id: flowId } : {}
 
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => {
@@ -125,16 +156,7 @@ export function useChatTurn(
   ) => {
     if (pending) return
     setError(undefined)
-    setPending({
-      user,
-      assistant: '',
-      steps: [],
-      thought: '',
-      citations: [],
-      notices: [],
-      proposals: [],
-      replacing,
-    })
+    setPending(fresh(user, replacing))
     abort.current = new AbortController()
     const cards: ActionCardData[] = []
     let messageId = ''
@@ -143,7 +165,8 @@ export function useChatTurn(
     const before = qc.getQueryData<unknown[]>(['messages', conversationId])?.length ?? 0
     try {
       const id =
-        conversationId ?? (await createConversation({ job_id: draftJob, agent_id: agentId })).id
+        conversationId ??
+        (await createConversation({ job_id: draftJob, agent_id: agentId, ...inFlow })).id
       cid = id
       await start(
         id,
@@ -165,7 +188,17 @@ export function useChatTurn(
       if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
-      const stored = !stopped && !replacing && (await storedReply(qc, cid, user, before))
+      const stored =
+        !stopped &&
+        !replacing &&
+        (await storedReply(
+          qc,
+          cid,
+          user,
+          before,
+          cut(e) ? LOOKS_AFTER_CUT : 1,
+          abort.current?.signal,
+        ))
       setPending(undefined)
       if (stored) return
       if (!replacing) setText(user)

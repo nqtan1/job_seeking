@@ -32,3 +32,6 @@ export const paneMessage = (all: Message[], id: string) =>
 /** Two citation targets of the context menu are the same source. */
 export const sameCite = (a: { c: { uri: string } }, b: { c: { uri: string } }) =>
   a.c.uri === b.c.uri
+
+/** The connection ended before the reply did. */
+export class StreamCut extends Error {}

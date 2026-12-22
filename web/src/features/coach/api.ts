@@ -5,6 +5,7 @@ import { getAppCheckHeaders } from '@/lib/app-check'
 import { getAuthHeaders } from '@/lib/auth'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { StreamCut } from './lib'
 
 /** The user's chats: every conversation but the Assistant inbox (Home shows that one). */
 export const useChats = () =>
@@ -66,10 +67,11 @@ export const useMessages = (id: string | undefined) =>
       ),
   })
 
-/** A new chat, focused on a job and/or with a helper (null: the default coach). */
+/** A new chat, focused on a job and/or with a helper (null: the default coach) or a flow. */
 export const createConversation = async (body: {
   job_id: string | null
   agent_id: string | null
+  flow_id?: string
 }) => unwrap(await api.POST('/api/v1/coach/conversations', { body }))
 
 export type Citation = components['schemas']['Citation']
@@ -102,7 +104,8 @@ async function stream(path: string, body: unknown, onEvent: OnEvent, signal?: Ab
   let buffer = ''
   for (;;) {
     const { value, done } = await reader.read()
-    if (done) return
+    // the proxy may close a long reply before its end: the server still finishes and stores it
+    if (done) throw new StreamCut()
     buffer += value
     const blocks = buffer.split('\n\n')
     buffer = blocks.pop() ?? ''

@@ -4221,6 +4221,11 @@ export interface components {
              * @description A helper to chat with. Optional: null is the default coach.
              */
             agent_id?: string | null;
+            /**
+             * Flow Id
+             * @description A flow to chat with: its agents answer as a team. Not with ``agent_id``.
+             */
+            flow_id?: string | null;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -4238,6 +4243,8 @@ export interface components {
             job_id: string | null;
             /** Agent Id */
             agent_id: string | null;
+            /** Flow Id */
+            flow_id: string | null;
             /**
              * Kind
              * @default chat
@@ -5864,7 +5871,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error.
+             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed.
              */
             degraded?: string[];
             /**
@@ -5873,6 +5880,8 @@ export interface components {
              */
             actions?: components["schemas"]["ProposalMeta"][];
             inbox?: components["schemas"]["InboxMeta"] | null;
+            /** @description Only when a flow's agents were asked. */
+            check?: components["schemas"]["TeamCheck"] | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -7580,6 +7589,27 @@ export interface components {
             status: "done" | "error";
             /** Ms */
             ms: number;
+            /**
+             * Agent Id
+             * @description The agent asked, in a flow's chat.
+             */
+            agent_id?: string | null;
+            /**
+             * Agent
+             * @description Its name when it was asked.
+             */
+            agent?: string | null;
+            /**
+             * Why
+             * @description Why it was chosen, in the lead's words.
+             */
+            why?: string | null;
+            /**
+             * Untrusted
+             * @description The agent could read text from strangers (a web page).
+             * @default false
+             */
+            untrusted: boolean;
         };
         /** StepOut */
         StepOut: {
@@ -7650,6 +7680,45 @@ export interface components {
             error_code: string | null;
             /** Download Url */
             download_url?: string | null;
+        };
+        /**
+         * TeamCheck
+         * @description The check of a flow chat's answer (ADR 0070): quotes looked up by code, not a confidence.
+         */
+        TeamCheck: {
+            /** Points */
+            points?: components["schemas"]["TeamPoint"][];
+            /**
+             * Missing
+             * @description What the request asked and the answer lacks.
+             * @default
+             */
+            missing: string;
+        };
+        /**
+         * TeamPoint
+         * @description One statement of a flow chat's answer and where code found it.
+         */
+        TeamPoint: {
+            /** Text */
+            text: string;
+            /**
+             * Backed
+             * @description `source`: its quote is in something the team read; `agent`: only in an agent's own report; `none`: no quote was found.
+             * @enum {string}
+             */
+            backed: "source" | "agent" | "none";
+            /**
+             * Who
+             * @description The agent that read or reported it; empty: your data.
+             * @default
+             */
+            who: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
         };
         /** TidyItemOut */
         TidyItemOut: {
@@ -12913,7 +12982,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), then one `done` or `error` {code, detail}. */
+            /** @description Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), `check` (a flow's chat: TeamCheck), then one `done` or `error` {code, detail}. */
             200: {
                 headers: {
                     [name: string]: unknown;

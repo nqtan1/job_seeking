@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useFlowRuns, useSchedules } from '@/features/helpers/api'
@@ -55,8 +56,18 @@ export function StepEditor({
       <p className="t-note">{t('a.full_editor')}</p>
       <Link to={`/automations/${flow.id}`} className={buttonVariants({ variant: 'outline' })}>
         {t('a.open_full')}
-      </Link>
+      </Link>{' '}
+      <ChatLink flowId={flow.id} />
     </div>
+  )
+}
+
+/** Chat with the saved flow: its agents answer as a team (ADR 0070). */
+function ChatLink({ flowId }: { flowId: string }) {
+  return (
+    <Link to={`/chat?flow=${flowId}`} className={buttonVariants({ variant: 'outline' })}>
+      <MessageCircle aria-hidden /> {useT()('menu.chat_flow')}
+    </Link>
   )
 }
 
@@ -202,6 +213,7 @@ function EditorHead(p: { flow: FlowDetail; dirty: boolean; saving: boolean; onSa
         <h1 className="t-display-m">{p.flow.name}</h1>
       </div>
       {p.dirty && <span className="t-ui text-soft">{t('a.unsaved')}</span>}
+      <ChatLink flowId={p.flow.id} />
       <Link to={`/automations/${p.flow.id}`} className={buttonVariants({ variant: 'outline' })}>
         {t('a.open_canvas')}
       </Link>

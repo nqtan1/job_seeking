@@ -224,6 +224,7 @@ export default {
   'menu.open_page': 'Mở trang',
   'menu.open_pane': 'Mở trong khung',
   'menu.skills': 'Kỹ năng',
+  'menu.chat_flow': 'Trò chuyện với quy trình này',
   'menu.chat_agent': 'Trò chuyện với agent này',
   'menu.edit': 'Sửa',
   'menu.up': 'Lên trên',

@@ -13,6 +13,7 @@ import { ActionCard, ActionCards, InboxRow } from './ActionCard'
 import { stepsFromMeta, type Context } from './activity'
 import { ChatList } from './ChatList'
 import { ChatBar } from './ChatBar'
+import { FlowHome, TeamNote } from './FlowTeam'
 import { AnswerTools, Bubble, ChatHome, Composer } from './ChatParts'
 import { PANE_KEYS, useWide, type PaneSet, type PaneState } from './lib'
 import { ChatPane } from './Pane'
@@ -23,7 +24,6 @@ import { useAskOnce, useChatTurn, type Pending } from './turn'
 export function ChatPage() {
   const t = useT()
   const { conversationId } = useParams()
-  const profile = useProfile()
   const history = useMessages(conversationId)
   const conversation = useConversation(conversationId)
   const setFocus = useSetFocus(conversationId)
@@ -32,6 +32,8 @@ export function ChatPage() {
   const [draftJob, setDraftJob] = useState<string | null>(params.get('job'))
   // `/chat?agent=<id>` (Agents page): chat with that helper; a stored chat keeps its own.
   const agentId = conversationId ? (conversation.data?.agent_id ?? null) : params.get('agent')
+  // `/chat?flow=<id>` (Automate): chat with that flow, whose agents answer as a team
+  const flowId = conversationId ? (conversation.data?.flow_id ?? null) : params.get('flow')
   const focusJob = conversationId ? (conversation.data?.job_id ?? null) : draftJob
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
   const { text, setText, pending, error, said, end, stop, send, regenerate } = useChatTurn(
@@ -40,6 +42,7 @@ export function ChatPage() {
     agentId,
     params.get('draft') ?? '',
     history.data,
+    flowId,
   )
   useAskOnce(send, !conversationId)
 
@@ -51,8 +54,6 @@ export function ChatPage() {
   const show: PaneSet = (patch) => setPane({ pane: 'sources', ...patch })
   // the chats list sits beside the chat only when the pane is not open; else it is the drawer
   const [listOpen, setListOpen] = useState(wide && !paneOpen)
-
-  const noCv = !profile.data && !profile.isPending && !profile.isError
 
   const all = history.data ?? []
   const shown = pending?.replacing ? all.slice(0, -2) : all
@@ -74,6 +75,7 @@ export function ChatPage() {
         <div className="mx-auto flex min-h-0 w-full max-w-[72ch] flex-1 flex-col">
           <ChatBar
             agentId={agentId}
+            flowId={flowId}
             conversationId={conversationId}
             listOpen={listOpen}
             onToggleList={() => setListOpen((o) => !o)}
@@ -85,14 +87,14 @@ export function ChatPage() {
             className="min-h-0 flex-1 space-y-5 pb-4 lg:overflow-y-auto lg:pr-2"
           >
             {history.isError && <ErrorMessage error={history.error} />}
-            {empty && <ChatHome send={send} />}
-            {empty && noCv && <CvHint />}
+            {empty && <NewChat flowId={flowId} send={send} />}
             <Transcript
               conversationId={conversationId}
               shown={shown}
               pending={pending}
               lastUser={lastUser}
               regenerate={regenerate}
+              send={send}
               show={show}
             />
             {all.at(-1)?.role === 'assistant' && !pending && <AiNote />}
@@ -130,6 +132,19 @@ function Announce({ said }: { said: string }) {
   )
 }
 
+/** What a chat with no message yet shows. */
+function NewChat(p: { flowId: string | null; send: (content: string) => Promise<void> }) {
+  const profile = useProfile()
+  const noCv = !profile.data && !profile.isPending && !profile.isError
+  if (p.flowId) return <FlowHome flowId={p.flowId} send={p.send} />
+  return (
+    <>
+      <ChatHome send={p.send} />
+      {noCv && <CvHint />}
+    </>
+  )
+}
+
 /** The chat works without a CV; adding one makes career advice personal. */
 function CvHint() {
   const t = useT()
@@ -151,6 +166,7 @@ function Transcript({
   pending,
   lastUser,
   regenerate,
+  send,
   show,
 }: {
   conversationId: string | undefined
@@ -158,6 +174,7 @@ function Transcript({
   pending: Pending | undefined
   lastUser: string | undefined
   regenerate: (userText: string) => void
+  send: (content: string) => Promise<void>
   show: PaneSet
 }) {
   const t = useT()
@@ -186,6 +203,13 @@ function Transcript({
             >
               {m.content}
             </Bubble>
+            {m.role === 'assistant' && m.meta && (
+              <TeamNote
+                steps={m.meta.steps ?? []}
+                check={m.meta.check}
+                onFix={i === shown.length - 1 && !pending ? (text) => void send(text) : undefined}
+              />
+            )}
             {m.role === 'assistant' && (
               <ActionCards
                 conversationId={conversationId}
@@ -222,25 +246,33 @@ function Transcript({
           </div>
         ),
       )}
-      {pending && !pending.replacing && <Bubble role="user">{pending.user}</Bubble>}
-      {pending && (
-        <div className="space-y-2">
-          <Activity
-            running={!pending.assistant}
-            thought={pending.thought}
-            usage={pending.usage}
-            steps={pending.steps}
-            context={pending.context}
-            citations={pending.citations}
-            notices={pending.notices}
-          />
-          {pending.assistant && <Bubble role="assistant">{pending.assistant}</Bubble>}
-          {pending.proposals.map((c) => (
-            <ActionCard key={c.action_id} card={c} />
-          ))}
-          <Sources citations={pending.citations} suggestionsHtml={pending.suggestions} />
-        </div>
-      )}
+      {pending && <Streaming pending={pending} />}
+    </>
+  )
+}
+
+/** The turn being written: what the user said and everything streamed so far. */
+function Streaming({ pending }: { pending: Pending }) {
+  return (
+    <>
+      {!pending.replacing && <Bubble role="user">{pending.user}</Bubble>}
+      <div className="space-y-2">
+        <Activity
+          running={!pending.assistant || pending.steps.some((s) => s.status === 'running')}
+          thought={pending.thought}
+          usage={pending.usage}
+          steps={pending.steps}
+          context={pending.context}
+          citations={pending.citations}
+          notices={pending.notices}
+        />
+        {pending.assistant && <Bubble role="assistant">{pending.assistant}</Bubble>}
+        {pending.check && <TeamNote steps={[]} check={pending.check} />}
+        {pending.proposals.map((c) => (
+          <ActionCard key={c.action_id} card={c} />
+        ))}
+        <Sources citations={pending.citations} suggestionsHtml={pending.suggestions} />
+      </div>
     </>
   )
 }

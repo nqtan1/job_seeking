@@ -27,6 +27,11 @@ export function FlowMenu({
       items={only([
         flow && { id: 'open', label: t('menu.open'), onSelect: () => onPick(flow.id) },
         flow && {
+          id: 'chat',
+          label: t('menu.chat_flow'),
+          onSelect: () => navigate(`/chat?flow=${flow.id}`),
+        },
+        flow && {
           id: 'canvas',
           label: t('menu.canvas'),
           onSelect: () => navigate(`/automations/${flow.id}`),

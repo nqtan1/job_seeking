@@ -20,7 +20,23 @@ vi.mock('@/features/job-search/api', () => ({
   }),
 }))
 vi.mock('@/features/helpers/api', () => ({
-  useAgents: () => ({ data: [{ id: 'a1', name: 'Mira' }] }),
+  useAgents: () => ({
+    data: [
+      {
+        id: 'a1',
+        name: 'Mira',
+        avatar: { seed: 'a1', body: 0, palette: 0, eyes: 0, accessory: 0 },
+      },
+    ],
+  }),
+  useFlows: () => ({ data: [{ id: 'f1', name: 'City desk', archived: false }] }),
+  useFlow: (id?: string) => ({
+    data: id && {
+      name: 'City desk',
+      description: 'Facts about cities',
+      graph: { nodes: [{ type: 'agent', agent_id: 'a1', reviewer_id: null }] },
+    },
+  }),
   useAgent: (id?: string) => ({
     data: id && {
       name: 'Mira',
@@ -315,4 +331,59 @@ test('an older identical pair is not taken for this turn: the error stays', asyn
   const { result } = brokenTurn(qc, false)
   await result.current.send('Save it')
   await waitFor(() => expect(result.current.error).toBeDefined())
+})
+
+test('a flow is chatted with as a team: who was asked and why, and where each point comes from', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = undefined
+  const { unmount } = renderWithApp(<ChatPage />, { at: '/chat', path: '/chat' })
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Agent' }), 'flow=f1')
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('City desk')
+  expect(screen.getByRole('list', { name: 'Agents of this flow' })).toHaveTextContent('Mira')
+  await userEvent.click(screen.getByRole('button', { name: 'What can you do for me?' }))
+  expect(createConversation).toHaveBeenLastCalledWith({
+    job_id: null,
+    agent_id: null,
+    flow_id: 'f1',
+  })
+  mocks.finish()
+  unmount()
+
+  const step = { ms: 1, status: 'done', untrusted: false }
+  mocks.messages = [
+    { id: 'u', role: 'user', content: 'Lyon?', meta: null },
+    {
+      id: 'm',
+      role: 'assistant',
+      content: 'Lyon has 520,000 people.',
+      meta: {
+        steps: [
+          { ...step, tool: 'ask_agent', agent: 'Mira', agent_id: 'a1', why: 'Knows cities.' },
+          { ...step, tool: 'team_check' },
+        ],
+        check: {
+          points: [
+            { text: 'Its size', backed: 'source', who: 'Mira', quote: '520,000 inhabitants' },
+            { text: 'Its mood', backed: 'agent', who: 'Mira', quote: '' },
+            { text: 'Its mayor', backed: 'none', who: '', quote: '' },
+          ],
+          missing: '',
+        },
+      },
+    },
+  ]
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  expect(screen.getByRole('list', { name: 'Agents asked' })).toHaveTextContent(
+    'Mira: Knows cities.',
+  )
+  expect(screen.getByText('1 of 3 key points found in a source')).toBeInTheDocument()
+  expect(screen.getByText('In a source Mira read')).toBeInTheDocument()
+  expect(screen.getByText('Only in what Mira reported, no source')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ask to fix these points' }))
+  // only the point nobody could back is sent back to the flow
+  const sent = vi.mocked(streamMessage).mock.lastCall![1]
+  expect(sent).toContain('- Its mayor')
+  expect(sent).not.toContain('Its size')
+  mocks.finish()
+  mocks.messages = undefined
 })

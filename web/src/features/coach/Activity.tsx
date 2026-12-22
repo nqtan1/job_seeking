@@ -58,7 +58,10 @@ function StepList({ steps }: { steps: Step[] }) {
               ✓
             </span>
           )}
-          <span>{stepLabel(s, t)}</span>
+          <span>
+            {stepLabel(s, t)}
+            {s.why && <span className="text-muted-foreground">: {s.why}</span>}
+          </span>
           {s.status === 'error' && (
             <span className="text-destructive">{t('coach.activity.failed')}</span>
           )}

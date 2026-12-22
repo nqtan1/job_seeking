@@ -234,6 +234,7 @@ export default {
   'menu.open_page': 'Ouvrir la page',
   'menu.open_pane': 'Ouvrir dans le volet',
   'menu.skills': 'Compétences',
+  'menu.chat_flow': 'Discuter avec ce flux',
   'menu.chat_agent': 'Discuter avec cet agent',
   'menu.edit': 'Modifier',
   'menu.up': 'Monter',

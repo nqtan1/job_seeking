@@ -128,6 +128,39 @@ export default {
   'coach.notice.tool_error':
     'Une vérification a échoué, cette réponse peut donc être moins complète.',
 
+  'coach.team.kicker': 'Discuter avec un flux',
+  'coach.team.home': 'Interroger « {name} »',
+  'coach.team.members': 'Agents de ce flux',
+  'coach.team.how':
+    'Il ne sollicite que les agents utiles à votre question, vous dit lesquels et pourquoi, puis vérifie sa réponse avec ce qu’ils ont lu.',
+  'coach.team.nobody':
+    'Vous n’avez pas encore d’agent : le flux répond seul. Ajoutez un agent à l’une de ses étapes pour lui donner une équipe.',
+  'coach.team.start.what': 'Que peux-tu faire pour moi ?',
+  'coach.team.start.last': 'Qu’a trouvé la dernière exécution ?',
+  'coach.team.start.run': 'Lance tout le flux',
+  'coach.team.asked': 'Question à {name}',
+  'coach.team.asked_title': 'Agents sollicités',
+  'coach.team.checking': 'Vérification de la réponse',
+  'coach.team.preparing': 'Préparation de l’exécution',
+  'coach.team.check': '{n} points clés sur {total} trouvés dans une source',
+  'coach.team.check_missing': 'Il manque quelque chose',
+  'coach.team.from.source': 'Dans une source lue par {who}',
+  'coach.team.from.yours': 'Dans vos propres données',
+  'coach.team.from.agent': 'Seulement dans la réponse de {who}, sans source',
+  'coach.team.from.none': 'Introuvable dans ce qui a été lu : vérifiez vous-même',
+  'coach.team.missing': 'Il manque :',
+  'coach.team.check_note':
+    'Ceci indique d’où vient chaque point. Une source peut aussi se tromper.',
+  'coach.team.fix': 'Faire corriger ces points',
+  'coach.team.fix_send':
+    'Revérifie ces points, avec une source pour chacun, et corrige la réponse :',
+  'coach.team.open': 'Ouvrir le flux',
+  'coach.team.agents': 'Agents',
+  'coach.team.flows': 'Flux',
+  'coach.notice.check_failed': 'Cette réponse n’a pas pu être vérifiée. Lisez-la avec prudence.',
+  'coach.action.code.routine_needs_input':
+    'Ce flux a besoin d’une information de départ. Donnez-la dans la discussion.',
+
   'coach.activity.aria': 'Activité',
   'coach.activity.working': 'En cours…',
   'coach.activity.working_steps_one': 'En cours… {count} étape',

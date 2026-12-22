@@ -218,6 +218,7 @@ export const common = {
   'menu.open_page': 'Open the page',
   'menu.open_pane': 'Open in the pane',
   'menu.skills': 'Skills',
+  'menu.chat_flow': 'Chat with this flow',
   'menu.chat_agent': 'Chat with this agent',
   'menu.edit': 'Edit',
   'menu.up': 'Move up',

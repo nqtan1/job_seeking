@@ -5,6 +5,9 @@ export type Step = {
   label: string
   tool?: string
   status: 'running' | 'done' | 'error'
+  // a flow's chat (ADR 0070): the agent asked, and why it was chosen
+  agent?: string | null
+  why?: string | null
 }
 /** What the provider counted for a whole reply; `output` includes the thinking. */
 export type Usage = { input: number; output: number; thinking: number }
@@ -20,24 +23,38 @@ export type Context = {
 type T = (key: Key, vars?: Vars) => string
 const TOOLS = ['get_job', 'get_profile', 'get_fit_analysis', 'web_research'] as const
 
+const TEAM = { ask_agent: 'asked', team_check: 'checking', run_this_flow: 'preparing' } as const
+
+/** A step of a flow's chat in the user's language, or null for any other step. */
+const teamLabel = (tool: string | undefined, agent: string | null | undefined, t: T) =>
+  tool && tool in TEAM
+    ? t(`coach.team.${TEAM[tool as keyof typeof TEAM]}`, { name: agent ?? '' })
+    : null
+
 /** A live step arrives with the server's English label; the tool name picks the translation. */
 export const stepLabel = (s: Step, t: T) =>
-  currentLang() !== 'en' && s.tool && (TOOLS as readonly string[]).includes(s.tool)
+  teamLabel(s.tool, s.agent, t) ??
+  (currentLang() !== 'en' && s.tool && (TOOLS as readonly string[]).includes(s.tool)
     ? t(`coach.tool.${s.tool}` as Key)
-    : s.label
+    : s.label)
 export const stepsFromMeta = (
-  meta: { steps?: { tool: string; status: 'done' | 'error' }[] } | null | undefined,
+  meta:
+    | { steps?: { tool: string; status: 'done' | 'error'; agent?: string | null }[] }
+    | null
+    | undefined,
   t: T,
 ): Step[] =>
   (meta?.steps ?? []).map((s, i) => ({
     id: String(i),
+    tool: s.tool in TEAM ? s.tool : undefined,
+    agent: s.agent,
     label: (TOOLS as readonly string[]).includes(s.tool)
       ? t(`coach.tool.${s.tool}` as Key)
       : s.tool,
     status: s.status,
   }))
 
-const NOTICES = ['web_unavailable', 'step_limit', 'turn_timeout', 'tool_error']
+const NOTICES = ['web_unavailable', 'step_limit', 'turn_timeout', 'tool_error', 'check_failed']
 
 /** The text of a notice code from the server; an unknown code is shown as it is. */
 export const noticeText = (code: string, t: T) =>
