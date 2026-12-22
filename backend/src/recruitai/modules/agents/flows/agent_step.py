@@ -21,7 +21,7 @@ from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as flow_repo
 from recruitai.modules.agents.flows.models import FlowRun
 from recruitai.modules.agents.helpers import runner, service
-from recruitai.modules.agents.helpers.schemas import EXTRA_INPUT
+from recruitai.modules.agents.helpers.schemas import EXTRA_INPUT, READ_PAGE
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +50,21 @@ def tracer(db: AsyncSession, *, org_id: UUID, step_id: UUID, attempt: int) -> On
     return on_event
 
 
+def given_addresses(
+    run: FlowRun, nodes: dict[UUID, Any], outputs: dict[UUID, dict[str, Any]]
+) -> str:
+    """The text whose web addresses an agent of this run may open (ADR 0069): what the person
+    started the run with, the source lists code wrote and the pages read. Never a text a model
+    wrote: a hostile page could have made it write an address that carries the person's data."""
+    # a run started by another flow may have been filled in by one of its agents
+    texts = [] if run.parent_run_id else [str(v) for v in run.inputs.values()]
+    for nid, out in outputs.items():
+        if isinstance(nodes[nid], g.ToolNode):
+            page = nodes[nid].tool == READ_PAGE
+            texts.append(str(out.get("text" if page else "sources", "")))
+    return "\n".join(texts)
+
+
 async def run_agent(
     db: AsyncSession,
     llm: LLMGateway,
@@ -58,15 +73,16 @@ async def run_agent(
     agents: dict[UUID, g.AgentInfo],
     values: dict[str, str],
     on_event: OnEvent,
+    given: str,
 ) -> tuple[dict[str, Any], str | None, int | None]:
     info = agents.get(node.agent_version_id)
     if info is None or info.agent_id != node.agent_id:
         raise AppError(code="agent_unavailable")
-    first = await _once(db, llm, run, node.agent_id, info, values, on_event)
+    first = await _once(db, llm, run, node.agent_id, info, values, on_event, given)
     if node.reviewer_id is None:
         return first
     return await _team(
-        db, llm, run, node, node.reviewer_id, info, values, first, on_event
+        db, llm, run, node, node.reviewer_id, info, values, first, on_event, given
     )
 
 
@@ -91,11 +107,12 @@ async def _team(
     values: dict[str, str],
     first: tuple[dict[str, Any], str | None, int | None],
     on_event: OnEvent,
+    given: str,
 ) -> tuple[dict[str, Any], str | None, int | None]:
     """Team review: the reviewer reads the answer; ``APPROVED`` ends it, anything else is feedback
     the worker answers again with. After the last round the latest answer goes on as it is (a
-    ``review`` step after this one puts it in front of the person). The reviewer's own steps are not
-    traced: each round is one summary event."""
+    ``review`` step after this one puts it in front of the person). Of the reviewer's own
+    steps only its tool calls (the pages it opened) are traced; each round is one summary event."""
     try:
         boss, version = await service.get_detail(
             db, org_id=run.org_id, agent_id=reviewer_id
@@ -108,6 +125,11 @@ async def _team(
         spec=service.spec_of(version), agent_id=boss.id, version=version.version
     )
     emit = Emitter(on_event)
+
+    async def tools_only(event: StepEvent) -> None:
+        if event.kind == "tool" and on_event is not None:
+            await on_event(event)
+
     rounds = node.rounds or 2
     result, model, ms = first
     asked = await fit(
@@ -126,7 +148,7 @@ async def _team(
         )
         names = [i.name for i in judge.spec.inputs] or [EXTRA_INPUT]
         verdict, _, took = await _once(
-            db, llm, run, boss.id, judge, dict.fromkeys(names, brief), None
+            db, llm, run, boss.id, judge, dict.fromkeys(names, brief), tools_only, given
         )
         ms = (ms or 0) + (took or 0)
         await flow_repo.touch_run(
@@ -158,7 +180,7 @@ async def _team(
             ),
         }
         result, model, took = await _once(
-            db, llm, run, node.agent_id, worker, again, on_event
+            db, llm, run, node.agent_id, worker, again, on_event, given
         )
         ms += took or 0
     return result, model, ms
@@ -172,6 +194,7 @@ async def _once(
     info: g.AgentInfo,
     values: dict[str, str],
     on_event: OnEvent,
+    given: str,
 ) -> tuple[dict[str, Any], str | None, int | None]:
     """One run of one agent version (the step's model calls, tools and trace)."""
     try:
@@ -200,6 +223,7 @@ async def _once(
                 agent_id=agent_id,
             ),
             on_event=on_event,
+            given=given,
         )
     except (AppError, StepLost):
         raise

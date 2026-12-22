@@ -19,6 +19,19 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/Saved as version \d+/)).toBeVisible()
 
+  // a verifier: it opens pages in flows, takes a second input and gives back separate fields
+  await page.getByRole('checkbox', { name: 'Read a web page' }).check()
+  await page.getByLabel('Also use these tools when it runs in a flow').check()
+  await page.getByRole('button', { name: 'Add an input' }).click()
+  await page.getByLabel('What it gives back').selectOption('fields')
+  await page.getByRole('button', { name: 'Add a field' }).click()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText(/Saved as version \d+/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Also use these tools when it runs in a flow')).toBeChecked()
+  await expect(page.getByLabel('Field name 2')).toHaveValue('field_2')
+
   await page.getByRole('button', { name: 'Level', exact: true }).click()
   await page.getByRole('radio', { name: /A1/ }).check()
   await page.getByRole('button', { name: 'Set this level' }).click()

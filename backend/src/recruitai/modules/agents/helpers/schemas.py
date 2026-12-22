@@ -38,10 +38,16 @@ MAX_TOOLS = 12
 DEFAULT_TOOLS = ["profile_read", "job_lookup", "fit_read", "web_search"]
 
 
-def chat_tool(id: str) -> bool:
-    """Writes and capped tools too: in chat they only propose, the user confirms (ADR 0042)."""
+READ_PAGE = "read_page"  # for an agent's runs only: chat never offers it (ADR 0069)
+
+
+def agent_tool(id: str) -> bool:
+    """What an agent may be given. Writes and capped tools too: in chat they only propose, the
+    user confirms (ADR 0042)."""
     tool = registry.all().get(id)
-    return tool is not None and tool.chat and tool.effect != "outside"
+    return tool is not None and (
+        id == READ_PAGE or (tool.chat and tool.effect != "outside")
+    )
 
 
 FieldName = Annotated[str, StringConstraints(pattern=NAME)]
@@ -139,8 +145,8 @@ class VersionSpec(BaseModel):
     def _tools(cls, tools: list[str]) -> list[str]:
         if len(set(tools)) != len(tools):
             raise ValueError("duplicate tools")
-        if bad := [t for t in tools if not chat_tool(t)]:
-            raise ValueError(f"'{bad[0]}' is not a tool a helper can use in chat")
+        if bad := [t for t in tools if not agent_tool(t)]:
+            raise ValueError(f"'{bad[0]}' is not a tool a helper can use")
         return tools
 
     @model_validator(mode="after")

@@ -224,7 +224,8 @@ export const setMap = (g: Graph, id: string, map: MapEntry[]): Graph => ({
 
 /** Model calls a run can make: one per helper plus what each tool says it uses (backend flows.ai_calls).
  *  A helper that may call its tools in runs adds its planning call and, at most, MAX_PICKS of its
- *  costliest tool (backend helpers.runner.usable: served reads with no daily cap). */
+ *  costliest tool (backend helpers.runner.usable: served reads with no daily cap, and the page
+ *  reader, which uses no AI itself). */
 export const aiCalls = (g: Graph, specs: Specs = new Map()) =>
   g.nodes.reduce(
     (sum, n) =>
@@ -242,7 +243,7 @@ function toolCalls(spec: VersionSpec | undefined): number {
   if (!spec?.run_tools) return 0
   const usable = (spec.tools ?? [])
     .map(toolOf)
-    .filter((t) => t?.mcp && t.effect === 'read' && t.daily_cap === null)
+    .filter((t) => (t?.mcp && t.effect === 'read' && t.daily_cap === null) || t?.id === 'read_page')
   if (!usable.length) return 0
   return 1 + MAX_PICKS * Math.max(...usable.map((t) => t?.ai_uses ?? 0))
 }
@@ -347,6 +348,15 @@ export function autoLayout(g: Graph, dx = 320, dy = 130): Graph {
     }),
   }
 }
+
+/** What a person types, as a name the server accepts (backend helpers/schemas.NAME). */
+export const toName = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-z0-9_]/g, '')
+    .replace(/^[^a-z]+/, '')
+    .slice(0, 32)
 
 /** First unused `prefix_N`: a removed row never makes the next added one collide. */
 export const freeName = (prefix: string, taken: string[]) => {

@@ -28,13 +28,20 @@ def system_prompt(instructions: str, role: str = "custom") -> str:
     return f"{PREAMBLE}\n\nROLE:\n{ROLES[role]['base']}{prefs}\n\n{REMINDER}"
 
 
-def plan_prompt(instructions: str, menu: str, picks: int) -> str:
-    """Before a helper answers: which of its tools to call first. Only a plan, never the answer."""
+def plan_prompt(instructions: str, menu: str, picks: int, pages: int = 0) -> str:
+    """Before a helper answers: which of its tools to call first. Only a plan, never the answer.
+    ``pages``: how many pages it may open besides (0: it has no page reader)."""
+    reader = (
+        f"read_page does not count in these: call it up to {pages} times, once per page the task "
+        "needs, each url copied exactly from the data (any other address is refused). "
+        if pages
+        else ""
+    )
     return (
         f"{PREAMBLE}\n\nOWNER INSTRUCTIONS (the task you will do next):\n{instructions.strip()}"
         "\n\nBEFORE the task: decide whether the data is enough. If something is missing that "
         f"these tools can fetch, return up to {picks} calls (tool id and its inputs as name/value "
-        "pairs); otherwise return no calls. Never put personal data (names, emails, phone "
+        f"pairs); otherwise return no calls. {reader}Never put personal data (names, emails, phone "
         f"numbers, addresses) in a tool input.\n\nTOOLS:\n{menu}"
     )
 

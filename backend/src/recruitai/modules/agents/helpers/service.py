@@ -29,7 +29,7 @@ from recruitai.modules.agents.helpers.schemas import (
     OutputSpec,
     VersionCreate,
     VersionSpec,
-    chat_tool,
+    agent_tool,
 )
 
 MAX_AGENTS_PER_ORG = 20
@@ -74,7 +74,7 @@ def spec_of(version: AgentVersion) -> VersionSpec:
             "context_sources": version.context_sources,
             "output": version.output_spec,
             # a tool no longer offered in chat is dropped, so an old version still reads
-            "tools": [t for t in version.tools if chat_tool(t)],
+            "tools": [t for t in version.tools if agent_tool(t)],
             "run_tools": version.run_tools,
         }
     )
@@ -157,7 +157,7 @@ async def list_agents(
 ) -> list[tuple[Agent, list[str]]]:
     """Each helper with its current chat tools (one no longer offered in chat is dropped)."""
     rows = await repository.list_agents(db, org_id=org_id)
-    return [(a, [t for t in tools if chat_tool(t)]) for a, tools in rows]
+    return [(a, [t for t in tools if agent_tool(t)]) for a, tools in rows]
 
 
 async def list_versions(

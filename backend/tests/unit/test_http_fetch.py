@@ -33,6 +33,7 @@ def _answer(monkeypatch, response: httpx.Response):
     [
         ("http://good.example/", None),  # not https
         ("https://good.example:8443/", None),  # not 443
+        ("https://good.example:abc/", None),  # not a port: refused, never a crash
         ("https://127.0.0.1/", None),  # a bare loopback IP
         ("https://10.0.0.1/", None),  # a bare private IP
         ("https://evil.example/", None),  # a name that resolves to a private address
