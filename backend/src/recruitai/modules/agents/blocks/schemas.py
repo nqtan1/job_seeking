@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from recruitai.core.authority import tool_level
+from recruitai.core.authority import can_grant, tool_level
 from recruitai.core.tool_calls import Reason, State
 from recruitai.core.tools import Effect, Field, Tool
 from recruitai.modules.agents.flows.graph import step_fields
@@ -54,6 +54,9 @@ class ToolOut(BaseModel):
     mcp: bool  # served by the tools service: the Tools page can try it
     settings: list[FieldOut]  # what can be set on a flow step of this tool
     level: int  # 0-4, computed from the tool (contracts §2), never stored
+    grantable: (
+        bool  # a standing permission can match it (the Agents screen offers only these)
+    )
 
     @classmethod
     def of(cls, t: Tool) -> "ToolOut":
@@ -71,6 +74,7 @@ class ToolOut(BaseModel):
             mcp=t.mcp,
             settings=[FieldOut.of(f) for f in step_fields(t)],
             level=tool_level(t),
+            grantable=can_grant(t),
         )
 
 

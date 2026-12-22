@@ -7,7 +7,7 @@ export const SOURCES = ['profile', 'job', 'fit', 'memory', 'situation'] as const
 export const PERMISSION_MAX_DAYS = 90 // backend helpers/authority.PERMISSION_MAX_DAYS
 
 /** A tool that can get a standing permission: it acts outside and has a daily limit. */
-export const grantable = (t: S['ToolOut']) => t.effect === 'outside' && !!t.daily_cap
+export const grantable = (t: S['ToolOut']) => t.grantable && !!t.daily_cap
 
 /** `YYYY-MM-DD` of a local day, `days` after `from`. */
 export function day(from: Date, days = 0): string {

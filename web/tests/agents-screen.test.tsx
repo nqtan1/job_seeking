@@ -50,6 +50,7 @@ const tool = (id: string, effect: string, daily_cap: number | null) => ({
   mcp: false,
   settings: [],
   level: effect === 'outside' ? 3 : 0,
+  grantable: effect === 'outside' && id !== 'telegram_send', // Telegram writes only to your own chat: nothing to match
 })
 
 let state: { level: number; version: number; paused: string | null }
@@ -63,7 +64,13 @@ beforeEach(() => {
     if (url === '/api/v1/agents/{agent_id}')
       return { data: { ...agent, version_id: `v${state.version}`, spec } }
     if (url === '/api/v1/tools')
-      return { data: [tool('web_search', 'read', null), tool('send_email', 'outside', 3)] }
+      return {
+        data: [
+          tool('web_search', 'read', null),
+          tool('send_email', 'outside', 3),
+          tool('telegram_send', 'outside', 3),
+        ],
+      }
     if (url === '/api/v1/agents/pause-all') return { data: { paused_at: state.paused } }
     return { data: { items: [] } }
   })
@@ -94,6 +101,8 @@ test('level picker to A4: the server asks for a fresh sign-in, the dialog opens,
 test('a permission with more uses a day than the tool allows is refused before any call', async () => {
   open('level')
   await userEvent.type(await screen.findByLabelText('To whom or what'), 'me@example.com')
+  const offered = within(screen.getByLabelText('Tool')).getAllByRole('option')
+  expect(offered).toHaveLength(1) // a tool no permission can match is not listed (it only gave a 422)
   const cap = screen.getByLabelText('Uses a day')
   await userEvent.clear(cap)
   await userEvent.type(cap, '4')

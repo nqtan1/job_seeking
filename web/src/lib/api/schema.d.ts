@@ -3335,6 +3335,10 @@ export interface components {
              * Format: uuid
              */
             agent_version_id: string;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
+            /** Rounds */
+            rounds?: number | null;
         };
         /** AgentOut */
         AgentOut: {
@@ -7835,6 +7839,8 @@ export interface components {
             settings: components["schemas"]["FieldOut"][];
             /** Level */
             level: number;
+            /** Grantable */
+            grantable: boolean;
         };
         /**
          * ToolTryIn

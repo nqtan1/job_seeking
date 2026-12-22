@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core import tools as registry
+from recruitai.core.authority import can_grant
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.modules.agents.authority_facts import permission_target
 from recruitai.modules.agents.helpers import repository
@@ -59,15 +60,9 @@ async def list_permissions(db: AsyncSession, *, org_id: UUID) -> list[Permission
 
 
 def _grantable(tool_id: str) -> tuple[registry.Tool, registry.Cap]:
-    """Only an outside tool with a daily limit whose target is one of its inputs: what the gate
-    can match. ``telegram_send`` names ``chat`` but takes no such input, so it is refused."""
+    """Only a tool a standing permission can match (``can_grant``): 422 for any other."""
     tool = registry.all().get(tool_id)
-    if (
-        tool is None
-        or tool.effect != "outside"
-        or not tool.cap
-        or tool.target not in {name for name, _ in tool.inputs}
-    ):
+    if tool is None or tool.cap is None or not can_grant(tool):
         raise ValidationFailed("This tool cannot be given a standing permission.")
     return tool, tool.cap
 
