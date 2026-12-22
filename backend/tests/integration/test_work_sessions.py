@@ -559,6 +559,7 @@ async def test_every_work_and_session_route_is_private_to_its_org(
         ("GET", f"/works/{work}", None),
         ("POST", f"/works/{work}/messages", {"message": "hi"}),
         ("GET", f"/works/{work}/sources", None),
+        ("DELETE", f"/works/{work}", None),
         ("GET", f"/sessions/{sid}/steps", None),
         ("POST", f"/sessions/{sid}/approve", None),
         ("POST", f"/sessions/{sid}/edit", edit),
@@ -816,3 +817,30 @@ async def test_a_reviewer_agent_decides_its_agents_waiting_step_and_the_person_k
     await delegate.decide(db_session, fake_llm, org_id=org, session_id=sid)
     assert (await state(db_session, sid))[0][0] == "waiting"
     assert len(sent) == 1
+
+
+async def test_a_work_is_deleted_with_everything_on_it_but_not_while_its_agent_works(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await start(client, ada)
+    work = await db_session.scalar(
+        text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
+    )
+    busy = await client.delete(f"{BASE}/works/{work}", headers=ada)
+    assert busy.status_code == 409 and busy.json()["code"] == "session_running"
+
+    fake_llm.queue(FEATURE, answer("Done."))
+    await run(db_session, fake_llm, org, sid)
+    left = text(
+        "SELECT (SELECT count(*) FROM run_events WHERE run_id = :s)"
+        " + (SELECT count(*) FROM session_steps WHERE session_id = :s)"
+        " + (SELECT count(*) FROM work_messages WHERE work_id = :w)"
+    )
+    ids = {"s": sid, "w": work}
+    assert await db_session.scalar(left, ids) > 0
+
+    gone = await client.delete(f"{BASE}/works/{work}", headers=ada)
+    assert gone.status_code == 204
+    assert await db_session.scalar(left, ids) == 0
+    again = await client.delete(f"{BASE}/works/{work}", headers=ada)
+    assert again.status_code == 404

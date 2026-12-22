@@ -10,6 +10,7 @@ import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
 import { useClaims, useSources, useWork } from './api'
 import { Conversation } from './Conversation'
+import { DeleteWork } from './DeleteWork'
 import { wideNow } from './lib'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
@@ -92,6 +93,7 @@ export function WorkPage() {
           <Button variant="ghost" size="sm" aria-expanded={side} onClick={() => setSide(!side)}>
             {side ? t('work.hide_pane') : t('work.show_pane')}
           </Button>
+          <DeleteWork id={id} />
         </div>
       </header>
       <ScopeBar work={work.data} onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })} />

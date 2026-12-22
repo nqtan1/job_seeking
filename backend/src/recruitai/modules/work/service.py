@@ -210,6 +210,26 @@ async def set_scope(
     return await get_work(db, org_id=org_id, work_id=work_id)
 
 
+async def delete_work(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, work_id: UUID
+) -> None:
+    """For good, by its person or an owner. Refused while the agent works on it: a paid call would
+    end with nowhere to put its answer. One waiting for a review may go (nothing runs)."""
+    await bind_org(db, org_id)
+    work = await repo.get_work(db, org_id=org_id, work_id=work_id, lock=True)
+    if work is None:
+        raise NotFound("Work not found.")
+    if role != "owner" and work.user_id != user_id:
+        raise Forbidden(
+            "Only the person who started this work or an owner may delete it."
+        )
+    last = await repo.sessions_of(db, org_id=org_id, work_id=work_id, limit=1)
+    if last and last[0].status == "running":
+        raise SessionRunning()
+    await repo.delete_work(db, org_id=org_id, work=work)
+    await db.commit()
+
+
 async def session_trace(
     db: AsyncSession, *, org_id: UUID, work_id: UUID, session_id: UUID
 ) -> TraceOut:

@@ -3,18 +3,21 @@ import { ContextMenu } from '@/components/ContextMenu'
 import { type ContextMenuApi, only } from '@/components/contextMenu'
 import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
-import { type AgentItem, usePause, useTogglePause } from './api'
+import { type AgentItem, useArchiveAgent, usePause, useTogglePause } from './api'
 import { useAgentsText } from './messages'
 
-/** Right-click on an agent: open it, its skills, chat with it, and the pause switch of the masthead. */
+/** Right-click on an agent: open it, its skills, chat with it, and the pause switch of the masthead,
+ *  and archive it (asks first). */
 export function AgentMenu({
   menu,
   onOpen,
   onSkills,
+  onArchived,
 }: {
   menu: ContextMenuApi<AgentItem>
   onOpen: (id: string) => void
   onSkills: (id: string) => void
+  onArchived: (id: string) => void
 }) {
   const t = useT()
   const a = useAgentsText()
@@ -22,6 +25,7 @@ export function AgentMenu({
   const paused = !!usePause().data?.paused_at
   const toggle = useTogglePause()
   const agent = menu.state?.target
+  const archive = useArchiveAgent(agent?.id ?? '')
   return (
     <ContextMenu
       menu={menu}
@@ -40,6 +44,16 @@ export function AgentMenu({
           onSelect: () =>
             toggle.mutate(!paused, {
               onSuccess: () => toast(a(paused ? 'agents.resumed' : 'agents.paused_done')),
+            }),
+        },
+        agent && {
+          id: 'archive',
+          label: a('agents.archive'),
+          confirmLabel: a('agents.archive_confirm'),
+          destructive: true,
+          onSelect: () =>
+            archive.mutate(undefined, {
+              onSuccess: () => (toast(a('agents.archived')), onArchived(agent.id)),
             }),
         },
       ])}

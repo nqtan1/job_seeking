@@ -1,21 +1,24 @@
 import { Link, useNavigate } from 'react-router'
-import { ContextMenu, MenuButton } from '@/components/ContextMenu'
+import { MenuButton, RowMenu } from '@/components/ContextMenu'
 import { copyText, only, useContextMenu } from '@/components/contextMenu'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useI18n, useT } from '@/i18n'
 import { toast } from '@/lib/toast'
 import type { components } from '@/lib/api/schema'
+import { useDeleteWork } from './api'
+import { DeleteError } from './DeleteError'
 import { useWorkText } from './messages'
 
 type WorkItem = components['schemas']['WorkOut']
 
-/** The works, one row each; right click (or the "..." button) offers Open and Copy title. */
+/** The works, one row each; right click (or the "..." button) offers Open, Copy title and Delete. */
 export function WorkList({ items }: { items: WorkItem[] }) {
   const t = useWorkText()
   const common = useT()
   const { lang } = useI18n()
   const navigate = useNavigate()
   const menu = useContextMenu<WorkItem>()
+  const del = useDeleteWork()
   const cur = menu.state?.target
   return (
     <>
@@ -39,14 +42,12 @@ export function WorkList({ items }: { items: WorkItem[] }) {
           </li>
         ))}
       </ul>
-      <ContextMenu
+      <DeleteError error={del.error} />
+      <RowMenu
         menu={menu}
-        items={only([
-          cur && {
-            id: 'open',
-            label: common('menu.open'),
-            onSelect: () => navigate(`/work/${cur.id}`),
-          },
+        onOpen={(w) => navigate(`/work/${w.id}`)}
+        onDelete={(w) => del.mutate(w.id, { onSuccess: () => toast(t('work.deleted')) })}
+        extra={only([
           cur && {
             id: 'title',
             label: common('menu.copy_title'),

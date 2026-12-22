@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { renderWithApp } from './utils'
@@ -142,4 +142,19 @@ test('several PDFs upload one after another; one failure shows its reason and th
     expect(status).toHaveTextContent(/a\.pdf\s*Added.*b\.pdf\s*Failed.*c\.pdf\s*Added/s),
   )
   expect(mocks.POST).toHaveBeenCalledTimes(3)
+})
+
+test('right click deletes an item after a second click and closes its preview', async () => {
+  const user = userEvent.setup()
+  mocks.DELETE.mockResolvedValue({})
+  open('/library?doc=d1')
+  expect(await screen.findByText(/^reader d1/)).toBeInTheDocument()
+  const table = await screen.findByRole('table', { name: 'Library items' })
+  fireEvent.contextMenu(within(table).getByText('Attention is all you need'))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  await user.click(screen.getByRole('menuitem', { name: /its quotes/ }))
+  expect(mocks.DELETE).toHaveBeenCalledWith('/api/v1/library/{doc_id}', {
+    params: { path: { doc_id: 'd1' } },
+  })
+  await waitFor(() => expect(screen.queryByText(/^reader d1/)).not.toBeInTheDocument())
 })

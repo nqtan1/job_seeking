@@ -75,6 +75,10 @@ export function LibraryPage() {
             filters={s}
             doc={s.doc}
             onOpen={(id) => set({ doc: id, page: '' })}
+            onDeleted={(id) => {
+              if (id === s.doc) set({ doc: '', page: '' })
+              setPicked((all) => all.filter((x) => x.id !== id))
+            }}
             picked={picked}
             onPick={(p) =>
               setPicked((all) =>
