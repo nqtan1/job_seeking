@@ -93,33 +93,45 @@ function Board() {
   )
 }
 
-/** A blank agent (one free-text input), opened at once so its Setup tab can shape it. */
+/** A blank agent (one free-text input) or the ready-made solver, opened at once so its Setup tab can
+ *  shape it: the ready-made one is a normal agent the person owns and edits. */
 function NewAgent({ onMade }: { onMade: (id: string) => void }) {
   const t = useAgentsText()
   const create = useCreateAgent()
-  const spec = {
-    role: 'custom' as const,
-    instructions: t('agents.new_instructions'),
-    model_tier: 'fast' as const,
-    run_tools: false,
-    inputs: [{ name: 'notes', label: t('agents.new_notes'), required: true }],
-    context_sources: [],
-    output: { kind: 'text' as const, fields: [] },
-  }
+  const make = (kind: 'new' | 'solver') =>
+    create.mutate(
+      {
+        name: t(`agents.${kind}_name`),
+        description: kind === 'solver' ? t('agents.solver_description') : '',
+        note: '',
+        spec: {
+          role: 'custom',
+          instructions: t(`agents.${kind}_instructions`),
+          model_tier: kind === 'solver' ? 'smart' : 'fast',
+          run_tools: false,
+          ...(kind === 'solver' && { tools: [] }), // it reasons: nothing to look up
+          inputs: [{ name: 'notes', label: t(`agents.${kind}_notes`), required: true }],
+          context_sources: [],
+          output: { kind: 'text', fields: [] },
+        },
+      },
+      { onSuccess: (a) => onMade(a.id) },
+    )
   return (
     <div className="space-y-1">
-      <Button
-        variant="outline"
-        loading={create.isPending}
-        onClick={() =>
-          create.mutate(
-            { name: t('agents.new_name'), description: '', spec, note: '' },
-            { onSuccess: (a) => onMade(a.id) },
-          )
-        }
-      >
-        {t('agents.new')}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="ghost"
+          disabled={create.isPending}
+          title={t('agents.solver_description')}
+          onClick={() => make('solver')}
+        >
+          + {t('agents.solver_name')}
+        </Button>
+        <Button variant="outline" loading={create.isPending} onClick={() => make('new')}>
+          {t('agents.new')}
+        </Button>
+      </div>
       <ErrorMessage error={create.error} />
     </div>
   )

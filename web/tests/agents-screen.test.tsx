@@ -240,3 +240,19 @@ test('a higher agent can be chosen as reviewer, and "Me" takes it back', async (
   expect(mocks.PATCH.mock.calls[0][1]).toMatchObject({ body: { reviewer_id: 'a2' } })
   expect(screen.queryByRole('option', { name: 'Paper scout' })).not.toBeInTheDocument() // not itself
 })
+
+test('the ready-made solver is created with its instructions, the careful model and no tools', async () => {
+  mocks.POST.mockResolvedValue({ data: { id: 'a2' } })
+  renderWithApp(<AgentsPage />, { at: '/agents', path: '/agents' })
+  await userEvent.click(await screen.findByRole('button', { name: /Solve and explain/ }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/agents', {
+    body: expect.objectContaining({
+      name: 'Solve and explain',
+      spec: expect.objectContaining({
+        model_tier: 'smart',
+        tools: [],
+        instructions: expect.stringContaining('one step at a time'),
+      }),
+    }),
+  })
+})
