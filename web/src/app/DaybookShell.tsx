@@ -25,12 +25,17 @@ const FOCUS =
 /** The one page frame: masthead and content share it (wide: up to 1440 px, margins 32-40, 24 on a phone). */
 const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 
+/** Screens laid out as a workspace (columns that scroll on their own): the page itself does not scroll. */
+const FILL =
+  /^\/(work\/[^/]+|chat|library|agents|tools|inbox|calendar|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
+
 /** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
  *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
 export function DaybookShell() {
   const w = useShellWords()
   const me = useMe().data
   const email = useAuthUser()?.email ?? ''
+  const fill = FILL.test(useLocation().pathname)
   const inbox = useToday((d) => d.needs_you.length).data ?? 0
   const [menu, setMenu] = useState<HTMLElement | null>(null) // the button that opened the Menu
   const closeMenu = () => {
@@ -105,11 +110,14 @@ export function DaybookShell() {
       <OfflineNotice />
       <main
         id="daybook-main"
-        className="relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]"
+        className={cn(
+          'relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]',
+          fill && 'lg:overflow-hidden',
+        )}
       >
-        <div className={cn(FRAME, 'py-4 md:py-5')}>
+        <div className={cn(FRAME, 'py-4 md:py-5', fill && 'lg:h-full')}>
           {/* cards built before the Daybook wear its tokens */}
-          <div className={DAYBOOK_SKIN}>
+          <div className={cn(DAYBOOK_SKIN, fill && 'lg:h-full')}>
             <Outlet />
           </div>
         </div>

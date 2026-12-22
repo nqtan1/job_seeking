@@ -10,14 +10,16 @@ type Props = {
   /** Buttons on the right of the title; they wrap under it on a phone. One primary at most. */
   actions?: ReactNode
   children: ReactNode
+  /** A workspace screen (the shell's fill list): the header stays, the content scrolls under it. */
+  fill?: boolean
 }
 
 /** A screen built before the Daybook: its display title (and back link, actions), then the content,
  *  inside the shell's frame. */
-export function Page({ title, description, back, actions, children }: Props) {
+export function Page({ title, description, back, actions, children, fill }: Props) {
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
+    <div className={fill ? 'flex flex-col gap-4 lg:h-full lg:min-h-0' : 'space-y-4'}>
+      <header className="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2">
         <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           {back && (
             <Link
@@ -33,7 +35,11 @@ export function Page({ title, description, back, actions, children }: Props) {
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
-      {children}
+      {fill ? (
+        <div className="min-h-0 flex-1 space-y-4 lg:overflow-y-auto lg:pr-2">{children}</div>
+      ) : (
+        children
+      )}
     </div>
   )
 }

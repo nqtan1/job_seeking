@@ -49,6 +49,7 @@ export function CalendarPage() {
 
   return (
     <Page
+      fill
       title={t('c.title')}
       actions={
         <div role="group" aria-label={t('c.view')} className="flex gap-1">

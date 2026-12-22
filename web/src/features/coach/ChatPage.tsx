@@ -60,18 +60,18 @@ export function ChatPage() {
   const empty = shown.length === 0 && !pending && !history.isLoading
 
   return (
-    <div className="flex min-h-[calc(100dvh-9rem)] gap-8">
+    <div className="flex gap-8 lg:h-full lg:min-h-0">
       {wide && listOpen && !paneOpen && (
         <aside
           aria-label={t('coach.chats')}
-          className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] w-64 shrink-0 self-start overflow-y-auto xl:block"
+          className="hidden h-full w-64 shrink-0 overflow-y-auto xl:block"
         >
           <ChatList />
         </aside>
       )}
       {(!wide || paneOpen) && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
-      <div className="flex min-w-0 flex-1 basis-0 flex-col">
-        <div className="mx-auto flex w-full max-w-[72ch] flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col">
+        <div className="mx-auto flex min-h-0 w-full max-w-[72ch] flex-1 flex-col">
           <ChatBar
             agentId={agentId}
             conversationId={conversationId}
@@ -80,7 +80,10 @@ export function ChatPage() {
             paneOpen={paneOpen}
             onTogglePane={() => setPane({ pane: paneOpen ? 'closed' : 'sources' })}
           />
-          <section aria-label={t('coach.conversation')} className="flex-1 space-y-5 pb-4">
+          <section
+            aria-label={t('coach.conversation')}
+            className="min-h-0 flex-1 space-y-5 pb-4 lg:overflow-y-auto lg:pr-2"
+          >
             {history.isError && <ErrorMessage error={history.error} />}
             {empty && <ChatHome send={send} />}
             {empty && noCv && <CvHint />}
@@ -94,11 +97,7 @@ export function ChatPage() {
             />
             {all.at(-1)?.role === 'assistant' && !pending && <AiNote />}
             {error != null && <ErrorMessage error={error} />}
-            {/* The visible transcript is not live (streamed tokens and a reload of the history
-              would be read out piecemeal); each finished answer is announced once here. */}
-            <p role="log" aria-live="polite" className="sr-only">
-              {said}
-            </p>
+            <Announce said={said} />
             <div ref={end} />
           </section>
           <Composer
@@ -118,6 +117,16 @@ export function ChatPage() {
       </div>
       <PaneColumn wide={wide} open={paneOpen} messages={all} state={pane} set={setPane} />
     </div>
+  )
+}
+
+/** The visible transcript is not live (streamed tokens and a reload of the history would be read
+ *  out piecemeal); each finished answer is announced once here. */
+function Announce({ said }: { said: string }) {
+  return (
+    <p role="log" aria-live="polite" className="sr-only">
+      {said}
+    </p>
   )
 }
 
@@ -274,7 +283,7 @@ function PaneColumn({
     <ChatPane messages={messages} state={state} set={set} onClose={() => set({ pane: close })} />
   )
   return wide ? (
-    <div className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] min-w-0 flex-1 basis-0 self-start overflow-y-auto border-l border-rule pl-8 xl:block">
+    <div className="hidden h-full min-w-0 flex-1 basis-0 overflow-y-auto border-l border-rule pl-8 xl:block">
       {pane('closed')}
     </div>
   ) : (

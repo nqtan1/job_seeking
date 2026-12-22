@@ -26,6 +26,10 @@ const tools = defineMessages({
     'tools.no_settings': 'Nothing to set up: this tool works as it is.',
     'tools.fix': 'Fix it',
     'tools.connections': 'Connections',
+    'tools.pack.career': 'Job search',
+    'tools.pack.calendar': 'Calendar',
+    'tools.pack.messages': 'Messages',
+    'tools.pack.web': 'Web & notes',
     'tools.google': 'Google Calendar',
     'tools.google_lead':
       'Reads the events of one calendar, so plans fit around them. Disconnecting removes the access at Google too.',
@@ -131,6 +135,10 @@ const tools = defineMessages({
     'tools.no_settings': 'Rien à configurer : cet outil fonctionne tel quel.',
     'tools.fix': 'Corriger',
     'tools.connections': 'Connexions',
+    'tools.pack.career': 'Recherche d’emploi',
+    'tools.pack.calendar': 'Agenda',
+    'tools.pack.messages': 'Messages',
+    'tools.pack.web': 'Web et notes',
     'tools.google': 'Google Agenda',
     'tools.google_lead':
       'Lit les événements d’un agenda, pour que les plans s’y adaptent. Déconnecter retire aussi l’accès chez Google.',
@@ -240,6 +248,10 @@ const tools = defineMessages({
     'tools.no_settings': 'Không cần thiết lập: công cụ này dùng được ngay.',
     'tools.fix': 'Sửa',
     'tools.connections': 'Kết nối',
+    'tools.pack.career': 'Tìm việc',
+    'tools.pack.calendar': 'Lịch',
+    'tools.pack.messages': 'Tin nhắn',
+    'tools.pack.web': 'Web và ghi chú',
     'tools.google': 'Google Calendar',
     'tools.google_lead':
       'Đọc sự kiện của một lịch để kế hoạch khớp với lịch đó. Ngắt kết nối cũng gỡ quyền truy cập tại Google.',

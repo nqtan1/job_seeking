@@ -1,3 +1,5 @@
+import { Split, SCROLL, Workspace } from '@/components/Workspace'
+import { cn } from 'cn'
 import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -26,15 +28,15 @@ export function LibraryPage() {
     return () => clearTimeout(id)
   }, [text, s.q, set])
   return (
-    <div className="space-y-6">
-      <header>
+    <Workspace className="gap-6">
+      <header className="shrink-0">
         <Kicker>{t('library.title')}</Kicker>
         <h1 className="t-display-m">{t('library.title')}</h1>
         <p className="t-note">{t('library.lead')}</p>
       </header>
-      <Rule kind="double" />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="min-w-0 space-y-4">
+      <Rule kind="double" className="shrink-0" />
+      <Split cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className={cn(SCROLL, 'space-y-4 lg:pr-2')}>
           <search aria-label={t('library.filters')} className="flex flex-wrap gap-2">
             <Input
               type="search"
@@ -83,7 +85,7 @@ export function LibraryPage() {
           <UploadPaper />
           <ResearchBar picked={picked} onClear={() => setPicked([])} />
         </div>
-        <div className="min-w-0 space-y-8">
+        <div className={cn(SCROLL, 'space-y-8 lg:pr-2')}>
           {s.doc ? (
             <Preview key={s.doc} docId={s.doc} page={Number(s.page) || 0} />
           ) : (
@@ -92,7 +94,7 @@ export function LibraryPage() {
           <Collections />
           <TidySuggestions />
         </div>
-      </div>
-    </div>
+      </Split>
+    </Workspace>
   )
 }

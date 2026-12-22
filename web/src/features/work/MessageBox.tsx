@@ -23,7 +23,7 @@ export function MessageBox({ workId }: { workId: string }) {
   }
   return (
     <form
-      className="sticky bottom-0 z-10 space-y-2 border-t-2 border-ink bg-paper pt-3 pb-3"
+      className="shrink-0 space-y-2 border-t-2 border-ink bg-paper pt-3"
       onSubmit={(e) => {
         e.preventDefault()
         send()

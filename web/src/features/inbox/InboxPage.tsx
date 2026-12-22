@@ -1,3 +1,4 @@
+import { Split, SCROLL, Workspace } from '@/components/Workspace'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -42,15 +43,15 @@ function Board({ studio }: { studio: boolean }) {
     set({ item: '' })
   }
   return (
-    <div className="space-y-6">
-      <header>
+    <Workspace className="gap-6">
+      <header className="shrink-0">
         <Kicker>{t('inbox.title')}</Kicker>
         <h1 className="t-display-m">{t('inbox.title')}</h1>
         <p className="t-note">{t('inbox.lead')}</p>
         {studio && <TelegramNote />}
       </header>
-      <Rule kind="double" />
-      <div className="grid gap-8 lg:grid-cols-[10rem_minmax(0,5fr)_minmax(0,6fr)]">
+      <Rule kind="double" className="shrink-0" />
+      <Split cols="lg:grid-cols-[10rem_minmax(0,5fr)_minmax(0,6fr)]">
         <nav aria-label={t('inbox.filters')}>
           <ul className="flex flex-wrap gap-x-5 lg:block">
             {FILTERS.map((f) => (
@@ -74,7 +75,7 @@ function Board({ studio }: { studio: boolean }) {
             ))}
           </ul>
         </nav>
-        <section aria-label={t('inbox.index')} className="min-w-0">
+        <section aria-label={t('inbox.index')} className={cn(SCROLL, 'lg:pr-2')}>
           {error ? (
             <ErrorMessage error={error} />
           ) : loading ? (
@@ -100,7 +101,7 @@ function Board({ studio }: { studio: boolean }) {
             </ul>
           )}
         </section>
-        <div className={cn('min-w-0', chosen && 'max-lg:order-first')}>
+        <div className={cn(SCROLL, 'lg:pr-2', chosen && 'max-lg:order-first')}>
           {notice && (
             <p role="status" className="t-ui mb-3 font-semibold text-ink">
               {t('inbox.decided')}
@@ -114,8 +115,8 @@ function Board({ studio }: { studio: boolean }) {
             !notice && <p className="t-note">{t('inbox.pick')}</p>
           )}
         </div>
-      </div>
-    </div>
+      </Split>
+    </Workspace>
   )
 }
 
