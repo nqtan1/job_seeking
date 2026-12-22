@@ -44,7 +44,13 @@ async def upload_document(
     # at most one byte over the limit: a huge upload is refused without being read into memory
     data = await file.read(service.MAX_UPLOAD_BYTES + 1)
     document = await service.upload(
-        db, storage, org_id=ctx.org_id, uploaded_by=ctx.user_id, kind=kind, data=data
+        db,
+        storage,
+        org_id=ctx.org_id,
+        uploaded_by=ctx.user_id,
+        kind=kind,
+        data=data,
+        filename=file.filename,
     )
     return DocumentUploadResponse(document_id=document.id)
 
@@ -64,6 +70,7 @@ async def list_documents(
         DocumentListItem(
             document_id=d.id,
             kind=d.kind,
+            name=d.title,
             mime=d.mime,
             size=d.size,
             created_at=d.created_at,

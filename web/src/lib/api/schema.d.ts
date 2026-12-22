@@ -4408,6 +4408,8 @@ export interface components {
             document_id: string;
             /** Kind */
             kind: string;
+            /** Name */
+            name: string | null;
             /** Mime */
             mime: string;
             /** Size */
