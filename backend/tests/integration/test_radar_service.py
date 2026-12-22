@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.ai.prompts import fit
+from recruitai.ai.usage import AiCall
+from recruitai.config import get_settings
 from recruitai.core.auth import CurrentUser
 from recruitai.core.errors import Conflict
 from recruitai.core.tenancy import get_org_context
@@ -191,6 +193,33 @@ async def test_daily_limit_and_quota_reserve_stop_the_run(
         0,
         "quota",
     )  # keeps 15 for the user
+
+
+async def test_the_radar_leaves_tokens_for_the_user(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway, monkeypatch
+):
+    ctx = await _user(db_session)
+    monkeypatch.setattr(get_settings(), "ai_daily_tokens_per_user", 1_000)
+    monkeypatch.setattr(get_settings(), "ai_daily_tokens_unverified", 1_000)
+    db_session.add(
+        AiCall(
+            org_id=ctx.org_id,
+            user_id=ctx.user_id,
+            feature="coach",
+            model="m",
+            prompt_version="coach@1",
+            units=700,  # 70%: what is left is the user's
+            latency_ms=1,
+            status="ok",
+        )
+    )
+    await db_session.flush()
+
+    run = await _run(
+        db_session, fake_llm, Provider(["A"]), ctx, await _search(db_session, ctx)
+    )
+
+    assert (run.scored, run.stop_reason, fake_llm.calls) == (0, "quota", [])
 
 
 async def test_no_profile_means_no_model_calls_and_job_text_cannot_steer_the_outcome(

@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Spinner } from '@/components/Spinner'
-import { useAiUse } from '@/features/radar/api'
+import { callsLeft, useAiUse } from '@/features/radar/api'
 import { MAX_INPUT_CHARS, type VersionSpec } from './graph'
 import { JobSelect, Result } from './ui'
 import { StepEvents } from './StepEvents'
@@ -37,7 +37,7 @@ export function TryPanel({
   const missing =
     inputs.some((i) => (i.required ?? true) && !(values[i.name] ?? '').trim()) ||
     (needsJob && !jobId)
-  const left = use.data ? Math.max(use.data.quota - use.data.used, 0) : null
+  const left = use.data ? callsLeft(use.data) : null
   // a disabled button must say why: the first thing still missing
   const why =
     needsJob && !jobId

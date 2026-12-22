@@ -53,7 +53,7 @@ export const radar = {
   'radar.card.step_score': 'Scoring how well you fit…',
   'radar.card.failed': 'The run failed. Please try again later.',
   'radar.ai_use':
-    'AI use today: {used} of {quota}. Your radar pauses at {stops} so chat and letters keep working.',
+    'AI use today: {used} of {quota} actions, {percent}% of your tokens. Your radar pauses at {stops} actions, or earlier if tokens run low, so chat and letters keep working.',
   'radar.how.title': 'How the radar works',
   'radar.how.1': 'Every morning it searches France Travail with your keywords.',
   'radar.how.2': 'It scores how well each new offer fits your profile, a few a day.',

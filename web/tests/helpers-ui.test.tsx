@@ -81,7 +81,10 @@ beforeEach(() => {
   localStorage.clear()
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/agents/{agent_id}') return { data: AGENT }
-    if (url === '/api/v1/radar/usage') return { data: { used: 10, quota: 50, radar_stops_at: 40 } }
+    if (url === '/api/v1/radar/usage')
+      return {
+        data: { used: 10, quota: 50, radar_stops_at: 40, tokens_used: 0, tokens_quota: 1000 },
+      }
     return { data: [] }
   })
 })
@@ -561,7 +564,10 @@ describe('the live run in the editor', () => {
     mocks.GET.mockImplementation(async (url: string) => {
       if (url === '/api/v1/flows/{flow_id}') return { data: FLOW }
       if (url === '/api/v1/flow-runs/{run_id}') return { data: Object.values(current).at(-1) }
-      if (url === '/api/v1/radar/usage') return { data: { used: 1, quota: 50, radar_stops_at: 40 } }
+      if (url === '/api/v1/radar/usage')
+        return {
+          data: { used: 1, quota: 50, radar_stops_at: 40, tokens_used: 0, tokens_quota: 1000 },
+        }
       return { data: [] }
     })
     mocks.POST.mockImplementation(async (url: string) => {
@@ -624,7 +630,7 @@ describe('the live run in the editor', () => {
     mocks.GET.mockImplementation(async (url: string) =>
       url === '/api/v1/agents'
         ? { data: [] } // the list the inspector's reviewer menu reads
-        : { data: { used: 1, quota: 50, radar_stops_at: 40 } },
+        : { data: { used: 1, quota: 50, radar_stops_at: 40, tokens_used: 0, tokens_quota: 1000 } },
     )
     const spec = {
       role: 'custom' as const,

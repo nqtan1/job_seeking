@@ -55,7 +55,7 @@ export default {
   'radar.card.step_score': 'Évaluation de votre adéquation…',
   'radar.card.failed': 'La recherche a échoué. Veuillez réessayer plus tard.',
   'radar.ai_use':
-    'Usage IA aujourd’hui : {used} sur {quota}. Votre radar se met en pause à {stops} pour que le chat et les lettres continuent de fonctionner.',
+    'Usage IA aujourd’hui : {used} actions sur {quota}, {percent} % de vos jetons. Votre radar se met en pause à {stops} actions, ou plus tôt si les jetons manquent, pour que le chat et les lettres continuent de fonctionner.',
   'radar.how.title': 'Comment fonctionne le radar',
   'radar.how.1': 'Chaque matin, il cherche sur France Travail avec vos mots-clés.',
   'radar.how.2':

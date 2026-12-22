@@ -338,12 +338,11 @@ async def ai_use(
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AiUseOut:
-    """Today's AI calls against the daily quota, and where the radar stops (it leaves some
-    calls free for the user's own chat and letters)."""
-    used, quota, stops = await service.ai_use_today(
+    """Today's AI calls and tokens against the daily limits, and where the radar stops (it leaves
+    some free for the user's own chat and letters)."""
+    return await service.ai_use_today(
         db, user_id=ctx.user_id, quota=settings.ai_daily_quota_per_user
     )
-    return AiUseOut(used=used, quota=quota, radar_stops_at=stops)
 
 
 @router.get(

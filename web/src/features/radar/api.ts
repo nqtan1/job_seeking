@@ -89,6 +89,14 @@ export const useKeepAnyway = () =>
     [RESULTS, STATUS, INSIGHTS, ['jobs']],
   )
 
+/** AI actions still possible today: none once the token allowance is spent. */
+export const callsLeft = (use: {
+  used: number
+  quota: number
+  tokens_used: number
+  tokens_quota: number
+}) => (use.tokens_used >= use.tokens_quota ? 0 : Math.max(use.quota - use.used, 0))
+
 export const useAiUse = () =>
   useQuery({
     queryKey: ['radar-usage'],

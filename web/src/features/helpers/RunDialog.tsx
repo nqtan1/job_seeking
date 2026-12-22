@@ -5,7 +5,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Modal } from '@/components/Modal'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
-import { useAiUse } from '@/features/radar/api'
+import { callsLeft, useAiUse } from '@/features/radar/api'
 import { type FlowDetail, useStartRun } from './api'
 import { type Graph, type Specs, aiCalls, toolOf } from './graph'
 import { JobSelect } from './ui'
@@ -54,7 +54,7 @@ export function RunDialog({
         )),
   )
   const need = aiCalls(graph, specs)
-  const left = use.data ? Math.max(use.data.quota - use.data.used, 0) : null
+  const left = use.data ? callsLeft(use.data) : null
   const missing =
     fields.some((f) => (f.required ?? true) && !(values[f.name] ?? '').trim()) ||
     (needsJob && !jobId)

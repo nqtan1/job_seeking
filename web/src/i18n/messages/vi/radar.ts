@@ -55,7 +55,7 @@ export default {
   'radar.card.step_score': 'Đang chấm mức phù hợp của bạn…',
   'radar.card.failed': 'Lượt chạy thất bại. Vui lòng thử lại sau.',
   'radar.ai_use':
-    'Lượt dùng AI hôm nay: {used} trên {quota}. Radar của bạn tạm dừng ở mức {stops} để trò chuyện và thư vẫn dùng được.',
+    'Lượt dùng AI hôm nay: {used} trên {quota}, {percent}% số token. Radar của bạn tạm dừng ở mức {stops} lượt, hoặc sớm hơn nếu sắp hết token, để trò chuyện và thư vẫn dùng được.',
   'radar.how.title': 'Radar hoạt động thế nào',
   'radar.how.1': 'Mỗi sáng, radar tìm trên France Travail theo từ khóa của bạn.',
   'radar.how.2': 'Radar chấm mức phù hợp của từng tin mới với hồ sơ của bạn, vài tin mỗi ngày.',

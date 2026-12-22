@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 QUOTA_RESERVE = (
     15  # model calls per day left for the user's own chat, letters, fit checks
 )
+TOKEN_RESERVE_SHARE = 0.3  # and this share of their daily tokens (ADR 0068)
 STALE_RUN = timedelta(
     minutes=10
 )  # an unfinished run older than this is treated as abandoned (the worker died)
@@ -141,12 +142,13 @@ async def _execute(
     left_limit = search.daily_limit - await repository.scored_since(
         db, org_id=org_id, search_id=search.id, since=day_start
     )
+    quota = await usage.raised_quota(db, user_id=user_id, quota=quota)
     left_quota = (
         quota - QUOTA_RESERVE - await usage.count_calls_today(db, user_id=user_id)
     )
     budget = min(left_limit, left_quota, MAX_AI_CALLS_PER_RUN)
     language = await identity.user_language(db, user_id)
-    if budget <= 0:
+    if budget <= 0 or await _tokens_low(db, user_id):
         reason = "limit" if left_limit <= 0 else "quota"
         return await _finish(db, run, search, now, "ok", reason, counts)
 
@@ -173,7 +175,7 @@ async def _execute(
     fresh = unseen[:budget]
 
     outcome = await _score_offers(
-        db, llm, provider, run, search, fresh, language, counts
+        db, llm, provider, run, search, user_id, fresh, language, counts
     )
     if outcome is None:
         if len(unseen) > budget:  # more to look at than today's budget allows
@@ -183,12 +185,20 @@ async def _execute(
     return await _finish(db, run, search, now, status, stop, counts, error)
 
 
+async def _tokens_low(db: AsyncSession, user_id: UUID) -> bool:
+    """Checked before each offer: a call's size is only known once it has run."""
+    _, spent = await usage.used_today(db, user_id=user_id)
+    allowance = await usage.effective_token_quota(db, user_id=user_id)
+    return spent >= allowance * (1 - TOKEN_RESERVE_SHARE)
+
+
 async def _score_offers(
     db: AsyncSession,
     llm: LLMGateway,
     provider: JobProvider,
     run: RadarRun,
     search: RadarSearch,
+    user_id: UUID,
     fresh: list[UnifiedJobSearchResult],
     language: Language,
     counts: dict[str, int],
@@ -197,6 +207,8 @@ async def _score_offers(
     to stop early, None when every offer was looked at."""
     org_id = search.org_id
     for result in fresh:
+        if await _tokens_low(db, user_id):
+            return "ok", "quota", None
         try:
             posting = await jobs.save_new_search_result(
                 db, provider, org_id=org_id, external_id=result.id

@@ -17,3 +17,6 @@ sql_availability  = "ZONAL" # REGIONAL in prod (ADR 0041)
 sentry_dsn        = ""      # backend Sentry DSN (ADR 0040); empty = off
 browser_api_key_id   = "<uid>" # gcloud services api-keys list (Browser key, auto created by Firebase)
 auth_allow_localhost = true
+
+# Higher AI limits for these verified e-mails (ADR 0068).
+# ai_high_limit_emails = ["you@example.com"]

@@ -135,6 +135,9 @@ AI_CALLS_COLUMNS = {
     "prompt_version",
     "input_tokens",
     "output_tokens",
+    "cached_tokens",
+    "units",
+    "estimated",
     "latency_ms",
     "status",
     "created_at",
@@ -297,6 +300,7 @@ def test_ai_calls_are_metadata_only_with_the_expected_constraints(insp):
         "ck_ai_calls_status",
         "ck_ai_calls_tokens",
         "ck_ai_calls_latency",
+        "ck_ai_calls_units",
     }
     assert _allowed(checks["ck_ai_calls_status"]) == {"ok", "error"}
 

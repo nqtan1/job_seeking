@@ -94,6 +94,8 @@ class AiUseOut(BaseModel):
     used: int
     quota: int
     radar_stops_at: int
+    tokens_used: int  # weighted units (ADR 0068): the screen shows the share
+    tokens_quota: int
 
 
 class KeepOut(BaseModel):

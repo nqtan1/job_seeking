@@ -47,6 +47,7 @@ from recruitai.modules.radar.schedule import (
 )
 from recruitai.modules.radar.schemas import (
     MAX_SEARCHES_PER_ORG,
+    AiUseOut,
     RadarSearchIn,
     RadarSearchUpdate,
 )
@@ -284,13 +285,18 @@ async def export_data(
     }
 
 
-async def ai_use_today(
-    db: AsyncSession, *, user_id: UUID, quota: int
-) -> tuple[int, int, int]:
-    """``(used, quota, radar_stops_at)``: the radar stops once ``QUOTA_RESERVE`` calls are left."""
-    used = await usage.count_calls_today(db, user_id=user_id)
+async def ai_use_today(db: AsyncSession, *, user_id: UUID, quota: int) -> AiUseOut:
+    """Today's calls and token units against their limits. The radar stops once
+    ``QUOTA_RESERVE`` calls (or its share of the tokens) are left."""
+    used, spent = await usage.used_today(db, user_id=user_id)
     quota = await usage.effective_quota(db, user_id=user_id, quota=quota)
-    return used, quota, max(quota - QUOTA_RESERVE, 0)
+    return AiUseOut(
+        used=used,
+        quota=quota,
+        radar_stops_at=max(quota - QUOTA_RESERVE, 0),
+        tokens_used=spent,
+        tokens_quota=await usage.effective_token_quota(db, user_id=user_id),
+    )
 
 
 async def sweep_old_runs(db: AsyncSession, *, cutoff: datetime) -> int:

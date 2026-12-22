@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RadarPage } from '@/features/radar/RadarPage'
 import { renderWithApp } from './utils'
+import { callsLeft } from '@/features/radar/api'
 
 const mocks = vi.hoisted(() => ({
   GET: vi.fn(),
@@ -88,7 +89,13 @@ beforeEach(() => {
     runs: [status.last_run],
     status,
     insights,
-    usage: { used: 12, quota: 50, radar_stops_at: 35 },
+    usage: {
+      used: 12,
+      quota: 50,
+      radar_stops_at: 35,
+      tokens_used: 339_999,
+      tokens_quota: 1_000_000,
+    },
     profile: { data: { experiences: [] } },
   }
   mocks.GET.mockImplementation(
@@ -99,6 +106,12 @@ beforeEach(() => {
       return { data: data[key] ?? [], response: { status: 200 } }
     },
   )
+})
+
+test('no AI action is offered once the tokens are spent, however many calls remain', () => {
+  const use = { used: 1, quota: 50, tokens_used: 999, tokens_quota: 1000 }
+  expect(callsLeft(use)).toBe(49)
+  expect(callsLeft({ ...use, tokens_used: 1000 })).toBe(0)
 })
 
 const renderPage = () => renderWithApp(<RadarPage />, { at: '/radar', path: '/radar' })
@@ -115,7 +128,7 @@ test('the user sees the radar working: status, last and next run, new matches an
   expect(within(card).getByText('Fit 84%')).toBeInTheDocument()
   expect(within(card).getByText('FastAPI experience')).toBeInTheDocument()
   expect(within(card).getByText('Kubernetes')).toBeInTheDocument()
-  expect(screen.getByText(/AI use today: 12 of 50/)).toBeInTheDocument()
+  expect(screen.getByText(/AI use today: 12 of 50 actions, 33% of your tokens/)).toBeInTheDocument()
 })
 
 test('insights show the funnel and what is missing most often', async () => {

@@ -53,6 +53,7 @@ def _fake_response(name: str = "Ada") -> MagicMock:
     resp.usage_metadata.prompt_token_count = 10
     resp.usage_metadata.candidates_token_count = 5
     resp.usage_metadata.thoughts_token_count = 0
+    resp.usage_metadata.cached_content_token_count = None
     return resp
 
 
@@ -197,6 +198,7 @@ async def test_mismatched_schema_raises_upstream_unavailable(db_session):
     resp = MagicMock()
     resp.parsed = Other(n=1)  # not an Extracted
     resp.usage_metadata = None
+    resp.text = "not what was asked"
     client = _mock_client(response=resp)
     gateway = GeminiGateway(
         client=client,
@@ -244,7 +246,10 @@ async def _gemini_chunks(
 
     for i, text in enumerate(texts):
         usage = MagicMock(
-            prompt_token_count=11, candidates_token_count=4, thoughts_token_count=0
+            prompt_token_count=11,
+            candidates_token_count=4,
+            thoughts_token_count=0,
+            cached_content_token_count=None,
         )
         last = i == len(texts) - 1
         yield MagicMock(text=text, usage_metadata=usage if last and not fail else None)
@@ -370,7 +375,10 @@ async def _converse_chunks(*part_lists):
         yield MagicMock(
             candidates=[MagicMock(content=types.Content(role="model", parts=parts))],
             usage_metadata=MagicMock(
-                prompt_token_count=20, candidates_token_count=5, thoughts_token_count=7
+                prompt_token_count=20,
+                candidates_token_count=5,
+                thoughts_token_count=7,
+                cached_content_token_count=None,
             ),
         )
 

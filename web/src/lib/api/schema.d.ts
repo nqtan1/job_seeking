@@ -2938,8 +2938,8 @@ export interface paths {
         };
         /**
          * Ai Use
-         * @description Today's AI calls against the daily quota, and where the radar stops (it leaves some
-         *     calls free for the user's own chat and letters).
+         * @description Today's AI calls and tokens against the daily limits, and where the radar stops (it leaves
+         *     some free for the user's own chat and letters).
          */
         get: operations["ai_use_api_v1_radar_usage_get"];
         put?: never;
@@ -3508,6 +3508,10 @@ export interface components {
             quota: number;
             /** Radar Stops At */
             radar_stops_at: number;
+            /** Tokens Used */
+            tokens_used: number;
+            /** Tokens Quota */
+            tokens_quota: number;
         };
         /**
          * Answer

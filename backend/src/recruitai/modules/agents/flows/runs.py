@@ -229,6 +229,9 @@ async def fan_out(
         )  # every item is checked before the first run starts
     per_run = ai_calls(graph)
     used = await usage.count_calls_today(db, user_id=parent.user_id)
+    daily_quota = await usage.raised_quota(
+        db, user_id=parent.user_id, quota=daily_quota
+    )
     room = max(daily_quota - used, 0)
     affordable = len(prepared) if per_run == 0 else room // per_run
     runs: list[FlowRun] = []

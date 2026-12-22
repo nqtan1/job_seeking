@@ -129,6 +129,10 @@ function AiUse() {
       {t('radar.ai_use', {
         used: use.data.used,
         quota: use.data.quota,
+        // rounded down: 100% only once it is really spent
+        percent: Math.floor(
+          Math.min(use.data.tokens_used / Math.max(use.data.tokens_quota, 1), 1) * 100,
+        ),
         stops: use.data.radar_stops_at,
       })}
     </p>

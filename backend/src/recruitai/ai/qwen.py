@@ -38,7 +38,8 @@ from recruitai.ai.gateway import (
     provider_errors,
     without_nul,
 )
-from recruitai.ai.usage import NO_LIMIT, CallStats, tracked_call
+from recruitai.ai.metering import Meter, estimate_prompt
+from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
 from recruitai.core.errors import UpstreamUnavailable, ValidationFailed
 
@@ -182,6 +183,17 @@ def _tool_calls(pending: dict[int, dict[str, str]], text: str) -> ToolCalls:
     )
 
 
+def _count(call: Meter, usage: Any) -> None:
+    """OpenAI's shape: cached tokens are inside ``prompt_tokens``, reasoning inside
+    ``completion_tokens``. Servers that report no details simply cached nothing."""
+    details = getattr(usage, "prompt_tokens_details", None)
+    call.count(
+        input=usage.prompt_tokens,
+        output=usage.completion_tokens,
+        cached=getattr(details, "cached_tokens", None) or 0,
+    )
+
+
 class QwenGateway:
     """Same per-request construction as ``GeminiGateway`` — see its docstring."""
 
@@ -223,7 +235,7 @@ class QwenGateway:
 
     def _tracked(
         self, feature: str, model_name: str, *, continuation: bool = False
-    ) -> AbstractAsyncContextManager[CallStats]:
+    ) -> AbstractAsyncContextManager[Meter]:
         return tracked_call(
             self._db,
             org_id=self._org_id,
@@ -259,6 +271,7 @@ class QwenGateway:
             },
         }
         async with self._tracked(feature, model_name) as call:
+            call.prompt_estimate = estimate_prompt(_with_schema(system, schema), parts)
             with provider_errors(APIError):
                 completion = await wait_for(
                     client.chat.completions.create(
@@ -269,8 +282,9 @@ class QwenGateway:
                     timeout=self._settings.ai_call_timeout_s,
                 )
             if completion.usage is not None:
-                call.input_tokens = completion.usage.prompt_tokens
-                call.output_tokens = completion.usage.completion_tokens
+                _count(call, completion.usage)
+            elif completion.choices:
+                call.received(completion.choices[0].message.content or "")
             try:
                 return without_nul(
                     schema.model_validate_json(
@@ -309,6 +323,7 @@ class QwenGateway:
         ]
         timeout = self._settings.ai_call_timeout_s
         async with self._tracked(feature, model_name) as call:
+            call.prompt_estimate = estimate_prompt(system, parts)
             with provider_errors(APIError):
                 completion = await wait_for(
                     client.chat.completions.create(  # type: ignore[call-overload]  # plain-dict messages are valid at runtime; the SDK wants its exact TypedDict union
@@ -327,9 +342,9 @@ class QwenGateway:
                     except StopAsyncIteration:
                         break
                     if chunk.usage is not None:
-                        call.input_tokens = chunk.usage.prompt_tokens
-                        call.output_tokens = chunk.usage.completion_tokens
+                        _count(call, chunk.usage)
                     if chunk.choices and chunk.choices[0].delta.content:
+                        call.received(chunk.choices[0].delta.content)
                         yield chunk.choices[0].delta.content
 
     def capabilities(self, feature: str | None = None) -> BackendCapabilities:
@@ -371,6 +386,7 @@ class QwenGateway:
         async with self._tracked(
             feature, model_name, continuation=continuation
         ) as call:
+            call.prompt_estimate = estimate_prompt(system, turns, tools)
             with provider_errors(APIError):
                 completion = await wait_for(
                     self._client.chat.completions.create(  # type: ignore[call-overload]  # plain-dict messages, as in stream()
@@ -389,8 +405,7 @@ class QwenGateway:
                     except StopAsyncIteration:
                         break
                     if chunk.usage is not None:
-                        call.input_tokens = chunk.usage.prompt_tokens
-                        call.output_tokens = chunk.usage.completion_tokens
+                        _count(call, chunk.usage)
                     delta = chunk.choices[0].delta if chunk.choices else None
                     for tc in (delta.tool_calls if delta else None) or []:
                         slot = pending.setdefault(
@@ -400,11 +415,14 @@ class QwenGateway:
                         if tc.function is not None:
                             slot["name"] += tc.function.name or ""
                             slot["arguments"] += tc.function.arguments or ""
+                            call.received(tc.function.arguments or "")
                     reasoning = getattr(delta, "reasoning_content", None)
                     if isinstance(reasoning, str) and reasoning:
+                        call.received(reasoning)
                         yield ThoughtDelta(reasoning)  # a reasoning model's own summary
                     if delta is not None and delta.content:
                         texts.append(delta.content)
+                        call.received(delta.content)
                         yield TextDelta(delta.content)
         yield Usage(call.input_tokens, call.output_tokens)
         if pending:

@@ -52,6 +52,7 @@ def _fake_completion(name: str = "Ada") -> MagicMock:
     completion.choices[0].message.content = Extracted(name=name).model_dump_json()
     completion.usage.prompt_tokens = 7
     completion.usage.completion_tokens = 3
+    completion.usage.prompt_tokens_details = None
     return completion
 
 
@@ -273,7 +274,12 @@ async def _qwen_chunks(*texts: str, fail: Exception | None = None, hang: bool = 
     if hang:
         await asyncio.sleep(10)
     # vLLM/OpenAI send the token usage in a final chunk with no choices
-    yield MagicMock(choices=[], usage=MagicMock(prompt_tokens=9, completion_tokens=5))
+    yield MagicMock(
+        choices=[],
+        usage=MagicMock(
+            prompt_tokens=9, completion_tokens=5, prompt_tokens_details=None
+        ),
+    )
 
 
 def _qwen_stream_gateway(db, org_id, user_id, chunks, **settings):
