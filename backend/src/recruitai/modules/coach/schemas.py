@@ -22,6 +22,10 @@ class ConversationIn(BaseModel):
     agent_id: UUID | None = Field(
         None, description="A helper to chat with. Optional: null is the default coach."
     )
+    flow_id: UUID | None = Field(
+        None,
+        description="A flow to chat with: its agents answer as a team. Not with ``agent_id``.",
+    )
 
 
 class ConversationPatch(BaseModel):
@@ -57,6 +61,40 @@ class StepMeta(BaseModel):
     tool: str
     status: Literal["done", "error"]
     ms: int
+    agent_id: UUID | None = Field(
+        default=None, description="The agent asked, in a flow's chat."
+    )
+    agent: str | None = Field(default=None, description="Its name when it was asked.")
+    why: str | None = Field(
+        default=None, description="Why it was chosen, in the lead's words."
+    )
+    untrusted: bool = Field(
+        default=False,
+        description="The agent could read text from strangers (a web page).",
+    )
+
+
+class TeamPoint(BaseModel):
+    """One statement of a flow chat's answer and where code found it."""
+
+    text: str
+    backed: Literal["source", "agent", "none"] = Field(
+        description="`source`: its quote is in something the team read; `agent`: only in an "
+        "agent's own report; `none`: no quote was found."
+    )
+    who: str = Field(
+        default="", description="The agent that read or reported it; empty: your data."
+    )
+    quote: str = ""
+
+
+class TeamCheck(BaseModel):
+    """The check of a flow chat's answer (ADR 0070): quotes looked up by code, not a confidence."""
+
+    points: list[TeamPoint] = Field(default_factory=list)
+    missing: str = Field(
+        default="", description="What the request asked and the answer lacks."
+    )
 
 
 class TokenUse(BaseModel):
@@ -130,13 +168,16 @@ class MessageMeta(BaseModel):
     )
     degraded: list[str] = Field(
         default_factory=list,
-        description="Notice codes: web_unavailable, step_limit, turn_timeout, tool_error.",
+        description="Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed.",
     )
     actions: list[ProposalMeta] = Field(
         default_factory=list,
         description="Actions this reply proposed; confirm or cancel with POST .../actions/{action_id}.",
     )
     inbox: InboxMeta | None = None
+    check: TeamCheck | None = Field(
+        default=None, description="Only when a flow's agents were asked."
+    )
 
 
 class MessageOut(BaseModel):
@@ -165,6 +206,7 @@ class ConversationOut(BaseModel):
     candidate_id: UUID | None = Field(description="Null when the user had no CV yet")
     job_id: UUID | None
     agent_id: UUID | None
+    flow_id: UUID | None
     kind: ConversationKind = "chat"
     started_at: datetime
     focus: FocusJob | None = None

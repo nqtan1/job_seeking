@@ -15,14 +15,16 @@ from uuid import UUID
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import LLMGateway, Source, ToolSpec
+from recruitai.ai.gateway import Lane, LLMGateway, Source, ToolSpec
 from recruitai.config import Settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.errors import NotFound
 from recruitai.core.language import Language
+from recruitai.modules.agents.flows.team import Team
 from recruitai.modules.coach import context, guard
 from recruitai.modules.coach.schemas import ProposalMeta
+from recruitai.modules.coach.team import Asked
 from recruitai.modules.jobs import service as jobs
 from recruitai.modules.matching import service as matching
 
@@ -161,6 +163,7 @@ class ToolRun:
     suggestions_html: str | None = None
     degraded: str | None = None
     proposal: ProposalMeta | None = None
+    asked: Asked | None = None  # an agent of the flow answered (ADR 0070)
 
 
 @dataclass
@@ -176,12 +179,18 @@ class ToolContext:
     conversation_id: UUID
     job_title: str | None  # of the job in focus, for a proposal's summary
     language: Language
+    # a flow's chat (ADR 0070): its team, how to run its agents side by side, the user's message
+    team: Team | None = None
+    lane: Lane | None = None
+    message: str = ""
 
 
 _LABELS = {
     "get_job": "Reading the job",
     "get_profile": "Reading your profile",
     "get_fit_analysis": "Checking the fit analysis",
+    "ask_agent": "Asking an agent",
+    "run_this_flow": "Preparing an action",
 }
 
 

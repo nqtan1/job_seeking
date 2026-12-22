@@ -5,13 +5,14 @@ callers needing history pass it in ``parts``.
 """
 
 import hashlib
-from collections.abc import AsyncGenerator, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, Callable, Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import AppError, UpstreamUnavailable
 
@@ -213,6 +214,11 @@ class LLMGateway(Protocol):
         ``generate``; stateless too: a multi-turn caller passes the whole history in ``parts``.
         Errors before the first chunk raise as usual; no retries once streaming has begun."""
         ...
+
+
+# Opens a database session of its own with a gateway bound to it: a session serves one model call at
+# a time, so calls that run together each need theirs (ADR 0070).
+Lane = Callable[[], AbstractAsyncContextManager[tuple[AsyncSession, LLMGateway]]]
 
 
 @contextmanager

@@ -8,7 +8,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "coach@7"
+PROMPT_VERSION = "coach@8"
 
 SYSTEM_PROMPT_ASSISTANT = """
 You are the user's personal assistant, talking directly to them. Help with whatever they ask:

@@ -91,7 +91,7 @@ BUDGET = 30_000  # characters of a request or an answer handed to the other agen
 FEEDBACK = 4_000
 
 
-def _text(result: dict[str, Any]) -> str:
+def text_of(result: dict[str, Any]) -> str:
     """An agent's answer as text for the other one (a text answer as is, fields as JSON)."""
     text = result.get("text")
     return text if isinstance(text, str) else json.dumps(result, ensure_ascii=False)
@@ -138,7 +138,7 @@ async def _team(
     )  # fmt: skip
     for n in range(1, rounds + 1):
         answer = await fit(
-            llm, _text(result), budget=BUDGET,
+            llm, text_of(result), budget=BUDGET,
             purpose="the answer of an agent, which a reviewer checks against the request",
         )  # fmt: skip
         brief = (
@@ -155,7 +155,9 @@ async def _team(
             db, org_id=run.org_id, run_id=run.id
         )  # alive: a long review is not stuck
         await db.commit()
-        feedback = _text(verdict)  # in full: it is the one thing the worker must act on
+        feedback = text_of(
+            verdict
+        )  # in full: it is the one thing the worker must act on
         done = feedback.lstrip().upper().startswith(APPROVED)
         await emit(
             "tool", "done", tool="team_review",
@@ -170,7 +172,10 @@ async def _team(
         )
         # the last answer in full (it is what gets revised): condensed only past the budget
         last = await fit(
-            llm, _text(result), budget=BUDGET, purpose="an answer an agent must revise"
+            llm,
+            text_of(result),
+            budget=BUDGET,
+            purpose="an answer an agent must revise",
         )
         again = {
             **values,

@@ -19,9 +19,14 @@ async def create_conversation(
     candidate_id: UUID | None,
     job_id: UUID | None,
     agent_id: UUID | None = None,
+    flow_id: UUID | None = None,
 ) -> Conversation:
     conversation = Conversation(
-        org_id=org_id, candidate_id=candidate_id, job_id=job_id, agent_id=agent_id
+        org_id=org_id,
+        candidate_id=candidate_id,
+        job_id=job_id,
+        agent_id=agent_id,
+        flow_id=flow_id,
     )
     session.add(conversation)
     await session.flush()

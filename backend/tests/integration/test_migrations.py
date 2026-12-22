@@ -523,7 +523,8 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
     try:
         insp = inspect(engine)
         assert {c["name"] for c in insp.get_columns("conversations")} == {
-            "id", "org_id", "candidate_id", "job_id", "agent_id", "kind", "started_at",
+            "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "kind",
+            "started_at",
         }  # fmt: skip
         assert {c["name"] for c in insp.get_columns("messages")} == {
             "id", "conversation_id", "org_id", "role", "content", "created_at", "meta",
@@ -537,6 +538,7 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
             "candidate_profiles": "CASCADE",
             "job_postings": "SET NULL",
             "agents": "SET NULL",
+            "flows": "SET NULL",
         }
         assert {i["name"] for i in insp.get_indexes("messages")} == {
             "ix_messages_conversation_id_created_at",

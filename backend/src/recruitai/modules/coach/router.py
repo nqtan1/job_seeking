@@ -13,8 +13,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.dependencies import get_llm_gateway
-from recruitai.ai.gateway import LLMGateway
+from recruitai.ai.dependencies import get_lane, get_llm_gateway
+from recruitai.ai.gateway import Lane, LLMGateway
 from recruitai.config import Settings, get_settings
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import get_db
@@ -56,6 +56,7 @@ async def _conversation_out(db: AsyncSession, c: Conversation) -> ConversationOu
         candidate_id=c.candidate_id,
         job_id=c.job_id,
         agent_id=c.agent_id,
+        flow_id=c.flow_id,
         kind=cast(ConversationKind, c.kind),  # the DB CHECK: one of two
         started_at=c.started_at,
         focus=FocusJob(job_id=focus[0], title=focus[1], company=focus[2])
@@ -170,6 +171,7 @@ async def create_conversation(
         org_id=ctx.org_id,
         job_id=body.job_id,
         agent_id=body.agent_id,
+        flow_id=body.flow_id,
         settings=settings,
     )
     return await _conversation_out(db, conversation)
@@ -300,7 +302,7 @@ async def list_messages(
             Unauthorized, NotFound, ValidationFailed, UpstreamUnavailable
         ),
         200: {
-            "description": "Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), then one `done` or `error` {code, detail}.",
+            "description": "Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), `check` (a flow's chat: TeamCheck), then one `done` or `error` {code, detail}.",
             "content": {"text/event-stream": {}},
         },
     },
@@ -312,6 +314,7 @@ async def send_message(
     db: Annotated[AsyncSession, Depends(get_db)],
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
     settings: Annotated[Settings, Depends(get_settings)],
+    lane: Annotated[Lane, Depends(get_lane)],
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -323,6 +326,7 @@ async def send_message(
             content=body.content,
             language=ctx.language,
             user_id=ctx.user_id,
+            lane=lane,
         )
     )
 
@@ -347,6 +351,7 @@ async def regenerate(
     db: Annotated[AsyncSession, Depends(get_db)],
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
     settings: Annotated[Settings, Depends(get_settings)],
+    lane: Annotated[Lane, Depends(get_lane)],
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -359,6 +364,7 @@ async def regenerate(
             replace_last=True,
             language=ctx.language,
             user_id=ctx.user_id,
+            lane=lane,
         )
     )
 

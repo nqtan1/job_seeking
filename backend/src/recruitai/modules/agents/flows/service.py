@@ -25,6 +25,7 @@ from recruitai.modules.agents.flows.models import (
     FlowVersion,
 )
 from recruitai.modules.agents.flows.schemas import FlowCreate, FlowVersionCreate
+from recruitai.modules.agents.helpers.schemas import InputField
 
 # the daily-cap ledger of outside effects, shared with chat actions (ADR 0042): one budget
 claim_effect = repo.claim_effect
@@ -94,6 +95,16 @@ UNSAVABLE = {"duplicate_node_id", "duplicate_edge_id", "tool_off"}
 
 def graph_of(version: FlowVersion) -> g.Graph:
     return g.Graph.model_validate(version.graph)
+
+
+def start_fields(version: FlowVersion) -> list[InputField]:
+    """What the flow's Start step asks for."""
+    return [
+        f
+        for n in graph_of(version).nodes
+        if isinstance(n, g.InputNode)
+        for f in n.fields
+    ]
 
 
 def ai_calls(graph: g.Graph) -> int:

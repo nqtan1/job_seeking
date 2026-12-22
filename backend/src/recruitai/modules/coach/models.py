@@ -52,6 +52,10 @@ class Conversation(Base):
     agent_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("agents.id", ondelete="SET NULL")
     )
+    # the flow chatted with (ADR 0070): its agents are the team; null = not a flow's chat
+    flow_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("flows.id", ondelete="SET NULL")
+    )
     # 'assistant': the inbox where run results and reminders land (ADR 0042, ``coach/inbox.py``)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="chat")
     started_at: Mapped[datetime] = mapped_column(
