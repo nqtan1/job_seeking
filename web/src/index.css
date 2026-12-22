@@ -116,6 +116,34 @@
   html.dark {
     color-scheme: dark;
   }
+  /* One slim, rounded scrollbar everywhere (columns, the agent strip, lists), in the paper
+     colours: the thumb is the "soft" ink, vermilion under the pointer. Firefox gets the thin
+     standard one. */
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: color-mix(in oklab, var(--soft) 45%, transparent);
+      border: 3px solid transparent;
+      background-clip: content-box;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--vermilion);
+      background-clip: content-box;
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--soft) 45%, transparent) transparent;
+    }
+  }
   select option,
   select optgroup {
     background-color: var(--background);

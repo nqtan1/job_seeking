@@ -47,14 +47,14 @@ export function AgentStrip({
       ref={ref}
       role="list"
       aria-label={t('agents.index')}
-      className="grid min-h-0 flex-1 snap-x snap-mandatory auto-cols-[calc(50%-0.375rem)] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden pb-3 max-lg:min-h-80"
+      className="grid min-h-0 flex-1 auto-cols-[calc(50%-0.375rem)] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden pb-2 max-lg:min-h-80"
     >
       {agents.map((a) => (
         <div
           key={a.id}
           role="listitem"
           {...menu.rowProps(a)}
-          className="group relative min-h-0 min-w-0 snap-start"
+          className="group relative min-h-0 min-w-0"
         >
           <AgentCard agent={a} here={a.id === chosen} onOpen={onOpen} />
           <span className="absolute top-1 right-1">
