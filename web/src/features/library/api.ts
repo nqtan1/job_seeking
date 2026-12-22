@@ -89,6 +89,14 @@ export const useToggleMember = () =>
 
 const ALL = [[...K.all]]
 
+/** For good: the file, its index and the quotes the works took from it. */
+export const useDeleteItem = () =>
+  useInvalidating(
+    async (id: string) =>
+      unwrap(await api.DELETE('/api/v1/library/{doc_id}', { params: { path: { doc_id: id } } })),
+    [[...K.all], ['works']],
+  )
+
 export const useTidyAnswer = (answer: 'accept' | 'dismiss') =>
   useInvalidating(async (id: string) => {
     const init = { params: { path: { suggestion_id: id } } }

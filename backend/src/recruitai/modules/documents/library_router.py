@@ -144,6 +144,13 @@ async def read_item(doc_id: UUID, ctx: Ctx, db: Db, storage: Files) -> ItemDetai
     return await library.detail(db, storage, org_id=ctx.org_id, doc_id=doc_id)
 
 
+@router.delete("/{doc_id}", status_code=204, responses=_404)
+async def delete_item(doc_id: UUID, ctx: Ctx, db: Db, storage: Files) -> None:
+    """Delete a paper or a saved page for good: its file, its place in collections, its search
+    index and the quotes agents took from it."""
+    await library.delete_item(db, storage, org_id=ctx.org_id, doc_id=doc_id)
+
+
 @router.patch("/{doc_id}", response_model=ItemOut, responses=_404)
 async def patch_item(doc_id: UUID, body: ItemPatch, ctx: Ctx, db: Db) -> ItemOut:
     """Rename an item or set its group (an empty group clears it)."""

@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { History as HistoryIcon, ScanSearch } from 'lucide-react'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { RowMenu } from '@/components/ContextMenu'
+import { useContextMenu } from '@/components/contextMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { FileDrop } from '@/components/FileDrop'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -234,9 +236,16 @@ function History() {
   const { t, locale } = useI18n()
   const list = useReviews()
   const del = useDeleteReview()
+  const navigate = useNavigate()
+  const menu = useContextMenu<{ id: string }>()
   return (
     <Panel title={t('cvr.history')}>
       <ErrorMessage error={list.error ?? del.error} />
+      <RowMenu
+        menu={menu}
+        onOpen={(r) => navigate(`/cv-review/${r.id}`)}
+        onDelete={(r) => del.mutate(r.id)}
+      />
       {list.isPending ? (
         <ListSkeleton rows={2} />
       ) : list.data?.length === 0 ? (
@@ -249,7 +258,11 @@ function History() {
       ) : (
         <ul className="divide-y">
           {list.data?.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+            <li
+              key={r.id}
+              {...menu.rowProps(r)}
+              className="flex flex-wrap items-center gap-3 py-2.5 text-sm"
+            >
               <span
                 className={cn(
                   'grid h-9 min-w-11 place-items-center rounded-full px-2 font-semibold tabular-nums',

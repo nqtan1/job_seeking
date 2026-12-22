@@ -1,4 +1,4 @@
-import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { WorkPage } from '@/features/work/WorkPage'
@@ -6,7 +6,7 @@ import { WorksPage } from '@/features/work/WorksPage'
 import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
 import { renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
 vi.mock('@/lib/me', () => ({
@@ -336,4 +336,34 @@ test('the list puts open works first and filters by status; the session bar copi
   expect(writeText).toHaveBeenCalledWith('The answer.')
   await user.click(screen.getByRole('button', { name: 'Hide sources' }))
   expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+})
+
+test('right click on a work deletes it after a second click; one still running says to wait', async () => {
+  const user = userEvent.setup()
+  mocks.GET.mockResolvedValue({
+    data: {
+      items: [{ id: 'w1', title: 'Old', group: null, status: 'open', created_at: AT }],
+      next: null,
+    },
+  })
+  mocks.DELETE.mockResolvedValueOnce({ error: { code: 'session_running', status: 409 } })
+  renderWithApp(<WorksPage />, { at: '/work', path: '/work' })
+  const row = (await screen.findByRole('link', { name: /Old/ })).closest('li')!
+  const pick = async () => {
+    fireEvent.contextMenu(row)
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Confirm: delete' }))
+  }
+  fireEvent.contextMenu(row)
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled() // the first click only asks
+  await user.keyboard('{Escape}')
+  await pick()
+  expect(await screen.findByRole('alert')).toHaveTextContent('still working on it')
+  mocks.DELETE.mockResolvedValueOnce({})
+  await pick()
+  expect(mocks.DELETE).toHaveBeenLastCalledWith('/api/v1/works/{work_id}', {
+    params: { path: { work_id: 'w1' } },
+  })
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
 })

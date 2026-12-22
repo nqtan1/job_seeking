@@ -1,11 +1,13 @@
 import { CalendarClock, TriangleAlert } from 'lucide-react'
+import { RowMenu } from '@/components/ContextMenu'
+import { useContextMenu } from '@/components/contextMenu'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from 'cn'
-import { useChangeStatus, type Application, type Status } from './api'
+import { useChangeStatus, useDeleteApplication, type Application, type Status } from './api'
 import type { Attention } from './attention'
 import { STATUS_KEY, TONE, appName, sourceLabel, type T } from './constants'
 
@@ -58,6 +60,8 @@ export function ApplicationCard({
 }) {
   const { t, locale } = useI18n()
   const change = useChangeStatus()
+  const del = useDeleteApplication()
+  const menu = useContextMenu<string>()
   const name = appName(app)
   const forward = app.next_statuses.find(FORWARD)
   const others = app.next_statuses.filter((s) => s !== forward)
@@ -75,6 +79,7 @@ export function ApplicationCard({
   const flag = !!attention
   return (
     <li
+      {...menu.rowProps(app.id)}
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', app.id)}
       className={cn(
@@ -138,7 +143,8 @@ export function ApplicationCard({
           )}
         </div>
       )}
-      {change.isError && <ErrorMessage error={change.error} />}
+      <ErrorMessage error={change.error ?? del.error} />
+      <RowMenu menu={menu} onOpen={onOpen} onDelete={(id) => del.mutate(id)} />
     </li>
   )
 }

@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.core.storage import LocalStorage
+from recruitai.core.storage import LocalStorage, ObjectNotFound
 from recruitai.modules.documents import library
 from recruitai.modules.documents import tasks as documents_tasks
 from recruitai.modules.documents.models import DocumentPage
@@ -283,6 +283,7 @@ async def test_other_org_gets_404_on_every_id_route(
         ("GET", f"{base}/{paper}", None),
         ("GET", f"{base}/{paper}/pages", None),
         ("PATCH", f"{base}/{paper}", {"title": "stolen"}),
+        ("DELETE", f"{base}/{paper}", None),
         ("DELETE", f"{base}/collections/{coll}", None),
         ("POST", f"{base}/collections/{coll}/items", {"document_id": paper}),
         ("DELETE", f"{base}/collections/{coll}/items/{paper}", None),
@@ -300,3 +301,23 @@ async def test_other_org_gets_404_on_every_id_route(
         "title"
     ] != "stolen"
     assert len((await client.get(f"{base}/tidy", headers=ada)).json()) == 1
+
+
+async def test_a_deleted_paper_takes_its_file_and_keeps_the_pages_a_copy_still_uses(
+    client: httpx.AsyncClient, ada, upload_paper, db_session, fake_storage
+):
+    paper, _ = await upload_paper(client, ada)
+    twin, _ = await upload_paper(client, ada)
+    key = await db_session.scalar(
+        text("SELECT storage_key FROM documents WHERE id = :d"), {"d": paper}
+    )
+    base = "/api/v1/library"
+    assert (await client.delete(f"{base}/{paper}", headers=ada)).status_code == 204
+    assert (await client.get(f"{base}/{paper}", headers=ada)).status_code == 404
+    with pytest.raises(ObjectNotFound):
+        await fake_storage.get(key)
+    kept = await client.get(f"{base}/{twin}/pages", headers=ada)
+    assert kept.json()["pages"]  # same file, so the same stored pages
+
+    assert (await client.delete(f"{base}/{twin}", headers=ada)).status_code == 204
+    assert await db_session.scalar(text("SELECT count(*) FROM document_pages")) == 0

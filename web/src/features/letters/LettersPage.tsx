@@ -1,7 +1,9 @@
 import { FileText, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { cn } from 'cn'
+import { RowMenu } from '@/components/ContextMenu'
+import { type ContextMenuApi, useContextMenu } from '@/components/contextMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
@@ -13,18 +15,24 @@ import { jobLabel } from '@/features/job-search/label'
 import { LANG_NAMES, useI18n } from '@/i18n'
 import { relTime, when } from '@/lib/time'
 import { PANEL } from '@/lib/ui'
-import { useLetters, type Letter } from './api'
+import { useDeleteLetter, useLetters, type Letter } from './api'
 import { editorBlocks } from './blocks'
 import { DeleteLetterButton } from './DeleteLetterButton'
 import { NewLetter } from './NewLetter'
 
 /** One letter as a card: subject, the job, language, tone, last edit. */
-function LetterCard(p: { letter: Letter; job?: string; on: boolean; onPick: () => void }) {
+function LetterCard(p: {
+  letter: Letter
+  job?: string
+  on: boolean
+  onPick: () => void
+  row: ReturnType<ContextMenuApi<Letter>['rowProps']>
+}) {
   const { t, locale } = useI18n()
   const l = p.letter
   const tone = t(`letters.tone.${l.tone}`)
   return (
-    <li>
+    <li {...p.row}>
       <button
         type="button"
         aria-pressed={p.on}
@@ -89,6 +97,9 @@ function Preview({ letter }: { letter: Letter }) {
 
 export function LettersPage() {
   const { t } = useI18n()
+  const navigate = useNavigate()
+  const menu = useContextMenu<Letter>()
+  const del = useDeleteLetter()
   const letters = useLetters()
   const jobs = useJobs()
   const [params] = useSearchParams()
@@ -135,6 +146,7 @@ export function LettersPage() {
                   letter={l}
                   job={jobOf(l.job_id)}
                   on={l === picked}
+                  row={menu.rowProps(l)}
                   onPick={() => {
                     setSel(l.id)
                     document
@@ -144,6 +156,12 @@ export function LettersPage() {
                 />
               ))}
             </ul>
+            <RowMenu
+              menu={menu}
+              onOpen={(l) => navigate(`/letters/${l.id}`)}
+              onDelete={(l) => del.mutate(l.id)}
+            />
+            <ErrorMessage error={del.error} />
           </section>
           <div className="min-w-0 lg:sticky lg:top-6">
             <Preview letter={picked} />

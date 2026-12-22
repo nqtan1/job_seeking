@@ -74,6 +74,7 @@ function Board() {
           menu={menu}
           onOpen={(id) => set({ agent: id, tab: '' })}
           onSkills={(id) => set({ agent: id, tab: 'skills' })}
+          onArchived={(id) => id === s.agent && set({ agent: '', tab: '' })}
         />
         <div className={cn(SCROLL, 'lg:pr-2', chosen && 'max-lg:order-first')}>
           {chosen ? (

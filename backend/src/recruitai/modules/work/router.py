@@ -98,6 +98,15 @@ async def set_scope(work_id: UUID, body: WorkScopeIn, ctx: Ctx, db: Db) -> WorkD
     )
 
 
+@router.delete("/works/{work_id}", status_code=204, responses=_REVIEW)
+async def delete_work(work_id: UUID, ctx: Ctx, db: Db) -> None:
+    """Delete a work for good: its conversation, its sessions, their steps and quotes. 409
+    `session_running` while the agent still works on it."""
+    await service.delete_work(
+        db, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role, work_id=work_id
+    )
+
+
 @router.get(
     "/works/{work_id}/sessions/{session_id}/trace",
     response_model=TraceOut,

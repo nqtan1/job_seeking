@@ -31,12 +31,14 @@ export function IndexTable({
   filters,
   doc,
   onOpen,
+  onDeleted,
   picked,
   onPick,
 }: {
   filters: Filters
   doc: string
   onOpen: (id: string) => void
+  onDeleted: (id: string) => void
   picked: Paper[]
   onPick: (p: Paper) => void
 }) {
@@ -47,8 +49,8 @@ export function IndexTable({
   if (q.error) return <ErrorMessage error={q.error} />
   if (!q.data) return <ListSkeleton rows={5} />
   const items = q.data.pages.flatMap((p) => p.items)
-  if (!items.length) {
-    const filtered = filters.group || filters.kind || filters.q
+  const filtered = filters.group || filters.kind || filters.q
+  if (!items.length)
     return (
       <EmptyState
         icon={FolderOpen}
@@ -56,7 +58,6 @@ export function IndexTable({
         description={t(filtered ? 'library.no_match_hint' : 'library.empty_hint')}
       />
     )
-  }
   return (
     <div className="space-y-3">
       <table
@@ -117,7 +118,7 @@ export function IndexTable({
           ))}
         </tbody>
       </table>
-      <ItemMenu menu={menu} onOpen={onOpen} />
+      <ItemMenu menu={menu} onOpen={onOpen} onDeleted={onDeleted} />
       {q.hasNextPage && (
         <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
           {t('library.more')}

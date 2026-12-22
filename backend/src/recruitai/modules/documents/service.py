@@ -132,8 +132,8 @@ async def upload(
         raise ValidationFailed("File exceeds the size limit.")
     if kind not in ALLOWED_KINDS:
         raise ValidationFailed(f"kind must be one of {sorted(ALLOWED_KINDS)}.")
-    # Per day, not in total: uploaded files cannot be deleted one by one (only account deletion
-    # and the inactive-account sweep remove them), so a total cap would lock an org out for good.
+    # Per day, not in total: a CV or an ad cannot be deleted one by one (only account deletion and
+    # the inactive-account sweep remove them), so a total cap would lock an org out for good.
     cap = get_settings().documents_max_per_day
     since = datetime.now(UTC) - timedelta(days=1)
     if (

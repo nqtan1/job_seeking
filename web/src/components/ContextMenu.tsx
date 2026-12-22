@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import { useT } from '@/i18n'
-import type { ContextMenuApi, MenuItem } from './contextMenu'
+import { type ContextMenuApi, type MenuItem, only } from './contextMenu'
 
 const ITEM =
   't-ui flex min-h-9 w-full items-center justify-between gap-3 px-3 text-left outline-none focus-visible:bg-ink/10 hover:bg-ink/5 aria-disabled:cursor-not-allowed aria-disabled:text-soft'
@@ -97,6 +97,42 @@ export function ContextMenu<T>({ menu, items }: { menu: ContextMenuApi<T>; items
       ))}
     </div>,
     document.body,
+  )
+}
+
+/** The usual menu of a saved thing: Open, the list's own items, then Delete (it asks first). */
+export function RowMenu<T>({
+  menu,
+  onOpen,
+  onDelete,
+  askDelete,
+  extra = [],
+}: {
+  menu: ContextMenuApi<T>
+  onOpen: (target: T) => void
+  onDelete: (target: T) => void
+  /** Replaces "Confirm: delete" when more than the row itself goes. */
+  askDelete?: string
+  extra?: MenuItem[]
+}) {
+  const t = useT()
+  const target = menu.state?.target
+  return (
+    <ContextMenu
+      menu={menu}
+      items={only([
+        target && { id: 'open', label: t('menu.open'), onSelect: () => onOpen(target) },
+        ...extra,
+        target && {
+          id: 'delete',
+          label: t('menu.delete'),
+          confirmLabel: askDelete ?? t('menu.delete_ask'),
+          destructive: true,
+          separator: true,
+          onSelect: () => onDelete(target),
+        },
+      ])}
+    />
   )
 }
 

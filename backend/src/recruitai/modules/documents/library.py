@@ -174,6 +174,24 @@ async def patch(
 # --- extraction (the task body) and saved web pages --------------------------------------------
 
 
+async def _drop(db: AsyncSession, storage: Storage, document: Document) -> None:
+    """The item's row (its index, links and quotes go by cascade), its pages when no other copy
+    uses them, then its file. Commits."""
+    key, sha, org_id = document.storage_key, document.sha256, document.org_id
+    await db.delete(document)
+    await db.flush()
+    await repo.drop_unused_pages(db, org_id=org_id, sha256=sha)
+    await db.commit()
+    # after the commit: a failure leaves an orphan object, never a row
+    await storage.delete(key)
+
+
+async def delete_item(
+    db: AsyncSession, storage: Storage, *, org_id: UUID, doc_id: UUID
+) -> None:
+    await _drop(db, storage, await _item(db, org_id, doc_id))
+
+
 async def extract_pages(
     db: AsyncSession, storage: Storage, *, org_id: UUID, document_id: UUID
 ) -> None:
@@ -360,12 +378,6 @@ async def accept_tidy(
     await repo.fill_meta(
         db, org_id=org_id, doc_id=keep.id, title=drop.title, doi=drop.doi
     )
-    key, sha = drop.storage_key, drop.sha256
-    await db.delete(drop)
-    await db.flush()
-    await repo.drop_unused_pages(db, org_id=org_id, sha256=sha)
-    await db.commit()
-    await storage.delete(
-        key
-    )  # after the commit: a failure leaves an orphan object, never a row
-    return keep.id
+    kept = keep.id
+    await _drop(db, storage, drop)
+    return kept
