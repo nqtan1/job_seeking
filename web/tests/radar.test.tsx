@@ -128,7 +128,8 @@ test('the user sees the radar working: status, last and next run, new matches an
   expect(within(card).getByText('Fit 84%')).toBeInTheDocument()
   expect(within(card).getByText('FastAPI experience')).toBeInTheDocument()
   expect(within(card).getByText('Kubernetes')).toBeInTheDocument()
-  expect(screen.getByText(/AI use today: 12 of 50 actions, 33% of your tokens/)).toBeInTheDocument()
+  expect(screen.getByText('AI today: 12 / 50 actions · 33% of tokens')).toBeInTheDocument()
+  expect(screen.getByText(/It pauses at 35 AI actions/)).not.toBeVisible() // inside the closed "How the radar works"
 })
 
 test('insights show the funnel and what is missing most often', async () => {
@@ -190,7 +191,10 @@ test('a first-time user gets a one-click radar from their CV and a how-it-works'
   renderPage()
 
   expect(await screen.findByText('No radar yet')).toBeInTheDocument()
-  expect(screen.getByText(/It never applies for you and never contacts a company/)).toBeVisible()
+  const how = screen.getByText(/It never applies for you and never contacts a company/)
+  expect(how).not.toBeVisible() // closed until asked for
+  await user.click(screen.getByText('How the radar works'))
+  expect(how).toBeVisible()
   await user.click(await screen.findByRole('button', { name: 'Start this radar' }))
 
   await waitFor(() =>

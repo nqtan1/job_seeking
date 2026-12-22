@@ -119,7 +119,7 @@ function SearchCard({ search }: { search: Search }) {
   )
 }
 
-/** Today's AI use against the daily cap: the radar pauses early so chat and letters still work. */
+/** Today's AI use against the daily cap, one short line. */
 function AiUse() {
   const t = useT()
   const use = useAiUse()
@@ -133,18 +133,18 @@ function AiUse() {
         percent: Math.floor(
           Math.min(use.data.tokens_used / Math.max(use.data.tokens_quota, 1), 1) * 100,
         ),
-        stops: use.data.radar_stops_at,
       })}
     </p>
   )
 }
 
-/** The side panel: how the radar works (open on a first visit), then today's AI use. */
-function HowItWorks({ open }: { open: boolean }) {
+/** The side panel: how the radar works (closed until asked for), then today's AI use. */
+function HowItWorks() {
   const t = useT()
+  const stops = useAiUse().data?.radar_stops_at
   return (
     <aside aria-label={t('radar.how.title')} className={cn(PANEL, 'space-y-3 text-sm')}>
-      <details open={open} className="group">
+      <details className="group">
         <summary className={SUMMARY}>
           <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
           {t('radar.how.title')}
@@ -153,6 +153,7 @@ function HowItWorks({ open }: { open: boolean }) {
           {([1, 2, 3, 4] as const).map((n) => (
             <li key={n}>{t(`radar.how.${n}`)}</li>
           ))}
+          {stops !== undefined && <li>{t('radar.how.5', { stops })}</li>}
         </ol>
       </details>
       <AiUse />
@@ -222,7 +223,7 @@ export function RadarPage() {
         <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-4">
           {count > 0 && <Insights />}
           <Timeline />
-          <HowItWorks open={count === 0 && !searches.isPending} />
+          <HowItWorks />
         </div>
       </div>
     </Page>

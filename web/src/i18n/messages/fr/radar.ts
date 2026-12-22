@@ -54,8 +54,7 @@ export default {
   'radar.card.step_search': 'Recherche des offres…',
   'radar.card.step_score': 'Évaluation de votre adéquation…',
   'radar.card.failed': 'La recherche a échoué. Veuillez réessayer plus tard.',
-  'radar.ai_use':
-    'Usage IA aujourd’hui : {used} actions sur {quota}, {percent} % de vos jetons. Votre radar se met en pause à {stops} actions, ou plus tôt si les jetons manquent, pour que le chat et les lettres continuent de fonctionner.',
+  'radar.ai_use': 'IA aujourd’hui : {used} / {quota} actions · {percent} % des jetons',
   'radar.how.title': 'Comment fonctionne le radar',
   'radar.how.1': 'Chaque matin, il cherche sur France Travail avec vos mots-clés.',
   'radar.how.2':
@@ -63,6 +62,8 @@ export default {
   'radar.how.3':
     'Les bonnes offres vous attendent ici, avec les raisons. Vous les gardez, les écartez ou les examinez.',
   'radar.how.4': 'Il ne postule jamais à votre place et ne contacte jamais une entreprise.',
+  'radar.how.5':
+    'Il se met en pause à {stops} actions IA par jour, ou plus tôt si les jetons manquent, pour que le chat et les lettres continuent de fonctionner.',
   'radar.starter': 'Partez de votre CV : cherchez des offres de {title}.',
   'radar.starter_btn': 'Lancer ce radar',
   'radar.page.title': 'Radar d’offres',

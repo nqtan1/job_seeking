@@ -47,16 +47,16 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
   return (
     <section
       aria-label={t('tracker.attn.title')}
-      className="space-y-2 rounded-2xl border border-warning/40 bg-warning/10 p-4"
+      className="min-w-0 space-y-2 rounded-2xl border border-warning/40 bg-warning/10 p-4 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto"
     >
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         {t('tracker.attn.title')} <StatusBadge tone="warning">{items.length}</StatusBadge>
       </h2>
-      <ul className="space-y-2 text-sm">
+      <ul className="space-y-2 text-sm lg:space-y-0 lg:divide-y lg:divide-warning/30">
         {items.map(({ app, kind, days }) => (
           <li
             key={`${kind}-${app.id}`}
-            className="flex flex-wrap items-center justify-between gap-2"
+            className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start lg:py-3"
           >
             <span className="min-w-0">
               {kind === 'interview'
