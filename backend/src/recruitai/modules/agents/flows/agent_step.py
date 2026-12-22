@@ -129,6 +129,10 @@ async def _team(
             db, llm, run, boss.id, judge, dict.fromkeys(names, brief), None
         )
         ms = (ms or 0) + (took or 0)
+        await flow_repo.touch_run(
+            db, org_id=run.org_id, run_id=run.id
+        )  # alive: a long review is not stuck
+        await db.commit()
         feedback = _text(verdict)  # in full: it is the one thing the worker must act on
         done = feedback.lstrip().upper().startswith(APPROVED)
         await emit(

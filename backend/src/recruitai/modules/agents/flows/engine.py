@@ -30,6 +30,21 @@ from recruitai.modules.agents.helpers import repository, service
 logger = logging.getLogger(__name__)
 
 RUN_TIMEOUT_S = 300.0
+REVIEW_S = (
+    120.0  # more time for each round of a team review (two model calls, maybe tools)
+)
+
+
+def time_budget(nodes: dict[UUID, Any]) -> float:
+    """Seconds a run may take before its next step is refused: the base, plus time for every team
+    review in the flow (up to 1 + 2 x rounds model calls on one step)."""
+    return RUN_TIMEOUT_S + sum(
+        REVIEW_S * (1 + (n.rounds or 2))
+        for n in nodes.values()
+        if isinstance(n, g.AgentNode) and n.reviewer_id is not None
+    )
+
+
 RUN_TASK = "agents:run_flow"  # registered by the worker (worker.py, namespace "agents")
 
 
@@ -253,6 +268,7 @@ async def _advance(
     }
     await _room_to_pause(db, run, nodes, status)
     started = time.monotonic()
+    budget = time_budget(nodes)
     result: dict[str, Any] = {}
 
     for nid in order:
@@ -277,7 +293,7 @@ async def _advance(
             raise _Stop
         pauses = isinstance(node, g.ToolNode) and registry.get(node.tool).pauses
         # parking costs nothing: a long step before a review must not fail the run
-        if not pauses and time.monotonic() - started > RUN_TIMEOUT_S:
+        if not pauses and time.monotonic() - started > budget:
             await _fail(db, run, None, "run_timeout")
 
         await flow_repo.touch_run(db, org_id=org_id, run_id=run_id)

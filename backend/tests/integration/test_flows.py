@@ -2084,3 +2084,26 @@ async def test_a_reviewer_agent_sends_an_answer_back_until_it_approves_or_the_ro
             json={"name": "F", "graph": {"nodes": [i, w, o], "edges": []}},
         )  # fmt: skip
         assert r.status_code == 422
+
+
+def test_a_run_gets_more_time_for_each_team_review_in_its_flow():
+    from recruitai.modules.agents.flows import graph as g
+
+    def node(**kw):
+        return g.AgentNode(id=uuid4(), agent_id=uuid4(), agent_version_id=uuid4(), **kw)
+
+    plain, two, three = (
+        node(),
+        node(reviewer_id=uuid4()),
+        node(reviewer_id=uuid4(), rounds=3),
+    )
+    budget = engine.time_budget
+    assert budget({n.id: n for n in [plain]}) == engine.RUN_TIMEOUT_S
+    assert (
+        budget({n.id: n for n in [plain, two]})
+        == engine.RUN_TIMEOUT_S + 3 * engine.REVIEW_S
+    )
+    assert (
+        budget({n.id: n for n in [two, three]})
+        == engine.RUN_TIMEOUT_S + 7 * engine.REVIEW_S
+    )
