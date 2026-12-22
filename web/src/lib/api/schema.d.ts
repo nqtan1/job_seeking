@@ -3251,6 +3251,8 @@ export interface components {
             level: number;
             /** Archived */
             archived: boolean;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3289,6 +3291,8 @@ export interface components {
             level: number;
             /** Archived */
             archived: boolean;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3353,6 +3357,8 @@ export interface components {
             level: number;
             /** Archived */
             archived: boolean;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3371,6 +3377,11 @@ export interface components {
             /** Description */
             description?: string | null;
             avatar?: components["schemas"]["Avatar"] | null;
+            /**
+             * Reviewer Id
+             * @description The higher agent that reviews its waiting steps; null clears it.
+             */
+            reviewer_id?: string | null;
         };
         /** AgentVersionOut */
         AgentVersionOut: {
@@ -4268,16 +4279,15 @@ export interface components {
             parent_review_id?: string | null;
             /** Blocks */
             blocks?: components["schemas"]["Block"][] | null;
-            /**
-             * Track
-             * @enum {string}
-             */
-            track: "backend" | "frontend" | "fullstack" | "data" | "devops" | "ml" | "mobile";
+            /** Track */
+            track: string;
             /**
              * Level
              * @enum {string}
              */
             level: "intern" | "junior" | "mid" | "senior" | "staff";
+            /** Name */
+            name?: string | null;
         };
         /** CvReviewListItem */
         CvReviewListItem: {
@@ -4290,6 +4300,8 @@ export interface components {
             document_id: string | null;
             /** Parent Id */
             parent_id: string | null;
+            /** Name */
+            name: string | null;
             /** Track */
             track: string;
             /** Level */
@@ -4313,6 +4325,8 @@ export interface components {
             document_id: string | null;
             /** Parent Id */
             parent_id: string | null;
+            /** Name */
+            name: string | null;
             /** Track */
             track: string;
             /** Level */
@@ -6620,11 +6634,8 @@ export interface components {
         RecheckIn: {
             /** Blocks */
             blocks: components["schemas"]["Block"][];
-            /**
-             * Track
-             * @enum {string}
-             */
-            track: "backend" | "frontend" | "fullstack" | "data" | "devops" | "ml" | "mobile";
+            /** Track */
+            track: string;
             /**
              * Level
              * @enum {string}

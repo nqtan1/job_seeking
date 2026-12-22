@@ -1,3 +1,5 @@
+import { ReviewerPicker } from './ReviewerPicker'
+import { RenameAgent } from './RenameAgent'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { LevelBadge } from '@/components/agent/LevelBadge'
 import type { Level } from '@/components/agent/lib'
@@ -43,9 +45,7 @@ export function AgentPanel({
         <AgentAvatar spec={a.avatar} size={56} />
         <div className="min-w-0">
           <Kicker>{t('agents.version', { n: a.current_version })}</Kicker>
-          <h2 id="agent-title" className="t-display-m break-words">
-            {a.name}
-          </h2>
+          <RenameAgent id={a.id} name={a.name} />
           <LevelBadge level={a.level as Level} />
         </div>
       </div>
@@ -76,6 +76,8 @@ export function AgentPanel({
       {here === 'level' && (
         <>
           <LevelPicker key={a.level} id={a.id} level={a.level as Level} />
+          <Rule kind="ink" />
+          <ReviewerPicker agent={a} />
           <Rule kind="ink" />
           <Permissions agentId={a.id} />
         </>

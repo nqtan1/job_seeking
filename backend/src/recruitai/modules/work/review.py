@@ -31,7 +31,7 @@ class SessionNotWaiting(Conflict):
     default_detail = "Nothing is waiting for your approval in this session."
 
 
-async def _waiting(
+async def waiting(
     db: AsyncSession, *, org_id: UUID, session_id: UUID
 ) -> tuple[WorkSession, SessionStep]:
     """The session and its step waiting for the person (404 if none such, 409 if not waiting)."""
@@ -82,17 +82,18 @@ async def approve(
     user_id: UUID,
     session_id: UUID,
     inputs: dict[str, str] | None = None,
+    by: str | None = None,
 ) -> None:
-    """The person approved the waiting step, as planned or with their own ``inputs``: it is
+    """(``by``: a reviewer agent decided instead, ``agent:<id>``, see ``delegate``.) The person approved the waiting step, as planned or with their own ``inputs``: it is
     stored as theirs (``planned``, with who approved it) and its job runs the tool once as them
     (``via="confirm"``), then the session goes on. Approving twice: 409 for the second."""
-    session, current = await _waiting(db, org_id=org_id, session_id=session_id)
+    session, current = await waiting(db, org_id=org_id, session_id=session_id)
     plan = Next.model_validate(current.plan)
     if inputs is not None:
         tool = (await offered(db, org_id, get_settings())).get(plan.tool)
         plan = _edited(plan, tool, inputs)
     await _resume(db, session, current, "planned")
-    stored = {"schema_version": 1, **plan.model_dump(), APPROVED_BY: str(user_id)}
+    stored = {"schema_version": 1, **plan.model_dump(), APPROVED_BY: by or str(user_id)}
     await repo.set_step(
         db, org_id=org_id, step_id=current.id, ended_at=None, plan=stored
     )
@@ -105,7 +106,7 @@ async def reject(
 ) -> None:
     """The person said no: the step ends ``failed`` with ``needs_review`` and its effect never
     happens; the model sees the refusal (and the person's note) and the session goes on."""
-    session, current = await _waiting(db, org_id=org_id, session_id=session_id)
+    session, current = await waiting(db, org_id=org_id, session_id=session_id)
     await _resume(db, session, current, "failed")
     await repo.set_step(
         db, org_id=org_id, step_id=current.id, reason="needs_review",

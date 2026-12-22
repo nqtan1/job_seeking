@@ -12,7 +12,7 @@ from recruitai.ai.text import compact_json
 from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
-from recruitai.core.authority import Actor, Level
+from recruitai.core.authority import Actor, Level, tool_level
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.ids import new_id
@@ -167,6 +167,51 @@ async def list_versions(
     return await repository.list_versions(db, org_id=org_id, agent_id=agent_id)
 
 
+async def _check_reviewer(
+    db: AsyncSession, org_id: UUID, agent: Agent, reviewer_id: UUID | None
+) -> None:
+    """A reviewer is another active agent of the org that is not below this one, and the chain
+    never loops back (404 across orgs, 422 otherwise)."""
+    if reviewer_id is None:
+        return
+    reviewer = await get_agent(db, org_id=org_id, agent_id=reviewer_id)
+    if (
+        reviewer.id == agent.id
+        or reviewer.archived_at is not None
+        or reviewer.level < agent.level
+    ):
+        raise ValidationFailed(
+            "A reviewer must be another active agent of the same level or higher."
+        )
+    up, seen = reviewer, {agent.id}
+    while up.reviewer_id is not None and up.id not in seen:
+        seen.add(up.id)
+        if up.reviewer_id == agent.id:
+            raise ValidationFailed("The reviewers would review each other.")
+        up = await get_agent(db, org_id=org_id, agent_id=up.reviewer_id)
+
+
+# What no reviewer agent may approve: it reaches other people, or it cannot be undone.
+PERSON_ONLY = frozenset({"send_email", "calendar_delete_event"})
+
+
+async def reviewer_of(
+    db: AsyncSession, *, org_id: UUID, agent_id: UUID | None, tool: registry.Tool
+) -> Agent | None:
+    """The agent that may decide this agent's waiting step on ``tool``, or None (the person
+    decides): it must exist and be active, be allowed to act at the tool's level itself, and the
+    tool must not be one only the person may approve."""
+    if agent_id is None or tool.id in PERSON_ONLY:
+        return None
+    agent = await get_agent(db, org_id=org_id, agent_id=agent_id)
+    if agent.reviewer_id is None:
+        return None
+    boss = await get_agent(db, org_id=org_id, agent_id=agent.reviewer_id)
+    if boss.archived_at is not None or boss.level < tool_level(tool):
+        return None
+    return boss
+
+
 async def patch_agent(
     db: AsyncSession, *, org_id: UUID, agent_id: UUID, data: AgentPatch
 ) -> Agent:
@@ -180,6 +225,9 @@ async def patch_agent(
         values["description"] = data.description.strip()
     if data.avatar is not None:
         values["avatar"] = data.avatar.model_dump(mode="json")
+    if "reviewer_id" in data.model_fields_set:
+        await _check_reviewer(db, org_id, agent, data.reviewer_id)
+        values["reviewer_id"] = data.reviewer_id
     if values:
         await versioning.update_row(
             db, Agent, org_id=org_id, id=agent_id, values=values

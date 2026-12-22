@@ -1,9 +1,6 @@
+import { Split, SCROLL, Workspace } from '@/components/Workspace'
 import { Navigate } from 'react-router'
-import { MenuButton } from '@/components/ContextMenu'
 import { useContextMenu } from '@/components/contextMenu'
-import { AgentAvatar } from '@/components/agent/AgentAvatar'
-import { LevelBadge } from '@/components/agent/LevelBadge'
-import type { Level } from '@/components/agent/lib'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
@@ -12,16 +9,14 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/lib/me'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
-import { type AgentItem, useAgents, useCreateAgent, useSkills } from './api'
-import { SKILL_CAP } from './lib'
+import { type AgentItem, useAgents, useCreateAgent } from './api'
+import { AgentStrip } from './AgentStrip'
 import { AgentMenu } from './AgentMenu'
 import { AgentPanel } from './AgentPanel'
 import { useAgentsText } from './messages'
 import { SkillList } from './SkillList'
 
 const KEYS = ['agent', 'tab'] as const
-const ROW =
-  'flex min-h-11 w-full items-center gap-3 rounded-(--control-radius) py-2 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
 /** `/agents` (Daybook): every agent with its face and level; the chosen one opens on the right
  *  (`?agent=` and `?tab=` in the URL). */
@@ -39,8 +34,8 @@ function Board() {
   const list = (agents.data ?? []).filter((a) => !a.archived)
   const chosen = list.find((a) => a.id === s.agent)
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end gap-4">
+    <Workspace className="gap-6">
+      <header className="flex shrink-0 flex-wrap items-end gap-4">
         <div className="min-w-0 flex-1">
           <Kicker>{t('agents.title')}</Kicker>
           <h1 className="t-display-m">{t('agents.title')}</h1>
@@ -48,11 +43,16 @@ function Board() {
         </div>
         <NewAgent onMade={(id) => set({ agent: id, tab: '' })} />
       </header>
-      <Rule kind="double" />
-      <SkillList agentId={null} />
-      <Rule kind="ink" />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section aria-label={t('agents.index')} className="min-w-0">
+      <Rule kind="double" className="shrink-0" />
+      <Split cols="lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section
+          aria-label={t('agents.index')}
+          className="flex min-h-0 min-w-0 flex-col gap-4 max-lg:min-h-96 lg:h-full"
+        >
+          <div className="max-h-[40%] shrink-0 overflow-y-auto">
+            <SkillList agentId={null} />
+          </div>
+          <Rule kind="ink" className="shrink-0" />
           {agents.error ? (
             <ErrorMessage error={agents.error} />
           ) : agents.isPending ? (
@@ -62,21 +62,12 @@ function Board() {
               {t('agents.empty')}. {t('agents.empty_hint')}
             </p>
           ) : (
-            <ul className="divide-y divide-rule border-y border-ink">
-              {list.map((a) => (
-                <li key={a.id} {...menu.rowProps(a)} className="group flex items-start">
-                  <div className="min-w-0 flex-1">
-                    <AgentRow
-                      agent={a}
-                      here={a.id === s.agent}
-                      onOpen={() => set({ agent: a.id, tab: '' })}
-                      onSkills={() => set({ agent: a.id, tab: 'skills' })}
-                    />
-                  </div>
-                  <MenuButton menu={menu} target={a} />
-                </li>
-              ))}
-            </ul>
+            <AgentStrip
+              agents={list}
+              chosen={s.agent}
+              menu={menu}
+              onOpen={(id, tab = '') => set({ agent: id, tab })}
+            />
           )}
         </section>
         <AgentMenu
@@ -84,7 +75,7 @@ function Board() {
           onOpen={(id) => set({ agent: id, tab: '' })}
           onSkills={(id) => set({ agent: id, tab: 'skills' })}
         />
-        <div className={cn('min-w-0', chosen && 'max-lg:order-first')}>
+        <div className={cn(SCROLL, 'lg:pr-2', chosen && 'max-lg:order-first')}>
           {chosen ? (
             <AgentPanel
               key={chosen.id}
@@ -97,65 +88,8 @@ function Board() {
             <p className="t-note">{t('agents.pick')}</p>
           )}
         </div>
-      </div>
-    </div>
-  )
-}
-
-function AgentRow({
-  agent,
-  here,
-  onOpen,
-  onSkills,
-}: {
-  agent: AgentItem
-  here: boolean
-  onOpen: () => void
-  onSkills: () => void
-}) {
-  const t = useAgentsText()
-  const all = useSkills().data ?? []
-  const mine = all.filter((s) => s.agent_id === agent.id)
-  const on = mine.filter((s) => s.enabled).length
-  const shared = all.filter((s) => s.agent_id === null && s.enabled).length
-  return (
-    <>
-      <button
-        type="button"
-        aria-current={here || undefined}
-        onClick={onOpen}
-        className={cn(ROW, here && 'bg-sheet')}
-      >
-        <AgentAvatar spec={agent.avatar} size={40} />
-        <span className="min-w-0 flex-1">
-          <span className="t-body block font-semibold">{agent.name}</span>
-          {agent.description && (
-            <span className="t-ui block truncate text-soft">{agent.description}</span>
-          )}
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <LevelBadge level={agent.level as Level} />
-          <span className="t-ui text-soft">
-            {t('agents.version', { n: agent.current_version })}
-          </span>
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={onSkills}
-        className="t-ui mb-2 ml-13 min-h-11 rounded-(--control-radius) text-soft underline outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion sm:min-h-0"
-      >
-        {mine.length === 0
-          ? shared === 0
-            ? t('agents.skills_row_none')
-            : t('agents.skills_row_shared', { shared })
-          : t(shared === 0 ? 'agents.skills_row' : 'agents.skills_row_both', {
-              n: on,
-              max: SKILL_CAP.agent,
-              shared,
-            })}
-      </button>
-    </>
+      </Split>
+    </Workspace>
   )
 }
 

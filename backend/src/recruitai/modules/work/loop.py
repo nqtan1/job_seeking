@@ -41,6 +41,10 @@ from recruitai.modules.work.models import SessionStep, WorkSession
 
 STEP_TASK = "work:session_step"  # registered by the worker (namespace "work")
 STEP_KIND = "work.session_step"
+REVIEW_TASK = (
+    "work:review_step"  # a reviewer agent decides a waiting step (delegate.py)
+)
+REVIEW_KIND = "work.review_step"
 # ponytail: a flat estimate per model call; real prices per model when ai_calls carries a cost
 EUR_PER_AI_USE = 0.02
 Limit = Literal["steps", "ai_uses", "minutes", "eur"]
@@ -452,7 +456,10 @@ async def _outcome(
     ends)."""
     org = session.org_id
     if isinstance(exc, NeedsReview):
-        await _wait(db, session, current, tool.id)
+        boss = await helpers.reviewer_of(
+            db, org_id=org, agent_id=session.agent_id, tool=tool
+        )
+        await _wait(db, session, current, tool.id, by_agent=boss is not None)
         return False
     if isinstance(exc, registry.ToolFailed):
         await repo.set_step(
@@ -488,9 +495,20 @@ async def next_step(
     return True
 
 
+async def tell_review(db: AsyncSession, session: WorkSession) -> None:
+    """The step waits for the person (the caller commits)."""
+    await _tell(db, session, "review_needed")
+
+
 async def _wait(
-    db: AsyncSession, session: WorkSession, current: SessionStep, tool: str
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    tool: str,
+    by_agent: bool = False,
 ) -> None:
+    """The step waits for a review. With ``by_agent`` the reviewer agent decides first and the
+    person is told only if it hands the step over (``delegate``)."""
     org = session.org_id
     if not await repo.set_session(
         db, org_id=org, session_id=session.id, status="waiting", reason="needs_review",
@@ -504,5 +522,12 @@ async def _wait(
     )  # fmt: skip
     review = _event(current, "waiting", title=tool, tool=tool, reason="needs_review")
     await _emit(db, session, "review", review)
-    await _tell(db, session, "review_needed")
+    if by_agent:
+        await enqueue(
+            db, task=REVIEW_TASK, org_id=org, kind=REVIEW_KIND,
+            task_kwargs={"org_id": str(org), "session_id": str(session.id)},
+            lock=f"session:{session.id}",
+        )  # fmt: skip
+    else:
+        await _tell(db, session, "review_needed")
     await db.commit()

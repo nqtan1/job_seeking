@@ -68,6 +68,30 @@ export const usePatchLook = (id: string) =>
     [K.agents],
   )
 
+export const usePatchName = (id: string) =>
+  useInvalidating(
+    async (name: string) =>
+      unwrap(
+        await api.PATCH('/api/v1/agents/{agent_id}', {
+          params: { path: { agent_id: id } },
+          body: { name },
+        }),
+      ),
+    [K.agents],
+  )
+
+export const usePatchReviewer = (id: string) =>
+  useInvalidating(
+    async (reviewer_id: string | null) =>
+      unwrap(
+        await api.PATCH('/api/v1/agents/{agent_id}', {
+          params: { path: { agent_id: id } },
+          body: { reviewer_id },
+        }),
+      ),
+    [K.agents],
+  )
+
 /** Level 4 needs a recent sign-in: asked first, and once more if the server still refuses. */
 export function useSetLevel(id: string) {
   const stepUp = useStepUp()

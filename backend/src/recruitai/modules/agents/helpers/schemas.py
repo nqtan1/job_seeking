@@ -184,6 +184,10 @@ class AgentPatch(Strict):
     name: str | None = Field(None, min_length=1, max_length=80)
     description: str | None = Field(None, max_length=200)
     avatar: Avatar | None = None
+    reviewer_id: UUID | None = Field(
+        None,
+        description="The higher agent that reviews its waiting steps; null clears it.",
+    )  # sent as null on purpose = clear: see ``model_fields_set``
 
     @model_validator(mode="after")
     def _name(self) -> Self:
@@ -218,6 +222,7 @@ class AgentOut(BaseModel):
         " within your permissions"
     )
     archived: bool
+    reviewer_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -231,6 +236,7 @@ class AgentOut(BaseModel):
             current_version=a.current_version,
             level=a.level,
             archived=a.archived_at is not None,
+            reviewer_id=a.reviewer_id,
             created_at=a.created_at,
             updated_at=a.updated_at,
         )

@@ -45,6 +45,10 @@ class Agent(Base):
     # Authority A0-A4 (ADR 0054): how far it may act. 3 = acts with the person's OK.
     level: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="3")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The higher agent that decides this one's waiting steps (ADR 0066); null = the person does.
+    reviewer_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
