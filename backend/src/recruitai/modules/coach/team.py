@@ -21,7 +21,7 @@ from recruitai.ai.gateway import (
     generate_retrying_invalid,
 )
 from recruitai.ai.prompts.flow_team import CHECK, CHECK_FEATURE
-from recruitai.ai.text import fence, locate
+from recruitai.ai.text import fence, locate, without_addresses
 from recruitai.core.errors import AppError
 from recruitai.core.tools import one_line, visible
 from recruitai.modules.agents.flows import team as flow_team
@@ -51,6 +51,11 @@ class Finding:
     who: str
     kind: Literal["source", "agent"]
     text: str
+
+
+def found(who: str, tool: str, text: str) -> Finding:
+    """What a tool gave back. A fit report was written by a model: it is a report, not a source."""
+    return Finding(who, "agent" if tool == "fit_read" else "source", text)
 
 
 @dataclass
@@ -157,7 +162,7 @@ async def ask(
         untrusted=got.untrusted,
         suggestions=got.suggestions,
         sources=[Source(title, uri) for title, uri in got.sources],
-        findings=[Finding(expert.name, "source", text) for _, text in got.read]
+        findings=[found(expert.name, tool, text) for tool, text in got.read]
         + [Finding(expert.name, "agent", got.text)],
     )
 
@@ -165,7 +170,9 @@ async def ask(
 def run_call(call: ToolCall) -> ToolCall:
     """``run_this_flow`` as the ``run_routine`` call its card is made from."""
     given = {k: v for k, v in call.args.items() if isinstance(v, str)}
-    return ToolCall("run_routine", {"name": RUN, "inputs": json.dumps(given)})
+    return ToolCall(
+        "run_routine", {"name": RUN, "inputs": json.dumps(given, ensure_ascii=False)}
+    )
 
 
 class _Point(BaseModel):
@@ -182,25 +189,29 @@ class Review(BaseModel):
 
 def verify(review: Review, findings: list[Finding]) -> TeamCheck:
     """Where each statement comes from, decided by looking its quote up, never by the model: a
-    source read, else an agent's report, else nowhere."""
+    source read, else an agent's report, else nowhere. No address stays in ``text`` and ``missing``:
+    "Ask to fix" sends them back as the person's own message (ADR 0069)."""
     ranked = sorted(findings, key=lambda f: f.kind != "source")
     points = []
     for p in review.points[:6]:
-        text = one_line(visible(p.text))[:300]
+        text = without_addresses(one_line(visible(p.text)))[:300]
         if not text:
             continue
-        found = next(
+        origin = next(
             (f for f in ranked if locate(p.quote, f.text, min_chars=MIN_QUOTE)), None
         )
         points.append(
             TeamPoint(
                 text=text,
-                backed=found.kind if found else "none",
-                who=found.who[:80] if found else "",
-                quote=one_line(visible(p.quote))[:300] if found else "",
+                backed=origin.kind if origin else "none",
+                who=origin.who[:80] if origin else "",
+                quote=one_line(visible(p.quote))[:300] if origin else "",
             )
         )
-    return TeamCheck(points=points, missing=one_line(visible(review.missing))[:300])
+    return TeamCheck(
+        points=points,
+        missing=without_addresses(one_line(visible(review.missing)))[:300],
+    )
 
 
 async def check(

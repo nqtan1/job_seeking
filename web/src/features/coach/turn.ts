@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
   createConversation,
+  fetchMessages,
   regenerateReply,
   streamMessage,
   type Citation,
@@ -99,25 +100,30 @@ const LOOKS_AFTER_CUT = 20 // a flow's agents may work for a minute after the pr
 /** The line dropped (a refusal is a plain object with a `detail`). */
 const cut = (e: unknown) => e instanceof StreamCut || e instanceof TypeError
 
+type Stored = { id: string; role: string; content: string }
+
 /** The stream broke: the server may have finished the turn anyway. Look once, or for a minute when
- *  the line was cut (not refused); the reply counts only if this turn added it (an older identical
- *  pair does not). */
+ *  the line was cut (not refused); the reply counts only if this turn wrote it (`before`: the id of
+ *  the last message until now, so an older identical pair is not taken for it). */
 async function storedReply(
   qc: QueryClient,
-  cid: string | null | undefined,
+  cid: string,
   user: string,
-  before: number,
+  before: string | undefined,
   looks: number,
   signal: AbortSignal | undefined,
 ) {
-  for (let i = 0; i < looks && !signal?.aborted; i++) {
+  for (let i = 0; i < looks; i++) {
     await new Promise((r) => setTimeout(r, i ? LOOK_EVERY_MS : 1500))
-    await qc.invalidateQueries({ queryKey: ['messages', cid] })
-    const m = qc.getQueryData<{ role: string; content: string }[]>(['messages', cid])
-    if (m?.at(-1)?.role === 'assistant' && m.at(-2)?.content === user && m.length >= before + 2)
-      return true
+    if (signal?.aborted) return undefined
+    // fetched, not invalidated: a new chat has no query on the page yet
+    const m: Stored[] = await qc
+      .fetchQuery({ queryKey: ['messages', cid], queryFn: () => fetchMessages(cid), staleTime: 0 })
+      .catch(() => [])
+    const last = m.at(-1)
+    if (last?.role === 'assistant' && last.id !== before && m.at(-2)?.content === user) return last
   }
-  return false
+  return undefined
 }
 
 /** One streamed turn at a time, and what is typed in the box meanwhile. */
@@ -162,7 +168,7 @@ export function useChatTurn(
     let messageId = ''
     let answer = ''
     let cid = conversationId
-    const before = qc.getQueryData<unknown[]>(['messages', conversationId])?.length ?? 0
+    const before = qc.getQueryData<Stored[]>(['messages', conversationId])?.at(-1)?.id
     try {
       const id =
         conversationId ??
@@ -188,19 +194,17 @@ export function useChatTurn(
       if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
+      const looks = cut(e) ? LOOKS_AFTER_CUT : 1
       const stored =
-        !stopped &&
-        !replacing &&
-        (await storedReply(
-          qc,
-          cid,
-          user,
-          before,
-          cut(e) ? LOOKS_AFTER_CUT : 1,
-          abort.current?.signal,
-        ))
+        !stopped && cid
+          ? await storedReply(qc, cid, user, before, looks, abort.current?.signal)
+          : undefined
       setPending(undefined)
-      if (stored) return
+      if (stored) {
+        if (!conversationId)
+          navigate(`/chat/${cid}`, { replace: true, state: { said: stored.content } })
+        return
+      }
       if (!replacing) setText(user)
       if (!stopped) setError(e)
     }

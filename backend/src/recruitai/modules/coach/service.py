@@ -32,7 +32,7 @@ from recruitai.ai.gateway import (
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
-from recruitai.config import Settings
+from recruitai.config import Settings, get_settings
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
@@ -687,7 +687,7 @@ async def _answer_calls(
         status: Literal["done", "error"] = "done" if run.ok else "error"
         state.steps.append(_step_meta(call.name, status, ms, run.asked))
         yield _step_event(step_id, call, label, status, tool_ctx)
-        _keep_findings(run, tool, label, state)
+        _keep_findings(run, tool, state)
         if run.proposal is not None:
             yield (
                 "proposal",
@@ -721,7 +721,7 @@ def _step_meta(
 
 
 def _keep_findings(
-    run: tools_module.ToolRun, tool: Tool | None, label: str, state: _TurnState
+    run: tools_module.ToolRun, tool: Tool | None, state: _TurnState
 ) -> None:
     """What the final check may quote (a flow's chat): what agents read and said, and what the
     lead itself read with a tool."""
@@ -730,7 +730,7 @@ def _keep_findings(
         state.read_untrusted |= run.asked.untrusted
     elif run.ok and run.proposal is None and tool is not None:
         text = "\n".join(v for v in run.result.values() if isinstance(v, str))
-        state.findings.append(flow_chat.Finding(label, "source", text))
+        state.findings.append(flow_chat.found(get_settings().app_name, tool.id, text))
 
 
 async def _check(
@@ -743,8 +743,10 @@ async def _check(
     step = {"id": "check", "tool": flow_chat.CHECKED, "label": "Checking the answer"}
     yield "step", {**step, "status": "running"}
     own = [
-        flow_chat.Finding("", "source", text)
-        for text in (*prompt.known, request, prompt.team.last)
+        # never the request: a question would back its own claim
+        *(flow_chat.Finding("", "source", text) for text in prompt.known),
+        flow_chat.Finding(get_settings().app_name, "agent", prompt.fit_report),
+        flow_chat.Finding(prompt.team.name, "agent", prompt.team.last),
     ]
     t0 = time.monotonic()
     state.check = await flow_chat.check(

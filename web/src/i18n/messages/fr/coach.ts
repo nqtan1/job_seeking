@@ -145,7 +145,7 @@ export default {
   'coach.team.check': '{n} points clés sur {total} trouvés dans une source',
   'coach.team.check_missing': 'Il manque quelque chose',
   'coach.team.from.source': 'Dans une source lue par {who}',
-  'coach.team.from.yours': 'Dans vos propres données',
+  'coach.team.from.yours': 'Dans vos données ou l’offre d’emploi',
   'coach.team.from.agent': 'Seulement dans la réponse de {who}, sans source',
   'coach.team.from.none': 'Introuvable dans ce qui a été lu : vérifiez vous-même',
   'coach.team.missing': 'Il manque :',

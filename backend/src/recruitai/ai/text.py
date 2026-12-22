@@ -1,6 +1,7 @@
 """Small helpers for building prompts and checking what a model quoted."""
 
 import json
+import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -79,3 +80,22 @@ def locate(quote: str, text: str, *, min_chars: int = 8) -> str | None:
         return None
     i = ft.find(fq)
     return None if i < 0 else text[spans[i][0] : spans[i + len(fq) - 1][1]]
+
+
+_ADDRESS = re.compile(r"https://[^\s<>\[\]\"'`«»“”]+", re.IGNORECASE)
+
+
+def addresses(text: str) -> set[str]:
+    """Every https address written in ``text``, with and without the punctuation that closes it."""
+    found = set(_ADDRESS.findall(text))
+    for url in list(found):
+        while url.endswith(tuple(").,;:!?*_")):
+            url = url[:-1]
+            found.add(url)
+    return found
+
+
+def without_addresses(text: str) -> str:
+    """``text`` with its https addresses taken out: model-written text the person may send on as
+    their own message, whose addresses an agent would then be free to open (ADR 0069)."""
+    return _ADDRESS.sub("…", text)

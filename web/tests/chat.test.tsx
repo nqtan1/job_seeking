@@ -4,7 +4,12 @@ import { MemoryRouter } from 'react-router'
 import { useChatTurn } from '@/features/coach/turn'
 import userEvent from '@testing-library/user-event'
 import { ChatPage } from '@/features/coach/ChatPage'
-import { createConversation, decideAction, streamMessage } from '@/features/coach/api'
+import {
+  createConversation,
+  decideAction,
+  fetchMessages,
+  streamMessage,
+} from '@/features/coach/api'
 import { askCoachUrl } from '@/features/coach/link'
 import { renderWithApp } from './utils'
 
@@ -52,6 +57,7 @@ vi.mock('@/features/coach/api', () => ({
   useDeleteConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useSetFocus: () => ({ mutate: vi.fn(), isPending: false }),
   useMessages: () => ({ data: mocks.messages, isLoading: false, isPending: true }),
+  fetchMessages: vi.fn(),
   createConversation: vi.fn(async () => ({ id: 'c1' })),
   regenerateReply: vi.fn(),
   decideAction: vi.fn(async (_c: string, _a: string, d: string) => ({
@@ -301,13 +307,13 @@ test('from xl the pane sits beside the chat, and the URL brings back what it sho
 })
 
 const pair = [
-  { role: 'user', content: 'Save it' },
-  { role: 'assistant', content: 'Done.' },
-]
+  { id: 'm1', role: 'user', content: 'Save it' },
+  { id: 'm2', role: 'assistant', content: 'Done.' },
+] as Awaited<ReturnType<typeof fetchMessages>>
 
-function brokenTurn(qc: QueryClient, storedDuringTurn: boolean) {
+function brokenTurn(qc: QueryClient, chat: string | null = 'c1') {
+  vi.mocked(fetchMessages).mockResolvedValue(pair)
   vi.mocked(streamMessage).mockImplementationOnce(async () => {
-    if (storedDuringTurn) qc.setQueryData(['messages', 'c1'], pair) // the server finished it
     throw new Error('network')
   })
   const wrap = ({ children }: { children: React.ReactNode }) => (
@@ -315,20 +321,26 @@ function brokenTurn(qc: QueryClient, storedDuringTurn: boolean) {
       <MemoryRouter>{children}</MemoryRouter>
     </QueryClientProvider>
   )
-  return renderHook(() => useChatTurn('c1', null, null, '', undefined), { wrapper: wrap })
+  return renderHook(() => useChatTurn(chat ?? undefined, null, null, '', undefined), {
+    wrapper: wrap,
+  })
 }
 
 test('a broken stream shows the reply the server stored, not an error', async () => {
-  const { result } = brokenTurn(new QueryClient(), true)
-  await result.current.send('Save it')
-  await waitFor(() => expect(result.current.pending).toBeUndefined())
-  expect(result.current.error).toBeUndefined()
+  // also the first message of a new chat, which has no message list on the page yet
+  for (const chat of ['c1', null]) {
+    const { result } = brokenTurn(new QueryClient(), chat)
+    await result.current.send('Save it')
+    await waitFor(() => expect(result.current.pending).toBeUndefined())
+    expect(result.current.error).toBeUndefined()
+    expect(result.current.text).toBe('')
+  }
 })
 
 test('an older identical pair is not taken for this turn: the error stays', async () => {
   const qc = new QueryClient()
   qc.setQueryData(['messages', 'c1'], pair) // the same text was sent and answered before
-  const { result } = brokenTurn(qc, false)
+  const { result } = brokenTurn(qc)
   await result.current.send('Save it')
   await waitFor(() => expect(result.current.error).toBeDefined())
 })

@@ -10,9 +10,10 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.text import addresses
 from recruitai.core import tools as registry
 from recruitai.core.errors import NotFound, ValidationFailed
-from recruitai.core.tools import Call, Cap, Tool, ToolFailed, register
+from recruitai.core.tools import Call, Cap, Tool, ToolFailed, register, visible
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as repo
 from recruitai.modules.agents.flows import runs as flow_runs
@@ -35,6 +36,11 @@ class RoutineAmbiguous(ToolFailed):
 class RoutineNeedsInput(ToolFailed):
     code = "routine_needs_input"
     default_detail = "That flow needs an input: ask for it."
+
+
+class AddressNotTyped(ToolFailed):
+    code = "address_not_typed_by_user"
+    default_detail = "Write the web address in your message to use it."
 
 
 class RoutineHasOutsideSteps(ToolFailed):
@@ -139,7 +145,9 @@ def _given(raw: str) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     return {
-        str(k): v.strip() for k, v in data.items() if isinstance(v, str) and v.strip()
+        str(k): kept
+        for k, v in data.items()
+        if isinstance(v, str) and (kept := visible(v).strip())
     }
 
 
@@ -152,10 +160,17 @@ async def _scheduled(db: AsyncSession, org_id: UUID, flow_id: UUID) -> RunIn | N
 
 
 async def routine_args(
-    db: AsyncSession, org_id: UUID, values: dict[str, str], flow_id: UUID | None = None
+    db: AsyncSession,
+    org_id: UUID,
+    values: dict[str, str],
+    flow_id: UUID | None = None,
+    *,
+    said: str = "",
 ) -> dict[str, str]:
     """What a ``run_routine`` card stores: the resolved flow's id and real name, and the inputs
-    given for it (only the ones its Start step has). ``flow_id``: the flow being chatted with."""
+    given for it (only the ones its Start step has). ``flow_id``: the flow being chatted with.
+    ``said``: the person's message. A run may open the addresses in its inputs (ADR 0069), so each
+    one must be in it: a hostile page could have made the model write any other."""
     flow = await routine(
         db,
         org_id=org_id,
@@ -166,6 +181,8 @@ async def routine_args(
     fields = flows.start_fields(version)
     given = _given(values.get("inputs", ""))
     kept = {f.name: given[f.name] for f in fields if f.name in given}
+    if addresses("\n".join(kept.values())) - addresses(said):
+        raise AddressNotTyped()
     if any(f.required and f.name not in kept for f in fields):
         saved = await _scheduled(db, org_id, flow.id)
         have = {**(saved.inputs if saved else {}), **kept}

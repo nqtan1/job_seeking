@@ -55,16 +55,18 @@ export function useDeleteConversation() {
   })
 }
 
+export const fetchMessages = async (id: string) =>
+  unwrap(
+    await api.GET('/api/v1/coach/conversations/{conversation_id}/messages', {
+      params: { path: { conversation_id: id } },
+    }),
+  )
+
 export const useMessages = (id: string | undefined) =>
   useQuery({
     queryKey: ['messages', id],
     enabled: !!id,
-    queryFn: async () =>
-      unwrap(
-        await api.GET('/api/v1/coach/conversations/{conversation_id}/messages', {
-          params: { path: { conversation_id: id! } },
-        }),
-      ),
+    queryFn: () => fetchMessages(id!),
   })
 
 /** A new chat, focused on a job and/or with a helper (null: the default coach) or a flow. */

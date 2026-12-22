@@ -1,7 +1,6 @@
 """Runs one helper version once: build the output schema, wrap the data, call the gateway.
 Pure of HTTP and of SQL; the service gathers the context and the flow engine (H-03) reuses this."""
 
-import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -13,7 +12,7 @@ from pydantic import BaseModel, Field, create_model
 
 from recruitai.ai.gateway import LLMGateway, Part, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts import helper
-from recruitai.ai.text import fence
+from recruitai.ai.text import addresses, fence
 from recruitai.config import Settings
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError, ValidationFailed
@@ -171,19 +170,6 @@ def _detail(pairs: dict[str, str]) -> str:
     return line if len(line) <= DETAIL_MAX else line[: DETAIL_MAX - 1] + "…"
 
 
-_ADDRESS = re.compile(r"https://[^\s<>\[\]\"'`«»“”]+", re.IGNORECASE)
-
-
-def _addresses(text: str) -> set[str]:
-    """Every https address written in ``text``, with and without the punctuation that closes it."""
-    found = set(_ADDRESS.findall(text))
-    for url in list(found):
-        while url.endswith(tuple(").,;:!?*_")):
-            url = url[:-1]
-            found.add(url)
-    return found
-
-
 async def _gather(
     llm: LLMGateway,
     spec: VersionSpec,
@@ -219,7 +205,7 @@ async def _gather(
     offered = [(by_id[p.tool], p) for p in plan.calls if p.tool in by_id]
     pages = [o for o in offered if o[0].id == READ_PAGE][:MAX_PAGES]
     others = [o for o in offered if o[0].id != READ_PAGE][:picks]
-    known = _addresses(given) if pages else set()
+    known = addresses(given) if pages else set()
     for tool, pick in others + pages:  # a tool it was not offered is ignored
         names = {n for n, _ in tool.inputs}
         values = {a.name: a.value[:MAX_ARG] for a in pick.inputs if a.name in names}

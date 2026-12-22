@@ -160,9 +160,9 @@ class Prompt:
     counts: dict[str, Any]
     tools: list[str]  # registry ids offered this turn
     team: Team | None = None  # a flow's chat (ADR 0070)
-    known: tuple[
-        str, ...
-    ] = ()  # the user's own data in this prompt, for the check of a team's answer
+    # for the check of a team's answer: the user's data and the job ad, then what a model wrote
+    known: tuple[str, ...] = ()
+    fit_report: str = ""
 
     @property
     def job_attached(self) -> bool:
@@ -275,7 +275,8 @@ async def build_prompt(
             if team is None or t not in ("run_routine", "set_up_job_hunter")
         ],
         team=team,
-        known=(profile_block, about_block, job_block, fit_block, saved_block),
+        known=(profile_block, about_block, job_block, saved_block),
+        fit_report=fit_block,
     )
 
 

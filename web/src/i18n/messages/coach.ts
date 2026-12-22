@@ -137,7 +137,7 @@ export const coach = {
   'coach.team.check': '{n} of {total} key points found in a source',
   'coach.team.check_missing': 'Something is missing',
   'coach.team.from.source': 'In a source {who} read',
-  'coach.team.from.yours': 'In your own data',
+  'coach.team.from.yours': 'In your data or the job ad',
   'coach.team.from.agent': 'Only in what {who} reported, no source',
   'coach.team.from.none': 'Not found in what was read: check it yourself',
   'coach.team.missing': 'Missing:',

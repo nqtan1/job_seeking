@@ -142,7 +142,7 @@ export default {
   'coach.team.check': '{n} trên {total} ý chính tìm thấy trong nguồn',
   'coach.team.check_missing': 'Còn thiếu thông tin',
   'coach.team.from.source': 'Trong một nguồn {who} đã đọc',
-  'coach.team.from.yours': 'Trong dữ liệu của bạn',
+  'coach.team.from.yours': 'Trong dữ liệu của bạn hoặc tin tuyển dụng',
   'coach.team.from.agent': 'Chỉ có trong câu trả lời của {who}, không có nguồn',
   'coach.team.from.none': 'Không tìm thấy trong những gì đã đọc: hãy tự kiểm tra',
   'coach.team.missing': 'Còn thiếu:',
