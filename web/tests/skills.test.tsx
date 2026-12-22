@@ -85,12 +85,21 @@ test('the tab lists its own skills with the counter, and the all-agents ones rea
   expect(within(tab).getByText('All agents')).toBeInTheDocument()
   expect(within(tab).queryByText('Other agent skill')).toBeNull()
   expect(within(tab).queryByRole('button', { name: 'Edit: France terms' })).toBeNull()
-  expect(
-    within(tab).getByText(/The Assistant chat and flows do not use skills/),
-  ).toBeInTheDocument()
   const all = screen.getByRole('region', { name: 'Skills for every agent' })
   expect(within(all).getByText('1 of 2 on')).toBeInTheDocument()
   expect(within(all).getByText('France terms')).toBeInTheDocument()
+})
+
+test('with no shared skill yet, that block is only its title and the ways to add one', async () => {
+  const base = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string) =>
+    url === '/api/v1/skills' ? { data: { items: [] } } : base(url),
+  )
+  open()
+  const all = await screen.findByRole('region', { name: 'Skills for every agent' })
+  expect(await within(all).findByRole('button', { name: 'Add a skill' })).toBeInTheDocument()
+  expect(within(all).queryByText(/of 2 on/)).toBeNull()
+  expect(within(all).queryByText(/No skills yet/)).toBeNull()
 })
 
 test('create from a starter, edit with based_on, toggle and delete after a confirm', async () => {

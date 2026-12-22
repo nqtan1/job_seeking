@@ -92,8 +92,6 @@ const agents = defineMessages({
     'agents.tab.skills': 'Skills',
     'agents.skills_title': 'Skills',
     'agents.skills_all_title': 'Skills for every agent',
-    'agents.skills_note':
-      'Used when this agent works on a Work. The Assistant chat and flows do not use skills.',
     'agents.skills_all_note':
       'Skills for every agent also apply here. They are edited on the Agents screen.',
     'agents.skills_row': 'Skills: {n} of {max} on',
@@ -234,8 +232,6 @@ const agents = defineMessages({
     'agents.tab.skills': 'Compétences',
     'agents.skills_title': 'Compétences',
     'agents.skills_all_title': 'Compétences pour tous les agents',
-    'agents.skills_note':
-      'Utilisées quand cet agent travaille sur un Travail. Le chat Assistant et les flux n’utilisent pas les compétences.',
     'agents.skills_all_note':
       'Les compétences pour tous les agents s’appliquent aussi ici. Elles se modifient sur l’écran Agents.',
     'agents.skills_row': 'Compétences : {n} sur {max} activées',
@@ -375,8 +371,6 @@ const agents = defineMessages({
     'agents.tab.skills': 'Kỹ năng',
     'agents.skills_title': 'Kỹ năng',
     'agents.skills_all_title': 'Kỹ năng cho mọi agent',
-    'agents.skills_note':
-      'Dùng khi agent này làm một Công việc. Trò chuyện với Trợ lý và các quy trình không dùng kỹ năng.',
     'agents.skills_all_note':
       'Kỹ năng cho mọi agent cũng áp dụng ở đây. Chúng được sửa trên màn hình Agent.',
     'agents.skills_row': 'Kỹ năng: {n} trên {max} đang bật',

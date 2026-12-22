@@ -54,13 +54,14 @@ export default {
   'radar.card.step_search': 'Đang tìm tin tuyển dụng…',
   'radar.card.step_score': 'Đang chấm mức phù hợp của bạn…',
   'radar.card.failed': 'Lượt chạy thất bại. Vui lòng thử lại sau.',
-  'radar.ai_use':
-    'Lượt dùng AI hôm nay: {used} trên {quota}, {percent}% số token. Radar của bạn tạm dừng ở mức {stops} lượt, hoặc sớm hơn nếu sắp hết token, để trò chuyện và thư vẫn dùng được.',
+  'radar.ai_use': 'AI hôm nay: {used} / {quota} lượt · {percent}% số token',
   'radar.how.title': 'Radar hoạt động thế nào',
   'radar.how.1': 'Mỗi sáng, radar tìm trên France Travail theo từ khóa của bạn.',
   'radar.how.2': 'Radar chấm mức phù hợp của từng tin mới với hồ sơ của bạn, vài tin mỗi ngày.',
   'radar.how.3': 'Tin phù hợp sẽ chờ ở đây cùng lý do. Bạn giữ lại, bỏ qua hoặc xem xét chúng.',
   'radar.how.4': 'Radar không bao giờ nộp đơn thay bạn và không liên hệ với công ty.',
+  'radar.how.5':
+    'Radar tạm dừng ở mức {stops} lượt AI mỗi ngày, hoặc sớm hơn nếu sắp hết token, để trò chuyện và thư vẫn dùng được.',
   'radar.starter': 'Bắt đầu từ CV của bạn: tìm các tin {title}.',
   'radar.starter_btn': 'Bắt đầu radar này',
   'radar.page.title': 'Radar việc làm',

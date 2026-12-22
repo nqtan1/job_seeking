@@ -41,6 +41,7 @@ test('radar: the user sees it work, understands the matches and follows one to t
   // First visit: explained, with a one-click start taken from the CV.
   await go(page, 'Radar')
   await expect(page.getByText('No radar yet')).toBeVisible()
+  await page.getByText('How the radar works').click() // closed until asked for
   await expect(
     page.getByText(/It never applies for you and never contacts a company/),
   ).toBeVisible()
