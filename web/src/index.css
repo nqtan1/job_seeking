@@ -364,6 +364,30 @@
   }
 }
 
+/* View transitions (the agenda on Today): blocks glide and resize, their text is never stretched.
+   The motion token is 0 ms under reduced motion. */
+::view-transition {
+  pointer-events: none; /* a quick second click is not lost */
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-daybook);
+}
+::view-transition-group(masthead) {
+  z-index: 1; /* a scrolled block passes under it */
+}
+::view-transition-old(today-agenda),
+::view-transition-new(today-agenda),
+::view-transition-old(today-results),
+::view-transition-new(today-results) {
+  height: 100%;
+  overflow: clip;
+  object-fit: none;
+  object-position: left top;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

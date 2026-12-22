@@ -15,22 +15,17 @@ export function Section({
   empty,
   items,
   now,
-  block,
   alert,
   action,
-  footer,
 }: {
   id: string
   title: string
   empty: string
   items: TodayItem[]
   now: number
-  block?: string
   alert?: boolean
   /** The one next step shown under an empty state. */
   action?: { to: string; label: string }
-  /** A link kept under the lines too (the empty state shows `action` instead). */
-  footer?: { to: string; label: string }
 }) {
   return (
     <section
@@ -58,50 +53,29 @@ export function Section({
         <ul>
           {items.map((i) => (
             <li key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}>
-              <Line item={i} now={now} on={!!block && i.link.ids.block_id === block} />
+              <Line item={i} now={now} />
             </li>
           ))}
         </ul>
-      )}
-      {footer && items.length > 0 && (
-        <p className="mt-2">
-          <Link to={footer.to} className={cn('t-ui text-vermilion underline', FOCUS)}>
-            {footer.label}
-          </Link>
-        </p>
       )}
     </section>
   )
 }
 
-/** A line opens exactly its thing (`pathOf`); the chosen calendar block is marked and in view. */
-function Line({ item, now, on }: { item: TodayItem; now: number; on: boolean }) {
-  const { locale } = useI18n()
-  const hour = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
-  const calendar = item.kind === 'calendar_block'
+/** A line opens exactly its thing (`pathOf`). */
+function Line({ item, now }: { item: TodayItem; now: number }) {
   return (
     <Link
       to={pathOf(item.link)}
-      aria-current={on || undefined}
-      ref={on ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}
       className={cn(
         'flex min-h-11 items-start gap-3 border-b border-rule py-2 transition-colors duration-(--motion-quick) hover:bg-sheet',
-        on && 'bg-mark',
         FOCUS,
       )}
     >
-      {calendar && (
-        <span className="t-ui w-12 shrink-0 pt-0.5 text-soft tabular-nums">{hour(item.at)}</span>
-      )}
       <span className="min-w-0 flex-1">
         <span className="block break-words text-[15px] leading-snug text-ink">{item.title}</span>
         <span className="t-ui block text-soft">
-          {calendar && item.ends_at ? (
-            `${hour(item.at)}–${hour(item.ends_at)}`
-          ) : (
-            <Sub item={item} now={now} />
-          )}
+          <Sub item={item} now={now} />
         </span>
       </span>
     </Link>

@@ -9,6 +9,9 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { useToday } from '@/lib/inbox'
 import { useSearchState } from '@/lib/useSearchState'
+import { Agenda } from '@/features/calendar/Agenda'
+import { useAgendaView } from '@/features/calendar/useAgendaView'
+import { cn } from 'cn'
 import { useStartWork } from './api'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
@@ -29,12 +32,12 @@ const demoResult = () => {
 }
 
 /** `/` with the Daybook: the date, the ask box, then what needs you and what runs (right), the
- *  results of the week (middle) and the day's calendar blocks (left). `?block=` marks a block. */
+ *  results of the week (middle) and the agenda (left; across the page for a week or a month). */
 export function DaybookToday() {
   const t = useTodayText()
   const { locale } = useI18n()
   const [now] = useState(Date.now) // once per visit: render stays pure
-  const [s] = useSearchState(['block'] as const)
+  const wide = useAgendaView().view !== 'day'
   const brief = useToday()
   const date = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
@@ -61,7 +64,7 @@ export function DaybookToday() {
         <ListSkeleton rows={4} />
       ) : (
         <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          <div className="flex min-w-0 flex-col gap-6 lg:order-last lg:col-span-4">
+          <div className="flex min-w-0 flex-col gap-6 lg:order-last lg:col-span-4 lg:[view-transition-name:today-needs]">
             <Section
               id="needs"
               alert
@@ -80,7 +83,12 @@ export function DaybookToday() {
               action={{ to: '/work', label: t('d.running_go') }}
             />
           </div>
-          <div className="min-w-0 lg:col-span-5">
+          <div
+            className={cn(
+              'min-w-0 lg:[view-transition-name:today-results]',
+              wide ? 'lg:col-span-8' : 'lg:col-span-4 xl:col-span-5',
+            )}
+          >
             <Section
               id="results"
               title={t('d.results')}
@@ -90,18 +98,13 @@ export function DaybookToday() {
               action={{ to: '/automate', label: t('d.results_go') }}
             />
           </div>
-          <div className="min-w-0 lg:order-first lg:col-span-3">
-            <Section
-              id="calendar"
-              title={t('d.day')}
-              empty={t('d.day_none')}
-              items={b.calendar}
-              now={now}
-              block={s.block}
-              action={{ to: '/calendar', label: t('d.day_go') }}
-              footer={{ to: '/calendar', label: t('d.day_go') }}
-            />
-          </div>
+          <Agenda
+            next={b.calendar}
+            className={cn(
+              'lg:order-first lg:[view-transition-name:today-agenda]',
+              wide ? 'lg:col-span-12' : 'lg:col-span-4 xl:col-span-3',
+            )}
+          />
         </div>
       )}
     </div>

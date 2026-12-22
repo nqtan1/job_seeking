@@ -41,6 +41,16 @@ const BRIEF = {
   results: [line('result', 'EU AI Act summary', 'result', { result_id: ID(5) })],
   calendar: [line('calendar_block', 'Deep work', 'calendar', { block_id: ID(6) }, { ends_at: at })],
 }
+const EVENTS = [
+  {
+    id: 'e1',
+    title: 'Deep work',
+    source: 'google',
+    status: 'busy',
+    starts_at: at,
+    ends_at: new Date(Date.now() + 6e4).toISOString(),
+  },
+]
 
 test('today: every line opens its thing, the ask box starts a work', async ({ page }) => {
   await signUp(page, 'today')
@@ -49,6 +59,9 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
   await expectNoA11yViolations(page)
 
   await page.route('**/api/v1/today', (route) => route.fulfill({ json: BRIEF }))
+  await page.route('**/api/v1/calendar?*', (route) =>
+    route.fulfill({ json: { connected: true, items: EVENTS } }),
+  )
   await page.goto('/')
   const needs = page.getByRole('region', { name: /Needs you/ })
   await expect(needs.getByRole('link', { name: /Weekly digest/ })).toContainText(
@@ -59,20 +72,24 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
     'Lease reply': `/work/${ID(1)}?session=${ID(3)}&step=${ID(4)}`,
     'Long-context methods': `/work/${ID(1)}?session=${ID(3)}`,
     'EU AI Act summary': `/automations/runs/${ID(5)}`,
-    'Deep work': `/?block=${ID(6)}`,
   }
   for (const [name, href] of Object.entries(hrefs))
     await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
   await expectNoA11yViolations(page)
 
-  // a calendar line marks its block on the board, by keyboard
-  await page.getByRole('link', { name: /Deep work/ }).focus()
+  // the agenda changes view in place, by keyboard; its old address lands on the same view
+  const agenda = page.getByRole('region', { name: 'Calendar' })
+  await expect(agenda.getByText('Deep work')).toBeVisible()
+  await agenda.getByRole('button', { name: 'Week' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(new RegExp(`block=${ID(6)}`))
-  await expect(page.getByRole('link', { name: /Deep work/ })).toHaveAttribute(
-    'aria-current',
-    'true',
-  )
+  await expect(page).toHaveURL(/\/\?view=week$/)
+  await expect(agenda.getByRole('heading', { level: 3 })).toHaveCount(7)
+  await expect(needs).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.goto('/calendar?view=month')
+  await expect(page).toHaveURL(/\/\?view=month$/)
+  await expect(agenda.getByText(/Deep work/).first()).toBeAttached()
+  await expectNoA11yViolations(page)
 
   await page.getByRole('link', { name: /Weekly digest/ }).click()
   await expect(page).toHaveURL(new RegExp(`/automate\\?flow=${ID(7)}&run=${ID(2)}&step=n1$`))

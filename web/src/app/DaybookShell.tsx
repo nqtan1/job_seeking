@@ -27,7 +27,7 @@ const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 
 /** Screens laid out as a workspace (columns that scroll on their own): the page itself does not scroll. */
 const FILL =
-  /^\/(work\/[^/]+|chat|library|agents|tools|inbox|calendar|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
+  /^\/(work\/[^/]+|chat|library|agents|tools|inbox|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
 
 /** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
  *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
@@ -59,7 +59,7 @@ export function DaybookShell() {
       >
         {w('skip')}
       </a>
-      <header className="shrink-0 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <header className="shrink-0 [view-transition-name:masthead] pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className={cn(FRAME, 'flex items-center gap-4')}>
           <Places />
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px]">

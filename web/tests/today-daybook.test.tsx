@@ -51,11 +51,24 @@ const BRIEF = {
   ],
 }
 
+const EVENTS = [
+  {
+    id: 'e1',
+    title: 'Deep work',
+    source: 'google',
+    status: 'busy',
+    starts_at: new Date().toISOString(),
+    ends_at: new Date(Date.now() + 6e4).toISOString(),
+  },
+]
+
 let today: { data?: unknown; error?: unknown }
 beforeEach(() => {
   vi.clearAllMocks()
   today = { data: BRIEF }
-  mocks.GET.mockImplementation(async () => today)
+  mocks.GET.mockImplementation(async (url: string) =>
+    url === '/api/v1/calendar' ? { data: { connected: true, items: EVENTS } } : today,
+  )
 })
 
 test('every kind of line opens exactly its thing', () => {
@@ -64,13 +77,13 @@ test('every kind of line opens exactly its thing', () => {
     [{ route: 'work', ids: { work_id: `${W}1` } }, `/work/${W}1`],
     [NEEDS[0].link, `/automate?flow=f1&run=${W}2&step=n7`],
     [BRIEF.results[0].link, `/automations/runs/${W}5`],
-    [BRIEF.calendar[0].link, `/?block=${W}6`],
+    [BRIEF.calendar[0].link, '/'],
   ]
   for (const [link, path] of cases) expect(pathOf(link)).toBe(path)
 })
 
-test('the board: needs you first by expiry, lines are links, the chosen block is marked', async () => {
-  renderWithApp(<DaybookToday />, { at: `/?block=${W}6`, path: '/' })
+test('the board: needs you first by expiry, lines are links, the agenda turns to the week in place', async () => {
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
   const needs = await screen.findByRole('region', { name: /Needs you/ })
   const links = within(needs).getAllByRole('link')
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
@@ -80,10 +93,12 @@ test('the board: needs you first by expiry, lines are links, the chosen block is
   expect(links[0]).toHaveTextContent('expires in 3 days')
   expect(links[1]).not.toHaveTextContent('expires')
   expect(screen.getByRole('link', { name: /EU AI Act summary/ })).toBeInTheDocument()
-  const block = within(screen.getByRole('region', { name: /The day/ })).getByRole('link', {
-    name: /Deep work/,
-  })
-  expect(block).toHaveAttribute('aria-current', 'true')
+  const agenda = within(screen.getByRole('region', { name: 'Calendar' }))
+  expect(await agenda.findByText('Deep work')).toBeInTheDocument()
+  await userEvent.click(agenda.getByRole('button', { name: 'Week' }))
+  expect(agenda.getAllByRole('heading', { level: 3 })).toHaveLength(7)
+  expect(agenda.getByText('Deep work')).toBeInTheDocument()
+  expect(needs).toBeInTheDocument() // still the same page
 })
 
 test('loading, empty and error states', async () => {
@@ -92,7 +107,7 @@ test('loading, empty and error states', async () => {
   expect(screen.getByRole('status', { name: /Loading/ })).toBeInTheDocument() // the skeleton while it loads
   expect(await screen.findByText('Nothing waits for you.')).toBeInTheDocument()
   expect(screen.getByText('Nothing is running.')).toBeInTheDocument()
-  expect(screen.getByText('No block planned.')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Calendar' })).toBeInTheDocument()
   unmount()
 
   today = { error: { title: 'Server down', status: 500 } }
