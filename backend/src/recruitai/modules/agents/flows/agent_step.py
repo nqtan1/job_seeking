@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.compress import fit
 from recruitai.ai.gateway import LLMGateway
 from recruitai.ai.prompts import helper, research
 from recruitai.config import get_settings
@@ -70,15 +71,14 @@ async def run_agent(
 
 
 APPROVED = "APPROVED"
-CLIP = 6_000  # characters of an answer or feedback handed to the other agent
+BUDGET = 30_000  # characters of a request or an answer handed to the other agent (more: condensed)
+FEEDBACK = 4_000
 
 
 def _text(result: dict[str, Any]) -> str:
     """An agent's answer as text for the other one (a text answer as is, fields as JSON)."""
     text = result.get("text")
-    return (text if isinstance(text, str) else json.dumps(result, ensure_ascii=False))[
-        :CLIP
-    ]
+    return text if isinstance(text, str) else json.dumps(result, ensure_ascii=False)
 
 
 async def _team(
@@ -110,19 +110,26 @@ async def _team(
     emit = Emitter(on_event)
     rounds = node.rounds or 2
     result, model, ms = first
-    asked = "\n".join(f"{k}: {v}" for k, v in values.items())[:CLIP]
+    asked = await fit(
+        llm, "\n".join(f"{k}: {v}" for k, v in values.items()),
+        budget=BUDGET, purpose="a request given to an agent, which a reviewer reads",
+    )  # fmt: skip
     for n in range(1, rounds + 1):
+        answer = await fit(
+            llm, _text(result), budget=BUDGET,
+            purpose="the answer of an agent, which a reviewer checks against the request",
+        )  # fmt: skip
         brief = (
             "You review the answer of another agent. Start your reply with APPROVED if it fully "
             "does what was asked; otherwise list what to change, specifically.\n\n"
-            f"WHAT WAS ASKED:\n{asked}\n\nTHE ANSWER:\n{_text(result)}"
+            f"WHAT WAS ASKED:\n{asked}\n\nTHE ANSWER:\n{answer}"
         )
         names = [i.name for i in judge.spec.inputs] or [EXTRA_INPUT]
         verdict, _, took = await _once(
             db, llm, run, boss.id, judge, dict.fromkeys(names, brief), None
         )
         ms = (ms or 0) + (took or 0)
-        feedback = _text(verdict)
+        feedback = _text(verdict)  # in full: it is the one thing the worker must act on
         done = feedback.lstrip().upper().startswith(APPROVED)
         await emit(
             "tool", "done", tool="team_review",
@@ -130,12 +137,19 @@ async def _team(
         )  # fmt: skip
         if done or n == rounds:
             break
+        notes = await fit(
+            llm, feedback, budget=FEEDBACK, purpose="a reviewer's feedback on an answer"
+        )
+        # the last answer in full (it is what gets revised): condensed only past the budget
+        last = await fit(
+            llm, _text(result), budget=BUDGET, purpose="an answer an agent must revise"
+        )
         again = {
             **values,
             EXTRA_INPUT: (
                 f"{values.get(EXTRA_INPUT, '')}\nYour reviewer asked for changes to your last "
-                f"answer:\n{feedback}\n\nYour last answer:\n{_text(result)}"
-            )[:CLIP],
+                f"answer:\n{notes}\n\nYour last answer:\n{last}"
+            ),
         }
         result, model, took = await _once(
             db, llm, run, node.agent_id, worker, again, on_event

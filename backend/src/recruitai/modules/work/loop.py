@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.compress import fit
 from recruitai.ai.gateway import LLMGateway, generate_retrying_invalid
 from recruitai.ai.prompts.language import with_language
 from recruitai.ai.prompts.session import FEATURE
@@ -35,7 +36,6 @@ from recruitai.modules.work.context import (
     ABOUT_CHARS,
     RESULT_CHARS,
     build_context,
-    clip,
 )
 from recruitai.modules.work.models import SessionStep, WorkSession
 
@@ -436,7 +436,13 @@ async def _run_tool(
     out.pop(
         registry.SUGGESTIONS, None
     )  # shown with grounded results only, never stored here
-    result = {k: clip(registry.visible(v), RESULT_CHARS) for k, v in out.items()}
+    result = {
+        k: await fit(
+            llm, registry.visible(v), budget=RESULT_CHARS,
+            purpose="what a tool returned in a research session: the next steps and the final answer rest on it",
+        )
+        for k, v in out.items()
+    }  # fmt: skip
     await repo.set_step(
         db, org_id=org, step_id=current.id, state="ok", reason="ok", result=result
     )

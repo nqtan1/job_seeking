@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.compress import fit
 from recruitai.ai.gateway import LLMGateway, Part, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts.language import with_language
 from recruitai.ai.prompts.review_step import FEATURE, SYSTEM
@@ -23,7 +24,7 @@ from recruitai.modules.agents.helpers.models import Agent
 from recruitai.modules.identity import service as identity
 from recruitai.modules.work import loop, review
 from recruitai.modules.work import repository as repo
-from recruitai.modules.work.context import clip
+from recruitai.modules.work.context import clip, step_line
 from recruitai.modules.work.models import WorkSession
 
 
@@ -95,6 +96,15 @@ async def _ask(
     org = session.org_id
     _, version = await helpers.get_detail(db, org_id=org, agent_id=boss.id)
     said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    earlier = [
+        s
+        for s in await repo.steps(db, org_id=org, session_id=session.id)
+        if s.state == "ok"
+    ]
+    found = await fit(
+        llm, "\n\n".join(step_line(s) for s in earlier) or "(nothing yet)", budget=12_000,
+        purpose="the steps an agent has taken so far, which a reviewer reads to check its next step",
+    )  # fmt: skip
     asked = "\n".join(f"{a.name}: {clip(a.value, 600)}" for a in plan.inputs)
     parts: list[Part] = [
         _block("reviewer instructions", clip(version.instructions, 3_000)),
@@ -103,6 +113,7 @@ async def _ask(
         ),
         _block("step", f"tool: {tool.id}\n{tool.description}\ninputs:\n{asked}"),
         _block("the agent's reasoning", clip(plan.thought, 1_200)),
+        _block("what the agent found so far", found),
         TextPart("Decide."),
     ]
     system = with_language(SYSTEM, await identity.user_language(db, session.user_id))
