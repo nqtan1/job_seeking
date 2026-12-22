@@ -621,7 +621,11 @@ describe('the live run in the editor', () => {
 
   test('a helper step can be tested on its own with its pinned spec', async () => {
     const user = userEvent.setup()
-    mocks.GET.mockResolvedValue({ data: { used: 1, quota: 50, radar_stops_at: 40 } })
+    mocks.GET.mockImplementation(async (url: string) =>
+      url === '/api/v1/agents'
+        ? { data: [] } // the list the inspector's reviewer menu reads
+        : { data: { used: 1, quota: 50, radar_stops_at: 40 } },
+    )
     const spec = {
       role: 'custom' as const,
       instructions: 'x',

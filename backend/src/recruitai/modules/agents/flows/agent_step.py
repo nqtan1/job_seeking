@@ -2,6 +2,7 @@
 the step row as it happens, in its own short transaction, and only for the claim that owns the
 step. Failures are raised as ``AppError`` codes; the engine records them."""
 
+import json
 import logging
 from typing import Any
 from uuid import UUID
@@ -13,12 +14,13 @@ from recruitai.ai.prompts import helper, research
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError
-from recruitai.core.step_events import OnEvent, StepEvent
+from recruitai.core.step_events import Emitter, OnEvent, StepEvent
 from recruitai.modules.agents.blocks.research import lessons_block
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as flow_repo
 from recruitai.modules.agents.flows.models import FlowRun
 from recruitai.modules.agents.helpers import runner, service
+from recruitai.modules.agents.helpers.schemas import EXTRA_INPUT
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,99 @@ async def run_agent(
     info = agents.get(node.agent_version_id)
     if info is None or info.agent_id != node.agent_id:
         raise AppError(code="agent_unavailable")
+    first = await _once(db, llm, run, node.agent_id, info, values, on_event)
+    if node.reviewer_id is None:
+        return first
+    return await _team(
+        db, llm, run, node, node.reviewer_id, info, values, first, on_event
+    )
+
+
+APPROVED = "APPROVED"
+CLIP = 6_000  # characters of an answer or feedback handed to the other agent
+
+
+def _text(result: dict[str, Any]) -> str:
+    """An agent's answer as text for the other one (a text answer as is, fields as JSON)."""
+    text = result.get("text")
+    return (text if isinstance(text, str) else json.dumps(result, ensure_ascii=False))[
+        :CLIP
+    ]
+
+
+async def _team(
+    db: AsyncSession,
+    llm: LLMGateway,
+    run: FlowRun,
+    node: g.AgentNode,
+    reviewer_id: UUID,
+    worker: g.AgentInfo,
+    values: dict[str, str],
+    first: tuple[dict[str, Any], str | None, int | None],
+    on_event: OnEvent,
+) -> tuple[dict[str, Any], str | None, int | None]:
+    """Team review: the reviewer reads the answer; ``APPROVED`` ends it, anything else is feedback
+    the worker answers again with. After the last round the latest answer goes on as it is (a
+    ``review`` step after this one puts it in front of the person). The reviewer's own steps are not
+    traced: each round is one summary event."""
+    try:
+        boss, version = await service.get_detail(
+            db, org_id=run.org_id, agent_id=reviewer_id
+        )
+    except AppError:
+        raise AppError(code="agent_unavailable") from None
+    if boss.archived_at is not None:
+        raise AppError(code="agent_unavailable")
+    judge = g.AgentInfo(
+        spec=service.spec_of(version), agent_id=boss.id, version=version.version
+    )
+    emit = Emitter(on_event)
+    rounds = node.rounds or 2
+    result, model, ms = first
+    asked = "\n".join(f"{k}: {v}" for k, v in values.items())[:CLIP]
+    for n in range(1, rounds + 1):
+        brief = (
+            "You review the answer of another agent. Start your reply with APPROVED if it fully "
+            "does what was asked; otherwise list what to change, specifically.\n\n"
+            f"WHAT WAS ASKED:\n{asked}\n\nTHE ANSWER:\n{_text(result)}"
+        )
+        names = [i.name for i in judge.spec.inputs] or [EXTRA_INPUT]
+        verdict, _, took = await _once(
+            db, llm, run, boss.id, judge, dict.fromkeys(names, brief), None
+        )
+        ms = (ms or 0) + (took or 0)
+        feedback = _text(verdict)
+        done = feedback.lstrip().upper().startswith(APPROVED)
+        await emit(
+            "tool", "done", tool="team_review",
+            detail=f"{n}/{rounds}: " + ("approved" if done else feedback[:250]),
+        )  # fmt: skip
+        if done or n == rounds:
+            break
+        again = {
+            **values,
+            EXTRA_INPUT: (
+                f"{values.get(EXTRA_INPUT, '')}\nYour reviewer asked for changes to your last "
+                f"answer:\n{feedback}\n\nYour last answer:\n{_text(result)}"
+            )[:CLIP],
+        }
+        result, model, took = await _once(
+            db, llm, run, node.agent_id, worker, again, on_event
+        )
+        ms += took or 0
+    return result, model, ms
+
+
+async def _once(
+    db: AsyncSession,
+    llm: LLMGateway,
+    run: FlowRun,
+    agent_id: UUID,
+    info: g.AgentInfo,
+    values: dict[str, str],
+    on_event: OnEvent,
+) -> tuple[dict[str, Any], str | None, int | None]:
+    """One run of one agent version (the step's model calls, tools and trace)."""
     try:
         context = await service.context_for(
             db, org_id=run.org_id, spec=info.spec, job_id=run.job_id
@@ -74,7 +169,7 @@ async def run_agent(
             info.spec,
             values=values,
             context=context,
-            feature=helper.feature(node.agent_id, info.version, info.spec.model_tier),
+            feature=helper.feature(agent_id, info.version, info.spec.model_tier),
             tools=runner.usable(info.spec, get_settings(), job=run.job_id is not None),
             use=service.tool_use(
                 db,
@@ -82,7 +177,7 @@ async def run_agent(
                 org_id=run.org_id,
                 user_id=run.user_id,
                 job_id=run.job_id,
-                agent_id=node.agent_id,
+                agent_id=agent_id,
             ),
             on_event=on_event,
         )

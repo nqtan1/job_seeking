@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { toolText, useToolsStatus } from '@/lib/tools'
-import { useAgent, useFlows } from './api'
+import { useAgent, useAgents, useFlows } from './api'
 import { ToolHealth } from './ToolHealth'
 import { type AvatarSpec, PALETTES } from '@/components/agent/lib'
 import {
@@ -400,6 +400,46 @@ function TransformSettings({ node, patch }: { node: Of<'transform'>; patch: Patc
   )
 }
 
+/** Team review: the agent that checks this step's answer and how many times it may send it back. */
+function TeamReview({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
+  const t = useT()
+  const others = (useAgents().data ?? []).filter((a) => !a.archived && a.id !== node.agent_id)
+  return (
+    <div className="space-y-2 border-t pt-2">
+      <Label htmlFor="team-reviewer">{t('helpers.inspect.reviewer')}</Label>
+      <NativeSelect
+        id="team-reviewer"
+        value={node.reviewer_id ?? ''}
+        onChange={(e) => patch({ reviewer_id: e.target.value || null } as Partial<GraphNode>)}
+      >
+        <option value="">{t('helpers.inspect.reviewer_none')}</option>
+        {others.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </NativeSelect>
+      {node.reviewer_id && (
+        <>
+          <Label htmlFor="team-rounds">{t('helpers.inspect.rounds')}</Label>
+          <NativeSelect
+            id="team-rounds"
+            value={String(node.rounds ?? 2)}
+            onChange={(e) => patch({ rounds: Number(e.target.value) } as Partial<GraphNode>)}
+          >
+            {[1, 2, 3].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </NativeSelect>
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">{t('helpers.inspect.reviewer_hint')}</p>
+    </div>
+  )
+}
+
 function AgentSettings({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
   const t = useT()
   const agent = useAgent(node.agent_id)
@@ -414,6 +454,7 @@ function AgentSettings({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
       <p className="font-mono text-xs text-muted-foreground">
         {t('helpers.id')}: {node.agent_id}
       </p>
+      <TeamReview node={node} patch={patch} />
       {agent.data && agent.data.version_id !== node.agent_version_id && (
         <Button
           size="sm"

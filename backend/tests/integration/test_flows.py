@@ -2036,3 +2036,51 @@ async def test_an_agent_step_calls_its_read_tools_first_when_switched_on(
     ]  # fmt: skip
     assert events[3]["search_suggestions_html"] == "<i>G</i>"
     assert "<i>G</i>" not in sent_text(fake_llm.calls[-1])
+
+
+async def test_a_reviewer_agent_sends_an_answer_back_until_it_approves_or_the_rounds_run_out(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada
+):
+    org = await org_of(client, ada)
+    worker, boss = await agent(client, ada, "Worker"), await agent(client, ada, "Boss")
+
+    async def build(**team) -> dict:
+        i, w, o = input_node("n"), agent_node(worker) | team, output_node("out")
+        return await make_flow(
+            client, ada, [i, w, o],
+            [edge(i, w, {"notes": "{{n}}"}), edge(w, o, {"out": "{{text}}"})],
+        )  # fmt: skip
+
+    # round 1 asks for changes, the worker answers again, round 2 approves: the new answer goes on
+    flow = await build(reviewer_id=boss["id"], rounds=2)
+    for words in ("draft one", "draft two"):
+        fake_llm.queue(feature_of(worker), TEXT(text=words))
+    fake_llm.queue(feature_of(boss), TEXT(text="Add a closing line."))
+    fake_llm.queue(feature_of(boss), TEXT(text="APPROVED: good."))
+    run = await run_now(client, db_session, fake_llm, ada, flow, {"n": "hi"}, org)
+    assert (run["status"], run["result"]) == ("done", {"out": "draft two"})
+    redo = next(c for c in fake_llm.calls if "Add a closing line." in sent_text(c))
+    assert feature_of(worker) == redo.feature and "draft one" in sent_text(redo)
+    trace = [
+        e["detail"] for e in run["steps"][1]["events"] if e.get("tool") == "team_review"
+    ]
+    assert trace == ["1/2: Add a closing line.", "2/2: approved"]
+
+    # never approved: after the last round the latest answer goes on, and the run is not stuck
+    flow = await build(reviewer_id=boss["id"], rounds=1)
+    fake_llm.queue(feature_of(worker), TEXT(text="only draft"))
+    fake_llm.queue(feature_of(boss), TEXT(text="Rewrite it."))
+    run = await run_now(client, db_session, fake_llm, ada, flow, {"n": "hi"}, org)
+    assert (run["status"], run["result"]) == ("done", {"out": "only draft"})
+
+    # an agent cannot review itself, and more than 3 rounds are refused
+    for bad in (
+        {"reviewer_id": worker["id"]},
+        {"reviewer_id": boss["id"], "rounds": 4},
+    ):
+        i, w, o = input_node("n"), agent_node(worker) | bad, output_node("out")
+        r = await client.post(
+            f"{BASE}/flows", headers=ada,
+            json={"name": "F", "graph": {"nodes": [i, w, o], "edges": []}},
+        )  # fmt: skip
+        assert r.status_code == 422
