@@ -29,3 +29,33 @@ def test_context_stays_within_budget_keeping_the_newest_and_fencing_data():
     assert "step 39" in prompt and "step 1 " not in prompt
     assert "message 29" in prompt and "message 0 " not in prompt
     assert '<data name="tools">send' not in prompt
+
+
+def test_older_steps_become_a_digest_block_instead_of_being_dropped():
+    from recruitai.modules.work.context import WINDOW_CHARS, split_window, step_line
+
+    steps = [
+        SimpleNamespace(
+            n=n, tool_id="read_page", state="ok", reason="ok",
+            plan={"inputs": [{"name": "url", "value": f"https://a.example/{n}"}]},
+            result={"text": f"page {n} " + "z" * 3_000},
+        )
+        for n in range(1, 21)
+    ]  # fmt: skip
+    old, recent = split_window(steps)
+    assert old and recent and old + recent == steps  # every step is in one of the two
+    assert sum(len(step_line(s)) for s in recent) <= WINDOW_CHARS and recent[-1].n == 20
+    assert split_window(steps[:3]) == ([], steps[:3])  # a short session is untouched
+
+    _, parts = build_context(
+        title="T",
+        messages=[],
+        steps=recent,
+        tools=[],
+        digest="Found: A (https://a.example/1).",
+    )
+    text = "".join(p.text for p in parts)
+    assert (
+        '<data name="earlier steps (condensed)">' in text
+        and "https://a.example/1)." in text
+    )

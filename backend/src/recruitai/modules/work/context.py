@@ -21,6 +21,10 @@ STEP_CHARS = (
 RESULT_CHARS = (
     6_000  # one tool answer stored on its step (longer ones are condensed, not cut)
 )
+WINDOW_CHARS = 30_000  # the newest steps kept in full; older ones become a digest
+DIGEST_CHARS = (
+    8_000  # what the older steps are condensed to (only when they are longer)
+)
 STEPS_MIN = 4_000  # the session always sees at least this much of its own steps
 ABOUT_CHARS = 4_000  # memory + situation read by a session
 SKILLS_CHARS = 12_000  # 5 skills read per step, up to 6,000 characters each (ADR 0062)
@@ -57,6 +61,18 @@ def step_line(step: Any) -> str:
     return clip(f"{head}\n{why}\n{body}".strip(), STEP_CHARS)
 
 
+def split_window(steps: Sequence[Any]) -> tuple[list[Any], list[Any]]:
+    """(older steps, newest steps): the newest that fit ``WINDOW_CHARS`` are shown in full, the
+    others are condensed into one digest by the caller (``ai.compress.fit``), never dropped."""
+    kept = newest(
+        list(steps),
+        lambda s: len(step_line(s)),
+        max_items=len(steps),
+        max_chars=WINDOW_CHARS,
+    )
+    return list(steps[: len(steps) - len(kept)]), kept
+
+
 def build_context(
     *,
     title: str,
@@ -67,6 +83,7 @@ def build_context(
     lessons: Sequence[str] = (),
     papers: Sequence[str] = (),
     about: str = "",
+    digest: str = "",
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
@@ -96,6 +113,10 @@ def build_context(
     if about:  # memory + situation, already fenced inside their own tags
         head.append(about.strip())
     head.append(_block("messages", "\n".join(said) or "(no messages)"))
+    if (
+        digest
+    ):  # the steps before the newest ones, condensed: facts, figures and sources kept
+        head.append(_block("earlier steps (condensed)", digest))
     room = max(CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200, STEPS_MIN)
     done = newest(
         [step_line(s) for s in steps], len, max_items=len(steps), max_chars=room

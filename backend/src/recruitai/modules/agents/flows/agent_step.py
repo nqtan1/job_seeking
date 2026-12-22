@@ -137,7 +137,9 @@ async def _team(
         done = feedback.lstrip().upper().startswith(APPROVED)
         await emit(
             "tool", "done", tool="team_review",
-            detail=f"{n}/{rounds}: " + ("approved" if done else feedback[:250]),
+            detail=f"{n}/{rounds}: "
+            + ("approved" if done else feedback[:250])
+            + (" (not approved: the latest answer goes on)" if not done and n == rounds else ""),
         )  # fmt: skip
         if done or n == rounds:
             break

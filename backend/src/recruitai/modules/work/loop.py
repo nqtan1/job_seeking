@@ -34,8 +34,11 @@ from recruitai.modules.work import evidence, exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import (
     ABOUT_CHARS,
+    DIGEST_CHARS,
     RESULT_CHARS,
     build_context,
+    split_window,
+    step_line,
 )
 from recruitai.modules.work.models import SessionStep, WorkSession
 
@@ -250,13 +253,23 @@ async def _plan(
     skills, lessons = await helpers.guidance(
         db, org_id=org, agent_id=session.agent_id, work_id=session.work_id
     )
+    old, recent = split_window([s for s in earlier if s.n < current.n])
+    digest = (
+        await fit(
+            llm, "\n\n".join(step_line(s) for s in old), budget=DIGEST_CHARS,
+            purpose="the first steps of a research session (what it did and found), read by the agent that continues it",
+        )
+        if old
+        else ""
+    )  # fmt: skip
     chosen = await library.titles(
         db, org_id=org, ids=[UUID(i) for i in (work.scope if work else None) or ()]
     )
     system, parts = build_context(
         title=work.title if work else "",
         messages=[(m.role, m.text) for m in said],
-        steps=[s for s in earlier if s.n < current.n],
+        steps=recent,
+        digest=digest,
         tools=list((await offered(db, org, settings)).values()),
         skills=skills,
         lessons=lessons,

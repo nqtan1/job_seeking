@@ -104,7 +104,7 @@ export const helpers = defineMessages({
     'helpers.inspect.update_version': 'Use the latest version (v{version})',
     'helpers.inspect.reviewer': 'Checked by (optional)',
     'helpers.inspect.reviewer_none': 'No one: the answer goes straight on',
-    'helpers.inspect.rounds': 'Send back at most',
+    'helpers.inspect.rounds': 'Send back at most (times)',
     'helpers.inspect.reviewer_hint':
       'A higher agent reads the answer. It either approves it, or sends it back with feedback and this agent answers again. After the last round the latest answer goes on: add a Review step after it if you want to see it first. Its latest version is used.',
     'helpers.cond.op': 'Test',
@@ -469,7 +469,7 @@ export const helpers = defineMessages({
     'helpers.inspect.update_version': 'Utiliser la dernière version (v{version})',
     'helpers.inspect.reviewer': 'Vérifié par (facultatif)',
     'helpers.inspect.reviewer_none': 'Personne : la réponse continue directement',
-    'helpers.inspect.rounds': 'Renvoyer au plus',
+    'helpers.inspect.rounds': 'Renvoyer au plus (fois)',
     'helpers.inspect.reviewer_hint':
       'Un agent supérieur lit la réponse. Il l’approuve ou la renvoie avec des remarques, et cet agent répond de nouveau. Après le dernier tour, la dernière réponse continue : ajoutez une étape Relecture après si vous voulez la voir d’abord. Sa dernière version est utilisée.',
     'helpers.cond.op': 'Test',
@@ -836,7 +836,7 @@ export const helpers = defineMessages({
     'helpers.inspect.update_version': 'Dùng phiên bản mới nhất (v{version})',
     'helpers.inspect.reviewer': 'Người kiểm tra (tùy chọn)',
     'helpers.inspect.reviewer_none': 'Không ai: câu trả lời đi tiếp luôn',
-    'helpers.inspect.rounds': 'Trả lại tối đa',
+    'helpers.inspect.rounds': 'Trả lại tối đa (lần)',
     'helpers.inspect.reviewer_hint':
       'Một agent cấp cao hơn đọc câu trả lời. Agent đó duyệt, hoặc trả lại kèm góp ý để agent này trả lời lại. Sau vòng cuối, câu trả lời mới nhất đi tiếp: thêm bước Duyệt phía sau nếu muốn xem trước. Dùng phiên bản mới nhất của agent đó.',
     'helpers.cond.op': 'Phép thử',
