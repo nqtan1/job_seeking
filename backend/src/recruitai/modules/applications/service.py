@@ -224,7 +224,7 @@ async def _document_name(
     db: AsyncSession, *, org_id: UUID, application: Application, document: Any
 ) -> str:
     """A professional name per file: the letter PDF carries the candidate and company, the CV
-    the candidate; anything else falls back to its kind and the company."""
+    its own file name (else the candidate); anything else falls back to its kind and the company."""
     ext = _EXT.get(document.mime, "txt")
     if document.kind == "letter_pdf":
         name = await letters.pdf_filename_for_document(
@@ -232,6 +232,10 @@ async def _document_name(
         )
         if name:
             return name
+    if (
+        document.title
+    ):  # the extension follows what is stored: a Word file is kept as text
+        return safe_filename(document.title.rsplit(".", 1)[0], ext=ext)
     if document.kind == "cv":
         has_profile = await candidates.has_profile(db, org_id=org_id)
         who = (

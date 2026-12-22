@@ -164,8 +164,8 @@ function Start() {
       setDoc,
       list.map((d) => [
         d.document_id,
-        // The API keeps no file name: the type and upload date name the file instead.
-        `${d.mime.includes('pdf') ? 'PDF' : d.mime.includes('word') ? 'DOCX' : t('cvr.cv')} · ${relTime(d.created_at, locale)}`,
+        // files uploaded before names were kept show their type instead
+        `${d.name ?? (d.mime.includes('pdf') ? 'PDF' : d.mime.includes('word') ? 'DOCX' : t('cvr.cv'))} · ${relTime(d.created_at, locale)}`,
       ]),
     ],
     [

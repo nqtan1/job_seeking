@@ -21,6 +21,7 @@ class DocumentOut(BaseModel):
 class DocumentListItem(BaseModel):
     document_id: UUID
     kind: str
+    name: str | None  # the uploaded file's own name; None for older and generated files
     mime: str
     size: int
     created_at: datetime

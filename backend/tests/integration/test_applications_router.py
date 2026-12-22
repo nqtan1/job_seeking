@@ -158,7 +158,7 @@ async def test_attach_list_and_detach_documents_with_tenant_isolation(
             "/api/v1/documents",
             headers=ada,
             data={"kind": "cv"},
-            files={"file": ("cv.txt", b"Ada Lovelace, engineer", "text/plain")},
+            files={"file": ("CV Été 2026.docx", b"Ada Lovelace", "text/plain")},
         )
     ).json()["document_id"]
     docs = f"{BASE}/{app['id']}/documents"
@@ -172,7 +172,10 @@ async def test_attach_list_and_detach_documents_with_tenant_isolation(
     ).status_code == 204
     listed = (await client.get(docs, headers=ada)).json()
     assert [d["document_id"] for d in listed] == [cv] and listed[0]["download_url"]
-    assert listed[0]["filename"] == "CV.txt"  # no profile yet: no name to add
+    # the uploaded file's own name; its extension follows what is stored (text here)
+    assert listed[0]["filename"] == "CV Été 2026.txt"
+    kept = (await client.get("/api/v1/documents?kind=cv", headers=ada)).json()
+    assert kept[0]["name"] == "CV Été 2026.docx"
     assert "dl=1" in listed[0]["save_url"] and "dl=0" in listed[0]["download_url"]
 
     # another tenant sees neither the application nor the file

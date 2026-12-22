@@ -19,6 +19,15 @@ def safe_filename(*parts: str | None, ext: str = "") -> str:
     return f"{text}.{ext}" if ext else text
 
 
+def uploaded_name(name: str | None) -> str | None:
+    """The name of a file as its owner knows it, cleaned for display ("CV Backend.pdf"): the
+    extension is kept, None when nothing is left of it."""
+    stem, dot, ext = (name or "").rpartition(".")
+    if not dot or not ext.isalnum() or len(ext) > 5:
+        stem, ext = name or "", ""
+    return safe_filename(stem, ext=ext) if _UNSAFE.sub("", stem).strip(" .") else None
+
+
 def content_disposition(filename: str, *, attachment: bool) -> str:
     """``inline`` shows it in the browser; ``attachment`` saves it. The ASCII fallback keeps old
     browsers working, ``filename*`` carries the real (UTF-8) name."""

@@ -163,6 +163,7 @@ test('a backend error code shows its translated message', async () => {
             {
               document_id: 'd1',
               kind: 'cv',
+              name: 'CV Backend 2026.pdf',
               mime: 'application/pdf',
               size: 2048,
               created_at: '2026-11-01T00:00:00Z',
@@ -176,6 +177,8 @@ test('a backend error code shows its translated message', async () => {
   try {
     const user = userEvent.setup()
     renderPage('/cv-review')
+    // the CV is picked by the name of the file the person uploaded
+    expect(await screen.findByRole('option', { name: /^CV Backend 2026\.pdf · / })).toBeVisible()
     await user.click(await screen.findByRole('button', { name: 'Analyser mon CV' }))
     expect(await screen.findByText(/Impossible de lire du texte/)).toBeInTheDocument()
   } finally {

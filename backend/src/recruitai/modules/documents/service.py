@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.config import get_settings
 from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
-from recruitai.core.filenames import safe_filename
+from recruitai.core.filenames import safe_filename, uploaded_name
 from recruitai.core.storage import ObjectNotFound, Storage, object_key
 from recruitai.core.tasks import enqueue
 from recruitai.modules.documents import (
@@ -126,6 +126,7 @@ async def upload(
     uploaded_by: UUID | None,
     kind: str,
     data: bytes,
+    filename: str | None = None,
 ) -> Document:
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValidationFailed("File exceeds the size limit.")
@@ -154,7 +155,9 @@ async def upload(
     document = await _store(
         db, storage, org_id=org_id, uploaded_by=uploaded_by, kind=kind, data=data
     )
-    if kind == "paper":  # pages and boxes are read by the worker, once per file hash
+    if kind != "paper":  # a paper is named after its first page, by the task below
+        document.title = uploaded_name(filename)
+    else:  # pages and boxes are read by the worker, once per file hash
         await enqueue(
             db,
             task=EXTRACT_PAGES_TASK,
