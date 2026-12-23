@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { cn } from 'cn'
-import { firstToday, regionsOf, sceneOn, useSeasons, yearFrom, type Scene } from './calendar'
+import { regionsOf, sceneOn, useMotion, useSeasons, yearFrom, type Scene } from './calendar'
 import { useSeasonText } from './messages'
 import { SeasonChoice } from './SeasonChoice'
-import { shower } from './shower'
 import { Vignette } from './Vignette'
+import { Weather } from './weather'
 
 const FOCUS =
   'rounded-(--control-radius) outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
+const PREVIEW = 60_000 // ms a previewed scene stays before today's comes back
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** Today, read again when the tab comes back: an app left open overnight changes its scene. */
@@ -29,7 +30,7 @@ function useDate() {
 }
 
 /** The season on the masthead: a small scene standing on its rule, which opens the year ahead and
- *  the choice. The shower opens the day once; a key or a tap ends it. */
+ *  the choices. Around it, the weather of the season, which the pointer plays with. */
 export default function SeasonMark() {
   const w = useSeasonText()
   const { lang } = useI18n()
@@ -37,18 +38,17 @@ export default function SeasonMark() {
   const date = useDate()
   const today = sceneOn(date, regionsOf(choice, lang))
   const [open, setOpen] = useState(false)
-  const [playing, setPlaying] = useState<Scene | null>(null)
+  const [preview, setPreview] = useState<Scene | null>(null)
+  const [motion] = useMotion()
   const button = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (calm() || document.hidden) return
-    // on the next tick: StrictMode mounts twice, and the first page paints before the shower
-    const id = setTimeout(() => firstToday(today, date) && setPlaying(today), 700)
+    if (!preview) return
+    const id = setTimeout(() => setPreview(null), PREVIEW)
     return () => clearTimeout(id)
-  }, [today, date])
+  }, [preview])
 
-  const ended = useCallback(() => setPlaying(null), [])
-  const shown = playing ?? today
+  const shown = preview ?? today
   const close = () => {
     setOpen(false)
     button.current?.focus()
@@ -65,8 +65,7 @@ export default function SeasonMark() {
           aria-label={w('open', w(shown))}
           title={w(shown)}
           onClick={() => {
-            firstToday(today, date) // seen: today's shower will not start over the panel
-            setPlaying(null)
+            setPreview(null)
             setOpen(true)
           }}
           className={cn('hidden h-10 w-[calc(100%-1rem)] cursor-pointer @min-[4rem]:block', FOCUS)}
@@ -74,7 +73,7 @@ export default function SeasonMark() {
           <Vignette key={shown} scene={shown} className="h-full w-full" />
         </button>
       </div>
-      {playing && <Shower key={playing} scene={playing} onDone={ended} />}
+      {(preview || motion === 'live') && !calm() && <Sky key={shown} scene={shown} />}
       <Modal open={open} label={w('title')} onClose={close} side>
         <SeasonPanel
           date={date}
@@ -82,7 +81,7 @@ export default function SeasonMark() {
           onClose={close}
           onPlay={(scene) => {
             close()
-            setPlaying(scene)
+            setPreview(scene)
           }}
         />
       </Modal>
@@ -90,24 +89,18 @@ export default function SeasonMark() {
   )
 }
 
-function Shower({ scene, onDone }: { scene: Scene; onDone: () => void }) {
+function Sky({ scene }: { scene: Scene }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     if (!ref.current) return
-    const { fade, stop } = shower(ref.current, scene, onDone)
-    window.addEventListener('keydown', fade)
-    window.addEventListener('pointerdown', fade)
-    return () => {
-      window.removeEventListener('keydown', fade)
-      window.removeEventListener('pointerdown', fade)
-      stop()
-    }
-  }, [scene, onDone])
+    const weather = new Weather(ref.current, scene)
+    return () => weather.stop()
+  }, [scene])
   return createPortal(
     <canvas
       ref={ref}
       aria-hidden="true"
-      data-testid="season-shower"
+      data-testid="season-sky"
       className="pointer-events-none fixed inset-0 z-30 h-full w-full"
     />,
     document.body,
@@ -144,7 +137,7 @@ function SeasonPanel(props: {
             </Button>
           )}
         </div>
-        <p className="t-note mt-1">{w(still ? 'still' : 'lead')}</p>
+        <p className="t-note mt-1">{w(still ? 'calm' : 'lead')}</p>
       </div>
       <SeasonChoice />
       {choice !== 'off' && (
