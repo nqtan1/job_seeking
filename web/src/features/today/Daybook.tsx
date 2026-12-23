@@ -21,6 +21,9 @@ import { RESULT_KEY } from '@/features/landing/lib'
 const FlowBlock = lazy(() => import('./FlowBlock').then((m) => ({ default: m.FlowBlock })))
 const ArrangeColumn = lazy(() => import('./Arrange').then((m) => ({ default: m.ArrangeColumn })))
 const AddBlock = lazy(() => import('./AddBlock').then((m) => ({ default: m.AddBlock })))
+const TodayDiary = lazy(() =>
+  import('@/features/diary/TodayDiary').then((m) => ({ default: m.TodayDiary })),
+)
 const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat })))
 
 // Only a visitor who just signed up after the free try has a result to keep (ADR 0047)
@@ -68,12 +71,15 @@ export function DaybookToday() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const own = me.data?.today_blocks
   const flowsOn = !!me.data?.helpers_enabled
+  const diaryOn = !!me.data?.diary_enabled
   const blocks = draft?.blocks ?? own ?? STANDARD
   const { view } = useAgendaView()
   const wide = !draft && view !== 'day' && blocks.some((b) => b.kind === 'calendar')
   // a week or a month: the column that holds the calendar goes on top, across the page
   const top = wide && blocks.find((b) => b.kind === 'calendar')?.column
-  const shown = blocks.filter((b) => b.kind !== 'flow' || flowsOn)
+  const shown = blocks.filter(
+    (b) => (b.kind !== 'flow' || flowsOn) && (b.kind !== 'diary' || diaryOn),
+  )
   const beside = (['left', 'right'] as const).filter(
     (c) => c !== top && (draft || inColumn(shown, c).length > 0),
   )
@@ -137,6 +143,7 @@ export function DaybookToday() {
             blocks={blocks}
             column={draft.add}
             flowsOn={flowsOn}
+            diaryOn={diaryOn}
             onClose={() => setDraft({ blocks })}
             onAdd={(block, made) => {
               const next = [...blocks, block]
@@ -268,6 +275,12 @@ function Blocks({
             return (
               <Suspense key={keyOf(block)} fallback={<ListSkeleton rows={2} />}>
                 <FlowBlock block={block} now={now} />
+              </Suspense>
+            )
+          case 'diary':
+            return (
+              <Suspense key="diary" fallback={<ListSkeleton rows={2} />}>
+                <TodayDiary name={block.title} />
               </Suspense>
             )
           case 'calendar':

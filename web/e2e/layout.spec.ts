@@ -125,7 +125,7 @@ async function fill(page: Page) {
   })) // prettier-ignore
   await page.route('**/api/v1/applications', (r) => r.fulfill({ json: applications }))
   return {
-    today: '/', jobs: '/jobs', radar: '/radar', tracker: '/tracker', profile: '/profile', cvreview: '/cv-review', letters: '/letters',
+    today: '/', diary: '/diary', jobs: '/jobs', radar: '/radar', tracker: '/tracker', profile: '/profile', cvreview: '/cv-review', letters: '/letters',
     agents: '/agents', agent: `/agents?agent=${agent}`, tools: '/tools?tool=web_search', automate: `/automate?flow=${flow}`, ready: '/automate/ready-made',
     canvas: `/automations/${flow}`, works: '/work', work, library: '/library', inbox: '/inbox', settings: '/settings', chat: '/chat', flowchat: `/chat?flow=${flow}`,
   } // prettier-ignore
