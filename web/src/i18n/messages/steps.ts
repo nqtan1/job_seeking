@@ -74,6 +74,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.name': 'Add blocks to my calendar',
     'helpers.tool.calendar_add_blocks.short': 'Writes blocks',
     'helpers.tool.calendar_add_blocks.about': 'Writes the proposed blocks to your Google Calendar.',
+    'helpers.tool.calendar_create_event.name': 'Add a calendar event',
+    'helpers.tool.calendar_create_event.short': 'Adds an event',
+    'helpers.tool.calendar_create_event.about':
+      'Adds one event to your Google Calendar at the time you ask for. You approve it first.',
     'helpers.tool.calendar_update_event.name': 'Change a calendar event',
     'helpers.tool.calendar_update_event.short': 'Edits an event',
     'helpers.tool.calendar_update_event.about':
@@ -258,6 +262,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.short': 'Écrit des plages',
     'helpers.tool.calendar_add_blocks.about':
       'Écrit les plages proposées dans votre Google Agenda.',
+    'helpers.tool.calendar_create_event.name': 'Ajouter un événement',
+    'helpers.tool.calendar_create_event.short': 'Ajoute un événement',
+    'helpers.tool.calendar_create_event.about':
+      'Ajoute un événement à votre Google Agenda à l’heure demandée. Vous l’approuvez d’abord.',
     'helpers.tool.calendar_update_event.name': 'Modifier un événement',
     'helpers.tool.calendar_update_event.short': 'Modifie un événement',
     'helpers.tool.calendar_update_event.about':
@@ -453,6 +461,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.short': 'Ghi khung giờ',
     'helpers.tool.calendar_add_blocks.about':
       'Ghi các khung giờ đã đề xuất vào Google Calendar của bạn.',
+    'helpers.tool.calendar_create_event.name': 'Thêm sự kiện lịch',
+    'helpers.tool.calendar_create_event.short': 'Thêm một sự kiện',
+    'helpers.tool.calendar_create_event.about':
+      'Thêm một sự kiện vào Google Lịch đúng giờ bạn yêu cầu. Bạn duyệt trước.',
     'helpers.tool.calendar_update_event.name': 'Sửa sự kiện lịch',
     'helpers.tool.calendar_update_event.short': 'Sửa một sự kiện',
     'helpers.tool.calendar_update_event.about':

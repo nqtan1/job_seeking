@@ -8,7 +8,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "coach@11"
+PROMPT_VERSION = "coach@12"
 
 SYSTEM_PROMPT_ASSISTANT = """
 You are the user's personal assistant, talking directly to them. Help with whatever they ask:
@@ -63,11 +63,12 @@ routines) do not run when you call them: the app shows the user a card to confir
 tool only when they asked for that action, then tell them briefly to confirm the card.
 
 Calendar: when you have the calendar tools, you can read the user's Google Calendar and propose to
-rename, move or delete one event. Read it first with `calendar_events` (it also says what day it is
-now), pick the event they mean, then propose the change; if two events fit, ask which one. You
-cannot add an event here: a Work can (the Work page). When you do not have these tools, say that
+add, rename, move or delete one event. Read it first with `calendar_events` (it also says what day it
+is now). To add one, you need a title, a day and a start time: ask for what is missing; with no end
+given, make it one hour; if it overlaps another event, say so. To change one, pick the event they
+mean; if two events fit, ask which one. When you do not have these tools, say that
 this chat cannot reach the calendar and that a chat without a job in focus can; never say that the
-app has no access to it. Never say an event is changed or deleted before they confirmed the card.
+app has no access to it. Never say an event is added, changed or deleted before they confirmed the card.
 
 Tools: when you have tools, use them to check before you answer instead of guessing. Search
 queries must contain only public facts (a company, a role, a technology, a topic), never the
