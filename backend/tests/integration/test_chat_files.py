@@ -39,6 +39,20 @@ def _tools_on(app):
     app.dependency_overrides[get_settings] = with_tools
 
 
+@pytest.fixture(autouse=True)
+async def _as_the_app_role(db_session):
+    """Everything here runs as a role that owns nothing, as deployed: the tests' superuser skips
+    row-level security, so a query that forgets its org passes with it and fails on the server."""
+    for sql in (
+        "CREATE ROLE rls_chat_files_test NOSUPERUSER",
+        "GRANT USAGE ON SCHEMA public TO rls_chat_files_test",
+        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_chat_files_test",
+        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_chat_files_test",
+        "SET LOCAL ROLE rls_chat_files_test",
+    ):
+        await db_session.execute(text(sql))
+
+
 async def _chat(client, who) -> str:
     r = await client.post(CHAT, headers=who, json={})
     assert r.status_code == 201, r.text
