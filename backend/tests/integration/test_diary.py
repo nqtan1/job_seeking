@@ -164,6 +164,7 @@ async def test_a_page_is_written_and_a_rewrite_keeps_the_person_s_own_words(
         one, json={"edited_summary": " \n "}, headers=ada_.headers
     )
     assert blank.json()["edited_summary"] is None  # the written one is back
+    await ada_.client.patch(one, json={"edited_summary": "Mine."}, headers=ada_.headers)
 
     await ada_.write()
     fake_llm.queue(PROMPT_VERSION, _draft("Told anew."))
