@@ -63,6 +63,8 @@ test('the full flow editor: agent step → run in place → run page → replay 
   await expect(page.getByRole('region', { name: 'Result' })).toContainText(
     'A canned helper answer.',
   )
+  await page.getByText('How it was made').click() // the steps are folded under the answer
+  await expect(page.getByRole('region', { name: 'Steps' })).toBeVisible()
   // a step opens on Input → What it did → Output (the live view's step details)
   // the running step opens by itself (on a phone a second click would fold it): open it only if closed
   const did = page.getByRole('heading', { name: 'What it did' })
@@ -73,9 +75,10 @@ test('the full flow editor: agent step → run in place → run page → replay 
       .getByRole('button', { name: /My agent/ })
       .click()
   await expect(did).toBeVisible()
+  // (the last one: Details sits inside the "How it was made" fold)
   // Details opens by itself when the page was opened while the run was going: open it only if closed
   const details = page.locator('details', { has: page.locator('summary', { hasText: 'Details' }) })
-  if ((await details.first().getAttribute('open')) === null)
+  if ((await details.last().getAttribute('open')) === null)
     await page.locator('summary', { hasText: 'Details' }).first().click()
   await page.getByRole('button', { name: 'Steps', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Data between steps' })).toContainText('characters')

@@ -364,6 +364,49 @@
   }
 }
 
+/* A run's answer read as a document (features/helpers RunAnswer, Report). Not in a layer: it sets
+   the type of Markdown drawn by shared components, whose utility classes would win otherwise. */
+.run-doc h3 {
+  margin: 32px 0 8px;
+  scroll-margin-top: 80px; /* the masthead */
+  font: var(--display-weight, 400) 24px/1.2 var(--display-font);
+}
+.run-doc > h3:first-child,
+.run-doc > :first-child > h3:first-child {
+  margin-top: 0;
+}
+.run-doc h4 {
+  margin: 20px 0 4px;
+  font: 600 16px/1.4 var(--serif-font);
+}
+.run-doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 14px/1.45 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+.run-doc :is(th, td) {
+  padding: 8px 16px 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.run-doc th {
+  border-bottom-color: var(--ink);
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.run-doc blockquote {
+  padding-left: 16px;
+  border-left: 2px solid var(--vermilion);
+  font-style: italic;
+}
+.run-doc li::marker {
+  color: var(--soft);
+}
+
 /* View transitions (the agenda on Today): blocks glide and resize, their text is never stretched.
    The motion token is 0 ms under reduced motion. */
 ::view-transition {

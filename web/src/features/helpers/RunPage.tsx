@@ -1,6 +1,6 @@
 import '@/features/helpers/lib'
-import { Ban, Pause, Play } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Ban, ChevronRight, Pause, Play } from 'lucide-react'
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useI18n, useT } from '@/i18n'
 import { ConfirmButton } from '@/components/ConfirmButton'
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { KeepButton } from '@/features/results/KeepButton'
 import { track } from '@/lib/analytics'
 import { isLive, useReviewRun, useRun } from '@/lib/flowRun'
+import { SUMMARY } from '@/lib/ui'
 import { replayFrames, useElapsed, useErrText, usePlayback } from './playback'
 import {
   type Run,
@@ -26,15 +27,17 @@ import {
   useSpecs,
   useToolTable,
 } from './api'
+import { answerFields, answerText, labelsOf } from './answer'
 import { DataFlowTable } from './FlowPanels'
 import { type Graph, orderOf } from './graph'
 import { when } from '@/lib/time'
 import { seconds, useLabels } from './lib'
-import { durationMs, firstPick } from './monitor'
+import { durationMs, firstPick, startedText } from './monitor'
 import { waitingReview } from './report'
 import { ReviewPanel } from './ReviewPanel'
+import { RunAnswer } from './RunAnswer'
 import { MapSection } from './RunMap'
-import { RunOutcome } from './RunOutcome'
+import { Rejected, RunRating } from './RunOutcome'
 import { Trace } from './RunTrace'
 import { Details, ErrorWithHint, RunStatusBadge } from './ui'
 import type { Selection } from './Canvas'
@@ -51,14 +54,10 @@ export function RunPage() {
   useEffect(() => {
     if (live) track('live_view_opened')
   }, [live])
+  if (run.data && tools.data) return <View run={run.data} name={flow.data?.name} />
   return (
-    <Page
-      title={flow.data?.name ?? t('helpers.run')}
-      back={{ to: '/automate', label: t('nav.flows') }}
-    >
-      {run.data && tools.data ? (
-        <View run={run.data} name={flow.data?.name} />
-      ) : run.error || tools.error ? (
+    <Page title={t('helpers.run')} back={{ to: '/automate', label: t('nav.flows') }}>
+      {run.error || tools.error ? (
         <ErrorMessage error={run.error ?? tools.error} />
       ) : (
         <ListSkeleton />
@@ -120,9 +119,7 @@ function RunMeta({ run, live }: { run: Run; live: boolean }) {
   const took = durationMs(run)
   const { total, n } = progressOf(run)
   const parts = [
-    t('helpers.monitor.started', {
-      time: new Date(run.started_at ?? run.created_at).toLocaleTimeString(locale),
-    }),
+    startedText(run, t, locale, live),
     live
       ? t('helpers.monitor.running_for', { time: seconds(elapsed) })
       : took !== null && t('helpers.ui.took', { time: seconds(Math.max(took, 0)) }),
@@ -140,8 +137,9 @@ function RunMeta({ run, live }: { run: Run; live: boolean }) {
   )
 }
 
-function RunActions({ run, live, stepFailed, name, resume, cancel }: HeaderProps) {
+function RunActions({ run, live, stepFailed, name, graph, resume, cancel }: ActionProps) {
   const t = useT()
+  const say = { yes: t('helpers.answer.yes'), no: t('helpers.answer.no') }
   const rerun = useRerun()
   const navigate = useNavigate()
   return (
@@ -176,7 +174,8 @@ function RunActions({ run, live, stepFailed, name, resume, cancel }: HeaderProps
       )}
       {run.status === 'done' && run.result && run.result.decision !== 'rejected' && (
         <KeepButton
-          result={run.result as Record<string, unknown>}
+          result={run.result}
+          text={answerText(answerFields(run.result), labelsOf(graph, 'output'), say)}
           at={run.created_at}
           name={name}
         />
@@ -190,21 +189,23 @@ type HeaderProps = {
   run: Run
   live: boolean
   stepFailed: boolean
-  name: string | undefined
   resume: ReturnType<typeof useResumeRun>
   cancel: ReturnType<typeof useCancelRun>
 }
 
-/** Status (the "Live view" pill while it runs), when and how far, the actions, then the bar. */
-function RunHeader(p: HeaderProps) {
+type ActionProps = HeaderProps & { name: string | undefined; graph: Graph | undefined }
+
+/** Status (the "Live view" pill while it runs), when and how far, then the bar. With an answer on
+ *  the page these facts are in its margin (`answered`). */
+function RunHeader(p: HeaderProps & { answered: boolean }) {
   const { t, locale } = useI18n()
   const errText = useErrText()
   const { run, live, stepFailed } = p
   const { pct } = progressOf(run)
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+      {!p.answered && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {live ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
               <span
@@ -218,8 +219,7 @@ function RunHeader(p: HeaderProps) {
           )}
           <RunMeta run={run} live={live} />
         </div>
-        <RunActions {...p} />
-      </div>
+      )}
       {live && <ProgressBar label={t('helpers.monitor.progress')} value={pct} className="h-2" />}
       <ErrorMessage error={p.resume.error ?? p.cancel.error} />
       {run.status === 'failed' && run.error_code && !stepFailed && (
@@ -318,15 +318,39 @@ function ReviewArea({ run }: { run: Run }) {
   )
 }
 
-function View({ run, name }: { run: Run; name: string | undefined }) {
-  const versions = useFlowVersions(run.flow_id)
-  const graph: Graph | undefined = versions.data?.find((v) => v.id === run.flow_version_id)?.graph
+/** The steps and the map under an answer: folded, since the answer is what the person came for. The
+ *  map measures its frame when it is drawn, so it is only drawn once open. */
+function HowMade({ children }: { children: ReactNode }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group space-y-4 border-t-2 border-ink pt-3"
+    >
+      <summary className={SUMMARY}>
+        <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+        {t('helpers.answer.how')}
+      </summary>
+      {open && children}
+    </details>
+  )
+}
+
+/** The run step by step: the list, the selected step's details, and the map with its replay. */
+function RunSteps({
+  run,
+  graph,
+  resume,
+}: {
+  run: Run
+  graph: Graph
+  resume: ReturnType<typeof useResumeRun>
+}) {
   const agents = useAgents()
   const { specs } = useSpecs(graph)
   const { titles, avatars } = useLabels(graph, agents.data)
-  const resume = useResumeRun()
-  const cancel = useCancelRun()
-  const live = isLive(run.status)
   const { moods, packets } = usePlayback(run.steps, run.handoffs)
   // the step shown in the details, also lit on the map; a picked link shows its data instead
   const [chosen, setChosen] = useState<string | null>(null)
@@ -334,80 +358,108 @@ function View({ run, name }: { run: Run; name: string | undefined }) {
   const r = useReplay(run, graph, moods)
   const errText = useErrText()
   const stepOf = useMemo(() => new Map(run.steps.map((s) => [s.node_id, s])), [run.steps])
-  const stepFailed = run.steps.some((s) => s.status === 'failed')
-  const order = graph ? orderOf(graph).filter((id) => stepOf.has(id)) : []
+  const order = orderOf(graph).filter((id) => stepOf.has(id))
   const selected =
-    chosen && stepOf.has(chosen) ? chosen : graph && firstPick(order, stepOf, graph, run, false)
+    chosen && stepOf.has(chosen) ? chosen : firstPick(order, stepOf, graph, run, false)
   const select = (s: Selection) => {
     setEdge(s?.kind === 'edge' ? s : null)
     if (s?.kind === 'node' && stepOf.has(s.id)) setChosen(s.id)
   }
 
   return (
-    <div className="mx-auto max-w-[100rem] space-y-5">
-      <RunHeader
-        run={run}
-        live={live}
-        stepFailed={stepFailed}
-        name={name}
-        resume={resume}
-        cancel={cancel}
-      />
-      <ReviewArea run={run} />
-      <RunOutcome run={run} graph={graph} />
-      {!graph ? (
-        <ListSkeleton rows={3} />
-      ) : (
-        <Trace
+    <Trace
+      run={run}
+      order={order}
+      steps={stepOf}
+      graph={graph}
+      titles={titles}
+      avatars={avatars}
+      moods={r.shown}
+      handoffs={run.handoffs}
+      errText={errText}
+      canResume={run.status === 'failed'}
+      resuming={resume.isPending}
+      onResume={() => resume.mutate(run.id)}
+      selected={selected}
+      onSelect={setChosen}
+      map={
+        <MapSection
           run={run}
-          name={name}
-          order={order}
-          steps={stepOf}
           graph={graph}
+          specs={specs}
           titles={titles}
           avatars={avatars}
           moods={r.shown}
-          handoffs={run.handoffs}
-          errText={errText}
-          canResume={run.status === 'failed'}
-          resuming={resume.isPending}
-          onResume={() => resume.mutate(run.id)}
-          selected={selected}
-          onSelect={setChosen}
-          map={
-            <MapSection
-              run={run}
+          packets={r.replayPackets ?? packets}
+          selection={edge ?? (selected ? { kind: 'node', id: selected } : null)}
+          onSelect={select}
+        >
+          <ReplayControls
+            run={run}
+            live={isLive(run.status)}
+            replay={r.replay}
+            setReplay={r.setReplay}
+            frame={r.frame}
+            frameCount={r.frames.length}
+            playing={r.playing}
+          />
+          <Details>
+            <DataFlowTable
               graph={graph}
-              specs={specs}
               titles={titles}
               avatars={avatars}
-              moods={r.shown}
-              packets={r.replayPackets ?? packets}
-              selection={edge ?? (selected ? { kind: 'node', id: selected } : null)}
+              handoffs={run.handoffs}
               onSelect={select}
-            >
-              <ReplayControls
-                run={run}
-                live={live}
-                replay={r.replay}
-                setReplay={r.setReplay}
-                frame={r.frame}
-                frameCount={r.frames.length}
-                playing={r.playing}
-              />
-              <Details>
-                <DataFlowTable
-                  graph={graph}
-                  titles={titles}
-                  avatars={avatars}
-                  handoffs={run.handoffs}
-                  onSelect={select}
-                />
-              </Details>
-            </MapSection>
-          }
-        />
-      )}
-    </div>
+            />
+          </Details>
+        </MapSection>
+      }
+    />
+  )
+}
+
+function View({ run, name }: { run: Run; name: string | undefined }) {
+  const t = useT()
+  const versions = useFlowVersions(run.flow_id)
+  const graph: Graph | undefined = versions.data?.find((v) => v.id === run.flow_version_id)?.graph
+  const resume = useResumeRun()
+  const cancel = useCancelRun()
+  const stepFailed = run.steps.some((s) => s.status === 'failed')
+  const rejected = run.result?.decision === 'rejected'
+  const answered = run.status === 'done' && !rejected
+  const header = { run, live: isLive(run.status), stepFailed, resume, cancel }
+  const steps = graph ? (
+    <RunSteps run={run} graph={graph} resume={resume} />
+  ) : (
+    <ListSkeleton rows={3} />
+  )
+
+  return (
+    <Page
+      title={name ?? t('helpers.run')}
+      back={{ to: '/automate', label: t('nav.flows') }}
+      actions={<RunActions {...header} name={name} graph={graph} />}
+    >
+      <div className="mx-auto max-w-[100rem] space-y-6">
+        <RunHeader {...header} answered={answered} />
+        <ReviewArea run={run} />
+        {rejected && graph && (
+          <Rejected run={run} graph={graph} note={String(run.result?.note ?? '')} />
+        )}
+        {answered ? (
+          <>
+            <RunAnswer run={run} graph={graph}>
+              <RunRating run={run} />
+            </RunAnswer>
+            <HowMade>{steps}</HowMade>
+          </>
+        ) : (
+          <>
+            {rejected && <RunRating run={run} />}
+            {steps}
+          </>
+        )}
+      </div>
+    </Page>
   )
 }

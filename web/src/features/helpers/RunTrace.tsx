@@ -42,11 +42,9 @@ type TraceProps = {
   canResume: boolean
   resuming: boolean
   onResume: () => void
-  /** The full run page: the flow map between the steps and the details (three columns), the
-   *  result above them, and the selected step owned by the page so the map can show it. */
+  /** The full run page: the flow map between the steps and the details (three columns), and the
+   *  selected step owned by the page so the map can show it. The page prints the result itself. */
   map?: ReactNode
-  /** The flow's name, titling the result. */
-  name?: string
   selected?: string
   onSelect?: (id: string) => void
 }
@@ -73,7 +71,7 @@ export function Trace(p: TraceProps) {
   // a finished run opens on its answer, even before its Result step is listed
   const panel =
     !full && p.run.status === 'done' && (chosen === null || node?.type === 'output') ? (
-      <RunAnswer run={p.run} name={p.name} facts={false} />
+      <RunAnswer run={p.run} graph={p.graph} facts={false} />
     ) : (
       selected &&
       step && (
@@ -121,7 +119,6 @@ export function Trace(p: TraceProps) {
   )
   return (
     <div className="@container space-y-5">
-      {full && <RunAnswer run={p.run} name={p.name} facts={false} />}
       <div className={cn('grid items-start gap-5', full ? GRID_FULL : GRID)}>
         {full ? (
           <section aria-labelledby={headingId} className="space-y-2 @3xl:sticky @3xl:top-20">

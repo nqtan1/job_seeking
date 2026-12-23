@@ -16,14 +16,19 @@ export const sourcesOf = (text: unknown): Source[] =>
         : { n: i + 1, title: line.trim(), url: null }
     })
 
-/** `[1]`, `[1, 2]`, `[1-3]` → links to the sources list; a number with no source stays text. */
+/** `[1]`, `[1, 2]` → raised links to the sources list, set right against their word and without the
+ *  brackets when every number has a source; `[1-3]` and a number with no source keep them. */
 export const linkCitations = (text: string, count: number) =>
-  text.replace(/\[(\d+(?:\s*[,–-]\s*\d+)*)\](?![(:])/g, (_, inner: string) => {
-    const linked = inner.replace(/\d+/g, (n) =>
-      Number(n) >= 1 && Number(n) <= count ? `[${n}](#source-${n})` : n,
-    )
-    return `\\[${linked}\\]`
-  })
+  text.replace(
+    /((?<=[\p{L}\p{N}%])[ \t]+)?\[(\d+(?:\s*[,–-]\s*\d+)*)\](?![(:])/gu,
+    (_, space: string | undefined, inner: string) => {
+      const has = (n: string) => Number(n) >= 1 && Number(n) <= count
+      const linked = inner.replace(/\d+/g, (n) => (has(n) ? `[${n}](#source-${n})` : n))
+      return inner.split(',').every(has)
+        ? linked.replace(/\s*,\s*/g, ' ')
+        : `${space ?? ''}\\[${linked}\\]`
+    },
+  )
 
 /** The research step of a run: the one that feeds `into` (a review step), else any. */
 export function researchStep(run: Run, into?: string): Step | undefined {
