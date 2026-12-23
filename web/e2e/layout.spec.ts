@@ -10,6 +10,7 @@ const SHOTS = process.env.E2E_SHOTS
 /** Window sizes people really get by dragging a window or zooming, not only a laptop and a phone. */
 const SIZES = [
   [1440, 900], [1280, 620], [1180, 760], [1024, 768], [1024, 560], [900, 700], [768, 900], [640, 700], [480, 700], [360, 640],
+  [829, 620], [690, 760], [344, 780], // a foldable: open on its side, open, closed
 ] as const // prettier-ignore
 
 /** Runs in the browser. Three faults: two pieces of content drawn over each other, content wider than

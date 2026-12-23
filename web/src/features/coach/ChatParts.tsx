@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from 'cn'
-import { useState, type FormEvent, type KeyboardEvent, type Ref } from 'react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -23,6 +23,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
+import { sendsMessage } from '@/lib/keys'
 import type { ModelChoice } from '@/lib/useModelChoice'
 import { useDeleteConversation, type Citation } from './api'
 import { AttachButton, DraftList } from './Files'
@@ -88,7 +89,7 @@ export function Bubble({
   if (role === 'user')
     return (
       <div className="flex justify-end">
-        <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+        <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-ink/8 px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
           {children}
         </p>
       </div>
@@ -209,26 +210,22 @@ export function Composer(props: {
   onStop: () => void
   focus: Focus
   choice: ModelChoice
-  box?: Ref<HTMLTextAreaElement>
 }) {
   const t = useT()
-  const { text, setText, draft, pending, send, onStop, box } = props
+  const { text, setText, draft, pending, send, onStop } = props
   const drop = useFileDrop(draft, pending)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void send(text)
   }
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (sendsMessage(e)) {
       e.preventDefault()
       void send(text)
     }
   }
   return (
-    <form
-      onSubmit={submit}
-      className="shrink-0 bg-paper pt-2 pb-1 flow:sticky flow:bottom-0 flow:z-10 flow:pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
-    >
+    <form onSubmit={submit} className="shrink-0 bg-paper pt-2 pb-1">
       <div
         {...drop.box}
         className={cn(
@@ -238,7 +235,6 @@ export function Composer(props: {
       >
         <DraftList draft={draft} disabled={pending} />
         <textarea
-          ref={box}
           aria-label={t('coach.message_aria')}
           aria-describedby="coach-hint"
           rows={1}
@@ -248,7 +244,7 @@ export function Composer(props: {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
           onPaste={drop.onPaste}
-          className="max-h-40 min-h-10 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none [field-sizing:content]"
+          className="max-h-40 min-h-10 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm [field-sizing:content]"
         />
         <div className="flex flex-wrap items-center gap-2 px-1">
           <AttachButton draft={draft} disabled={pending} />
@@ -281,7 +277,10 @@ export function Composer(props: {
           </div>
         </div>
       </div>
-      <p id="coach-hint" className="mt-1.5 px-1 text-xs text-soft max-md:sr-only">
+      <p
+        id="coach-hint"
+        className="mt-1.5 px-1 text-xs text-soft max-md:sr-only pointer-coarse:hidden"
+      >
         {t('coach.composer_hint')}
       </p>
     </form>
@@ -296,9 +295,10 @@ export function DeleteChatButton({ id, onDeleted }: { id: string; onDeleted: () 
     <>
       <ConfirmButton
         variant="ghost"
+        className="max-md:size-11 max-md:px-0"
         label={
           <>
-            <Trash2 /> {t('coach.delete')}
+            <Trash2 /> <span className="max-md:sr-only">{t('coach.delete')}</span>
           </>
         }
         confirmLabel={t('coach.delete.confirm')}

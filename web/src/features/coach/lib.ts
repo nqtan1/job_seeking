@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react'
 import type { useMessages } from './api'
 
-const XL = '(min-width: 1280px)'
-const wideNow = () => window.matchMedia?.(XL).matches === true
-
-/** True from the xl breakpoint: the chat list sits beside the chat; below it, it is a drawer. */
-export function useWide() {
-  const [wide, setWide] = useState(wideNow)
+/** True while the window is at least `min` px wide: from 1280 the pane sits beside the chat, from 640
+ *  (an unfolded phone) the chats list does; below, each is a drawer. */
+export function useWide(min: number) {
+  const query = `(min-width: ${min}px)`
+  const [wide, setWide] = useState(() => window.matchMedia?.(query).matches === true)
   useEffect(() => {
-    const m = window.matchMedia?.(XL)
+    const m = window.matchMedia?.(query)
     if (!m) return
     const on = () => setWide(m.matches)
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
-  }, [])
+  }, [query])
   return wide
 }
 

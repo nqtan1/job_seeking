@@ -91,7 +91,7 @@ test('phone bar: Today, Work, Ask, Inbox and Menu; the Menu holds every place, a
   open('/')
   const bar = await screen.findByRole('navigation', { name: 'Places' })
   expect(links(bar)).toEqual(['Today', 'Work', 'Ask', 'Inbox'])
-  expect(within(bar).getByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/?ask=1')
+  expect(within(bar).getByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/chat')
   const menu = within(bar).getByRole('button', { name: 'Menu' })
   await userEvent.click(menu)
   const sheet = screen.getByRole('dialog', { name: 'Menu' })

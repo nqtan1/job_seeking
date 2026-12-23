@@ -4,6 +4,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ModelPicker } from '@/components/ModelPicker'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { sendsMessage } from '@/lib/keys'
 import { AttachButton, DraftList } from '@/features/coach/Files'
 import { useDraftFiles, useFileDrop } from '@/features/coach/files'
 import { useModelChoice } from '@/lib/useModelChoice'
@@ -66,13 +67,12 @@ export function MessageBox({ workId }: { workId: string }) {
           onChange={(e) => setText(e.target.value)}
           onPaste={drop.onPaste}
           onKeyDown={(e) => {
-            // Enter sends, Shift+Enter adds a line, an IME composition keeps its Enter
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (sendsMessage(e)) {
               e.preventDefault()
               send()
             }
           }}
-          className="max-h-40 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none [field-sizing:content]"
+          className="max-h-40 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm [field-sizing:content]"
         />
         <div className="flex flex-wrap items-center gap-2 px-1">
           <AttachButton draft={draft} disabled={post.isPending} />

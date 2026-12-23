@@ -9,6 +9,15 @@
    A short or zoomed window is `flow`: the page scrolls, so no block is squeezed under another. */
 @custom-variant pane (@media (min-width: 64rem) and (min-height: 37.5rem));
 @custom-variant flow (@media not ((min-width: 64rem) and (min-height: 37.5rem)));
+/* A message being written with the on-screen keyboard up (it shrinks the window, see index.html):
+   what is not the conversation makes room. */
+@custom-variant typing {
+  @media (max-height: 34rem) and (pointer: coarse) {
+    body:has(textarea:focus) & {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-heading: var(--font-sans);

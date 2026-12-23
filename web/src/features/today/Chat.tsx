@@ -1,4 +1,4 @@
-import { Maximize2, Plus } from 'lucide-react'
+import { Maximize2, MessageCircle, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AiNote } from '@/components/AiNote'
@@ -17,29 +17,28 @@ import { useTodayText } from './messages'
 export function Chat() {
   const [s, set] = useSearchState(['chat'] as const)
   const [visit, setVisit] = useState(0) // "New chat" starts from a clean column
+  const t = useT()
   return (
-    <ChatColumn
-      key={visit}
-      id={s.chat || undefined}
-      onOpened={(chat) => set({ chat })}
-      onNew={() => {
-        set({ chat: '' })
-        setVisit((n) => n + 1)
-      }}
-    />
+    <>
+      {/* a phone has one place to chat, a whole screen: here only the way in */}
+      <Link
+        to={s.chat ? `/chat/${s.chat}` : '/chat'}
+        className="flex min-h-12 items-center gap-3 rounded-full border border-ink/40 bg-sheet px-4 text-base text-soft outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion md:hidden"
+      >
+        <MessageCircle className="size-5 shrink-0 text-vermilion" aria-hidden />
+        {t('coach.placeholder')}
+      </Link>
+      <ChatColumn
+        key={visit}
+        id={s.chat || undefined}
+        onOpened={(chat) => set({ chat })}
+        onNew={() => {
+          set({ chat: '' })
+          setVisit((n) => n + 1)
+        }}
+      />
+    </>
   )
-}
-
-/** `?ask=1` (the phone bar's Ask) puts the cursor in the box. */
-function useAskFocus() {
-  const box = useRef<HTMLTextAreaElement>(null)
-  const [s, set] = useSearchState(['ask'] as const)
-  useEffect(() => {
-    if (!s.ask) return
-    box.current?.focus()
-    set({ ask: '' })
-  }, [s.ask, set])
-  return box
 }
 
 function ChatColumn(p: {
@@ -57,8 +56,6 @@ function ChatColumn(p: {
   const chat = useChatTurn(p.id, draftJob, null, '', history.data, null, p.onOpened)
   const { pending } = chat
 
-  const box = useAskFocus()
-
   // follow the reply inside the column only: scrollIntoView would move the whole page
   const log = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -70,7 +67,7 @@ function ChatColumn(p: {
   return (
     <section
       aria-labelledby="chat-h"
-      className="flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-paper p-3 pane:h-full lg:p-4"
+      className="flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-paper p-3 max-md:hidden pane:h-full lg:p-4"
     >
       <header className="flex shrink-0 flex-wrap items-center gap-1 border-b border-rule pb-2">
         <h2 id="chat-h" className="t-caps mr-auto text-ink">
@@ -118,7 +115,6 @@ function ChatColumn(p: {
         <Announce said={chat.said} />
       </div>
       <Composer
-        box={box}
         text={chat.text}
         setText={chat.setText}
         draft={chat.draft}

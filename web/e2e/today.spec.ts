@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expectNoA11yViolations, signUp } from './support.ts'
+import { expectNoA11yViolations, narrow, signUp } from './support.ts'
 
 // The scripted worker's AI is off while this file exists (see radar-retry.spec.ts).
 const AI_OFF = path.resolve(import.meta.dirname, '../../backend/.e2e-run/fail-ai')
@@ -135,6 +135,12 @@ test('today: every line opens its thing, the Assistant answers in its column', a
   await expect(page).toHaveURL(new RegExp(`/automate\\?flow=${ID(7)}&run=${ID(2)}&step=n1$`))
   await page.goBack()
 
+  if (narrow(page)) {
+    // a phone has one place to chat: Today only leads there
+    await page.getByRole('link', { name: 'Ask your assistant' }).click()
+    await expect(page).toHaveURL(/\/chat$/)
+    return
+  }
   // the Assistant answers in its column; the chat is in the address, so a reload keeps it
   const chat = page.getByRole('region', { name: 'Ask the Assistant' })
   await chat.getByLabel('Message', { exact: true }).fill('Plan my week')

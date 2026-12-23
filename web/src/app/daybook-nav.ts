@@ -1,3 +1,4 @@
+import { Inbox, MessageCircle, NotebookPen, Sun } from 'lucide-react'
 import { registerMessages, useI18n } from '@/i18n'
 import { defineMessages } from '@/i18n/define'
 
@@ -16,12 +17,12 @@ export const PLACES = [
   { to: '/tools', key: 'tools', on: (p: string) => /^\/(tools|agent-tools)/.test(p) },
 ] as const
 
-/** The phone's bottom bar (≤ 768 px); every other place is in the Menu. Ask focuses Today's ask box. */
+/** The phone's bottom bar (≤ 768 px); every other place is in the Menu. Ask is the Assistant. */
 export const BAR = [
-  { to: '/', key: 'today', on: (p: string) => p === '/' },
-  { to: '/work', key: 'work', on: (p: string) => /^\/work/.test(p) },
-  { to: '/?ask=1', key: 'ask', on: () => false },
-  { to: '/inbox', key: 'inbox', on: (p: string) => p.startsWith('/inbox') },
+  { to: '/', key: 'today', icon: Sun, on: (p: string) => p === '/' },
+  { to: '/work', key: 'work', icon: NotebookPen, on: (p: string) => /^\/work/.test(p) },
+  { to: '/chat', key: 'ask', icon: MessageCircle, on: (p: string) => p.startsWith('/chat') },
+  { to: '/inbox', key: 'inbox', icon: Inbox, on: (p: string) => p.startsWith('/inbox') },
 ] as const
 
 /** The Menu: every place, then Chat (the Assistant), Settings and, for admins, Admin. */

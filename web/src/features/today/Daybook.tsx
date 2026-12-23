@@ -225,7 +225,9 @@ function Head(p: {
   const t = useTodayText()
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2">
-      <h1 className="t-display-l mr-auto first-letter:uppercase">{p.date}</h1>
+      <h1 className="t-display-l mr-auto max-md:text-[1.75rem]! first-letter:uppercase">
+        {p.date}
+      </h1>
       {p.draft ? (
         <>
           <Button variant="ghost" disabled={p.saving} onClick={p.onReset}>
@@ -241,7 +243,7 @@ function Head(p: {
       ) : (
         <Button variant="ghost" disabled={!p.ready} onClick={p.onEdit}>
           <SlidersHorizontal data-icon="inline-start" />
-          {t('w.customize')}
+          <span className="max-md:sr-only">{t('w.customize')}</span>
         </Button>
       )}
     </header>
