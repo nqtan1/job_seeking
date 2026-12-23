@@ -27,8 +27,8 @@ export function withPassages(kept: Source[], steps: TraceStep[] = []): Shown[] {
   return [...kept, ...out.values()]
 }
 
-/** The paper fits the screen: up to 560 px, at most 70% of the window's height. */
-export const readerHeight = () => Math.min(560, Math.round(window.innerHeight * 0.7))
+/** The reader takes most of the window's height: its page is as wide as the column. */
+export const readerHeight = () => Math.round(window.innerHeight * 0.75)
 
 /** Chat-app scrolling: when `signal` changes, bring the end of the thread into view, but only if
  *  the person was already near it (never yank them away from older messages). */

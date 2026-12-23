@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import { useState } from 'react'
 
 const MIN = 25
@@ -21,7 +22,8 @@ export function Splitter(p: {
   /** The left column's standard share, in %. */
   first: number
   left: React.ReactNode
-  right: React.ReactNode
+  /** Nothing = the left column alone, at full width (it stays mounted when the right one closes). */
+  right?: React.ReactNode
 }) {
   const key = `split:${p.name}`
   const [share, setShare] = useState(() => saved(key, p.first))
@@ -37,40 +39,45 @@ export function Splitter(p: {
   return (
     <div
       style={{ '--left': `${share}%` } as React.CSSProperties}
-      className="grid gap-8 lg:grid-cols-[minmax(0,var(--left))_2rem_minmax(0,1fr)] lg:gap-x-0 pane:min-h-80 pane:flex-1 pane:grid-rows-[minmax(0,1fr)]"
+      className={cn(
+        'grid gap-8 pane:min-h-80 pane:flex-1 pane:grid-rows-[minmax(0,1fr)]',
+        p.right && 'lg:grid-cols-[minmax(0,var(--left))_2rem_minmax(0,1fr)] lg:gap-x-0',
+      )}
     >
       {p.left}
-      <div
-        role="separator"
-        tabIndex={0}
-        aria-orientation="vertical"
-        aria-label={p.label}
-        title={p.label}
-        aria-valuemin={MIN}
-        aria-valuemax={MAX}
-        aria-valuenow={share}
-        className="group hidden cursor-col-resize touch-none justify-center outline-offset-[-2px] select-none focus-visible:outline-2 focus-visible:outline-vermilion lg:flex"
-        // captured: the drag goes on over the document (an iframe would swallow the pointer)
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerMove={(e) => {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-          const grid = e.currentTarget.parentElement!.getBoundingClientRect()
-          const half = e.currentTarget.offsetWidth / 2
-          move(((e.clientX - half - grid.left) / grid.width) * 100)
-        }}
-        onDoubleClick={() => move(p.first)}
-        onKeyDown={(e) => {
-          const to = { ArrowLeft: share - 5, ArrowRight: share + 5, Home: MIN, End: MAX }[e.key]
-          if (to === undefined) return
-          e.preventDefault()
-          move(to)
-        }}
-      >
-        <span
-          aria-hidden
-          className="w-px bg-rule group-hover:w-0.5 group-hover:bg-vermilion group-active:w-0.5 group-active:bg-vermilion"
-        />
-      </div>
+      {p.right && (
+        <div
+          role="separator"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label={p.label}
+          title={p.label}
+          aria-valuemin={MIN}
+          aria-valuemax={MAX}
+          aria-valuenow={share}
+          className="group hidden cursor-col-resize touch-none justify-center outline-offset-[-2px] select-none focus-visible:outline-2 focus-visible:outline-vermilion lg:flex"
+          // captured: the drag goes on over the document (an iframe would swallow the pointer)
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+            const grid = e.currentTarget.parentElement!.getBoundingClientRect()
+            const half = e.currentTarget.offsetWidth / 2
+            move(((e.clientX - half - grid.left) / grid.width) * 100)
+          }}
+          onDoubleClick={() => move(p.first)}
+          onKeyDown={(e) => {
+            const to = { ArrowLeft: share - 5, ArrowRight: share + 5, Home: MIN, End: MAX }[e.key]
+            if (to === undefined) return
+            e.preventDefault()
+            move(to)
+          }}
+        >
+          <span
+            aria-hidden
+            className="w-px bg-rule group-hover:w-0.5 group-hover:bg-vermilion group-active:w-0.5 group-active:bg-vermilion"
+          />
+        </div>
+      )}
       {p.right}
     </div>
   )
