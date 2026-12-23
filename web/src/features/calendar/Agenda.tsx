@@ -26,7 +26,7 @@ const MONTH_CELL_ITEMS = 3 // lines a month cell shows before "+N more"
 
 const HANDS_OFF_MS = 2 * 60_000 // after the person scrolls, the agenda stops following the time this long
 
-/** Brings the red line a third down its block, if it is there (moves the block only: scrollIntoView
+/** Brings the red line (in a month: today) a third down its block, if it is there (moves the block only: scrollIntoView
  *  would move the page). */
 function showNow(box: HTMLElement | null) {
   const line = box?.querySelector('[data-now]')
@@ -369,6 +369,7 @@ function Month({
           <button
             key={dayKey(d)}
             type="button"
+            data-now={dayKey(d) === today || undefined}
             aria-label={t('c.open_day', { day: full.format(d) })}
             onClick={() => open(d)}
             className={cn(
