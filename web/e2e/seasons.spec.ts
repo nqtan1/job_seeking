@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoA11yViolations, signUp } from './support.ts'
 
-/** Painted dots in a strip of open air (a string: this tsconfig has no DOM types). */
+/** Painted dots in the left margin, where no block covers the air (a string: this tsconfig has no DOM types). */
 const inTheAir = (page: Page) =>
   page.evaluate<number>(`(() => {
     const c = document.querySelector('[data-testid=season-sky]')
-    const h = Math.round(c.height * 0.7)
-    return c.getContext('2d').getImageData(0, h, c.width, Math.round(c.height * 0.12)).data
+    const k = c.width / innerWidth
+    return c.getContext('2d').getImageData(0, 0, 20 * k, c.height - 40 * k).data
       .filter((v, i) => i % 4 === 3 && v > 0).length
   })()`)
 
@@ -22,14 +22,17 @@ test('the season on the masthead: weather to play with, a preview, still, off, a
   await expect(panel).toBeHidden()
   const sky = page.getByTestId('season-sky')
   await expect(sky).toBeVisible()
+  await expect(sky).toHaveCSS('z-index', '-10') // behind the page's blocks and text
   // it never takes a click: what is under it works
   await page.mouse.move(100, 400)
   await page.mouse.move(300, 420, { steps: 10 })
-  await page.mouse.click(300, 420)
   await page.getByRole('button', { name: 'Week', exact: true }).click()
   await expect(page).toHaveURL(/view=week/)
   // typing clears the air
-  await expect.poll(() => inTheAir(page)).toBeGreaterThan(0)
+  await expect(async () => {
+    await page.mouse.click(8, 500) // a click on the bare page throws a few, any way they like
+    expect(await inTheAir(page)).toBeGreaterThan(0)
+  }).toPass({ timeout: 8000 })
   await page.getByRole('textbox', { name: 'Ask the assistant' }).fill('')
   await page.keyboard.type('hello')
   await expect.poll(() => inTheAir(page)).toBe(0)

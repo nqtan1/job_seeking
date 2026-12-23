@@ -1,14 +1,14 @@
 import type { Scene } from './calendar'
 import { MIX, TAU, thing, type Draw } from './shapes'
-import { brush, drawPile, follow, land, survey, type Surface } from './surfaces'
+import { blocks, brush, drawPile, follow, land, survey, type Surface } from './surfaces'
 
-/** The living part of a season: things fall (or rise), the pointer pushes them, they settle on the
+/** The living part of a season, in the background, behind every block of the page: things fall (or rise), the pointer pushes them, they settle on the
  *  page's edges, can be brushed off, and a click on empty paper throws a handful more.
  *  It never takes a click, clears at once when the person types, and stops drawing at rest. */
-const OPENING = 25 // seconds of weather when a page opens
-const PLAY = 12 // and after each move of the pointer
+const OPENING = 15 // seconds of weather when a page opens
+const PLAY = 8 // and after each move of the pointer
 const REACH = 120 // px around the pointer
-const SETTLED = 240 // resting leaves and petals, all edges together
+const SETTLED = 40 // resting leaves and petals, all edges together
 const SNOWY: Scene[] = ['winter', 'christmas']
 
 type Bit = {
@@ -54,6 +54,7 @@ export class Weather {
   private rest: Bit[] = []
   private bursts: Burst[] = []
   private edges: Surface[] = []
+  private walls: Element[] = []
   private hand = { x: -999, y: -999, vx: 0, vy: 0, at: 0 }
   private wind = 0
   private off = new AbortController()
@@ -89,7 +90,7 @@ export class Weather {
     return !!MIX[this.scene].up
   }
   private get most() {
-    return Math.min(190, Math.max(44, (this.w * this.h) / 7600)) * (this.up ? 0.3 : 1)
+    return Math.min(48, Math.max(14, (this.w * this.h) / 28000)) * (this.up ? 0.4 : 1)
   }
 
   private fit = () => {
@@ -135,10 +136,10 @@ export class Weather {
     this.hush = false
     this.awake = Math.max(this.awake, this.t + PLAY)
     if (this.scene === 'newyear') this.firework(e.clientX, e.clientY)
-    const many = this.scene === 'midautumn' ? 3 : this.up ? 9 : 18
+    const many = this.scene === 'midautumn' ? 1 : this.up ? 4 : 7
     for (let i = 0; i < many; i++) {
       const a = Math.random() * TAU
-      const v = between(60, 330)
+      const v = between(40, 200)
       this.add(e.clientY, e.clientX, Math.cos(a) * v, Math.sin(a) * v - 90)
     }
     this.wake()
@@ -226,6 +227,7 @@ export class Weather {
       this.looked = this.t
       const { all, gone } = survey(this.edges)
       this.edges = all
+      this.walls = blocks()
       // the page changed: what lay on it falls
       this.rest = this.rest.filter((b) => {
         const lost = gone.includes(b.on!)
@@ -245,7 +247,7 @@ export class Weather {
     this.owed += (this.most / 9) * dt
     for (; this.owed > 1; this.owed--)
       if (this.bits.length < this.most) this.add(this.up ? this.h + 24 : -24)
-    if (this.scene === 'newyear' && this.t < 14 && this.t - this.shot > 1.3)
+    if (this.scene === 'newyear' && this.t < 10 && this.t - this.shot > 2.4)
       this.firework(between(0.1, 0.9) * this.w, between(0.12, 0.5) * this.h)
   }
 
@@ -308,9 +310,14 @@ export class Weather {
       c.fillStyle = css.getPropertyValue('--season-snow')
       for (const s of this.edges) drawPile(c, s)
     }
-    for (const b of this.rest) if (b.on!.seen) this.put(b, 0.92)
-    for (const b of this.bits) this.put(b, 0.88 * this.alpha * Math.min(1, b.life * 2))
+    for (const b of this.rest) if (b.on!.seen) this.put(b, 0.6)
+    for (const b of this.bits) this.put(b, 0.6 * this.alpha * Math.min(1, b.life * 2))
     for (const b of this.bursts) this.spark(b)
+    // cards are half transparent: what passes behind one must not show through its text
+    for (const el of this.walls) {
+      const r = el.getBoundingClientRect()
+      c.clearRect(r.left, r.top, r.width, r.height)
+    }
   }
 
   private put(b: Bit, alpha: number) {
@@ -328,7 +335,7 @@ export class Weather {
   private spark(b: Burst) {
     const c = this.c!
     const out = 1 - (1 - b.age) ** 3
-    c.globalAlpha = this.alpha * (1 - b.age) * Math.min(1, b.age * 8)
+    c.globalAlpha = 0.6 * this.alpha * (1 - b.age) * Math.min(1, b.age * 8)
     c.fillStyle = b.colour
     for (let i = 0; i < 44; i++) {
       const r = b.r * out * (i % 2 ? 1 : 0.6)

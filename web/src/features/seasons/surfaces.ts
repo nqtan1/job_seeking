@@ -1,7 +1,7 @@
 /** The edges of the page that snow and leaves can land on: cards, rules, fields. */
 const COLUMN = 5 // px of a pile's columns
-const DEEP = 13 // px, the highest a pile gets on an edge
-const GROUND = 30 // and at the foot of the window
+const DEEP = 5 // px, the highest a pile gets on an edge
+const GROUND = 12 // and at the foot of the window
 const MOST = 26
 const WHERE = 'header [class*="border-"], main hr, main [class*="border"], main input, nav.fixed'
 
@@ -85,13 +85,25 @@ export function survey(known: Surface[]) {
   return { all, gone }
 }
 
+/** The blocks on screen (cards, fields, frames): the weather stays behind them. */
+export function blocks() {
+  return [...document.querySelectorAll('main [class*="border"], main input, main textarea')].filter(
+    (el) => {
+      const r = el.getBoundingClientRect()
+      if (r.width < 60 || r.height < 24 || r.bottom < 0 || r.top > window.innerHeight) return false
+      const look = getComputedStyle(el)
+      return parseFloat(look.borderTopWidth) > 0 && parseFloat(look.borderLeftWidth) > 0
+    },
+  )
+}
+
 /** A flake lands: its column grows, its neighbours a little less, so the pile stays round. */
 export function land(s: Surface, x: number, size: number) {
   const c = Math.floor((x - s.left) / COLUMN)
   for (let i = -3; i <= 3; i++) {
     if (c + i < 0 || c + i >= s.pile.length) continue
     const edge = Math.min(1, (Math.min(c + i, s.pile.length - 1 - c - i) + 1) / 4)
-    s.pile[c + i] = Math.min(s.deep * edge, s.pile[c + i] + size * 0.34 * (1 - Math.abs(i) / 4))
+    s.pile[c + i] = Math.min(s.deep * edge, s.pile[c + i] + size * 0.16 * (1 - Math.abs(i) / 4))
   }
 }
 

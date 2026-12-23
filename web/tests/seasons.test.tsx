@@ -67,16 +67,16 @@ test('snow piles up to a limit, and only what the pointer brushes comes off', ()
     width: 200,
     seen: true,
     pile: new Float32Array(40),
-    deep: 13,
+    deep: 5,
   }
   for (let i = 0; i < 400; i++) land(s, 100 + (i % 200), 9)
-  expect(Math.max(...s.pile)).toBe(13)
+  expect(Math.max(...s.pile)).toBe(5)
   land(s, 90, 9) // beside the card: nothing breaks
   const far = s.pile[35]
   const off = brush(s, 150, 20)
   expect(off.length).toBeGreaterThan(4)
   expect(off.every((x) => x > 125 && x < 180)).toBe(true)
-  expect(s.pile[10]).toBeLessThan(4)
+  expect(s.pile[10]).toBeLessThan(2)
   expect(s.pile[35]).toBe(far)
 })
 
@@ -99,7 +99,7 @@ describe('on the masthead', () => {
       </>,
     )
     expect(await screen.findByTestId('season-sky')).toBeInTheDocument()
-    expect(sky.start).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(sky.start).toHaveBeenCalledTimes(1)) // an effect, after the canvas
     await userEvent.click(screen.getByRole('button', { name: 'Still' }))
     expect(screen.queryByTestId('season-sky')).not.toBeInTheDocument()
     expect(sky.stop).toHaveBeenCalled()

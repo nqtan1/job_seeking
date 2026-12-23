@@ -101,9 +101,10 @@ function Sky({ scene }: { scene: Scene }) {
       ref={ref}
       aria-hidden="true"
       data-testid="season-sky"
-      className="pointer-events-none fixed inset-0 z-30 h-full w-full"
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
     />,
-    document.body,
+    // behind everything on the page: over the shell's paper, under its text and blocks
+    document.getElementById('daybook-main')?.parentElement ?? document.body,
   )
 }
 
