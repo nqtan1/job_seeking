@@ -159,6 +159,9 @@ async def upload(
     if kind != "paper":  # a paper is named after its first page, by the task below
         document.title = uploaded_name(filename)
     else:  # pages and boxes are read by the worker, once per file hash
+        document.for_agents = await repository.indexes_new_papers(
+            db, user_id=uploaded_by
+        )
         await queue_pages(db, org_id=org_id, document_id=document.id)
     await db.commit()
     return document

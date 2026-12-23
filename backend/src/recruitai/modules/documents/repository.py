@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.documents.models import Document
+from recruitai.modules.identity.models import User
 
 
 async def create(
@@ -122,3 +123,9 @@ async def older_of_kind(
         select(Document).where(Document.kind == kind, Document.created_at < cutoff)
     )
     return list(rows.scalars())
+
+
+async def indexes_new_papers(db: AsyncSession, *, user_id: UUID | None) -> bool:
+    """The uploader's setting (ADR 0080); on when nobody uploaded it."""
+    chosen = await db.scalar(select(User.index_new_papers).where(User.id == user_id))
+    return chosen is not False

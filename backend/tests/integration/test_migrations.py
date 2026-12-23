@@ -56,6 +56,7 @@ def test_identity_tables_columns_constraints_and_indexes(scratch_migration_db):
             "email",
             "created_at",
             "email_reminders",
+            "index_new_papers",
             "language",
             "job_views",
             "email_verified",
@@ -253,6 +254,7 @@ def test_documents_columns_constraints_and_indexes(insp):
     assert set(cols) == {
         "id", "org_id", "kind", "storage_key", "mime", "size", "sha256", "uploaded_by", "created_at",
         "title", "doi", "group_name",
+            "for_agents",
     }  # fmt: skip
     assert {c for c, v in cols.items() if not v["nullable"]} == set(cols) - {
         "uploaded_by",

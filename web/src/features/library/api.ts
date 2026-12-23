@@ -118,6 +118,24 @@ export const useRetryIndex = () =>
     return done
   }, ALL)
 
+type Target = { document_ids: string[] } | { collection_id: string }
+
+/** Which papers the agents may read (ADR 0080): off leaves the search index, on is indexed again. */
+export const useForAgents = () =>
+  useInvalidating(async (v: Target & { on: boolean }) => {
+    const done = unwrap(await api.POST('/api/v1/library/for-agents', { body: v }))
+    if (v.on) followUntil = Date.now() + FOLLOW_MS
+    return done
+  }, ALL)
+
+/** Whether a new paper is indexed by itself; kept on the account. */
+export const useSetIndexNew = () =>
+  useInvalidating(
+    async (index_new_papers: boolean) =>
+      void unwrap(await api.PATCH('/api/v1/me/preferences', { body: { index_new_papers } })),
+    [['me']],
+  )
+
 export const useTidyAnswer = (answer: 'accept' | 'dismiss') =>
   useInvalidating(async (id: string) => {
     const init = { params: { path: { suggestion_id: id } } }

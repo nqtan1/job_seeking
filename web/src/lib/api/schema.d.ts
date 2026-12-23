@@ -379,6 +379,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/for-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set For Agents
+         * @description Choose which papers your agents may read: some papers, or all those of a collection. Off
+         *     takes them out of the search index (no more AI cost); on indexes them in the background.
+         */
+        post: operations["set_for_agents_api_v1_library_for_agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/{doc_id}": {
         parameters: {
             query?: never;
@@ -4375,6 +4396,16 @@ export interface components {
             name: string;
             /** Count */
             count: number;
+            /**
+             * Papers
+             * @description How many of its items are papers.
+             */
+            papers: number;
+            /**
+             * For Agents
+             * @description How many of its papers your agents may read.
+             */
+            for_agents: number;
         };
         /** CompanyInfo */
         CompanyInfo: {
@@ -5542,6 +5573,26 @@ export interface components {
              */
             flows: components["schemas"]["FlowFolder"][];
         };
+        /** ForAgentsIn */
+        ForAgentsIn: {
+            /** On */
+            on: boolean;
+            /** Document Ids */
+            document_ids?: string[] | null;
+            /**
+             * Collection Id
+             * @description Every paper that is in this collection now.
+             */
+            collection_id?: string | null;
+        };
+        /** ForAgentsOut */
+        ForAgentsOut: {
+            /**
+             * Changed
+             * @description Papers that were not in this state already.
+             */
+            changed: number;
+        };
         /**
          * Formation
          * @description Raw educational history
@@ -5862,9 +5913,9 @@ export interface components {
             created_at: string;
             /**
              * Search State
-             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
              */
-            search_state: ("ready" | "pending" | "no_text") | null;
+            search_state: ("ready" | "pending" | "no_text" | "off") | null;
             /** Links */
             links: string[];
             /** Collection Ids */
@@ -5896,9 +5947,9 @@ export interface components {
             created_at: string;
             /**
              * Search State
-             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
              */
-            search_state: ("ready" | "pending" | "no_text") | null;
+            search_state: ("ready" | "pending" | "no_text" | "off") | null;
         };
         /** ItemPatch */
         ItemPatch: {
@@ -6352,6 +6403,11 @@ export interface components {
              * @default true
              */
             email_reminders: boolean;
+            /**
+             * Index New Papers
+             * @default true
+             */
+            index_new_papers: boolean;
             /** Weekly Goal */
             weekly_goal?: number | null;
             /**
@@ -6837,6 +6893,8 @@ export interface components {
         PreferencesIn: {
             /** Email Reminders */
             email_reminders?: boolean | null;
+            /** Index New Papers */
+            index_new_papers?: boolean | null;
             /** Weekly Goal */
             weekly_goal?: number | null;
             /** Language */
@@ -10330,6 +10388,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_for_agents_api_v1_library_for_agents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForAgentsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForAgentsOut"];
+                };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {

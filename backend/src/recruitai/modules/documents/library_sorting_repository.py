@@ -58,16 +58,29 @@ async def collection_exists(
 
 async def list_collections(
     db: AsyncSession, *, org_id: UUID
-) -> list[tuple[Collection, int]]:
+) -> list[tuple[Collection, int, int, int]]:
+    """Each collection with its number of items, of papers, and of papers agents may read."""
     await bind_org(db, org_id)
+    papers = func.count(Document.id).filter(Document.kind == "paper")
     rows = await db.execute(
-        select(Collection, func.count(CollectionItem.document_id))
+        select(
+            Collection,
+            func.count(CollectionItem.document_id),
+            papers,
+            func.count(Document.id).filter(
+                Document.kind == "paper", Document.for_agents
+            ),
+        )
         .outerjoin(CollectionItem, CollectionItem.collection_id == Collection.id)
+        .outerjoin(
+            Document,
+            and_(Document.id == CollectionItem.document_id, Document.org_id == org_id),
+        )
         .where(Collection.org_id == org_id)
         .group_by(Collection.id)
         .order_by(Collection.name)
     )
-    return [(c, n) for c, n in rows.all()]
+    return [(c, n, p, on) for c, n, p, on in rows.all()]
 
 
 async def delete_collection(

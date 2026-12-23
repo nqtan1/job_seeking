@@ -68,6 +68,10 @@ class User(Base):
     email_reminders: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=true()
     )
+    # New papers are indexed for the agents by themselves (ADR 0080).
+    index_new_papers: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=true()
+    )
     # Optional weekly application goal, mentioned in the Monday digest (null = off).
     weekly_goal: Mapped[int | None] = mapped_column(SmallInteger)
     # UI, AI answers and e-mails all follow it (core/language.py).

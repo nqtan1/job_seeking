@@ -43,7 +43,7 @@ async def _knowledge_search(c: Call) -> dict[str, str]:
         }
         for h in hits
     ]
-    hidden = await knowledge.count_unsearchable(
+    hidden, off = await knowledge.count_unsearchable(
         c.db, org_id=c.org_id, document_ids=scope
     )
     note = (
@@ -53,6 +53,11 @@ async def _knowledge_search(c: Call) -> dict[str, str]:
         if hidden
         else ""
     )
+    if off:
+        note = (
+            f"{note} {off} paper(s) are switched off by the user, so you cannot read them; if the "
+            "question seems to be about one, say that it can be switched on in the Library."
+        ).strip()
     out = {"results": compact_json(results), "not_searchable": note}
     if found is not None and found.facts:
         out["connections"] = compact_json(

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useForAgents } from './api'
 import { useLibraryText } from './messages'
 import { type Paper, useStartResearch } from './research'
 
@@ -27,10 +28,12 @@ export function PaperCheck({
   )
 }
 
-/** Sticky bar once something is ticked: one question box and "Research with N papers". */
+/** Sticky bar once something is ticked: one question box and "Research with N papers", and whether
+ *  the agents may read the ticked papers. */
 export function ResearchBar({ picked, onClear }: { picked: Paper[]; onClear: () => void }) {
   const t = useLibraryText()
   const { start, pending, error } = useStartResearch()
+  const agents = useForAgents()
   const [q, setQ] = useState('')
   if (!picked.length) return null
   return (
@@ -54,11 +57,24 @@ export function ResearchBar({ picked, onClear }: { picked: Paper[]; onClear: () 
             ? t('library.research_1')
             : t('library.research_n', { n: picked.length })}
         </Button>
+        {[true, false].map((on) => (
+          <Button
+            key={String(on)}
+            type="button"
+            variant="outline"
+            disabled={agents.isPending}
+            onClick={() =>
+              agents.mutate({ document_ids: picked.map((p) => p.id), on }, { onSuccess: onClear })
+            }
+          >
+            {t(on ? 'library.agents.let' : 'library.agents.stop')}
+          </Button>
+        ))}
         <Button type="button" variant="ghost" onClick={onClear}>
           {t('library.clear')}
         </Button>
       </div>
-      <ErrorMessage error={error} />
+      <ErrorMessage error={error ?? agents.error} />
     </form>
   )
 }

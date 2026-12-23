@@ -92,6 +92,7 @@ class MeResponse(BaseModel):
     onboarding: OnboardingOut
     is_admin: bool = False
     email_reminders: bool = True
+    index_new_papers: bool = True
     weekly_goal: int | None = None
     language: Language = "en"
     job_views: JobViews = []
@@ -166,6 +167,7 @@ class PreferencesIn(BaseModel):
     ``today_blocks: null`` brings the standard Today page back."""
 
     email_reminders: bool | None = None
+    index_new_papers: bool | None = None
     weekly_goal: int | None = Field(None, ge=1, le=50)
     language: Language | None = None
     job_views: JobViews | None = Field(None, max_length=20)

@@ -27,6 +27,7 @@ from recruitai.modules.documents import knowledge, library, rag
 from recruitai.modules.documents import service as documents
 from recruitai.modules.documents import tasks as documents_tasks
 from recruitai.modules.documents import tools as library_tools
+from recruitai.modules.documents.library_schemas import ForAgentsIn
 from recruitai.modules.privacy import service as privacy
 from tests.integration.test_knowledge import _paper, _tenant
 
@@ -107,16 +108,16 @@ async def _jobs(db: AsyncSession, org: UUID) -> list[tuple[dict, object, int]]:
     return [(a, at, p) for a, at, p in rows]
 
 
-async def _work(db: AsyncSession, org: UUID, limit: int = 30) -> list[tuple]:
+async def _work(db: AsyncSession, org: UUID, ran: int = 0) -> list[tuple]:
     """What the worker does with the library's jobs, until none is due; those left for later."""
-    ran = 0
+    end = ran + 30
     while True:
         jobs = await _jobs(db, org)
         if len(jobs) == ran or jobs[ran][1] is not None:
             return jobs[ran:]
         await documents_tasks.rag_sync(**jobs[ran][0])
         ran += 1
-        assert ran < limit, "the chain of jobs does not end"
+        assert ran < end, "the chain of jobs does not end"
 
 
 async def _ask(db, llm, org, user, query: str, *scope: UUID) -> dict[str, str]:
@@ -179,6 +180,26 @@ async def test_an_old_library_moves_over_by_itself_and_answers_across_papers(
     used = await _calls(db_session, org)
     assert ("rag_index", "gemini-3.5-flash-lite", 100) in [c[:3] for c in used]
     assert used[-1][:2] == ("rag_search", "gemini-embedding-001") and used[-1][2] > 0
+
+    # switched off: not found at once, the agent is told, and the service forgets it
+    switch = ForAgentsIn(on=False, document_ids=[method])
+    await library.set_for_agents(db_session, org_id=org, body=switch)
+    out = await _ask(db_session, fake_llm, org, user, "brachytherapy")
+    assert _ids(out) == {str(lab)} and "switched off" in out["not_searchable"]
+    await documents_tasks.rag_sync(**(await _jobs(db_session, org))[-1][0])
+    held = (await rag.export(org))["knowledge_graph"]
+    assert {g["document_id"] for g in held} == {str(lab)}
+    # and on again: the pages are still here, so it comes back
+    switch = ForAgentsIn(on=True, document_ids=[method])
+    await library.set_for_agents(db_session, org_id=org, body=switch)
+    ran = len(await _jobs(db_session, org))
+    await library.extract_pages(
+        db_session, fake_storage, org_id=org, document_id=method
+    )
+    assert await _work(db_session, org, ran=ran) == []
+    assert _ids(await _ask(db_session, fake_llm, org, user, "brachytherapy")) == {
+        str(lab), str(method),
+    }  # fmt: skip
 
     # the export holds what the graph says; deleting takes it out there too
     archive = await documents.export_data(db_session, org_id=org)

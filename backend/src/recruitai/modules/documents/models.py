@@ -7,6 +7,7 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -53,6 +55,10 @@ class Document(Base):
     title: Mapped[str | None] = mapped_column(String(300))
     doi: Mapped[str | None] = mapped_column(String(200))
     group_name: Mapped[str | None] = mapped_column(String(64))
+    # The person's switch (ADR 0080): off = in no index, never embedded, agents do not find it.
+    for_agents: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=true()
+    )
     # NULL for system-generated files (rendered letter PDFs) and after the uploader is deleted.
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

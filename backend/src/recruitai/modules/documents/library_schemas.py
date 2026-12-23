@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ItemOut(BaseModel):
@@ -14,10 +14,29 @@ class ItemOut(BaseModel):
     mime: str
     size: int
     created_at: datetime
-    search_state: Literal["ready", "pending", "no_text"] | None = Field(
+    search_state: Literal["ready", "pending", "no_text", "off"] | None = Field(
         description="Whether agents can search this paper: `pending` = not yet (POST /index tries "
-        "again), `no_text` = a scan without readable text. Null for a saved web page."
+        "again), `no_text` = a scan without readable text, `off` = you switched it off "
+        "(POST /library/for-agents). Null for a saved web page."
     )
+
+
+class ForAgentsIn(BaseModel):
+    on: bool
+    document_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=200)
+    collection_id: UUID | None = Field(
+        default=None, description="Every paper that is in this collection now."
+    )
+
+    @model_validator(mode="after")
+    def _one_target(self) -> Self:
+        if (self.document_ids is None) == (self.collection_id is None):
+            raise ValueError("Send document_ids or collection_id, not both.")
+        return self
+
+
+class ForAgentsOut(BaseModel):
+    changed: int = Field(description="Papers that were not in this state already.")
 
 
 class IndexAccepted(BaseModel):
@@ -81,6 +100,8 @@ class CollectionOut(BaseModel):
     id: UUID
     name: str
     count: int
+    papers: int = Field(description="How many of its items are papers.")
+    for_agents: int = Field(description="How many of its papers your agents may read.")
 
 
 class CollectionItemIn(BaseModel):

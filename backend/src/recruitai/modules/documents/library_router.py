@@ -23,6 +23,8 @@ from recruitai.modules.documents.library_schemas import (
     CollectionIn,
     CollectionItemIn,
     CollectionOut,
+    ForAgentsIn,
+    ForAgentsOut,
     IndexAccepted,
     ItemDetailOut,
     ItemOut,
@@ -139,6 +141,19 @@ async def dismiss_tidy(suggestion_id: UUID, ctx: Ctx, db: Db) -> Response:
     """Hide a suggestion. It does not come back for the same two items."""
     await library.dismiss_tidy(db, org_id=ctx.org_id, suggestion_id=suggestion_id)
     return Response(status_code=204)
+
+
+@router.post(
+    "/for-agents",
+    response_model=ForAgentsOut,
+    # Switching on costs model calls: App Check applies (core/app_check.py).
+    dependencies=[Depends(verify_app_check), Depends(limit_ai)],
+    responses=_404,
+)
+async def set_for_agents(body: ForAgentsIn, ctx: Ctx, db: Db) -> ForAgentsOut:
+    """Choose which papers your agents may read: some papers, or all those of a collection. Off
+    takes them out of the search index (no more AI cost); on indexes them in the background."""
+    return await library.set_for_agents(db, org_id=ctx.org_id, body=body)
 
 
 @router.get("/{doc_id}", response_model=ItemDetailOut, responses=_404)
