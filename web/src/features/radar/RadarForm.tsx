@@ -40,7 +40,7 @@ export function RadarForm({ search, onDone }: { search?: Search; onDone: () => v
     else create.mutate({ ...changes, enabled: true }, { onSuccess: onDone })
   })
   return (
-    <form className="grid gap-3 sm:grid-cols-4" onSubmit={submit}>
+    <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
       <div className="space-y-1">
         <Label htmlFor={id('name')}>{t('radar.f.name')}</Label>
         <Input
@@ -62,7 +62,7 @@ export function RadarForm({ search, onDone }: { search?: Search; onDone: () => v
           render={({ field }) => <PlacePicker value={field.value} onChange={field.onChange} />}
         />
       </div>
-      <div className="space-y-1 sm:col-span-4">
+      <div className="space-y-1 sm:col-span-2">
         <Label>{t('radar.f.contracts')}</Label>
         <Controller
           control={control}
@@ -79,11 +79,11 @@ export function RadarForm({ search, onDone }: { search?: Search; onDone: () => v
         <Input id={id('limit')} type="number" min={1} max={10} {...register('daily_limit')} />
       </div>
       {save.isError && (
-        <div className="sm:col-span-4">
+        <div className="sm:col-span-2">
           <ErrorMessage error={save.error} />
         </div>
       )}
-      <div className="flex gap-2 sm:col-span-4">
+      <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" disabled={save.isPending}>
           {search ? t('radar.f.save') : save.isPending ? t('radar.f.adding') : t('radar.f.add')}
         </Button>

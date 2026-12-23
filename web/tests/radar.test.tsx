@@ -120,25 +120,43 @@ test('the user sees the radar working: status, last and next run, new matches an
   renderPage()
 
   const strip = await screen.findByRole('region', { name: 'Radar status' })
-  expect(within(strip).getByText('Idle')).toBeInTheDocument()
   expect(within(strip).getByText(/looked at 5 new offers, kept 2/)).toBeInTheDocument()
   expect(within(strip).getByText(/Next run tomorrow/)).toBeInTheDocument()
-  expect(within(strip).getByText('1 new match')).toBeInTheDocument()
-  const card = (await screen.findByText('Dev Python')).closest('li') as HTMLElement
-  expect(within(card).getByText('Fit 84%')).toBeInTheDocument()
-  expect(within(card).getByText('FastAPI experience')).toBeInTheDocument()
-  expect(within(card).getByText('Kubernetes')).toBeInTheDocument()
+  // the first offer is open beside the list, with no click
+  const list = await screen.findByRole('region', { name: 'New matches' })
+  expect(within(list).getByRole('button', { name: /Dev Python/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  const offer = screen.getByRole('article', { name: 'Dev Python' })
+  expect(within(offer).getByRole('img', { name: 'Fit 84%' })).toBeInTheDocument()
+  expect(within(offer).getByText('FastAPI experience')).toBeInTheDocument()
+  expect(within(offer).getByText('Kubernetes')).toBeInTheDocument()
+  // numbers and history stay out of the way until asked for
+  expect(screen.queryByText(/AI today/)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Activity' }))
+  expect(await screen.findByRole('region', { name: 'What your radar did' })).toBeInTheDocument()
   expect(screen.getByText('AI today: 12 / 50 actions · 33% of tokens')).toBeInTheDocument()
   expect(screen.getByText(/It pauses at 35 AI actions/)).not.toBeVisible() // inside the closed "How the radar works"
 })
 
+test('no next run is promised while background search is off', async () => {
+  data.consent = { state: 'none', policy_version: '1', history: [] }
+  renderPage()
+
+  expect(await screen.findByRole('button', { name: 'Review and enable' })).toBeInTheDocument()
+  expect(screen.getByText(/looked at 5 new offers/)).toBeInTheDocument()
+  expect(screen.queryByText(/Next run/)).not.toBeInTheDocument()
+})
+
 test('insights show the funnel and what is missing most often', async () => {
   renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Activity' }))
 
   const panel = await screen.findByRole('region', { name: 'Your last 30 days' })
   expect(within(panel).getByText('24')).toBeInTheDocument()
   expect(within(panel).getByText(/Interviews/)).toBeInTheDocument()
-  expect(within(panel).getByText('kubernetes ×4')).toBeInTheDocument()
+  expect(within(panel).getByText(/kubernetes ×4/)).toBeInTheDocument()
 })
 
 test('rejected jobs are visible, with why, and can be reviewed anyway', async () => {
@@ -147,7 +165,9 @@ test('rejected jobs are visible, with why, and can be reviewed anyway', async ()
   renderPage()
 
   await user.click(await screen.findByText(/Checked but not shortlisted \(1\)/))
-  expect(screen.getByText(/missing: Spring/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Java Dev/ }))
+  expect(screen.getByText('Spring')).toBeInTheDocument()
+  expect(screen.getByText(/below your minimum of 70%/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Review Java Dev anyway' }))
 
   await waitFor(() =>
@@ -306,7 +326,8 @@ test('deleting a radar takes a second click, and a failure is shown', async () =
   const user = userEvent.setup()
   mocks.DELETE.mockResolvedValue({ error: { detail: 'Delete failed.', request_id: 'rq7' } })
   renderPage()
-  await user.click(await screen.findByRole('button', { name: 'Delete Python Paris' }))
+  await user.click(await screen.findByRole('button', { name: 'Edit Python Paris' }))
+  await user.click(screen.getByRole('button', { name: 'Delete Python Paris' }))
   expect(mocks.DELETE).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Delete this search' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Delete failed. (request id: rq7)')
