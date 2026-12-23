@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import (
+    BackendCapabilities,
     ChatEvent,
     Lane,
     LLMGateway,
@@ -32,6 +33,7 @@ from recruitai.ai.gateway import (
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
+from recruitai.ai.routing import check_choice, with_model
 from recruitai.config import Settings, get_settings
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
 from recruitai.core.export import rows_as_dicts
@@ -176,7 +178,7 @@ async def delete_conversation(
 ) -> None:
     """With its messages and its files (their objects first, so a failure can be tried again)."""
     await get_conversation(db, org_id=org_id, conversation_id=conversation_id)  # 404
-    await files.drop_folder(db, storage, org_id=org_id, conversation_id=conversation_id)
+    await files.drop_folder(db, storage, files.Home(org_id, conversation_id))
     await repository.delete_conversation(
         db, org_id=org_id, conversation_id=conversation_id
     )
@@ -251,20 +253,8 @@ async def list_messages(
         latest=latest,
     )
     states = await actions.states(db, org_id=org_id, conversation_id=conversation_id)
-    sent = _by_message(
-        await files_repository.of_conversation(
-            db, org_id=org_id, conversation_id=conversation_id
-        )
-    )
+    sent = await files.sent(db, files.Home(org_id, conversation_id))
     return [_message_out(m, states, sent.get(m.id, [])) for m in messages]
-
-
-def _by_message(kept: list[ChatFile]) -> dict[UUID, list[ChatFile]]:
-    out: dict[UUID, list[ChatFile]] = {}
-    for f in kept:
-        if f.message_id is not None:
-            out.setdefault(f.message_id, []).append(f)
-    return out
 
 
 def _message_out(
@@ -365,12 +355,15 @@ async def stream_reply(
     lane: Lane | None = None,
     file_ids: list[UUID] | None = None,
     storage: Storage | None = None,
+    model: str | None = None,
 ) -> AsyncGenerator[Event]:
     """The coach's turn as events ``(name, data)``. Bounded tool loop (ADR 0023). Refusals and the
     first model call's errors raise before the first event (problem+json). ``replace_last`` regenerates.
     ``lane``: a session per agent, so those of a flow's chat work side by side (none: they are not offered).
     ``file_ids``: files of this chat sent with the message; ``storage``: where they are looked at
-    (none: only their text is read)."""
+    (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs."""
+    check_choice(settings, model)
+    speaker = with_model(llm, settings, PROMPT_VERSION, model)
     turn = await _turn_input(
         db,
         org_id=org_id,
@@ -381,7 +374,7 @@ async def stream_reply(
     )
     conversation, recent, content = turn.conversation, turn.recent, turn.content
     history = window(recent)
-    caps = llm.capabilities(PROMPT_VERSION)
+    caps = speaker.capabilities(PROMPT_VERSION)
     seen = await files.view(storage, turn.files, turn.own, caps)
     prompt = await build_prompt(
         db,
@@ -398,11 +391,11 @@ async def stream_reply(
             ).items()
         },
         seen,
-        {i: [f.name for f in fs] for i, fs in _by_message(turn.files).items()},
+        {i: [f.name for f in fs] for i, fs in files.by_message(turn.files).items()},
     )
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language,
-        user_id=user_id, lane=lane, message=content, seen=seen,
+        user_id=user_id, lane=lane, message=content, seen=seen, caps=caps,
     )  # fmt: skip
     degraded: list[str] = []
     if settings.coach_job_focus and not web and prompt.job_attached:
@@ -420,7 +413,7 @@ async def stream_reply(
     )
     state = _TurnState(degraded=degraded, read_untrusted=read_untrusted)
     async with aclosing(
-        _rounds(llm, settings, prompt, tools, tool_ctx, state)
+        _rounds(speaker, settings, prompt, tools, tool_ctx, state)
     ) as events:
         async for event in events:
             yield event
@@ -430,7 +423,7 @@ async def stream_reply(
     async with aclosing(
         _store_reply(
             db,
-            llm,
+            speaker,
             prompt,
             state,
             org_id=org_id,
@@ -482,8 +475,7 @@ async def _turn_input(
         content = replaced[0].content
     every, own = await files.for_turn(
         db,
-        org_id=org_id,
-        conversation_id=conversation_id,
+        files.Home(org_id, conversation_id),
         file_ids=file_ids,
         resent=replaced[0].id if replaced else None,
     )
@@ -507,10 +499,11 @@ def _turn_tools(
     lane: Lane | None,
     message: str,
     seen: files.View,
+    caps: BackendCapabilities,
 ) -> tuple[list[ToolSpec], tools_module.ToolContext, bool]:
     """(tools offered this turn, their context, whether web grounding is available)."""
-    caps = llm.capabilities(PROMPT_VERSION)
-    web = caps.web_grounding
+    # ``caps``: the model that talks; the tools keep their own (``llm``)
+    web = llm.capabilities(PROMPT_VERSION).web_grounding
     tools = (
         tools_module.specs(
             prompt.tools,
@@ -957,10 +950,9 @@ async def _store_reply(
         assistant_meta=meta.model_dump(mode="json"),
     )
     if own:  # a regenerated message's files were let go with it, above
-        await files_repository.attach(
+        await files.attach(
             db,
-            org_id=org_id,
-            conversation_id=conversation_id,
+            files.Home(org_id, conversation_id),
             file_ids=own,
             message_id=stored[0].id,
         )

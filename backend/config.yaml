@@ -58,3 +58,8 @@ agents:
   flow_web_search: {provider: gemini, model: gemini-3.8-flash}
   # a sentence -> a draft flow from existing blocks (one short structured call)
   flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}
+
+# Models a person may pick in a chat or a work (ADR 0079); without a pick the feature keeps its own above.
+chat_models:
+  - {provider: gemini, model: gemini-3.5-flash-lite, name: Gemini 3.5 Flash-Lite, kind: fast}
+  - {provider: gemini, model: gemini-3.8-flash, name: Gemini 3.8 Flash, kind: careful}

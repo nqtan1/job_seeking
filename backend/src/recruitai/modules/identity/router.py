@@ -35,6 +35,7 @@ from recruitai.modules.identity.schemas import (
     AiCallOut,
     AiConsoleOut,
     AiOverrideIn,
+    ChatModelOut,
     MeResponse,
     OnboardingOut,
     PreferencesIn,
@@ -78,6 +79,10 @@ async def read_me(
         diary_enabled=settings.diary_enabled,
         flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
         totp_enabled=settings.totp_enabled,
+        chat_models=[
+            ChatModelOut(id=m.model, name=m.name, kind=m.kind)
+            for m in settings.chat_models
+        ],
         session=SessionPolicyOut(
             idle_minutes=settings.session_idle_minutes,
             idle_minutes_remembered=settings.session_idle_minutes_remembered,

@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ClipboardEvent, type DragEvent } from 'react'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { workKeys } from '@/features/work/keys'
 import { useInvalidating } from '@/lib/query'
 
 export type ChatFile = components['schemas']['ChatFileOut']
@@ -53,45 +54,90 @@ export function useDraftFiles() {
 }
 export type DraftFiles = ReturnType<typeof useDraftFiles>
 
-export async function uploadChatFile(chat: string, file: File, signal?: AbortSignal) {
+/** Files dropped on a message box or pasted in it (a screenshot too). `box` goes on the element around
+ *  the box, `onPaste` on its text field. */
+export function useFileDrop(draft: DraftFiles, disabled: boolean) {
+  const [over, setOver] = useState(false)
+  const take = (e: { preventDefault: () => void }, list: FileList) => {
+    if (!list.length) return // text dropped or pasted: the browser's own way
+    e.preventDefault()
+    if (!disabled) draft.add([...list])
+  }
+  const box = {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return
+      e.preventDefault() // also while disabled: a drop must never leave the page
+      setOver(true)
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: DragEvent) => {
+      setOver(false)
+      take(e, e.dataTransfer.files)
+    },
+  }
+  return { over, box, onPaste: (e: ClipboardEvent) => take(e, e.clipboardData.files) }
+}
+
+/** Where a file lives: one chat or one work, the only place that reads it. */
+export type Home = { chat: string } | { work: string }
+
+const asForm = (b: { file: string }) => {
+  const form = new FormData()
+  form.set('file', b.file as unknown as Blob)
+  return form
+}
+
+export async function uploadFile(home: Home, file: File, signal?: AbortSignal) {
+  const sent = {
+    signal,
+    // typed as `string` by the OpenAPI document (no binary format): the real File is sent
+    body: { file: file as unknown as string },
+    bodySerializer: asForm,
+  }
   const kept = unwrap(
-    await api.POST('/api/v1/coach/conversations/{conversation_id}/files', {
-      params: { path: { conversation_id: chat } },
-      signal,
-      // typed as `string` by the OpenAPI document (no binary format): the real File is sent
-      body: { file: file as unknown as string },
-      bodySerializer: (b) => {
-        const form = new FormData()
-        form.set('file', b.file as unknown as Blob)
-        return form
-      },
-    }),
+    'chat' in home
+      ? await api.POST('/api/v1/coach/conversations/{conversation_id}/files', {
+          ...sent,
+          params: { path: { conversation_id: home.chat } },
+        })
+      : await api.POST('/api/v1/works/{work_id}/files', {
+          ...sent,
+          params: { path: { work_id: home.work } },
+        }),
   )
   return kept.id
 }
 
 /** One file with its text and a signed link, asked again before the link expires. */
-export const useChatFile = (chat: string, id: string) =>
+export const useChatFile = (home: Home, id: string) =>
   useQuery({
-    queryKey: ['chat-file', chat, id],
+    queryKey: ['chat-file', home, id],
     staleTime: 10 * 60_000,
     queryFn: async () =>
       unwrap(
-        await api.GET('/api/v1/coach/conversations/{conversation_id}/files/{file_id}', {
-          params: { path: { conversation_id: chat, file_id: id } },
-        }),
+        'chat' in home
+          ? await api.GET('/api/v1/coach/conversations/{conversation_id}/files/{file_id}', {
+              params: { path: { conversation_id: home.chat, file_id: id } },
+            })
+          : await api.GET('/api/v1/works/{work_id}/files/{file_id}', {
+              params: { path: { work_id: home.work, file_id: id } },
+            }),
       ),
   })
 
-export const useRemoveChatFile = (chat: string) =>
+export const useRemoveChatFile = (home: Home) =>
   useInvalidating(
     async (id: string) =>
       unwrap(
-        await api.DELETE('/api/v1/coach/conversations/{conversation_id}/files/{file_id}', {
-          params: { path: { conversation_id: chat, file_id: id } },
-        }),
+        'chat' in home
+          ? await api.DELETE('/api/v1/coach/conversations/{conversation_id}/files/{file_id}', {
+              params: { path: { conversation_id: home.chat, file_id: id } },
+            })
+          : await api.DELETE('/api/v1/works/{work_id}/files/{file_id}', {
+              params: { path: { work_id: home.work, file_id: id } },
+            }),
       ),
-    [['messages', chat], ['conversations']],
+    'chat' in home ? [['messages', home.chat], ['conversations']] : [[...workKeys.work(home.work)]],
   )
 
 export const fileSize = (bytes: number) =>

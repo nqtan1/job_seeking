@@ -30,6 +30,18 @@ export function Chat() {
   )
 }
 
+/** `?ask=1` (the phone bar's Ask) puts the cursor in the box. */
+function useAskFocus() {
+  const box = useRef<HTMLTextAreaElement>(null)
+  const [s, set] = useSearchState(['ask'] as const)
+  useEffect(() => {
+    if (!s.ask) return
+    box.current?.focus()
+    set({ ask: '' })
+  }, [s.ask, set])
+  return box
+}
+
 function ChatColumn(p: {
   id: string | undefined
   onOpened: (id: string) => void
@@ -45,14 +57,7 @@ function ChatColumn(p: {
   const chat = useChatTurn(p.id, draftJob, null, '', history.data, null, p.onOpened)
   const { pending } = chat
 
-  // `?ask=1` (the phone bar's Ask) puts the cursor in the box
-  const box = useRef<HTMLTextAreaElement>(null)
-  const [s, set] = useSearchState(['ask'] as const)
-  useEffect(() => {
-    if (!s.ask) return
-    box.current?.focus()
-    set({ ask: '' })
-  }, [s.ask, set])
+  const box = useAskFocus()
 
   // follow the reply inside the column only: scrollIntoView would move the whole page
   const log = useRef<HTMLDivElement>(null)
@@ -117,6 +122,7 @@ function ChatColumn(p: {
         text={chat.text}
         setText={chat.setText}
         draft={chat.draft}
+        choice={chat.choice}
         pending={!!pending}
         send={chat.send}
         onStop={chat.stop}

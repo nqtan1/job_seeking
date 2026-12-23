@@ -103,6 +103,8 @@ test('a suggestion starts a conversation and streams the reply', async () => {
     expect.stringContaining('Review my CV'),
     expect.any(Function),
     expect.any(AbortSignal),
+    [],
+    undefined, // no model picked: the app chooses
   )
   // what the coach did and what it had in context are visible, and degraded modes are said
   expect(screen.getByText('Reading the job')).toBeInTheDocument()

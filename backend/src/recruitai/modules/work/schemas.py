@@ -2,8 +2,13 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from recruitai.modules.coach.schemas import (
+    MAX_FILES_PER_MESSAGE,
+    ChatFileOut,
+    ModelChoice,
+)
 from recruitai.modules.documents.library_schemas import BoxOut
 from recruitai.modules.work.loop import Arg
 
@@ -41,10 +46,24 @@ class WorkOut(BaseModel):
 
 
 class SessionIn(BaseModel):
-    message: Message
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MESSAGE_CHARS)
+    ] = ""
+    file_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=MAX_FILES_PER_MESSAGE,
+        description="Files uploaded to this work, to send with the message.",
+    )
+    model: ModelChoice = None
     agent_id: UUID | None = Field(
         None, description="The agent that works on it; none = you, at level 3."
     )
+
+    @model_validator(mode="after")
+    def _says_something(self) -> "SessionIn":
+        if not self.message and not self.file_ids:
+            raise ValueError("a message needs text or a file")
+        return self
 
 
 class SessionStarted(BaseModel):
@@ -65,6 +84,9 @@ class WorkMessageOut(BaseModel):
     text: str
     session_id: UUID | None
     created_at: datetime
+    files: list[ChatFileOut] = Field(
+        default=[], description="Sent with the message (yours only)."
+    )
 
 
 class SessionOut(BaseModel):

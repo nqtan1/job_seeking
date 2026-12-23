@@ -10,7 +10,7 @@ const CODES: Record<Exclude<Fix, 'general'>, string[]> = {
   sign_in: ['unauthorized', 'reauth_required'],
   cv: ['cv_required'],
   input: ['validation_failed', 'skill_name_taken', 'calendar_invalid', 'scope_invalid', 'file_unsupported', 'file_too_large', 'file_unreadable', 'file_empty', 'file_scan_too_long'],
-  reload: ['conflict', 'not_found', 'event_gone', 'calendar_busy', 'action_decided', 'skill_stale'],
+  reload: ['model_unavailable', 'conflict', 'not_found', 'event_gone', 'calendar_busy', 'action_decided', 'skill_stale'],
 } // prettier-ignore
 
 export function fixOf(error: unknown): Fix {

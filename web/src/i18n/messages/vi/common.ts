@@ -55,6 +55,12 @@ export default {
   'err.file_unreadable': 'Không mở được tệp. Tệp có bị hỏng hoặc đặt mật khẩu không?',
   'err.file_empty': 'Tệp trống.',
   'err.file_scan_too_long': 'PDF quét này quá dài: mỗi lần gửi tối đa 30 trang.',
+  'model.label': 'Mô hình',
+  'model.hint': 'Mô hình trả lời bạn. Mô hình mạnh hơn dùng nhiều hạn mức trong ngày hơn.',
+  'model.auto': 'Mô hình tự động',
+  'model.fast': 'nhanh',
+  'model.careful': 'kỹ lưỡng',
+  'err.model_unavailable': 'Mô hình này không còn được cung cấp. Hãy chọn mô hình khác.',
   'err.file_gone': 'Một tệp của tin nhắn này không còn nữa. Hãy đính kèm lại.',
   'err.chat_files_full':
     'Cuộc trò chuyện này đã đủ số tệp tối đa. Hãy gỡ bớt một tệp hoặc bắt đầu cuộc trò chuyện mới.',

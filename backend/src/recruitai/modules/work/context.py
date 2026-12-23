@@ -1,4 +1,5 @@
-"""What one step of a session shows the model, bounded: about 8k tokens (4 characters each). Pure:
+"""What one step of a session shows the model, bounded (the files of the work have their own budget,
+``coach.files.view``). Pure:
 the loop reads the rows, this only arranges them. Everything but the fixed system prompt is data,
 fenced (ARCHITECTURE.md §4.5)."""
 
@@ -9,6 +10,7 @@ from recruitai.ai.gateway import Part, TextPart
 from recruitai.ai.prompts.session import SYSTEM
 from recruitai.ai.text import compact_json, fence, newest
 from recruitai.core.tools import Tool
+from recruitai.modules.coach.files import View
 
 CONTEXT_CHARS = 64_000  # the whole prompt, system included
 TOOLS_CHARS = 8_000
@@ -84,6 +86,7 @@ def build_context(
     papers: Sequence[str] = (),
     about: str = "",
     digest: str = "",
+    files: View | None = None,
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
@@ -122,5 +125,8 @@ def build_context(
         [step_line(s) for s in steps], len, max_items=len(steps), max_chars=room
     )
     head.append(_block("steps so far", "\n".join(done) or "(none yet)"))
-    head.append("Decide the next step.")
-    return SYSTEM, [TextPart(text) for text in head]
+    parts: list[Part] = [TextPart(text) for text in head]
+    # outside the budget above: the files must not push the steps out
+    if files and files.block:
+        parts += [*files.parts, TextPart(files.block)]
+    return SYSTEM, [*parts, TextPart("Decide the next step.")]

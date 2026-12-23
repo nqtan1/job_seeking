@@ -19,7 +19,7 @@ async def session_step(task_run_id: str, org_id: str, session_id: str) -> None:
     from recruitai.ai.dependencies import build_llm_gateway
     from recruitai.ai.overrides import effective_settings
     from recruitai.config import get_settings
-    from recruitai.worker import session_factory
+    from recruitai.worker import session_factory, storage
 
     org, sid, task_id = UUID(org_id), UUID(session_id), UUID(task_run_id)
     async with session_factory() as db:
@@ -33,7 +33,7 @@ async def session_step(task_run_id: str, org_id: str, session_id: str) -> None:
                     org_id=org,
                     user_id=user_id,
                 )
-                await loop.step(db, llm, org_id=org, session_id=sid)
+                await loop.step(db, llm, org_id=org, session_id=sid, storage=storage)
             finished = True
         finally:
             if (

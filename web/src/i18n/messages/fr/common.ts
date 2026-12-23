@@ -58,6 +58,13 @@ export default {
     'Le fichier n’a pas pu être ouvert. Est-il endommagé ou protégé par un mot de passe ?',
   'err.file_empty': 'Le fichier est vide.',
   'err.file_scan_too_long': 'Ce PDF numérisé est trop long : envoyez 30 pages au plus à la fois.',
+  'model.label': 'Modèle',
+  'model.hint':
+    'Le modèle qui répond. Un modèle plus puissant consomme davantage votre limite du jour.',
+  'model.auto': 'Modèle automatique',
+  'model.fast': 'rapide',
+  'model.careful': 'approfondi',
+  'err.model_unavailable': 'Ce modèle n’est plus proposé. Choisissez-en un autre.',
   'err.file_gone': 'Un fichier de ce message n’est plus disponible. Joignez-le de nouveau.',
   'err.chat_files_full':
     'Cette discussion contient déjà le nombre maximal de fichiers. Retirez-en un ou commencez une nouvelle discussion.',

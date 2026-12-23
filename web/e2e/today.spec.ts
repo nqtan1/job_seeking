@@ -251,7 +251,7 @@ test('a failed session is said on the work, and the next question is answered', 
   fs.mkdirSync(path.dirname(AI_OFF), { recursive: true })
   fs.writeFileSync(AI_OFF, '')
   await page.getByLabel('Message').fill('Plan my week')
-  await page.getByRole('button', { name: 'Send' }).click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
   const note = page.getByText(/The session stopped/)
   await expect(note).toBeVisible()
   await expect(note.getByRole('button', { name: 'How I got this' })).toBeVisible()
@@ -259,7 +259,7 @@ test('a failed session is said on the work, and the next question is answered', 
 
   fs.rmSync(AI_OFF, { force: true })
   await page.getByLabel('Message').fill('Try again')
-  await page.getByRole('button', { name: 'Send' }).click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByText(/Scripted answer/)).toBeVisible()
 })
 
