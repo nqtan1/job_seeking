@@ -9,6 +9,14 @@ export type Filters = { group: string; kind: string; q: string }
 
 const PAGE = 30
 
+// Papers become searchable in the background: after an upload or a retry the screen follows them
+// for a while, then stops (one that failed again stays as it is until the next retry).
+const FOLLOW_MS = 120_000
+let followUntil = 0
+type Followed = { search_state: string | null }
+const follow = (items: Followed[], everyMs: number) =>
+  Date.now() < followUntil && items.some((i) => i.search_state === 'pending') ? everyMs : false
+
 export const useLibrary = (f: Filters) =>
   useInfiniteQuery({
     queryKey: K.list(f),
@@ -29,6 +37,7 @@ export const useLibrary = (f: Filters) =>
       ),
     placeholderData: keepPreviousData, // typing a search keeps the list on screen
     getNextPageParam: (last) => last.next ?? undefined,
+    refetchInterval: (q) => follow(q.state.data?.pages.flatMap((p) => p.items) ?? [], 4_000),
   })
 
 export const useItem = (id: string) =>
@@ -37,6 +46,8 @@ export const useItem = (id: string) =>
     enabled: !!id,
     queryFn: async () =>
       unwrap(await api.GET('/api/v1/library/{doc_id}', { params: { path: { doc_id: id } } })),
+    // slower than the list: this answer carries the pages of the paper
+    refetchInterval: (q) => follow(q.state.data ? [q.state.data] : [], 15_000),
   })
 
 export const useCollections = () =>
@@ -97,6 +108,16 @@ export const useDeleteItem = () =>
     [[...K.all], ['works']],
   )
 
+/** Try again to make a paper searchable by the agents. */
+export const useRetryIndex = () =>
+  useInvalidating(async (id: string) => {
+    const done = unwrap(
+      await api.POST('/api/v1/library/{doc_id}/index', { params: { path: { doc_id: id } } }),
+    )
+    followUntil = Date.now() + FOLLOW_MS
+    return done
+  }, ALL)
+
 export const useTidyAnswer = (answer: 'accept' | 'dismiss') =>
   useInvalidating(async (id: string) => {
     const init = { params: { path: { suggestion_id: id } } }
@@ -109,4 +130,8 @@ export const useTidyAnswer = (answer: 'accept' | 'dismiss') =>
 
 /** Upload a paper (PDF) through the documents route; the worker reads its pages afterwards. */
 export const useUploadPaper = () =>
-  useInvalidating((file: File) => uploadDocument('paper', file), ALL)
+  useInvalidating(async (file: File) => {
+    const done = await uploadDocument('paper', file)
+    followUntil = Date.now() + FOLLOW_MS
+    return done
+  }, ALL)

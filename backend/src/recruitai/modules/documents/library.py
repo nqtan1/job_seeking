@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.storage import Storage
-from recruitai.modules.documents import knowledge
+from recruitai.modules.documents import knowledge, knowledge_repository
 from recruitai.modules.documents import library_repository as repo
 from recruitai.modules.documents import library_sorting_repository as sorting
 from recruitai.modules.documents import pages as page_tools
@@ -31,15 +31,31 @@ from recruitai.modules.documents.models import (
     DocumentPage,
     TidySuggestion,
 )
-from recruitai.modules.documents.service import MAX_UPLOAD_BYTES, _store
+from recruitai.modules.documents.service import (
+    MAX_UPLOAD_BYTES,
+    _store,
+    queue_pages,
+)
 
 FILE_URL_TTL_S = 300
 DEFAULT_LIMIT = 20
 MAX_URL = 2000
 
 
-def item_out(d: Document) -> ItemOut:
+async def _items_out(
+    db: AsyncSession, org_id: UUID, documents: list[Document]
+) -> list[ItemOut]:
+    states = await knowledge_repository.search_states(
+        db, org_id=org_id, ids=[d.id for d in documents]
+    )
+    return [_item_out(d, states.get(d.id)) for d in documents]
+
+
+def _item_out(
+    d: Document, search_state: knowledge_repository.SearchState | None
+) -> ItemOut:
     return ItemOut(
+        search_state=search_state,
         id=d.id,
         kind=d.kind,
         title=d.title,
@@ -86,7 +102,7 @@ async def list_items(
     )
     page = rows[:limit]
     return ItemsOut(
-        items=[item_out(d) for d in page],
+        items=await _items_out(db, org_id, page),
         next=_encode(page[-1]) if len(rows) > limit else None,
     )
 
@@ -147,8 +163,9 @@ async def detail(
 ) -> ItemDetailOut:
     view = await reader(db, storage, org_id=org_id, doc_id=doc_id)
     document = await _item(db, org_id, doc_id)
+    [item] = await _items_out(db, org_id, [document])
     return ItemDetailOut(
-        **item_out(document).model_dump(),
+        **item.model_dump(),
         **view.model_dump(),
         links=await repo.links_of(db, org_id=org_id, doc_id=doc_id),
         collection_ids=await sorting.collection_ids_of(
@@ -168,7 +185,18 @@ async def patch(
     await repo.set_meta(db, org_id=org_id, doc_id=doc_id, values=values)
     await db.commit()
     await db.refresh(document)
-    return item_out(document)
+    [item] = await _items_out(db, org_id, [document])
+    return item
+
+
+async def retry_index(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> UUID:
+    """Make a paper searchable again after a failed job. Returns the task; what is already done
+    (pages read, texts embedded) is not done again."""
+    if await knowledge_repository.paper(db, org_id=org_id, doc_id=doc_id) is None:
+        raise NotFound("Paper not found.")
+    task_id = await queue_pages(db, org_id=org_id, document_id=doc_id)
+    await db.commit()
+    return task_id
 
 
 # --- extraction (the task body) and saved web pages --------------------------------------------

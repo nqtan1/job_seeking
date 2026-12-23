@@ -63,6 +63,11 @@ const library = defineMessages({
     'library.merge': 'Merge',
     'library.dismiss': 'Dismiss',
     'library.merged': 'Merged into the older item.',
+    'library.search.pending': 'Not searchable by your agents yet',
+    'library.search.no_text': 'No readable text (a scan): your agents cannot search it',
+    'library.search.retry': 'Retry',
+    'library.search.retry_named': 'Retry: make {title} searchable',
+    'library.search.retrying': 'Trying again. This can take a minute.',
   },
   fr: {
     'library.title': 'Bibliothèque',
@@ -126,6 +131,12 @@ const library = defineMessages({
     'library.merge': 'Fusionner',
     'library.dismiss': 'Ignorer',
     'library.merged': 'Fusionné dans l’élément le plus ancien.',
+    'library.search.pending': 'Pas encore consultable par vos agents',
+    'library.search.no_text':
+      'Aucun texte lisible (document scanné) : vos agents ne peuvent pas le consulter',
+    'library.search.retry': 'Réessayer',
+    'library.search.retry_named': 'Réessayer : rendre {title} consultable',
+    'library.search.retrying': 'Nouvel essai en cours. Cela peut prendre une minute.',
   },
   vi: {
     'library.title': 'Thư viện',
@@ -188,6 +199,12 @@ const library = defineMessages({
     'library.merge': 'Gộp',
     'library.dismiss': 'Bỏ qua',
     'library.merged': 'Đã gộp vào mục cũ hơn.',
+    'library.search.pending': 'Agent của bạn chưa tìm được trong bài này',
+    'library.search.no_text':
+      'Không có chữ đọc được (bản quét): agent của bạn không tìm được trong bài này',
+    'library.search.retry': 'Thử lại',
+    'library.search.retry_named': 'Thử lại: để agent tìm được trong {title}',
+    'library.search.retrying': 'Đang thử lại. Có thể mất một phút.',
   },
 })
 export type LibraryKey = keyof (typeof library)['en']

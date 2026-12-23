@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -13,6 +14,14 @@ class ItemOut(BaseModel):
     mime: str
     size: int
     created_at: datetime
+    search_state: Literal["ready", "pending", "no_text"] | None = Field(
+        description="Whether agents can search this paper: `pending` = not yet (POST /index tries "
+        "again), `no_text` = a scan without readable text. Null for a saved web page."
+    )
+
+
+class IndexAccepted(BaseModel):
+    task_id: UUID
 
 
 class ItemsOut(BaseModel):
