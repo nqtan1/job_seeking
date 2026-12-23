@@ -66,6 +66,7 @@ async def read_me(
         onboarding=OnboardingOut(has_profile=result.has_profile),
         is_admin=is_admin(current, settings),
         email_reminders=result.email_reminders,
+        index_new_papers=result.index_new_papers,
         weekly_goal=result.weekly_goal,
         language=result.language,
         job_views=result.job_views,

@@ -39,6 +39,7 @@ class MeResult:
     active_org_id: UUID
     has_profile: bool
     email_reminders: bool
+    index_new_papers: bool
     weekly_goal: int | None
     language: Language
     job_views: list[dict[str, str]]
@@ -54,6 +55,7 @@ async def get_me(db: AsyncSession, ctx: OrgContext) -> MeResult:
         active_org_id=ctx.org_id,
         has_profile=await candidates.has_profile(db, org_id=ctx.org_id),
         email_reminders=user.email_reminders,
+        index_new_papers=user.index_new_papers,
         weekly_goal=user.weekly_goal,
         language=user.language,  # type: ignore[arg-type]
         job_views=user.job_views,
@@ -77,6 +79,7 @@ async def export_data(
             "email": user.email,
             "display_name": user.display_name,
             "created_at": user.created_at.isoformat(),
+            "index_new_papers": user.index_new_papers,
             "job_views": user.job_views,
             "today_blocks": user.today_blocks,
         },
@@ -355,12 +358,11 @@ async def set_preferences(
 ) -> None:
     """Only the fields the client sent; None switches ``weekly_goal`` off and resets
     ``today_blocks`` to the standard page."""
+    always_set = ("email_reminders", "index_new_papers", "language", "job_views")
     values = {
         k: v
         for k, v in changes.items()
-        if k
-        in ("email_reminders", "weekly_goal", "language", "job_views", "today_blocks")
-        and not (k in ("email_reminders", "language", "job_views") and v is None)
+        if k in ("weekly_goal", "today_blocks") or (k in always_set and v is not None)
     }
     if values:
         await db.execute(update(User).where(User.id == user_id).values(**values))

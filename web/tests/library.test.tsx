@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn(), PATCH: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/components/reader/Reader', () => ({
   Reader: (p: { docId: string; height: number; mode: string }) => (
@@ -36,7 +36,7 @@ const tidy = {
   first: { id: 'd1', title: 'Dup A', kind: 'paper' },
   second: { id: 'd2', title: 'Dup B', kind: 'paper' },
 }
-let state: { items: unknown[]; error?: boolean; tidy: unknown[] }
+let state: { open?: string; items: unknown[]; error?: boolean; tidy: unknown[] }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -48,13 +48,15 @@ beforeEach(() => {
           ? { error: { title: 'Server down', status: 500 } }
           : { data: { items: state.items, next: null } }
       if (path === '/api/v1/library/collections')
-        return { data: [{ id: 'c1', name: 'Reading', count: 1 }] }
+        return { data: [{ id: 'c1', name: 'Reading', count: 3, papers: 2, for_agents: 1 }] }
+      if (path === '/api/v1/me') return { data: { index_new_papers: true } }
       if (path === '/api/v1/library/tidy') return { data: state.tidy }
       if (path === '/api/v1/library/{doc_id}')
         return {
           data: {
             ...paper,
             id: init?.params?.path?.doc_id,
+            search_state: state.open ?? 'ready',
             links: [],
             collection_ids: [],
             pages: [],
@@ -66,6 +68,7 @@ beforeEach(() => {
     },
   )
   mocks.POST.mockResolvedValue({ data: {} })
+  mocks.PATCH.mockResolvedValue({ data: {} })
 })
 const open = (at = '/library') => renderWithApp(<LibraryPage />, { at, path: '/library' })
 const lastList = () =>
@@ -141,6 +144,45 @@ test('a paper the agents cannot search says so and can be retried; a scan has no
   await waitFor(() =>
     expect(screen.queryByText('Not searchable by your agents yet')).not.toBeInTheDocument(),
   )
+})
+
+test('the person decides what agents read: one paper, ticked papers, a collection, new papers', async () => {
+  state.items = [paper, { ...paper, id: 'd5', title: 'Private', search_state: 'off' }, web]
+  open('/library?doc=d1')
+  const sent = (body: object) =>
+    waitFor(() =>
+      expect(mocks.POST).toHaveBeenLastCalledWith('/api/v1/library/for-agents', { body }),
+    )
+  expect(await screen.findByText('Off for your agents')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
+
+  const one = await screen.findByRole('checkbox', { name: 'Agents can read this paper' })
+  expect(one).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Research with this paper' })).toBeInTheDocument()
+  state.open = 'off'
+  await userEvent.click(one)
+  await sent({ document_ids: ['d1'], on: false })
+  await waitFor(() => expect(one).not.toBeChecked())
+  expect(screen.queryByRole('button', { name: 'Research with this paper' })).toBeNull()
+
+  fireEvent.contextMenu(screen.getByRole('button', { name: /Private/ }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Let agents read' }))
+  await sent({ document_ids: ['d5'], on: true })
+
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Select Attention/ }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select Private' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Stop agents reading' }))
+  await sent({ document_ids: ['d1', 'd5'], on: false })
+
+  const folder = screen.getByRole('checkbox', { name: /papers of Reading \(1 of 2 now\)/ })
+  expect(folder).toBePartiallyChecked()
+  await userEvent.click(folder)
+  await sent({ collection_id: 'c1', on: true })
+
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Let agents read new papers' }))
+  expect(mocks.PATCH).toHaveBeenCalledWith('/api/v1/me/preferences', {
+    body: { index_new_papers: false },
+  })
 })
 
 test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', async () => {

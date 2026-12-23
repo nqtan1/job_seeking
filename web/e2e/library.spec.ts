@@ -48,6 +48,18 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   await expect(page.getByRole('region', { name: 'Document viewer' })).toBeVisible()
   await expectNoA11yViolations(page)
 
+  // the person's switch: off leaves the agents' index, on comes back to it by itself
+  const agents = page.getByRole('checkbox', { name: 'Agents can read this paper' })
+  await expect(page.getByText('Indexed: your agents can search it.')).toBeVisible()
+  await agents.click()
+  await expect(page.getByText('Not indexed, and it costs no AI.')).toBeVisible()
+  await expect(agents).not.toBeChecked()
+  await expectNoA11yViolations(page)
+  await agents.click()
+  await expect(page.getByText('Indexed: your agents can search it.')).toBeVisible({
+    timeout: 45_000,
+  })
+
   // desktop: dragging the line between the columns gives the paper more room, and it is remembered
   const sheet = page.locator('[data-page="1"]')
   const width = () => sheet.evaluate((e) => e.getBoundingClientRect().width)

@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
-import { useCollections, useItem, useToggleMember } from './api'
+import { useCollections, useForAgents, useItem, useToggleMember } from './api'
 import { SearchState } from './ItemMenu'
 import { isGroup, previewHeight } from './lib'
 import { ResearchThis } from './PaperSelect'
@@ -16,6 +16,29 @@ const Frame = () => (
     <Skeleton className="size-full" />
   </div>
 )
+
+/** The person's switch for this paper, and where it stands. Off: nothing is embedded or searched. */
+function AgentsSwitch({ id, state }: { id: string; state: string }) {
+  const t = useLibraryText()
+  const agents = useForAgents()
+  return (
+    <div>
+      <label className="t-ui flex min-h-9 items-center gap-2">
+        <input
+          type="checkbox"
+          checked={state !== 'off'}
+          disabled={agents.isPending}
+          onChange={(e) => agents.mutate({ document_ids: [id], on: e.target.checked })}
+          className="size-4 accent-vermilion"
+        />
+        {t('library.agents.switch')}
+      </label>
+      {state === 'ready' && <p className="t-note">{t('library.agents.ready')}</p>}
+      {state === 'off' && <p className="t-note">{t('library.agents.off_why')}</p>}
+      <ErrorMessage error={agents.error} />
+    </div>
+  )
+}
 
 /** The chosen item: its title, the Reader in a frame (page as wide as the column), and its collections. */
 export function Preview({ docId, page }: { docId: string; page: number }) {
@@ -35,8 +58,13 @@ export function Preview({ docId, page }: { docId: string; page: number }) {
         </Kicker>
         <h2 className="t-display-m break-words">{d.title || t('library.untitled')}</h2>
       </div>
-      <SearchState item={{ id: d.id, title: d.title ?? '', search_state: d.search_state }} />
-      <ResearchThis paper={{ id: d.id, title: d.title ?? '' }} />
+      {d.search_state && <AgentsSwitch id={d.id} state={d.search_state} />}
+      {d.search_state !== 'off' && (
+        <>
+          <SearchState item={{ id: d.id, title: d.title ?? '', search_state: d.search_state }} />
+          <ResearchThis paper={{ id: d.id, title: d.title ?? '' }} />
+        </>
+      )}
       <Suspense fallback={<Frame />}>
         <Reader
           docId={d.id}

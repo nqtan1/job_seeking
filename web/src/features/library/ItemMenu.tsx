@@ -4,7 +4,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
-import { useDeleteItem, useRetryIndex } from './api'
+import { useDeleteItem, useForAgents, useRetryIndex } from './api'
 import { useLibraryText } from './messages'
 
 export type ItemTarget = { id: string; title: string; search_state: string | null }
@@ -15,6 +15,7 @@ export function SearchState({ item }: { item: ItemTarget }) {
   const retry = useRetryIndex()
   if (item.search_state === 'no_text')
     return <p className="t-note">{t('library.search.no_text')}</p>
+  if (item.search_state === 'off') return <p className="t-note">{t('library.agents.off')}</p>
   if (item.search_state !== 'pending') return null
   return (
     <div className="flex flex-wrap items-center gap-x-2">
@@ -38,7 +39,8 @@ export function SearchState({ item }: { item: ItemTarget }) {
   )
 }
 
-/** Right-click on a library row: open it in the preview, copy its title, delete it. */
+/** Right-click on a library row: open it in the preview, let the agents read it or not, copy its
+ *  title, delete it. */
 export function ItemMenu({
   menu,
   onOpen,
@@ -52,10 +54,12 @@ export function ItemMenu({
   const l = useLibraryText()
   const del = useDeleteItem()
   const retry = useRetryIndex()
+  const agents = useForAgents()
   const i = menu.state?.target
+  const off = i?.search_state === 'off'
   return (
     <>
-      <ErrorMessage error={del.error ?? retry.error} />
+      <ErrorMessage error={del.error ?? retry.error ?? agents.error} />
       <RowMenu
         menu={menu}
         onOpen={(x) => onOpen(x.id)}
@@ -70,6 +74,11 @@ export function ItemMenu({
             label: l('library.search.retry'),
             onSelect: () =>
               retry.mutate(i.id, { onSuccess: () => toast(l('library.search.retrying')) }),
+          },
+          !!i?.search_state && {
+            id: 'agents',
+            label: l(off ? 'library.agents.let' : 'library.agents.stop'),
+            onSelect: () => agents.mutate({ document_ids: [i.id], on: off }),
           },
           i && {
             id: 'title',

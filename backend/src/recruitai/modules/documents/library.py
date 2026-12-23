@@ -18,6 +18,8 @@ from recruitai.modules.documents import library_sorting_repository as sorting
 from recruitai.modules.documents import pages as page_tools
 from recruitai.modules.documents.library_schemas import (
     CollectionOut,
+    ForAgentsIn,
+    ForAgentsOut,
     ItemDetailOut,
     ItemOut,
     ItemsOut,
@@ -193,10 +195,40 @@ async def retry_index(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> UUID:
     """Make a paper searchable again after a failed job. Returns the task; what is already done
     (pages read, texts embedded) is not done again."""
     if await knowledge_repository.paper(db, org_id=org_id, doc_id=doc_id) is None:
-        raise NotFound("Paper not found.")
+        raise NotFound("Paper not found, or switched off for your agents.")
     task_id = await queue_pages(db, org_id=org_id, document_id=doc_id)
     await db.commit()
     return task_id
+
+
+async def set_for_agents(
+    db: AsyncSession, *, org_id: UUID, body: ForAgentsIn
+) -> ForAgentsOut:
+    """The person's switch (ADR 0080). Off: out of the old index now and out of every search; the
+    rag service forgets the paper at its next job. On: indexed again from its pages."""
+    if body.collection_id and not await sorting.collection_exists(
+        db, org_id=org_id, collection_id=body.collection_id
+    ):
+        raise NotFound("Collection not found.")
+    if body.document_ids and not await knowledge_repository.search_states(
+        db, org_id=org_id, ids=body.document_ids
+    ):
+        raise NotFound("Paper not found.")
+    changed = await knowledge_repository.set_for_agents(
+        db,
+        org_id=org_id,
+        on=body.on,
+        ids=body.document_ids,
+        collection_id=body.collection_id,
+    )
+    if body.on:
+        for doc_id in changed:
+            await queue_pages(db, org_id=org_id, document_id=doc_id)
+    elif changed:
+        await knowledge_repository.drop_items(db, org_id=org_id, ids=changed)
+        await rag.queue_sync(db, org_id=org_id)
+    await db.commit()
+    return ForAgentsOut(changed=len(changed))
 
 
 # --- extraction (the task body) and saved web pages --------------------------------------------
@@ -248,8 +280,9 @@ async def extract_pages(
         )
         await db.refresh(document)
         await sorting.suggest_merges(db, org_id=org_id, doc=document)
-        await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
-        await rag.queue_sync(db, org_id=org_id)
+        if document.for_agents:
+            await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
+            await rag.queue_sync(db, org_id=org_id)
     await db.commit()
 
 
@@ -295,8 +328,8 @@ async def save_web_page(
 
 async def list_collections(db: AsyncSession, *, org_id: UUID) -> list[CollectionOut]:
     return [
-        CollectionOut(id=c.id, name=c.name, count=n)
-        for c, n in await sorting.list_collections(db, org_id=org_id)
+        CollectionOut(id=c.id, name=c.name, count=n, papers=papers, for_agents=on)
+        for c, n, papers, on in await sorting.list_collections(db, org_id=org_id)
     ]
 
 
@@ -307,7 +340,7 @@ async def create_collection(
     if new_id is None:
         raise Conflict("You already have a collection with this name.")
     await db.commit()
-    return CollectionOut(id=new_id, name=name.strip(), count=0)
+    return CollectionOut(id=new_id, name=name.strip(), count=0, papers=0, for_agents=0)
 
 
 async def delete_collection(

@@ -25,6 +25,7 @@ EXEMPT = {
     "ai/usage.py:finish_call": "closes the ai_calls row its own start_call opened",
     "ai/overrides.py:set_override": "global AI model config, admin route only",
     "ai/overrides.py:clear_override": "global AI model config, admin route only",
+    "modules/documents/repository.py:indexes_new_papers": "users table: user id from the token",
     "modules/identity/service.py:owned_org_ids": "users table: user id from the token or a sweep",
     "modules/identity/service.py:mark_radar_notice": "users table: user id from the token or a sweep",
     "modules/identity/service.py:email_of": "users table: user id from the token or a sweep",

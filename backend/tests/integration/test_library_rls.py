@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
+from recruitai.modules.documents import knowledge_repository
 from recruitai.modules.documents import library_repository as repo
 from recruitai.modules.documents import library_sorting_repository as sorting
 
@@ -79,9 +80,15 @@ async def test_library_tables_as_the_app_role(db_session: AsyncSession):
 
     # the repository functions bind the org themselves, on a session that has none
     db_session.info.clear()
-    assert [n for _, n in await sorting.list_collections(db_session, org_id=org_a)] == [
-        1
-    ]
+    await db_session.execute(text("UPDATE documents SET kind = 'paper'"))
+    [(mine_only, *counts)] = await sorting.list_collections(db_session, org_id=org_a)
+    assert counts == [1, 1, 1]  # items, papers, papers agents may read
+    db_session.info.clear()
+    for collection_id, changed in ((mine_only.id, 1), (uuid4(), 0)):
+        switched = await knowledge_repository.set_for_agents(
+            db_session, org_id=org_a, on=False, ids=None, collection_id=collection_id
+        )
+        assert len(switched) == changed
     assert len(await sorting.open_suggestions(db_session, org_id=org_b)) == 1
     assert len(await repo.pages_of(db_session, org_id=org_a, sha256="0" * 64)) == 1
     with pytest.raises(
