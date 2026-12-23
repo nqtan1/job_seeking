@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { MenuButton } from '@/components/ContextMenu'
 import type { ContextMenuApi } from '@/components/contextMenu'
@@ -10,16 +11,67 @@ import { useTodayText } from './messages'
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
-/** One section of the board: a small-caps heading, then its lines or a quiet "nothing here". */
-export function Section({
+/** One block of the board: its title stays, what is long scrolls inside it. Blocks share the height
+ *  of the column (the longest gives way first); an empty one is a single quiet line. */
+export function Block({
   id,
   title,
+  count,
+  note,
+  alert,
+  footer,
+  className,
+  children,
+}: {
+  id: string
+  title: string
+  count: number
+  /** What an empty block says, beside its title. */
+  note: ReactNode
+  alert?: boolean
+  footer?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section
+      aria-labelledby={`${id}-h`}
+      id={id}
+      className={cn(
+        'flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-sheet/40 px-3 py-2.5 lg:px-4',
+        count === 0 ? 'shrink-0' : count === 1 ? 'pane:min-h-24' : 'pane:min-h-32',
+        className,
+      )}
+    >
+      <div className="flex shrink-0 flex-wrap items-baseline gap-x-3">
+        <h2
+          id={`${id}-h`}
+          className={cn('t-caps', alert && count > 0 ? 'text-vermilion' : 'text-ink')}
+        >
+          {title}
+          {count > 0 && <span className="text-soft"> · {count}</span>}
+        </h2>
+        {count === 0 && <p className="t-note">{note}</p>}
+      </div>
+      {count > 0 && (
+        // `relative`: a screen-reader label inside must not stretch the page
+        <div className="relative -mx-1 min-h-0 overflow-y-auto px-1 py-1 flow:max-h-80">
+          {children}
+        </div>
+      )}
+      {footer && <div className="t-note shrink-0 pt-1">{footer}</div>}
+    </section>
+  )
+}
+
+/** A block of lines that each open their thing. */
+export function Section({
   empty,
   items,
   now,
-  alert,
   action,
   menu,
+  ...block
 }: {
   id: string
   title: string
@@ -27,23 +79,19 @@ export function Section({
   items: TodayItem[]
   now: number
   alert?: boolean
+  footer?: ReactNode
+  className?: string
   /** The one next step shown under an empty state. */
   action?: { to: string; label: string }
   /** The right-click menu of the lines (the caller renders it). */
   menu?: ContextMenuApi<TodayItem>
 }) {
   return (
-    <section
-      aria-labelledby={`${id}-h`}
-      id={id}
-      className="min-w-0 rounded-(--control-radius) border border-rule bg-sheet/40 p-3 lg:p-4"
-    >
-      <h2 id={`${id}-h`} className={cn('t-caps mb-1', alert ? 'text-vermilion' : 'text-ink')}>
-        {title}
-        {items.length > 0 && <span className="text-soft"> · {items.length}</span>}
-      </h2>
-      {items.length === 0 ? (
-        <p className="t-note">
+    <Block
+      {...block}
+      count={items.length}
+      note={
+        <>
           {empty}
           {action && (
             <>
@@ -53,22 +101,22 @@ export function Section({
               </Link>
             </>
           )}
-        </p>
-      ) : (
-        <ul>
-          {items.map((i) => (
-            <li
-              key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}
-              {...menu?.rowProps(i)}
-              className="group flex items-center border-b border-rule"
-            >
-              <Line item={i} now={now} />
-              {menu && <MenuButton menu={menu} target={i} />}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        </>
+      }
+    >
+      <ul>
+        {items.map((i) => (
+          <li
+            key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}
+            {...menu?.rowProps(i)}
+            className="group flex items-center border-b border-rule last:border-b-0"
+          >
+            <Line item={i} now={now} />
+            {menu && <MenuButton menu={menu} target={i} />}
+          </li>
+        ))}
+      </ul>
+    </Block>
   )
 }
 

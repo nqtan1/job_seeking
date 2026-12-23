@@ -65,7 +65,7 @@ function ChatColumn(p: {
   return (
     <section
       aria-labelledby="chat-h"
-      className="flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-paper p-3 pane:h-[calc(100dvh-13rem)] pane:min-h-112 lg:p-4"
+      className="flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-paper p-3 pane:h-full lg:p-4"
     >
       <header className="flex shrink-0 flex-wrap items-center gap-1 border-b border-rule pb-2">
         <h2 id="chat-h" className="t-caps mr-auto text-ink">

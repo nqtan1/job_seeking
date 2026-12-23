@@ -45,8 +45,9 @@ export function Results({ items, now }: { items: TodayItem[]; now: number }) {
         now={now}
         action={{ to: '/automate', label: t('d.results_go') }}
         menu={menu}
+        className="max-lg:order-last"
+        footer={del.error && <ErrorMessage error={del.error} />}
       />
-      <ErrorMessage error={del.error} />
       <RowMenu
         menu={menu}
         onOpen={(i) => navigate(pathOf(i.link))}

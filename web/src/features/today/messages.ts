@@ -3,7 +3,6 @@ import { defineMessages } from '@/i18n/define'
 
 const today = defineMessages({
   en: {
-    'd.kicker': 'Your daybook',
     'd.ask': 'Ask the Assistant',
     'd.ask_full': 'Open the full chat',
     'd.needs': 'Needs you',
@@ -28,7 +27,6 @@ const today = defineMessages({
     'd.work': 'Work',
   },
   fr: {
-    'd.kicker': 'Votre journal',
     'd.ask': "Demander à l'Assistant",
     'd.ask_full': 'Ouvrir le chat en grand',
     'd.needs': 'Vous attend',
@@ -53,7 +51,6 @@ const today = defineMessages({
     'd.work': 'Travail',
   },
   vi: {
-    'd.kicker': 'Sổ ngày của bạn',
     'd.ask': 'Hỏi Trợ lý',
     'd.ask_full': 'Mở trang trò chuyện',
     'd.needs': 'Cần bạn',

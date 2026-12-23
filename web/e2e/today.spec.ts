@@ -38,7 +38,12 @@ const BRIEF = {
   running: [
     line('work_running', 'Long-context methods', 'work', { work_id: ID(1), session_id: ID(3) }),
   ],
-  results: [line('result', 'EU AI Act summary', 'result', { result_id: ID(5) })],
+  results: [
+    line('result', 'EU AI Act summary', 'result', { result_id: ID(5) }),
+    ...Array.from({ length: 20 }, (_, i) =>
+      line('result', `Older digest ${i + 1}`, 'result', { result_id: ID(5) }),
+    ),
+  ],
   calendar: [line('calendar_block', 'Deep work', 'calendar', { block_id: ID(6) }, { ends_at: at })],
 }
 const EVENTS = [
@@ -97,6 +102,12 @@ test('today: every line opens its thing, the Assistant answers in its column', a
   for (const [name, href] of Object.entries(hrefs))
     await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
   await expectNoA11yViolations(page)
+
+  // a long block scrolls inside: on a desktop the page itself does not, and its last line is reachable
+  const spare = await page.locator('#daybook-main').evaluate((e) => e.scrollHeight - e.clientHeight)
+  if (test.info().project.name === 'desktop') expect(spare).toBeLessThanOrEqual(1)
+  await page.getByRole('link', { name: /Older digest 20/ }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('link', { name: /Older digest 20/ })).toBeInViewport()
 
   // a result has the right-click menu
   const result = page.getByRole('link', { name: /EU AI Act summary/ })

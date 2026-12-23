@@ -58,7 +58,7 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
 
 /** Each thing to do with its next step: prepare, draft a follow-up, close. Also on Today and in
  *  an opened Inbox reminder. */
-export function AttentionList({ items }: { items: Attention[] }) {
+export function AttentionList({ items, compact }: { items: Attention[]; compact?: boolean }) {
   const t = useT()
   const change = useChangeStatus()
   return (
@@ -67,7 +67,10 @@ export function AttentionList({ items }: { items: Attention[] }) {
         {items.map(({ app, kind, days }) => (
           <li
             key={`${kind}-${app.id}`}
-            className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start lg:py-3"
+            className={cn(
+              'flex flex-wrap items-center justify-between gap-2',
+              compact ? 'lg:py-1.5' : 'lg:flex-col lg:items-start lg:py-3',
+            )}
           >
             <span className="min-w-0">
               {kind === 'interview'

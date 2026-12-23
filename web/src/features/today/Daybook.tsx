@@ -1,8 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
-import { Kicker } from '@/components/type/Kicker'
-import { Rule } from '@/components/type/Rule'
 import { useI18n } from '@/i18n'
 import { useToday } from '@/lib/inbox'
 import { Agenda } from '@/features/calendar/Agenda'
@@ -28,8 +26,12 @@ const demoResult = () => {
   }
 }
 
+/** Under a week or a month the page scrolls: the chat and the blocks take most of a window then. */
+const UNDER = 'pane:h-[calc(100dvh-10rem)]'
+
 /** `/` with the Daybook: the date, then the agenda (left; across the page for a week or a month), the
- *  chat with the Assistant (middle), and what needs you, what runs and, last, the results (right). */
+ *  chat with the Assistant (middle), and what needs you, what runs and, last, the results (right).
+ *  In a `pane` window the day fits the window: each block scrolls inside, the page does not. */
 export function DaybookToday() {
   const t = useTodayText()
   const { locale } = useI18n()
@@ -43,22 +45,25 @@ export function DaybookToday() {
   }).format(now)
   const b = brief.data
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-baseline gap-x-4">
-        <Kicker className="order-last ml-auto">{t('d.kicker')}</Kicker>
-        <h1 className="t-display-l first-letter:uppercase">{date}</h1>
-      </header>
-      <Rule kind="double" />
+    <div className={cn('flex flex-col gap-4', !wide && 'pane:h-full')}>
+      <h1 className="t-display-l shrink-0 first-letter:uppercase">{date}</h1>
       {demoResult() && (
         <Suspense fallback={null}>
           <SaveDemo />
         </Suspense>
       )}
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+      <div
+        className={cn(
+          'grid gap-4 lg:grid-cols-12 lg:gap-6 lg:flow:items-start',
+          !wide && 'pane:min-h-112 pane:flex-1 pane:grid-rows-1',
+        )}
+      >
         <div
           className={cn(
-            'min-w-0 lg:[view-transition-name:today-chat]',
-            wide ? 'lg:col-span-8' : 'lg:col-span-4 lg:col-start-5 xl:col-span-5 xl:col-start-4',
+            'min-h-0 min-w-0 lg:[view-transition-name:today-chat]',
+            wide
+              ? `lg:col-span-8 ${UNDER}`
+              : 'lg:col-span-4 lg:col-start-5 xl:col-span-5 xl:col-start-4',
           )}
         >
           <Suspense fallback={<div className="min-h-40" />}>
@@ -76,7 +81,12 @@ export function DaybookToday() {
         ) : (
           <>
             {/* on a phone the blocks join the page's own column, so the results can come last */}
-            <div className="flex min-w-0 flex-col gap-6 max-lg:contents lg:col-span-4 lg:[view-transition-name:today-needs]">
+            <div
+              className={cn(
+                'relative flex min-h-0 min-w-0 flex-col gap-3 max-lg:contents lg:col-span-4 lg:[view-transition-name:today-needs] pane:overflow-y-auto',
+                wide && UNDER,
+              )}
+            >
               <Section
                 id="needs"
                 alert
@@ -94,9 +104,7 @@ export function DaybookToday() {
                 now={now}
                 action={{ to: '/work', label: t('d.running_go') }}
               />
-              <div className="min-w-0 max-lg:order-last">
-                <Results items={b.results} now={now} />
-              </div>
+              <Results items={b.results} now={now} />
             </div>
             <Agenda
               next={b.calendar}

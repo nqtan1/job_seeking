@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -41,6 +41,20 @@ export function Agenda({
   const month = rangeOf('month', anchor)
   const q = useCalendar(month.start, month.end)
   const items = q.data?.items ?? []
+  // a long day opens at the red line (moves the block only: scrollIntoView would move the page)
+  const body = useRef<HTMLDivElement>(null)
+  const day = dayKey(anchor)
+  useEffect(() => {
+    const box = body.current
+    if (!box) return
+    const line = box.querySelector('[data-now]')
+    box.scrollTop = line
+      ? line.getBoundingClientRect().top -
+        box.getBoundingClientRect().top +
+        box.scrollTop -
+        box.clientHeight / 3
+      : 0
+  }, [view, day, q.isPending])
   const tomorrow = addDays(parseDay(''), 1).getTime()
   const later =
     q.data &&
@@ -56,7 +70,7 @@ export function Agenda({
       aria-labelledby="calendar-h"
       aria-busy={q.isPlaceholderData || undefined}
       className={cn(
-        'min-w-0 space-y-3 rounded-(--control-radius) border border-rule bg-sheet/40 p-3 lg:p-4',
+        'flex min-h-0 min-w-0 flex-col gap-3 rounded-(--control-radius) border border-rule bg-sheet/40 p-3 lg:p-4',
         className,
       )}
     >
@@ -75,8 +89,14 @@ export function Agenda({
       <ErrorMessage error={q.error} />
       {/* another month on its way: the old one dims, it does not flash empty */}
       <div
+        ref={body}
+        role="group"
+        aria-labelledby="calendar-h"
+        tabIndex={0}
         className={cn(
-          'transition-opacity duration-(--motion-base)',
+          'relative -mx-1 min-h-0 overflow-y-auto px-1 transition-opacity duration-(--motion-base)',
+          FOCUS,
+          view === 'day' ? 'flow:max-h-96' : 'max-h-[70dvh]',
           q.isPlaceholderData && 'opacity-40',
         )}
       >
@@ -107,6 +127,7 @@ function Controls() {
   const { locale } = useI18n()
   const { view, anchor, set } = useAgendaView()
   const go = (d: Date) => set({ date: dayKey(d) })
+  const [today] = useState(() => dayKey(new Date())) // once per visit: render stays pure
   const fmt = new Intl.DateTimeFormat(
     locale,
     view === 'month'
@@ -152,7 +173,14 @@ function Controls() {
           <ChevronRight className="size-4" aria-hidden />
         </Button>
       </div>
-      <p className="t-note text-ink first-letter:uppercase" aria-live="polite">
+      {/* today's date is already the title of the page */}
+      <p
+        className={cn(
+          't-note text-ink first-letter:uppercase',
+          view === 'day' && dayKey(anchor) === today && 'sr-only',
+        )}
+        aria-live="polite"
+      >
         {view === 'week' ? fmt.formatRange(start, addDays(start, 6)) : fmt.format(anchor)}
       </p>
     </div>
@@ -193,7 +221,10 @@ function NowLine({ now }: { now: Date }) {
   const t = useCalendarText()
   const time = useTime()
   return (
-    <div className="flex items-center gap-1.5 py-0.5 font-ui text-xs font-semibold text-destructive tabular-nums">
+    <div
+      data-now
+      className="flex items-center gap-1.5 py-0.5 font-ui text-xs font-semibold text-destructive tabular-nums"
+    >
       <span className="sr-only">{t('c.now')}</span>
       <time dateTime={now.toISOString()}>{time(now.toISOString())}</time>
       <span aria-hidden className="h-0.5 flex-1 rounded-full bg-destructive" />
@@ -257,7 +288,9 @@ function Week({ items, days }: { items: CalendarItem[]; days: Date[] }) {
             dayKey(d) === today && 'border-vermilion',
           )}
         >
-          <h3 className="t-caps mb-1 first-letter:uppercase">{head.format(d)}</h3>
+          <h3 className="t-caps sticky top-0 -mx-1 -mt-1 bg-paper px-1 pt-1 pb-1 first-letter:uppercase">
+            {head.format(d)}
+          </h3>
           <Lines items={itemsOn(items, d)} day={d} />
         </section>
       ))}

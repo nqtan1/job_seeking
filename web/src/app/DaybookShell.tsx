@@ -29,7 +29,7 @@ const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 /** Screens laid out as a workspace (`pane`: columns that scroll on their own). The page scrolls only
  *  when the window has no room for them, so nothing is ever out of reach. */
 const FILL =
-  /^\/(work\/[^/]+|chat|library|agents|tools|inbox|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
+  /^\/(|work\/[^/]+|chat|library|agents|tools|inbox|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
 
 /** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
  *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
