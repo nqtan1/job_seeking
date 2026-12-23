@@ -18,6 +18,8 @@ const job = {
   data: { title: 'Python Dev', company: { name: 'Acme' }, badges: {} },
 }
 
+const LONG_AD = `${'We build data products. '.repeat(200)}\nThe last line of the ad.`
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.GET.mockImplementation(async (url: string) =>
@@ -25,7 +27,15 @@ beforeEach(() => {
       ? {
           data: {
             meta: {},
-            results: [{ id: 'ft1', title: 'Dev Python', company: 'Beta', location: 'Paris' }],
+            results: [
+              {
+                id: 'ft1',
+                title: 'Dev Python',
+                company: 'Beta',
+                location: 'Paris',
+                description: LONG_AD,
+              },
+            ],
           },
         }
       : { data: [] },
@@ -64,6 +74,10 @@ test('search results can be added by external id; a search error shows message +
   await user.type(screen.getByLabelText('Keywords'), 'python')
   await user.click(screen.getByRole('button', { name: 'Search' }))
   expect(await screen.findByRole('heading', { name: 'Dev Python' })).toBeInTheDocument()
+  // the whole ad, in a box the keyboard can scroll
+  const ad = screen.getByRole('region', { name: 'Offer text' })
+  expect(ad).toHaveTextContent(/The last line of the ad\.$/)
+  expect(ad).toHaveAttribute('tabindex', '0')
   expect(screen.getByRole('button', { name: 'Search results (1)' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -183,7 +197,13 @@ test('workspace: fit ring and risk only when a fit exists, chips filter, detail 
   const mk = (id: string, title: string) => ({
     ...job,
     id,
-    data: { ...job.data, title, source_meta: { apply_url: null }, missions: ['Build dashboards.'] },
+    data: {
+      ...job.data,
+      title,
+      source_meta: { apply_url: null },
+      missions: ['Build dashboards.'],
+      job_description_text: id === 'b' ? LONG_AD : null,
+    },
   })
   const fit = {
     id: 'f1',
@@ -237,7 +257,11 @@ test('workspace: fit ring and risk only when a fit exists, chips filter, detail 
   expect(screen.getByText('1 offer')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Fit ≥ 70%' }))
   await user.click(within(offers).getByRole('button', { name: /BI Analyst/ }))
-  expect(screen.getByRole('article', { name: 'BI Analyst' })).toBeInTheDocument()
+  const other = screen.getByRole('article', { name: 'BI Analyst' })
+  // a saved job shows its whole ad, not only the missions read from it
+  expect(within(other).getByRole('region', { name: 'Offer text' })).toHaveTextContent(
+    /The last line of the ad\.$/,
+  )
 })
 
 test('status chips, group by company, saved views and "every morning" carry the search', async () => {

@@ -4,6 +4,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { RunAnswer } from '@/features/helpers/RunAnswer'
+import { AdText } from '@/features/job-search/AdText'
 import { fromJob, metaLine } from '@/features/job-search/offers'
 import { useJobs } from '@/features/job-search/api'
 import { useFlow } from '@/features/helpers/api'
@@ -152,7 +153,7 @@ function JobView({ id }: { id: string }) {
       <Kicker>{t('coach.pane.job')}</Kicker>
       <h2 className="t-display-m">{o.title}</h2>
       <p className="t-note">{metaLine(o)}</p>
-      {o.summary && <p className="t-body">{o.summary}</p>}
+      {o.adText && <AdText key={id} text={o.adText} />}
       <Link to={`/jobs/${encodeURIComponent(id)}/fit`} className={LINK}>
         {t('coach.pane.open')}
       </Link>
