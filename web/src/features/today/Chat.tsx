@@ -65,7 +65,7 @@ function ChatColumn(p: {
   return (
     <section
       aria-labelledby="chat-h"
-      className="flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-paper p-3 lg:h-[calc(100dvh-13rem)] lg:min-h-112 lg:p-4"
+      className="flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-paper p-3 pane:h-[calc(100dvh-13rem)] pane:min-h-112 lg:p-4"
     >
       <header className="flex shrink-0 flex-wrap items-center gap-1 border-b border-rule pb-2">
         <h2 id="chat-h" className="t-caps mr-auto text-ink">
@@ -85,10 +85,10 @@ function ChatColumn(p: {
           <Maximize2 />
         </Link>
       </header>
-      <div ref={log} className="min-h-0 flex-1 space-y-5 overflow-y-auto py-3 max-lg:max-h-[60dvh]">
+      <div ref={log} className="min-h-0 flex-1 space-y-5 overflow-y-auto py-3 flow:max-h-[60dvh]">
         {history.isError && <ErrorMessage error={history.error} />}
         {!p.id && !pending && (
-          <div className="max-lg:hidden">
+          <div className="flow:hidden">
             <ChatHome send={chat.send} />
           </div>
         )}
