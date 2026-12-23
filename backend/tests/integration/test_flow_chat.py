@@ -36,13 +36,16 @@ from tests.integration.test_flows import (
 CHAT = f"{BASE}/coach/conversations"
 
 
-async def _agent(client, who, name: str, **spec) -> dict:
+async def _agent(
+    client, who, name: str, description: str | None = None, **spec
+) -> dict:
     body = {
         "name": name,
-        "description": f"{name} work",
+        "description": f"{name} work" if description is None else description,
         "spec": {
             "instructions": f"You are {name}.",
             "inputs": [{"name": "topic", "label": "Topic"}],
+            "tools": [],
             **spec,
         },
     }
@@ -167,6 +170,55 @@ async def test_the_flow_asks_the_agent_that_fits_and_code_checks_its_answer(
         f"{CHAT}/{chat}/messages", headers=ada, json={"content": "again"}
     )
     assert r.status_code == 404
+
+
+def _direct(reason: str) -> ToolCalls:
+    return ToolCalls([ToolCall("answer_directly", {"reason": reason})], None)
+
+
+async def test_the_lead_cannot_answer_a_real_request_without_an_agent(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada
+):
+    """2026-12-23: "no agent of our flow is dedicated to this, I answer myself", from memory."""
+    # no description, and tools never switched on for runs: its chat tools still work here
+    agent = await _agent(client, ada, "Scout", tools=["web_search"], description="")
+    flow = await _flow(client, ada, agent)
+    route = f"helper@{agent['id']}:v1"
+    pick = Pick(tool="web_search", inputs=[Arg(name="query", value="robots")])
+    fake_llm.queue(route, Plan(calls=[pick]))
+    fake_llm.queue(route, TextResult(text="Robots learn end to end."))
+    fake_llm.queue_ground(GroundedAnswer(text="Robots.", sources=[], queries=["q"]))
+    own = ToolCall("web_research", {"query": "robots", "purpose": "other"})
+    fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls([own], None)])
+    fake_llm.queue_turn(PROMPT_VERSION, [_direct("no_agent_fits")])
+    fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls([_ask("a1", "Robots?")], None)])
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Here it is.")])
+    fake_llm.queue(CHECK_FEATURE, Review())
+
+    chat, _ = await _events(client, ada, flow, "The latest in AI and robotics?")
+
+    calls = fake_llm.converse_calls
+    choice = {"ask_agent", "run_this_flow", "answer_directly"}
+    assert [c["must_call"] for c in calls] == [True, True, True, False]
+    assert all({t.name for t in c["tools"]} == choice for c in calls[:3])
+    assert choice < {t.name for t in calls[3]["tools"]}  # its own tools come after
+    errors = [t.results[0].result.get("error") for t in calls[3]["turns"][2::2]]
+    assert errors == ["unknown_tool", "invalid_arguments", None]
+    does = "a1: Scout (in this flow): You are Scout. [can use: web_search]"
+    assert does in calls[0]["turns"][0].text
+    assert fake_llm.ground_calls == ["robots"]  # the agent's search, not the lead's
+
+    # what needs no agent goes on without one, and the reply says so
+    fake_llm.queue_turn(PROMPT_VERSION, [_direct("small_talk")])
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hello!")])
+    r = await client.post(
+        f"{CHAT}/{chat}/messages", headers=ada, json={"content": "Hi"}
+    )
+    assert r.status_code == 200 and "Hello!" in r.text
+    assert [c["must_call"] for c in calls[4:]] == [True, False]
+    stored = (await client.get(f"{CHAT}/{chat}/messages", headers=ada)).json()[-1]
+    steps = [(s["tool"], s["status"]) for s in stored["meta"]["steps"]]
+    assert steps == [("answer_directly", "done")]
 
 
 async def test_agents_asked_together_run_together_within_the_turns_budget(

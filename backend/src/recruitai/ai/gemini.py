@@ -345,6 +345,7 @@ class GeminiGateway:
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         model_name = _model_name(self._settings, model, feature)
@@ -366,13 +367,16 @@ class GeminiGateway:
             automatic_function_calling=types.AutomaticFunctionCallingConfig(
                 disable=True
             ),
-            # NONE keeps the declarations (the history holds earlier calls) but forbids new ones.
+            # NONE keeps the declarations (the history holds earlier calls) but forbids new ones;
+            # ANY: a call, never text.
             tool_config=types.ToolConfig(
                 function_calling_config=types.FunctionCallingConfig(
-                    mode=types.FunctionCallingConfigMode.NONE
+                    mode=types.FunctionCallingConfigMode.ANY
+                    if allow_tools
+                    else types.FunctionCallingConfigMode.NONE
                 )
             )
-            if declarations and not allow_tools
+            if declarations and (must_call or not allow_tools)
             else None,
         )
         async with self._tracked(

@@ -32,6 +32,16 @@ logger = logging.getLogger(__name__)
 
 ASK = "ask_agent"
 RUN = "run_this_flow"
+DIRECT = "answer_directly"
+# Why the lead may answer without an agent. "No agent fits" is not one: it is told to ask the closest.
+REASONS = (
+    "small_talk",
+    "about_this_flow",
+    "already_answered",
+    "app_action",
+    "question_for_the_user",
+)
+CHOICE = {ASK, RUN, DIRECT}  # the lead's first step is one of these (ADR 0071)
 CHECKED = "team_check"  # the step shown while the answer is checked
 MAX_ASKS = 4  # agents asked in one turn
 ASK_TIMEOUT_S = 45.0
@@ -79,6 +89,7 @@ def block(team: Team) -> str:
     lines += [
         f"{e.key}: {one_line(e.name)}{' (in this flow)' if e.in_flow else ''}: "
         f"{one_line(e.does) or 'no description'}"
+        f"{f' [can use: {", ".join(e.tools)}]' if e.tools else ''}"
         for e in team.experts
     ] or ["(no agent to ask: answer yourself)"]
     out = "\n<flow>\n" + fence("\n".join(lines)) + "\n</flow>\n"
@@ -121,7 +132,17 @@ def specs(team: Team) -> list[ToolSpec]:
             "required": ["agent", "task", "why"],
         },
     )
-    return [ask, run]
+    direct = ToolSpec(
+        DIRECT,
+        "Answer without asking an agent, only for one of these reasons. Your answer comes in the "
+        "next step.",
+        {
+            "type": "object",
+            "properties": {"reason": {**text, "enum": list(REASONS)}},
+            "required": ["reason"],
+        },
+    )
+    return [ask, run, direct]
 
 
 def expert_of(team: Team, call: ToolCall) -> tuple[Expert | None, str]:

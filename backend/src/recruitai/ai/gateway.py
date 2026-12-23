@@ -163,10 +163,12 @@ class LLMGateway(Protocol):
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         """One model call of the coach's tool loop, streamed. ``allow_tools=False`` forces a
-        plain answer. ``continuation`` marks a follow-up call of the same user turn: it is
+        plain answer; ``must_call=True`` asks for a tool call and no answer yet (a backend that cannot
+        force one leaves the choice to the model). ``continuation`` marks a follow-up call of the same user turn: it is
         metered in ``ai_calls`` but not refused by the daily quota mid-turn."""
         ...
 
@@ -342,6 +344,7 @@ class FakeLLMGateway:
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         self.converse_calls.append(
@@ -349,6 +352,7 @@ class FakeLLMGateway:
                 "turns": turns,
                 "tools": tools,
                 "allow_tools": allow_tools,
+                "must_call": must_call,
                 "system": system,
                 "continuation": continuation,
             }

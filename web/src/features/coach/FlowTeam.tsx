@@ -79,7 +79,10 @@ export function TeamNote({
 }) {
   const t = useT()
   const asked = steps.filter((s) => s.agent)
-  if (asked.length === 0 && !check) return null
+  if (asked.length === 0 && !check)
+    return steps.some((s) => s.tool === 'answer_directly' && s.status === 'done') ? (
+      <p className="t-ui text-soft">{t('coach.team.direct')}</p>
+    ) : null
   return (
     <div className="space-y-2 border-l border-rule pl-3">
       {asked.length > 0 && (

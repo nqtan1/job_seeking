@@ -131,6 +131,7 @@ export const coach = {
   'coach.team.start.last': 'What did the last run find?',
   'coach.team.start.run': 'Run the whole flow',
   'coach.team.asked': 'Asking {name}',
+  'coach.team.direct': 'No agent was needed for this reply',
   'coach.team.asked_title': 'Agents asked',
   'coach.team.checking': 'Checking the answer',
   'coach.team.preparing': 'Preparing the run',

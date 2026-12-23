@@ -23,6 +23,7 @@ from recruitai.modules.agents.helpers.schemas import EXTRA_INPUT
 
 MAX_EXPERTS = 8
 LAST_CHARS = 4_000
+DOES_CHARS = 200
 _RECENT = 5  # runs looked at for the last finished one
 
 
@@ -34,6 +35,7 @@ class Expert:
     name: str
     does: str
     in_flow: bool
+    tools: list[str]  # what it may use, so the lead can tell who can search
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,10 @@ async def load(db: AsyncSession, *, org_id: UUID, flow_id: UUID) -> Team:
         raise NotFound("Flow not found.")
     graph = flows.graph_of(version)
     pinned = await engine.load_agents(db, org_id=org_id, graph=graph)
-    live = {a.id: a for a, _ in await helpers.list_agents(db, org_id=org_id)}
+    listed = await helpers.list_agents(db, org_id=org_id)
+    live, tools = {a.id: a for a, _ in listed}, {a.id: t for a, t in listed}
+    # an agent nobody described is known by its instructions
+    told = {i.agent_id: i.spec.instructions[:DOES_CHARS] for i in pinned.values()}
     nodes = {n.id: n for n in graph.nodes}
     ordered = [nodes[i] for i in g.topological(graph) or nodes]
     versions: dict[UUID, int] = {}
@@ -103,8 +108,9 @@ async def load(db: AsyncSession, *, org_id: UUID, flow_id: UUID) -> Team:
                 agent_id=a,
                 version=versions.get(a, live[a].current_version),
                 name=live[a].name,
-                does=live[a].description,
+                does=live[a].description or told.get(a, ""),
                 in_flow=a in versions,
+                tools=tools[a],
             )
             for i, a in enumerate(pool, 1)
         ],
@@ -123,12 +129,12 @@ async def consult(
     task: str,
     given: str,
 ) -> Answer:
-    """One agent does one task, as in a flow step: same runner, its read tools, its own level at the
-    gate. ``given``: the person's own words, the only text whose addresses it may open (ADR 0069)."""
+    """One agent does one task: the runner of a flow step, its own level at the gate. This is a chat,
+    so its read tools serve here even when they are off in runs (``run_tools``). ``given``: the person's own words, the only text whose addresses it may open (ADR 0069)."""
     version = await helpers.get_version(
         db, org_id=org_id, agent_id=expert.agent_id, version=expert.version
     )
-    spec = helpers.spec_of(version)
+    spec = helpers.spec_of(version).model_copy(update={"run_tools": True})
     context = await helpers.context_for(db, org_id=org_id, spec=spec, job_id=job_id)
     await db.commit()  # nothing held open across the model call
     tools = runner.usable(spec, get_settings(), job=job_id is not None)

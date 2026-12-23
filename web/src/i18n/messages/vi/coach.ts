@@ -136,6 +136,7 @@ export default {
   'coach.team.start.last': 'Lần chạy gần nhất tìm được gì?',
   'coach.team.start.run': 'Chạy toàn bộ quy trình',
   'coach.team.asked': 'Đang hỏi {name}',
+  'coach.team.direct': 'Câu trả lời này không cần hỏi agent nào',
   'coach.team.asked_title': 'Các agent đã hỏi',
   'coach.team.checking': 'Đang kiểm tra câu trả lời',
   'coach.team.preparing': 'Đang chuẩn bị lần chạy',

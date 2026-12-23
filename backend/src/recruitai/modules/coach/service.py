@@ -326,6 +326,7 @@ class _TurnState:
     proposals: list[ProposalMeta] = field(default_factory=list)
     # a flow's chat (ADR 0070): agents asked, and what the answer may be checked against
     asks: int = 0
+    choosing: bool = False  # the lead has not yet said who works (ADR 0071)
     findings: list[flow_chat.Finding] = field(default_factory=list)
     check: TeamCheck | None = None
 
@@ -499,9 +500,12 @@ async def _rounds(
     """Model call, tool calls, model call... until the model answers without calling a tool."""
     turns: list[Turn] = [UserTurn(prompt.text)]
     deadline = time.monotonic() + settings.coach_turn_timeout_s
+    choice = [t for t in tools if t.name in flow_chat.CHOICE]
+    state.choosing = flow_chat.ASK in {t.name for t in choice}
     while True:
         state.pending = None
-        async with aclosing(_model_round(llm, prompt, turns, tools, state)) as events:
+        offered = choice if state.choosing else tools
+        async with aclosing(_model_round(llm, prompt, turns, offered, state)) as events:
             async for event in events:
                 yield event
         pending = state.pending
@@ -511,7 +515,7 @@ async def _rounds(
         state.rounds += 1
         results: list[ToolResult] = []
         async with aclosing(
-            _run_calls(pending.calls, tools, tool_ctx, state, results)
+            _run_calls(pending.calls, offered, tool_ctx, state, results)
         ) as events:
             async for event in events:
                 yield event
@@ -545,6 +549,7 @@ async def _model_round(
             feature=PROMPT_VERSION,
             model="smart",
             allow_tools=state.allow,
+            must_call=state.choosing and state.allow,
             continuation=state.rounds > 0,
         )
     ) as events:
@@ -610,6 +615,7 @@ def _start_asks(
         if call.name != flow_chat.ASK or state.asks >= flow_chat.MAX_ASKS:
             continue
         state.asks += 1
+        state.choosing = False
         started[n] = asyncio.create_task(
             flow_chat.ask(
                 ctx.lane, ctx.team, call, given=ctx.message,
@@ -665,7 +671,7 @@ async def _answer_calls(
         t0 = time.monotonic()
         tool = tools_module.tool_of(call.name)
         # never the model's own text
-        ours = call.name if call.name in (flow_chat.ASK, flow_chat.RUN) else "unknown"
+        ours = call.name if call.name in flow_chat.CHOICE else "unknown"
         logged = tool.id if tool is not None else ours
         try:
             if n in started:
@@ -683,7 +689,10 @@ async def _answer_calls(
             )
             yield "notice", {"code": state.degraded[-1]}
         ms = int((time.monotonic() - t0) * 1000)
-        logger.info("coach tool", extra={"tool": logged, "ms": ms, "ok": run.ok})
+        code = None if run.ok else run.result.get("error")  # a fixed code of ours
+        logger.info(
+            "coach tool", extra={"tool": logged, "ms": ms, "ok": run.ok, "code": code}
+        )
         status: Literal["done", "error"] = "done" if run.ok else "error"
         state.steps.append(_step_meta(call.name, status, ms, run.asked))
         yield _step_event(step_id, call, label, status, tool_ctx)
@@ -780,7 +789,16 @@ async def _run_tool(
         return tools_module.ToolRun(
             {"error": "ask_limit", "hint": hint}, label, ok=False
         )
+    if call.name == flow_chat.DIRECT and tool_ctx.team is not None:
+        if call.args.get("reason") not in flow_chat.REASONS:
+            hint = "Ask the closest agent."
+            return tools_module.ToolRun(
+                {"error": "invalid_arguments", "hint": hint}, label, ok=False
+            )
+        state.choosing = False
+        return tools_module.ToolRun({"ok": True, "next": "Answer now."}, label)
     if call.name == flow_chat.RUN and tool_ctx.team is not None:
+        state.choosing = False
         call, tool = flow_chat.run_call(call), tools_module.tool_of("run_routine")
         tools = [*tools, ToolSpec(call.name, "", {})]
     if tool is None or call.name not in {t.name for t in tools}:

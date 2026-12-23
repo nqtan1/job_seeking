@@ -26,7 +26,7 @@ from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import bind_org, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.main import create_app
-from recruitai.modules.agents.helpers.runner import TextResult
+from recruitai.modules.agents.helpers.runner import Plan, TextResult
 from recruitai.modules.candidates.schemas import (
     CVInformation,
     Experience,
@@ -121,6 +121,7 @@ CANNED: dict[str, Any] = {
             )
         ]
     ),
+    "Plan": Plan(),
     "TextResult": TextResult(text="A canned helper answer."),
     "Review": Review.model_validate(  # the check of a flow chat's answer
         {

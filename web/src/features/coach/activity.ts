@@ -23,7 +23,12 @@ export type Context = {
 type T = (key: Key, vars?: Vars) => string
 const TOOLS = ['get_job', 'get_profile', 'get_fit_analysis', 'web_research'] as const
 
-const TEAM = { ask_agent: 'asked', team_check: 'checking', run_this_flow: 'preparing' } as const
+const TEAM = {
+  ask_agent: 'asked',
+  answer_directly: 'direct',
+  team_check: 'checking',
+  run_this_flow: 'preparing',
+} as const
 
 /** A step of a flow's chat in the user's language, or null for any other step. */
 const teamLabel = (tool: string | undefined, agent: string | null | undefined, t: T) =>

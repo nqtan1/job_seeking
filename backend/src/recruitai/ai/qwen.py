@@ -362,6 +362,7 @@ class QwenGateway:
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,  # ponytail: not forced here, "required" is unproven on Qwen
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         model_name = self.model_name(model, feature)

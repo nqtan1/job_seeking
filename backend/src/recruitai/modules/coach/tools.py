@@ -191,6 +191,7 @@ _LABELS = {
     "get_fit_analysis": "Checking the fit analysis",
     "ask_agent": "Asking an agent",
     "run_this_flow": "Preparing an action",
+    "answer_directly": "No agent needed",
 }
 
 

@@ -363,6 +363,18 @@ test('a flow is chatted with as a team: who was asked and why, and where each po
 
   const step = { ms: 1, status: 'done', untrusted: false }
   mocks.messages = [
+    { id: 'u', role: 'user', content: 'Hi', meta: null },
+    {
+      id: 'm',
+      role: 'assistant',
+      content: 'Hello!',
+      meta: { steps: [{ ...step, tool: 'answer_directly' }] },
+    },
+  ]
+  const direct = renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  expect(screen.getAllByText('No agent was needed for this reply').length).toBeGreaterThan(0)
+  direct.unmount()
+  mocks.messages = [
     { id: 'u', role: 'user', content: 'Lyon?', meta: null },
     {
       id: 'm',

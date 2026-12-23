@@ -139,6 +139,7 @@ export default {
   'coach.team.start.last': 'Qu’a trouvé la dernière exécution ?',
   'coach.team.start.run': 'Lance tout le flux',
   'coach.team.asked': 'Question à {name}',
+  'coach.team.direct': 'Aucun agent n’était nécessaire pour cette réponse',
   'coach.team.asked_title': 'Agents sollicités',
   'coach.team.checking': 'Vérification de la réponse',
   'coach.team.preparing': 'Préparation de l’exécution',

@@ -436,6 +436,18 @@ async def test_converse_yields_thoughts_text_usage_and_whole_tool_calls(db_sessi
     ).scalar_one()
     assert (row.status, row.input_tokens) == ("ok", 20)
 
+    gateway, client = _stream_gateway(
+        db_session, org_id, user_id, _converse_chunks(parts[:2], parts[2:])
+    )
+    spec = ToolSpec("get_job", "Read.", {"type": "object", "properties": {}})
+    async for _ in gateway.converse(
+        system="s", turns=[UserTurn("hi")], tools=[spec], feature="coach@3",
+        must_call=True,
+    ):  # fmt: skip
+        pass
+    config = client.aio.models.generate_content_stream.await_args.kwargs["config"]
+    assert config.tool_config.function_calling_config.mode == "ANY"  # forced call
+
 
 async def test_a_follow_up_call_of_the_turn_is_counted_but_not_refused_by_quota(
     db_session,
