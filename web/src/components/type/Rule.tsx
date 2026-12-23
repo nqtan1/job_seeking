@@ -15,5 +15,6 @@ export function Rule({
   kind?: keyof typeof LOOK
   className?: string
 }) {
-  return <hr className={cn('m-0 w-full border-0', LOOK[kind], className)} />
+  // no margin utility here: it would cancel the space a parent's `space-y-*` puts under the line
+  return <hr className={cn('w-full border-0', LOOK[kind], className)} />
 }

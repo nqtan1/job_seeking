@@ -18,7 +18,7 @@ type Props = {
  *  inside the shell's frame. */
 export function Page({ title, description, back, actions, children, fill }: Props) {
   return (
-    <div className={fill ? 'flex flex-col gap-4 lg:h-full lg:min-h-0' : 'space-y-4'}>
+    <div className={fill ? 'flex flex-col gap-4 pane:h-full pane:min-h-0' : 'space-y-4'}>
       <header className="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2">
         <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           {back && (
@@ -36,7 +36,7 @@ export function Page({ title, description, back, actions, children, fill }: Prop
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
       {fill ? (
-        <div className="min-h-0 flex-1 space-y-4 lg:overflow-y-auto lg:pr-2">{children}</div>
+        <div className="min-h-0 flex-1 space-y-4 pane:overflow-y-auto lg:pr-2">{children}</div>
       ) : (
         children
       )}

@@ -216,7 +216,7 @@ export function Composer(props: {
   return (
     <form
       onSubmit={submit}
-      className="shrink-0 bg-paper pt-2 pb-1 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
+      className="shrink-0 bg-paper pt-2 pb-1 flow:sticky flow:bottom-0 flow:z-10 flow:pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
     >
       <div className="rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40">
         <textarea

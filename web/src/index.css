@@ -5,6 +5,10 @@
 @import './styles/tokens.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Room for a screen as tall as the window whose columns scroll on their own: wide AND high enough.
+   A short or zoomed window is `flow`: the page scrolls, so no block is squeezed under another. */
+@custom-variant pane (@media (min-width: 64rem) and (min-height: 40rem));
+@custom-variant flow (@media not ((min-width: 64rem) and (min-height: 40rem)));
 
 @theme inline {
   --font-heading: var(--font-sans);

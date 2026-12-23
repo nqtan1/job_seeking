@@ -36,7 +36,7 @@ function Board() {
   return (
     <Workspace className="gap-6">
       <header className="flex shrink-0 flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <Kicker>{t('agents.title')}</Kicker>
           <h1 className="t-display-m">{t('agents.title')}</h1>
           <p className="t-note">{t('agents.lead')}</p>
@@ -47,7 +47,7 @@ function Board() {
       <Split cols="lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section
           aria-label={t('agents.index')}
-          className="flex min-h-0 min-w-0 flex-col gap-4 max-lg:min-h-96 lg:h-full"
+          className="flex min-h-0 min-w-0 flex-col gap-4 self-start pane:h-full"
         >
           <div className="max-h-[40%] shrink-0 overflow-y-auto">
             <SkillList agentId={null} />

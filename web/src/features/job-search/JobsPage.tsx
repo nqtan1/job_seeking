@@ -65,7 +65,7 @@ function Panes(p: {
     <>
       <div
         className={cn(
-          'min-w-0 xl:min-h-0 xl:overflow-y-auto xl:pr-2',
+          'min-w-0 xl:pane:min-h-0 xl:pane:overflow-y-auto xl:pr-2',
           p.detail && 'hidden xl:block',
         )}
       >
@@ -81,7 +81,7 @@ function Panes(p: {
       </div>
       <div
         className={cn(
-          'min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:border-l xl:border-rule xl:pl-4',
+          'min-w-0 space-y-3 xl:pane:min-h-0 xl:pane:overflow-y-auto xl:border-l xl:border-rule xl:pl-4',
           !p.detail && 'hidden xl:block',
         )}
       >
@@ -139,7 +139,7 @@ function FiltersColumn(p: {
   return (
     <aside
       aria-label={t('jobs.filters')}
-      className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pr-2"
+      className="min-w-0 space-y-3 xl:pane:min-h-0 xl:pane:overflow-y-auto xl:pr-2"
     >
       <SearchCard key={p.applied} {...p.card} />
       <Toolbar {...p.toolbar} />
@@ -162,7 +162,9 @@ function Results(p: {
   panes: PanesProps
 }) {
   const { view, jobs, search } = p
-  const span = (node: ReactNode) => <div className="xl:col-span-2 xl:overflow-y-auto">{node}</div>
+  const span = (node: ReactNode) => (
+    <div className="xl:col-span-2 xl:pane:overflow-y-auto">{node}</div>
+  )
   if (view === 'found' && search.isError) return span(<ErrorMessage error={search.error} />)
   if (view === 'saved' ? jobs.isPending : search.isPending) return span(<ListSkeleton />)
   if (view === 'saved' && jobs.isError) return span(<ErrorMessage error={jobs.error} />)
@@ -218,7 +220,7 @@ export function JobsPage() {
     ...opts,
   }
   return (
-    <div className="flex flex-col gap-4 xl:h-full xl:min-h-0">
+    <div className="flex flex-col gap-4 xl:pane:h-full xl:pane:min-h-0">
       <JobsHeader
         params={params}
         adding={adding}
@@ -228,7 +230,7 @@ export function JobsPage() {
         }}
       />
       {/* wide screens: filters | offers | the offer and its analysis, each scrolling by itself */}
-      <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[17rem_minmax(18rem,2fr)_3fr] xl:grid-rows-[minmax(0,1fr)]">
+      <div className="grid gap-4 xl:pane:min-h-80 xl:pane:flex-1 xl:grid-cols-[17rem_minmax(18rem,2fr)_3fr] xl:pane:grid-rows-[minmax(0,1fr)]">
         <FiltersColumn
           card={{
             values: params,
