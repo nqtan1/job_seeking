@@ -99,7 +99,9 @@ test('today: every line opens its thing, the Assistant answers in its column', a
   await expectNoA11yViolations(page)
 
   // a result has the right-click menu
-  await page.getByRole('link', { name: /EU AI Act summary/ }).click({ button: 'right' })
+  const result = page.getByRole('link', { name: /EU AI Act summary/ })
+  await result.scrollIntoViewIfNeeded() // scrolling closes a menu: on a phone the row is far down
+  await result.click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
   await expectNoA11yViolations(page)
   await page.keyboard.press('Escape')

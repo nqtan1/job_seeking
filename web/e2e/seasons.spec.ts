@@ -33,7 +33,7 @@ test('the season on the masthead: weather to play with, a preview, still, off, a
     await page.mouse.click(8, 500) // a click on the bare page throws a few, any way they like
     expect(await inTheAir(page)).toBeGreaterThan(0)
   }).toPass({ timeout: 8000 })
-  await page.getByRole('textbox', { name: 'Ask the assistant' }).fill('')
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('')
   await page.keyboard.type('hello')
   await expect.poll(() => inTheAir(page)).toBe(0)
 
