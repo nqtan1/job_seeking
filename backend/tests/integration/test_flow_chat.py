@@ -464,6 +464,10 @@ async def test_a_flow_and_its_chat_search_only_the_chosen_collection(
     await client.delete(f"{BASE}/library/collections/{robots}", headers=ada)
     r = await client.patch(url, headers=ada, json={"scope": [robots, rivers]})
     assert [s["kind"] for s in r.json()["scope"]] == ["gone", "collection"]
+    new = {"flow_id": flow["id"], "scope": [robots, rivers]}  # nor from a new chat
+    assert (await client.post(CHAT, headers=ada, json=new)).status_code == 201
+    new["scope"] = [foreign]
+    assert (await client.post(CHAT, headers=ada, json=new)).status_code == 422
     for bad in ({"scope": [foreign]}, {}):
         assert (await client.patch(url, headers=ada, json=bad)).status_code == 422
     everywhere = await client.patch(url, headers=ada, json={"scope": []})

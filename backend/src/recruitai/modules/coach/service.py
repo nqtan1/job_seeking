@@ -92,11 +92,14 @@ async def create_conversation(
         await jobs.get_job(db, org_id=org_id, job_id=job_id)
     if agent_id is not None:
         await helper_spec(db, settings, org_id=org_id, agent_id=agent_id)
-    kept = await library.check_scope(db, org_id=org_id, ids=scope)
+    flows_own: list[str] = []  # where the flow itself searches: its chat starts there
     if flow_id is not None:
         team = await team_of(db, settings, org_id=org_id, flow_id=flow_id)
-        if scope is None:  # nothing chosen: where the flow itself searches
-            kept = list(team.scope) or None
+        flows_own = list(team.scope)
+    if scope is None:
+        kept = flows_own or None
+    else:
+        kept = await library.check_scope(db, org_id=org_id, ids=scope, had=flows_own)
     conversation = await repository.create_conversation(
         db,
         org_id=org_id,
