@@ -241,6 +241,7 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "lessons",
         "calendar_blocks",
         "chat_files",
+        "todos",
     }
 
 

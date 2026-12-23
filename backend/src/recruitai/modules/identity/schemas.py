@@ -41,7 +41,9 @@ class TodayBlock(BaseModel):
     """One block of the Today page (ADR 0074): a built-in one, or the latest result of a flow.
     It only points at a flow; what it shows is read through the flow's own, org-scoped routes."""
 
-    kind: Literal["calendar", "needs", "todo", "running", "results", "flow"]
+    kind: Literal[
+        "calendar", "checklist", "needs", "todo", "running", "results", "flow"
+    ]
     column: Literal["left", "right"]
     title: str | None = Field(
         None,

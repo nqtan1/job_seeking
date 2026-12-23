@@ -10,6 +10,7 @@ export const MAX_BLOCKS = 12
 /** Today as it comes (ADR 0074), and what the built-in blocks of the "Add" panel are. */
 export const STANDARD: TodayBlock[] = [
   { kind: 'calendar', column: 'left' },
+  { kind: 'checklist', column: 'left' },
   { kind: 'needs', column: 'right' },
   { kind: 'todo', column: 'right' },
   { kind: 'running', column: 'right' },

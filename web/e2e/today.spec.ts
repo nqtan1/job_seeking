@@ -147,6 +147,43 @@ test('today: every line opens its thing, the Assistant answers in its column', a
   await expectNoA11yViolations(page)
 })
 
+test('my list: a line taken with + or dragged in, ticked, kept after a reload', async ({
+  page,
+}) => {
+  await signUp(page, 'mylist')
+  await page.route('**/api/v1/today', (route) => route.fulfill({ json: BRIEF }))
+  await page.route('**/api/v1/applications', (route) => route.fulfill({ json: APPLICATIONS }))
+  await page.goto('/')
+  const list = page.getByRole('region', { name: /My list/ })
+  await list.getByLabel('New task').fill('Buy stamps')
+  await page.keyboard.press('Enter')
+  await expect(list.getByRole('checkbox', { name: 'Done: Buy stamps' })).toBeVisible()
+  await page
+    .getByRole('button', { name: 'Add to my list: Prepare the interview at Soon Ltd' })
+    .click()
+  const interview = list.getByRole('link', { name: 'Prepare the interview at Soon Ltd' })
+  await expect(interview).toHaveAttribute('href', `/tracker/${ID(9)}/prep`)
+  let lines = 2
+  if (test.info().project.name === 'desktop') {
+    await page.getByRole('link', { name: /Lease reply/ }).dragTo(list) // a touch screen has the +
+    await expect(list.getByRole('link', { name: 'Review: Lease reply' })).toBeVisible()
+    lines = 3
+  }
+  await list.getByRole('checkbox', { name: 'Done: Buy stamps' }).click()
+  await expect(list.getByRole('checkbox', { name: 'Done: Buy stamps' })).toBeChecked()
+  await expect(list.getByRole('status')).toHaveText(`1 of ${lines} done`)
+  await expectNoA11yViolations(page)
+  await page.screenshot({ path: test.info().outputPath('my-list.png'), fullPage: true })
+  await page.reload()
+  await expect(list.getByRole('checkbox', { name: 'Done: Buy stamps' })).toBeChecked()
+  await list.getByRole('button', { name: 'Remove: Buy stamps' }).click()
+  await expect(list.getByLabel('New task')).toBeFocused()
+  await expect(list.getByRole('checkbox')).toHaveCount(lines - 1)
+  // on a desktop the day still fits the window
+  const spare = await page.locator('#daybook-main').evaluate((e) => e.scrollHeight - e.clientHeight)
+  if (test.info().project.name === 'desktop') expect(spare).toBeLessThanOrEqual(1)
+})
+
 test('a failed session is said on the work, and the next question is answered', async ({
   page,
 }) => {
@@ -175,13 +212,13 @@ test('follow a topic: a block that fills itself, kept after a reload', async ({ 
   await page.goto('/')
   await page.getByRole('button', { name: 'Customize' }).click()
   const left = page.getByRole('region', { name: 'Left column' })
-  await expect(left.getByRole('textbox')).toHaveCount(1)
+  await expect(left.getByRole('textbox')).toHaveCount(2)
   await expectNoA11yViolations(page)
   // by hand: a card dragged to the other column
   if (test.info().project.name === 'desktop') {
     const right = page.getByRole('region', { name: 'Right column' })
     await right.getByRole('listitem').last().dragTo(left.getByRole('listitem').first())
-    await expect(left.getByRole('textbox')).toHaveCount(2)
+    await expect(left.getByRole('textbox')).toHaveCount(3)
   }
   await left.getByRole('button', { name: 'Add a block' }).click()
   const panel = page.getByRole('dialog', { name: 'Add a block' })

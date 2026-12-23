@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import type { HTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useT } from '@/i18n'
 import { askCoachUrl } from '@/features/coach/link'
@@ -58,62 +59,78 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
 
 /** Each thing to do with its next step: prepare, draft a follow-up, close. Also on Today and in
  *  an opened Inbox reminder. */
-export function AttentionList({ items, compact }: { items: Attention[]; compact?: boolean }) {
+export function AttentionList({
+  items,
+  compact,
+  rowProps,
+  extra,
+}: {
+  items: Attention[]
+  compact?: boolean
+  /** What the page adds to a row (drag), and after its buttons. */
+  rowProps?: (item: Attention) => HTMLAttributes<HTMLLIElement>
+  extra?: (item: Attention) => ReactNode
+}) {
   const t = useT()
   const change = useChangeStatus()
   return (
     <>
       <ul className="space-y-2 text-sm lg:space-y-0 lg:divide-y lg:divide-warning/30">
-        {items.map(({ app, kind, days }) => (
-          <li
-            key={`${kind}-${app.id}`}
-            className={cn(
-              'flex flex-wrap items-center justify-between gap-2',
-              compact ? 'lg:py-1.5' : 'lg:flex-col lg:items-start lg:py-3',
-            )}
-          >
-            <span className="min-w-0">
-              {kind === 'interview'
-                ? days === 0
-                  ? t('tracker.attn.interview_today', { company: app.company_name })
-                  : t('tracker.attn.interview_in', { company: app.company_name, count: days })
-                : t('tracker.attn.no_reply', { company: app.company_name, days })}
-            </span>
-            <span className="flex flex-wrap gap-2">
-              {kind === 'interview' ? (
-                <Link to={`/tracker/${app.id}/prep`} className={buttonVariants({ size: 'sm' })}>
-                  {t('tracker.attn.prepare')}
-                </Link>
-              ) : (
-                <Link
-                  to={askCoachUrl(
-                    app.job_id,
-                    app.job_title
-                      ? t('tracker.attn.ask_role', {
-                          company: app.company_name,
-                          title: app.job_title,
-                          days,
-                        })
-                      : t('tracker.attn.ask', { company: app.company_name, days }),
-                  )}
-                  className={buttonVariants({ size: 'sm', variant: 'outline' })}
-                >
-                  {t('tracker.attn.draft')}
-                </Link>
+        {items.map((item) => {
+          const { app, kind, days } = item
+          return (
+            <li
+              key={`${kind}-${app.id}`}
+              {...rowProps?.(item)}
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-2',
+                compact ? 'lg:py-1.5' : 'lg:flex-col lg:items-start lg:py-3',
               )}
-              {kind === 'ghost' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={change.isPending}
-                  onClick={() => change.mutate({ id: app.id, status: 'ghosted' })}
-                >
-                  {t('tracker.attn.ghost')}
-                </Button>
-              )}
-            </span>
-          </li>
-        ))}
+            >
+              <span className="min-w-0">
+                {kind === 'interview'
+                  ? days === 0
+                    ? t('tracker.attn.interview_today', { company: app.company_name })
+                    : t('tracker.attn.interview_in', { company: app.company_name, count: days })
+                  : t('tracker.attn.no_reply', { company: app.company_name, days })}
+              </span>
+              <span className="flex flex-wrap gap-2">
+                {kind === 'interview' ? (
+                  <Link to={`/tracker/${app.id}/prep`} className={buttonVariants({ size: 'sm' })}>
+                    {t('tracker.attn.prepare')}
+                  </Link>
+                ) : (
+                  <Link
+                    to={askCoachUrl(
+                      app.job_id,
+                      app.job_title
+                        ? t('tracker.attn.ask_role', {
+                            company: app.company_name,
+                            title: app.job_title,
+                            days,
+                          })
+                        : t('tracker.attn.ask', { company: app.company_name, days }),
+                    )}
+                    className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                  >
+                    {t('tracker.attn.draft')}
+                  </Link>
+                )}
+                {kind === 'ghost' && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ id: app.id, status: 'ghosted' })}
+                  >
+                    {t('tracker.attn.ghost')}
+                  </Button>
+                )}
+                {extra?.(item)}
+              </span>
+            </li>
+          )
+        })}
       </ul>
       <ErrorMessage error={change.error} />
     </>

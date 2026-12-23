@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { HTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { MenuButton } from '@/components/ContextMenu'
 import type { ContextMenuApi } from '@/components/contextMenu'
@@ -6,6 +6,8 @@ import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
 import { cn } from 'cn'
 import { toolText } from '@/lib/tools'
+import { TakeButton } from './Checklist'
+import { dragLine } from './todos'
 import { daysLeft, pathOf, type TodayItem } from './lib'
 import { useTodayText } from './messages'
 
@@ -22,6 +24,7 @@ export function Block({
   more,
   footer,
   className,
+  drop,
   children,
 }: {
   id: string
@@ -35,10 +38,13 @@ export function Block({
   more?: ReactNode
   footer?: ReactNode
   className?: string
+  /** What a block that takes dropped lines listens to. */
+  drop?: HTMLAttributes<HTMLElement>
   children: ReactNode
 }) {
   return (
     <section
+      {...drop}
       aria-labelledby={`${id}-h`}
       id={id}
       className={cn(
@@ -81,6 +87,7 @@ export function Section({
   now,
   action,
   menu,
+  take,
   ...block
 }: {
   id: string
@@ -95,6 +102,8 @@ export function Section({
   action?: { to: string; label: string }
   /** The right-click menu of the lines (the caller renders it). */
   menu?: ContextMenuApi<TodayItem>
+  /** Lines can go in the checklist: what each is called there. */
+  take?: (item: TodayItem) => string
 }) {
   return (
     <Block
@@ -115,16 +124,22 @@ export function Section({
       }
     >
       <ul>
-        {items.map((i) => (
-          <li
-            key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}
-            {...menu?.rowProps(i)}
-            className="group flex items-center border-b border-rule last:border-b-0"
-          >
-            <Line item={i} now={now} />
-            {menu && <MenuButton menu={menu} target={i} />}
-          </li>
-        ))}
+        {items.map((i) => {
+          const source = `${i.kind}:${Object.values(i.link.ids).join(':')}`
+          const line = take && { title: take(i), link: pathOf(i.link), source }
+          return (
+            <li
+              key={`${source}:${i.at}:${i.title}`}
+              {...menu?.rowProps(i)}
+              {...(line && dragLine(line))}
+              className="group flex items-center border-b border-rule last:border-b-0"
+            >
+              <Line item={i} now={now} />
+              {line && <TakeButton line={line} />}
+              {menu && <MenuButton menu={menu} target={i} />}
+            </li>
+          )
+        })}
       </ul>
     </Block>
   )

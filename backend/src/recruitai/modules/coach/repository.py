@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.db import bind_org
 from recruitai.core.ids import new_id
 from recruitai.modules.coach.models import ChatFile, CoachAction, Conversation, Message
 
@@ -101,6 +102,7 @@ async def list_conversations(
 ) -> list[tuple[Conversation, str | None, datetime]]:
     """Newest activity first. The title is the first user message, so no extra column
     (sent without a word: its file's name)."""
+    await bind_org(session, org_id)  # ``chat_files`` is under row-level security
     first = (
         select(Message.content)
         .where(Message.conversation_id == Conversation.id, Message.role == "user")

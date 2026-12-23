@@ -10,6 +10,7 @@ import { useMe } from '@/lib/me'
 import { Agenda } from '@/features/calendar/Agenda'
 import { useAgendaView } from '@/features/calendar/useAgendaView'
 import { cn } from 'cn'
+import { Checklist } from './Checklist'
 import { type Column, inColumn, keyOf, STANDARD, type TodayBlock } from './layout'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
@@ -43,14 +44,14 @@ const COLUMN =
 const CHAT = ['lg:col-span-12', 'lg:col-span-8', 'lg:col-span-4 xl:col-span-5']
 // the calendar over the whole width, the other blocks of its column in a row under it
 const ON_TOP =
-  'min-w-0 max-lg:contents lg:order-first lg:col-span-12 lg:grid lg:grid-cols-3 lg:gap-3 lg:*:max-h-96 lg:[&>#calendar]:order-first lg:[&>#calendar]:col-span-3 lg:[&>#calendar]:max-h-none lg:[&>#calendar]:min-h-0'
+  'min-w-0 max-lg:contents lg:order-first lg:col-span-12 lg:flex lg:flex-wrap lg:items-start lg:gap-3 lg:*:max-h-96 lg:*:grow lg:*:basis-80 lg:[&>#calendar]:order-first lg:[&>#calendar]:min-h-0 lg:[&>#calendar]:max-h-none lg:[&>#calendar]:basis-full'
 
 /** What the person is arranging: nothing is saved before "Done". `add` = the column a block is
  *  being added to. */
 type Draft = { blocks: TodayBlock[]; add?: Column }
 
 /** `/` with the Daybook: the date, then the person's blocks in two columns (ADR 0074; as it comes,
- *  the agenda left, what needs you, runs and came in right) around the chat with the Assistant. A
+ *  the agenda and the person's list left, what needs you, runs and came in right) around the chat with the Assistant. A
  *  week or a month takes the whole width, the blocks go under it. In a `pane` window the day fits
  *  the window: each block scrolls inside, the page does not. */
 export function DaybookToday() {
@@ -183,7 +184,12 @@ function Side(p: {
         isLeft ? 'lg:[view-transition-name:today-agenda]' : 'lg:[view-transition-name:today-needs]',
       )}
     >
-      <Blocks list={list} now={p.now} standard={p.standard} />
+      <Blocks
+        list={list}
+        now={p.now}
+        standard={p.standard}
+        takes={p.shown.some((b) => b.kind === 'checklist')}
+      />
     </div>
   )
 }
@@ -232,7 +238,18 @@ function Head(p: {
 }
 
 /** The blocks of one column. The built-in ones share one request (`GET /today`). */
-function Blocks({ list, now, standard }: { list: TodayBlock[]; now: number; standard: boolean }) {
+function Blocks({
+  list,
+  now,
+  standard,
+  takes,
+}: {
+  list: TodayBlock[]
+  now: number
+  standard: boolean
+  /** The person's list is on the page: lines of other blocks can go in it. */
+  takes: boolean
+}) {
   const t = useTodayText()
   const brief = useToday()
   const b = brief.data
@@ -255,11 +272,13 @@ function Blocks({ list, now, standard }: { list: TodayBlock[]; now: number; stan
                 key="calendar"
                 next={b?.calendar ?? []}
                 title={block.title}
-                className="pane:min-h-64 pane:flex-1"
+                className="pane:min-h-48 pane:grow"
               />
             )
           case 'todo':
-            return <Todo key="todo" title={block.title} />
+            return <Todo key="todo" title={block.title} takes={takes} />
+          case 'checklist':
+            return <Checklist key="checklist" title={block.title} />
           case 'needs':
             return (
               b && (
@@ -271,6 +290,7 @@ function Blocks({ list, now, standard }: { list: TodayBlock[]; now: number; stan
                   empty={t('d.needs_none')}
                   items={b.needs_you}
                   now={now}
+                  take={takes ? (i) => t('d.review_step', { step: i.title }) : undefined}
                 />
               )
             )

@@ -10,5 +10,5 @@ export function useBlockName() {
     b.title ||
     (b.kind === 'flow'
       ? (flows.data?.find((f) => f.id === b.flow_id)?.name ?? t('w.flow'))
-      : t(b.kind === 'calendar' ? 'w.calendar' : `d.${b.kind}`))
+      : t(b.kind === 'calendar' ? 'w.calendar' : b.kind === 'checklist' ? 'd.list' : `d.${b.kind}`))
 }
