@@ -10,5 +10,5 @@ export const DOT: Record<Group, string> = {
   learning: 'bg-group-learning',
 }
 export const isGroup = (g: string | null): g is Group => GROUPS.includes(g as Group)
-/** The Reader's fixed frame height: a PDF is fitted whole inside it, never longer than its window. */
-export const PREVIEW_HEIGHT = 520
+/** The Reader's frame height: most of the window, so a page as wide as the column is comfortable to read. */
+export const previewHeight = () => Math.max(520, Math.round(window.innerHeight * 0.75))

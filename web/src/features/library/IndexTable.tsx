@@ -96,7 +96,7 @@ export function IndexTable({
       />
     )
   return (
-    <div className="space-y-3">
+    <div className="@container space-y-3">
       <table
         aria-label={t('library.index')}
         className="t-ui w-full table-fixed border-collapse text-left"
@@ -109,10 +109,10 @@ export function IndexTable({
             <th scope="col" className="py-2 pr-2 font-semibold">
               {t('library.col.title')}
             </th>
-            <th scope="col" className="w-24 px-2 py-2 font-semibold">
+            <th scope="col" className="hidden w-24 px-2 py-2 font-semibold @xs:table-cell">
               {t('library.col.kind')}
             </th>
-            <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold sm:table-cell">
+            <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold @md:table-cell">
               {t('library.col.added')}
             </th>
           </tr>
@@ -133,10 +133,10 @@ export function IndexTable({
                 />
               </td>
               <TitleCell item={target(i)} group={i.group} menu={menu} onOpen={onOpen} />
-              <td className="px-2 py-1 whitespace-nowrap text-soft">
+              <td className="hidden px-2 py-1 whitespace-nowrap text-soft @xs:table-cell">
                 {t(`library.kind.${i.kind as 'paper' | 'web'}`)}
               </td>
-              <td className="hidden py-1 pl-2 whitespace-nowrap text-soft sm:table-cell">
+              <td className="hidden py-1 pl-2 whitespace-nowrap text-soft @md:table-cell">
                 {new Date(i.created_at).toLocaleDateString(lang)}
               </td>
             </tr>

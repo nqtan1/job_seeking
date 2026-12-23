@@ -1,4 +1,5 @@
-import { Split, SCROLL, Workspace } from '@/components/Workspace'
+import { Splitter } from '@/components/Splitter'
+import { SCROLL, Workspace } from '@/components/Workspace'
 import { cn } from 'cn'
 import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
@@ -35,70 +36,77 @@ export function LibraryPage() {
         <p className="t-note">{t('library.lead')}</p>
       </header>
       <Rule kind="double" className="shrink-0" />
-      <Split cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className={cn(SCROLL, 'space-y-4 lg:pr-2')}>
-          <search aria-label={t('library.filters')} className="flex flex-wrap gap-2">
-            <Input
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              aria-label={t('library.search')}
-              placeholder={t('library.search')}
-              className="min-w-40 flex-1"
+      <Splitter
+        name="library"
+        label={t('library.resize')}
+        first={46}
+        left={
+          <div className={cn(SCROLL, 'space-y-4 lg:pr-2')}>
+            <search aria-label={t('library.filters')} className="flex flex-wrap gap-2">
+              <Input
+                type="search"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                aria-label={t('library.search')}
+                placeholder={t('library.search')}
+                className="min-w-40 flex-1"
+              />
+              <NativeSelect
+                value={s.group}
+                onChange={(e) => set({ group: e.target.value })}
+                aria-label={t('library.group')}
+              >
+                <NativeSelectOption value="">{t('library.any_group')}</NativeSelectOption>
+                {GROUPS.map((g) => (
+                  <NativeSelectOption key={g} value={g}>
+                    {t(`library.group.${g}`)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                value={s.kind}
+                onChange={(e) => set({ kind: e.target.value })}
+                aria-label={t('library.kind')}
+              >
+                <NativeSelectOption value="">{t('library.any_kind')}</NativeSelectOption>
+                {KINDS.map((k) => (
+                  <NativeSelectOption key={k} value={k}>
+                    {t(`library.kind.${k}`)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </search>
+            <IndexTable
+              filters={s}
+              doc={s.doc}
+              onOpen={(id) => set({ doc: id, page: '' })}
+              onDeleted={(id) => {
+                if (id === s.doc) set({ doc: '', page: '' })
+                setPicked((all) => all.filter((x) => x.id !== id))
+              }}
+              picked={picked}
+              onPick={(p) =>
+                setPicked((all) =>
+                  all.some((x) => x.id === p.id) ? all.filter((x) => x.id !== p.id) : [...all, p],
+                )
+              }
             />
-            <NativeSelect
-              value={s.group}
-              onChange={(e) => set({ group: e.target.value })}
-              aria-label={t('library.group')}
-            >
-              <NativeSelectOption value="">{t('library.any_group')}</NativeSelectOption>
-              {GROUPS.map((g) => (
-                <NativeSelectOption key={g} value={g}>
-                  {t(`library.group.${g}`)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              value={s.kind}
-              onChange={(e) => set({ kind: e.target.value })}
-              aria-label={t('library.kind')}
-            >
-              <NativeSelectOption value="">{t('library.any_kind')}</NativeSelectOption>
-              {KINDS.map((k) => (
-                <NativeSelectOption key={k} value={k}>
-                  {t(`library.kind.${k}`)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </search>
-          <IndexTable
-            filters={s}
-            doc={s.doc}
-            onOpen={(id) => set({ doc: id, page: '' })}
-            onDeleted={(id) => {
-              if (id === s.doc) set({ doc: '', page: '' })
-              setPicked((all) => all.filter((x) => x.id !== id))
-            }}
-            picked={picked}
-            onPick={(p) =>
-              setPicked((all) =>
-                all.some((x) => x.id === p.id) ? all.filter((x) => x.id !== p.id) : [...all, p],
-              )
-            }
-          />
-          <UploadPaper />
-          <ResearchBar picked={picked} onClear={() => setPicked([])} />
-        </div>
-        <div className={cn(SCROLL, 'space-y-8 lg:pr-2')}>
-          {s.doc ? (
-            <Preview key={s.doc} docId={s.doc} page={Number(s.page) || 0} />
-          ) : (
-            <p className="t-note">{t('library.pick')}</p>
-          )}
-          <Collections />
-          <TidySuggestions />
-        </div>
-      </Split>
+            <UploadPaper />
+            <ResearchBar picked={picked} onClear={() => setPicked([])} />
+          </div>
+        }
+        right={
+          <div className={cn(SCROLL, 'space-y-8 lg:pr-2')}>
+            {s.doc ? (
+              <Preview key={s.doc} docId={s.doc} page={Number(s.page) || 0} />
+            ) : (
+              <p className="t-note">{t('library.pick')}</p>
+            )}
+            <Collections />
+            <TidySuggestions />
+          </div>
+        }
+      />
     </Workspace>
   )
 }

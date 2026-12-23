@@ -32,7 +32,6 @@ export function Reader({
   mode = 'fit',
   height,
   onQuote,
-  kind = 'pdf',
   data,
 }: {
   docId: string
@@ -40,7 +39,6 @@ export function Reader({
   mode?: 'fit' | 'preview'
   height: number
   onQuote?: (text: string) => void
-  kind?: 'pdf' | 'web'
   data?: DocumentPages
 }) {
   const t = useReaderText()
@@ -68,7 +66,8 @@ export function Reader({
     if (text) onQuote?.(text)
   }
   let body
-  if (kind === 'web' && doc) body = <WebPage html={doc.html ?? ''} />
+  if (doc?.html != null)
+    body = <WebPage html={doc.html} /> // only a saved web page has html
   else if (!doc && query.error) body = <ErrorMessage error={query.error} />
   else if (!doc)
     body = (
@@ -113,12 +112,9 @@ export function Reader({
           fit === 'width' ? 'overflow-x-scroll' : 'overflow-x-hidden',
         )}
       >
-        {doc &&
-          kind === 'pdf' &&
-          doc.pages.length > 0 &&
-          doc.pages.every((pg) => !pg.boxes.length) && (
-            <p className="mb-2 text-xs text-soft">{t('reader.no_text')}</p>
-          )}
+        {doc && doc.pages.length > 0 && doc.pages.every((pg) => !pg.boxes.length) && (
+          <p className="mb-2 text-xs text-soft">{t('reader.no_text')}</p>
+        )}
         {body}
       </div>
     </section>
