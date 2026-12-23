@@ -4,5 +4,6 @@ export const libraryKeys = {
   list: (f: { group: string; kind: string; q: string }) => ['library', 'list', f] as const,
   item: (id: string) => ['library', 'item', id] as const,
   collections: ['library', 'collections'] as const,
+  scope: (ids: string[]) => ['library', 'scope', ids] as const,
   tidy: ['library', 'tidy'] as const,
 }

@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { ReadTrace } from '@/features/work/ReadTrace'
-import { ScopeBar } from '@/features/work/ScopeBar'
+import { useChatScope } from '@/features/coach/about'
+import { ScopeBar } from '@/features/library/ScopeBar'
 import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({
@@ -61,29 +62,67 @@ test('ticking papers in the Library starts a research work with that scope and o
   await waitFor(() => expect(screen.getByLabelText('url')).toHaveTextContent('/work/w9'))
 })
 
-const work = (scope: { document_id: string; title: string }[]) =>
-  ({ id: 'w1', scope }) as Parameters<typeof ScopeBar>[0]['work']
+const PAPER = { id: 'd1', title: 'Paper A', kind: 'paper' as const }
+const FOLDER = { id: 'c1', title: 'Robots', kind: 'collection' as const }
 
-test('the Papers row adds and removes a paper with one PATCH each, and explains a refusal', async () => {
+test('where agents search: a collection and papers are ticked, a deleted one can only be removed', async () => {
   const user = userEvent.setup()
-  mocks.PATCH.mockResolvedValueOnce({ data: work([]) }).mockResolvedValueOnce({
-    error: { status: 422, code: 'scope_invalid', title: 'x' },
-  })
-  renderWithApp(
-    <ScopeBar work={work([{ document_id: 'd1', title: 'Paper A' }])} onOpen={() => {}} />,
+  const change = vi.fn()
+  const open = vi.fn()
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (path: string) =>
+    path === '/api/v1/library/collections'
+      ? { data: [{ id: 'c1', name: 'Robots', count: 3, papers: 3, for_agents: 2 }] }
+      : get(path),
   )
-  await user.click(screen.getByRole('button', { name: 'Remove Paper A' }))
-  expect(mocks.PATCH).toHaveBeenLastCalledWith('/api/v1/works/{work_id}', {
-    params: { path: { work_id: 'w1' } },
-    body: { scope: [] },
+  const gone = { id: 'x', title: null, kind: 'gone' as const }
+  renderWithApp(<ScopeBar scope={[PAPER, gone]} onChange={change} onOpen={open} />)
+  await user.click(screen.getByRole('button', { name: 'Paper A' }))
+  expect(open).toHaveBeenCalledWith('d1')
+  await user.click(screen.getByRole('button', { name: 'Remove Deleted from your library' }))
+  expect(change).toHaveBeenLastCalledWith([PAPER])
+  await user.click(screen.getByRole('button', { name: 'Choose where' }))
+  await user.click(await screen.findByRole('checkbox', { name: /Robots ?2 papers/ }))
+  expect(change).toHaveBeenLastCalledWith([PAPER, gone, FOLDER])
+  await user.click(await screen.findByRole('checkbox', { name: /Paper A/ }))
+  expect(change).toHaveBeenLastCalledWith([gone])
+})
+
+test('a chat keeps its place on the server, a new one sends it, an agent that cannot search has none', async () => {
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (path: string) =>
+    path === '/api/v1/coach/conversations/{conversation_id}'
+      ? { data: { id: 'k1', scope: [PAPER] } }
+      : path === '/api/v1/agents/{agent_id}'
+        ? { data: { id: 'a1', spec: { tools: ['web_search'] } } }
+        : get(path),
+  )
+  mocks.PATCH.mockResolvedValue({ data: { id: 'k1', scope: [FOLDER] } })
+  function Probe({ id, agentId }: { id?: string; agentId?: string }) {
+    const { bar, draft } = useChatScope(id, { agentId })
+    if (!bar) return <p>no search</p>
+    return (
+      <button onClick={() => bar.onChange([FOLDER])}>
+        {bar.scope.map((s) => s.title).join() || 'everywhere'} {draft?.join()}
+      </button>
+    )
+  }
+  const user = userEvent.setup()
+  const { unmount } = renderWithApp(<Probe id="k1" />)
+  await user.click(await screen.findByRole('button', { name: /Paper A/ }))
+  expect(await screen.findByRole('button', { name: /Robots/ })).toBeInTheDocument()
+  expect(mocks.PATCH).toHaveBeenCalledWith('/api/v1/coach/conversations/{conversation_id}', {
+    params: { path: { conversation_id: 'k1' } },
+    body: { scope: ['c1'] },
   })
-  await user.click(screen.getByRole('button', { name: '+ Add papers' }))
-  await user.click(await screen.findByRole('checkbox', { name: /Paper B/ }))
-  expect(mocks.PATCH).toHaveBeenLastCalledWith('/api/v1/works/{work_id}', {
-    params: { path: { work_id: 'w1' } },
-    body: { scope: ['d1', 'd2'] },
-  })
-  expect(await screen.findByRole('alert')).toHaveTextContent(/no longer in your library/)
+  unmount()
+  const fresh = renderWithApp(<Probe />)
+  await user.click(screen.getByRole('button', { name: /everywhere/ }))
+  expect(screen.getByRole('button', { name: 'Robots c1' })).toBeInTheDocument()
+  expect(mocks.PATCH).toHaveBeenCalledTimes(1)
+  fresh.unmount()
+  renderWithApp(<Probe agentId="a1" />)
+  expect(await screen.findByText('no search')).toBeInTheDocument()
 })
 
 test('What it read lists the query, the paper, page and quote, and a click opens that paper', async () => {

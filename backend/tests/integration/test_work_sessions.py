@@ -610,10 +610,23 @@ async def test_a_works_papers_scope_its_searches_and_the_trace_shows_what_was_re
     assert (await client.patch(  # another org's work is not found
         f"{BASE}/works/{work}", headers=bob, json={"scope": []}
     )).status_code == 404  # fmt: skip
-    ok = await client.patch(
-        f"{BASE}/works/{work}", headers=ada, json={"scope": [str(salmon), str(salmon)]}
+    # a collection counts with what it holds when the search runs (ADR 0081)
+    rivers = await client.post(
+        f"{BASE}/library/collections", headers=ada, json={"name": "Rivers"}
     )
-    assert ok.json()["scope"] == [{"document_id": str(salmon), "title": "Salmon paper"}]
+    folder = rivers.json()["id"]
+    ok = await client.patch(
+        f"{BASE}/works/{work}", headers=ada, json={"scope": [folder, folder]}
+    )
+    assert ok.json()["scope"] == [
+        {"id": folder, "title": "Rivers", "kind": "collection"}
+    ]
+    added = await client.post(
+        f"{BASE}/library/collections/{folder}/items",
+        headers=ada,
+        json={"document_id": str(salmon)},
+    )
+    assert added.status_code == 204
 
     # the session searches only the chosen paper; the trace lists what it read and claimed
     sent_ = await client.post(

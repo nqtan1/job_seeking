@@ -93,8 +93,8 @@ async def get_work(work_id: UUID, ctx: Ctx, db: Db) -> WorkDetail:
     responses=problem_responses(Unauthorized, NotFound, ValidationFailed),
 )
 async def set_scope(work_id: UUID, body: WorkScopeIn, ctx: Ctx, db: Db) -> WorkDetail:
-    """Change the papers the agent searches, between two questions: the list replaces the old one
-    (empty = the whole library). Every id must be one of your library items (`scope_invalid`)."""
+    """Change where the agent searches, between two questions: the list replaces the old one
+    (empty = the whole library). Every id must be your own collection or item (`scope_invalid`)."""
     return await service.set_scope(
         db, org_id=ctx.org_id, work_id=work_id, scope=body.scope
     )

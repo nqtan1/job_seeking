@@ -194,8 +194,14 @@ def _profile_block(
     return f"\n<user_profile>\n{text}\n</user_profile>\n"
 
 
+LIBRARY_TOOL = "knowledge_search"
+
+
 def _tool_ids(
-    spec: tuple[str, list[str]] | None, team: Team | None, *, job_attached: bool
+    spec: tuple[str, list[str]] | None,
+    team: Team | None,
+    job_attached: bool,
+    scoped: bool,
 ) -> list[str]:
     """The registry ids offered this turn: the helper's own, else the Assistant's."""
     ids = helpers.COACH_TOOLS if spec is None else spec[1]
@@ -205,7 +211,10 @@ def _tool_ids(
     if spec is None and not job_attached:
         # in place of the tools that need a job, and of the profile's, whole in this prompt:
         # a turn never offers more than MAX_TOOLS
-        return [t for t in ids if t != "profile_read"] + helpers.CALENDAR_TOOLS
+        ids = [t for t in ids if t != "profile_read"]
+        return [*ids, *helpers.CALENDAR_TOOLS, LIBRARY_TOOL]
+    if spec is None and scoped:  # they chose papers for this job's chat: same limit
+        return [LIBRARY_TOOL if t == "set_up_job_hunter" else t for t in ids]
     return ids
 
 
@@ -300,7 +309,7 @@ async def build_prompt(
         profile=profile,
         job_ref=job_ref,
         counts=counts,
-        tools=_tool_ids(spec, team, job_attached=job is not None),
+        tools=_tool_ids(spec, team, job is not None, bool(conversation.scope)),
         team=team,
         known=(
             *(profile_block, about_block, job_block, saved_block),

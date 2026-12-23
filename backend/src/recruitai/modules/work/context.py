@@ -91,7 +91,7 @@ def build_context(
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
     result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
-    ``agents.helpers.service.guidance``. ``papers``: titles of the work's chosen papers. The newest messages and steps that fit are kept; older
+    ``agents.helpers.service.guidance``. ``papers``: names of the work's chosen papers and collections. The newest messages and steps that fit are kept; older
     ones are left out."""
     said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
     said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)
@@ -109,7 +109,7 @@ def build_context(
         listed = "\n".join(f"- {clip(' '.join(t.split()), 200)}" for t in papers)
         head.append(
             _block(
-                "papers (knowledge_search looks only in these)",
+                "papers and collections (knowledge_search looks only in these)",
                 clip(listed, PAPERS_CHARS),
             )
         )

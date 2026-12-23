@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
-import { useClaims, useSources, useWork, type Work } from './api'
+import { useClaims, useSetScope, useSources, useWork, type Work } from './api'
 import { Conversation } from './Conversation'
 import { DeleteWork } from './DeleteWork'
 import { wideNow } from './lib'
@@ -15,8 +15,8 @@ import { workKeys } from './keys'
 import { useWorkText } from './messages'
 import { Splitter } from '@/components/Splitter'
 import { Workspace } from '@/components/Workspace'
+import { ScopeBar } from '@/features/library/ScopeBar'
 import { SessionReview } from './SessionReview'
-import { ScopeBar } from './ScopeBar'
 import { SidePane } from './SidePane'
 
 const KEYS = ['pane', 'session', 'doc', 'cite', 'page'] as const
@@ -87,6 +87,7 @@ export function WorkPage() {
   const { id = '' } = useParams()
   const [s, set] = useSearchState(KEYS)
   const work = useWork(id)
+  const setScope = useSetScope(id)
   const sources = useSources(id)
   const claims = useClaims(id)
   const latest = work.data?.sessions[0]
@@ -118,7 +119,13 @@ export function WorkPage() {
         setSide={setSide}
         onHow={(session) => show({ pane: 'steps', session })}
       />
-      <ScopeBar work={work.data} onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })} />
+      <ScopeBar
+        scope={work.data.scope}
+        onChange={setScope.mutate}
+        error={setScope.error}
+        note={t('work.scope_note')}
+        onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })}
+      />
       {waiting && liveId && (
         <SessionReview key={waiting.id} sessionId={liveId} stepId={waiting.id} />
       )}

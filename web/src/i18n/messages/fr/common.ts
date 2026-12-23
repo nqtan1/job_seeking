@@ -8,7 +8,7 @@ export default {
   'err.upload_cv': 'Importer mon CV',
   'err.generic': 'Une erreur est survenue. Veuillez réessayer.',
   'err.scope_invalid':
-    'Les articles choisis ne sont plus dans votre bibliothèque. Choisissez-les à nouveau.',
+    'Un article ou une collection choisis ne sont plus dans votre bibliothèque. Choisissez à nouveau.',
   'err.cv_required':
     'Importez d’abord votre CV : votre adéquation, vos lettres et vos conseils en partent.',
   'err.tools_unavailable': 'Le service d’outils n’a pas répondu. Réessayez dans une minute.',

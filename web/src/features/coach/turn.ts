@@ -155,7 +155,7 @@ const sendWithFiles =
   }
 
 /** The chat a new one's first message goes to. A failed first message is tried again in the same
- *  chat (its files are already there), unless the job, agent or flow changed. */
+ *  chat (its files are already there), unless the job, agent, flow or place to search changed. */
 function useOpening() {
   const opened = useRef<{ key: string; id: string }>(undefined)
   const open = async (about: Parameters<typeof createConversation>[0]) => {
@@ -196,6 +196,7 @@ export function useChatTurn(
   messages: unknown,
   flowId: string | null = null,
   opened?: (id: string, said: string) => void,
+  scope?: string[],
 ) {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -209,7 +210,7 @@ export function useChatTurn(
   const draft = useDraftFiles()
   const choice = useModelChoice()
   const opening = useOpening()
-  const inFlow = flowId ? { flow_id: flowId } : {}
+  const about = { job_id: draftJob, agent_id: agentId, flow_id: flowId ?? undefined, scope }
 
   useEffect(() => () => abort.current?.abort(), [])
 
@@ -228,7 +229,6 @@ export function useChatTurn(
     let cid = conversationId
     const before = qc.getQueryData<Stored[]>(['messages', conversationId])?.at(-1)?.id
     try {
-      const about = { job_id: draftJob, agent_id: agentId, ...inFlow }
       const id = conversationId ?? (await opening.open(about))
       cid = id
       await start(

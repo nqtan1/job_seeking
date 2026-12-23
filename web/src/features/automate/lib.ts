@@ -11,7 +11,12 @@ type Ends = S['InputNode'] | S['OutputNode']
  *  (`fixed`, `minutes`, `flow_id`), which the server would take over `settings`. */
 export type Step = Pick<S['ToolNode'], 'id' | 'type' | 'tool' | 'settings' | 'position'>
 export type Value = Step['settings'][string]
-export type Line = { input: S['InputNode']; steps: Step[]; output: S['OutputNode'] }
+export type Line = {
+  input: S['InputNode']
+  steps: Step[]
+  output: S['OutputNode']
+  scope: Graph['scope']
+}
 export type Tools = ReadonlyMap<string, Tool>
 
 const asStep = (n: S['ToolNode']): Step => ({
@@ -25,11 +30,12 @@ const asStep = (n: S['ToolNode']): Step => ({
 /** The flow as a plain list Start → steps → Result, or null when it is something the list cannot
  *  show (helpers, conditions, branches, half-linked steps): that one stays in the full editor. */
 export function lineOf(g: Graph): Line | null {
+  const { scope } = g
   const input = g.nodes.find((n) => n.type === 'input')
   const output = g.nodes.find((n) => n.type === 'output')
   const tools = g.nodes.filter((n) => n.type === 'tool')
   if (!input || !output || tools.length + 2 !== g.nodes.length) return null
-  if (!g.edges.length) return { input, output, steps: tools.map(asStep) }
+  if (!g.edges.length) return { input, output, steps: tools.map(asStep), scope }
   const next = new Map<string, string>()
   for (const e of g.edges) {
     if (e.from.port !== 'out' || next.has(e.from.node)) return null
@@ -44,7 +50,7 @@ export function lineOf(g: Graph): Line | null {
     at = next.get(at)
   }
   const whole = at === output.id && steps.length === tools.length
-  return whole && g.edges.length === steps.length + 1 ? { input, output, steps } : null
+  return whole && g.edges.length === steps.length + 1 ? { input, output, steps, scope } : null
 }
 
 /** A new flow: one Start field and one Result field, no step yet. */
@@ -59,6 +65,7 @@ export function blankLine(labels: { input: string; output: string }): Line {
     input: end('input', 'topic', labels.input) as S['InputNode'],
     steps: [],
     output: end('output', 'result', labels.output) as S['OutputNode'],
+    scope: [],
   }
 }
 
@@ -97,10 +104,19 @@ export function graphOf(line: Line, old: Edge[], tools: Tools): Graph {
   const chain = [line.input, ...line.steps, line.output]
   return {
     schema_version: 2,
+    scope: line.scope,
     nodes: chain.map((n, i) => ({ ...n, position: { x: i * 320, y: 120 } })) as Graph['nodes'],
     edges: chain.slice(1).map((dst, i) => link(chain[i], dst, old, tools)),
   }
 }
+
+export const newStep = (tool: string): Step => ({
+  id: crypto.randomUUID(),
+  type: 'tool',
+  tool,
+  settings: {},
+  position: { x: 0, y: 0 },
+})
 
 /** Swap a step with its neighbour (`by` = -1 up, 1 down); out of range leaves the list as it is. */
 export function move(steps: Step[], id: string, by: -1 | 1): Step[] {

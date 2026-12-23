@@ -9,7 +9,7 @@ from recruitai.modules.coach.schemas import (
     ChatFileOut,
     ModelChoice,
 )
-from recruitai.modules.documents.library_schemas import BoxOut
+from recruitai.modules.documents.library_schemas import BoxOut, ScopeIds, ScopeItem
 from recruitai.modules.work.loop import Arg
 
 MESSAGE_CHARS = 8_000
@@ -20,17 +20,10 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Message = Annotated[Text, StringConstraints(max_length=MESSAGE_CHARS)]
 
 
-MAX_SCOPE = 20
-
-
 class WorkIn(BaseModel):
     title: Annotated[Text, StringConstraints(max_length=200)]
     group: Annotated[Text, StringConstraints(max_length=64)] | None = None
-    scope: list[UUID] | None = Field(
-        None,
-        max_length=MAX_SCOPE,
-        description="Library items the agent searches; none = the whole library.",
-    )
+    scope: ScopeIds | None = None
     message: Message | None = Field(
         None,
         description="A first message: an agent session starts on the work at once.",
@@ -102,23 +95,13 @@ class SessionOut(BaseModel):
     ended_at: datetime | None
 
 
-class ScopeItem(BaseModel):
-    document_id: UUID
-    title: str | None
-
-
 class WorkScopeIn(BaseModel):
-    scope: list[UUID] = Field(
-        max_length=MAX_SCOPE,
-        description="Library items the agent searches from now on (replaces the old list); "
-        "empty = the whole library. An id that is not one of your library items is refused "
-        "(`scope_invalid`).",
-    )
+    scope: ScopeIds
 
 
 class WorkDetail(WorkOut):
     scope: list[ScopeItem] = Field(
-        description="The library items its sessions search; empty = the whole library."
+        description="Where its sessions search the library; empty = the whole library."
     )
     messages: list[WorkMessageOut] = Field(
         description="The newest messages, oldest first."

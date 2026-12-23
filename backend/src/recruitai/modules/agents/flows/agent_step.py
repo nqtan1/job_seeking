@@ -74,15 +74,28 @@ async def run_agent(
     values: dict[str, str],
     on_event: OnEvent,
     given: str,
+    scope: tuple[str, ...],
 ) -> tuple[dict[str, Any], str | None, int | None]:
     info = agents.get(node.agent_version_id)
     if info is None or info.agent_id != node.agent_id:
         raise AppError(code="agent_unavailable")
-    first = await _once(db, llm, run, node.agent_id, info, values, on_event, given)
+    first = await _once(
+        db, llm, run, node.agent_id, info, values, on_event, given, scope
+    )
     if node.reviewer_id is None:
         return first
     return await _team(
-        db, llm, run, node, node.reviewer_id, info, values, first, on_event, given
+        db,
+        llm,
+        run,
+        node,
+        node.reviewer_id,
+        info,
+        values,
+        first,
+        on_event,
+        given,
+        scope,
     )
 
 
@@ -108,6 +121,7 @@ async def _team(
     first: tuple[dict[str, Any], str | None, int | None],
     on_event: OnEvent,
     given: str,
+    scope: tuple[str, ...],
 ) -> tuple[dict[str, Any], str | None, int | None]:
     """Team review: the reviewer reads the answer; ``APPROVED`` ends it, anything else is feedback
     the worker answers again with. After the last round the latest answer goes on as it is (a
@@ -148,12 +162,19 @@ async def _team(
         )
         names = [i.name for i in judge.spec.inputs] or [EXTRA_INPUT]
         verdict, _, took = await _once(
-            db, llm, run, boss.id, judge, dict.fromkeys(names, brief), tools_only, given
+            db,
+            llm,
+            run,
+            boss.id,
+            judge,
+            dict.fromkeys(names, brief),
+            tools_only,
+            given,
+            scope,
         )
         ms = (ms or 0) + (took or 0)
-        await flow_repo.touch_run(
-            db, org_id=run.org_id, run_id=run.id
-        )  # alive: a long review is not stuck
+        # alive: a long review is not stuck
+        await flow_repo.touch_run(db, org_id=run.org_id, run_id=run.id)
         await db.commit()
         feedback = text_of(
             verdict
@@ -185,7 +206,7 @@ async def _team(
             ),
         }
         result, model, took = await _once(
-            db, llm, run, node.agent_id, worker, again, on_event, given
+            db, llm, run, node.agent_id, worker, again, on_event, given, scope
         )
         ms += took or 0
     return result, model, ms
@@ -200,6 +221,7 @@ async def _once(
     values: dict[str, str],
     on_event: OnEvent,
     given: str,
+    scope: tuple[str, ...],
 ) -> tuple[dict[str, Any], str | None, int | None]:
     """One run of one agent version (the step's model calls, tools and trace)."""
     try:
@@ -226,6 +248,7 @@ async def _once(
                 user_id=run.user_id,
                 job_id=run.job_id,
                 agent_id=agent_id,
+                scope=scope,
             ),
             on_event=on_event,
             given=given,

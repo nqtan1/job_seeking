@@ -4,6 +4,7 @@
 import asyncio
 import base64
 import binascii
+from collections.abc import Sequence
 from datetime import datetime
 from urllib.parse import urlparse
 from uuid import UUID
@@ -25,6 +26,7 @@ from recruitai.modules.documents.library_schemas import (
     ItemsOut,
     PageOut,
     ReaderOut,
+    ScopeItem,
     TidyItemOut,
     TidyOut,
 )
@@ -42,6 +44,11 @@ from recruitai.modules.documents.service import (
 FILE_URL_TTL_S = 300
 DEFAULT_LIMIT = 20
 MAX_URL = 2000
+
+
+class ScopeInvalid(ValidationFailed):
+    code = "scope_invalid"
+    default_detail = "Choose papers or collections from your library."
 
 
 async def _items_out(
@@ -120,7 +127,53 @@ async def titles(
     db: AsyncSession, *, org_id: UUID, ids: list[UUID]
 ) -> dict[UUID, str | None]:
     """Titles of the org's library items among ``ids``; ids that are not its items are absent."""
-    return await repo.titles(db, org_id=org_id, ids=ids) if ids else {}
+    found = await repo.names(db, org_id=org_id, ids=ids) if ids else {}
+    return {i: title for i, (title, _) in found.items()}
+
+
+async def scope_items(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID | str]
+) -> list[ScopeItem]:
+    """The chosen places to search, by name and in order; one deleted since is ``gone``."""
+    asked = [UUID(str(i)) for i in ids]
+    if not asked:
+        return []
+    names = await sorting.names(db, org_id=org_id, ids=asked)
+    items = await repo.names(db, org_id=org_id, ids=asked)
+    out = []
+    for i in asked:
+        title, kind = (
+            (names[i], "collection") if i in names else items.get(i, (None, "gone"))
+        )
+        out.append(ScopeItem.model_validate({"id": i, "title": title, "kind": kind}))
+    return out
+
+
+async def check_scope(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    ids: Sequence[UUID] | None,
+    had: Sequence[str] | None = None,
+) -> list[str] | None:
+    """The ids to keep (no repeats; none = the whole library = None). 422 when one is not the
+    org's (the same answer for a foreign and an unknown id), unless it was chosen before
+    (``had``) and deleted since: the person can still change the others."""
+    unique = list(dict.fromkeys(str(i) for i in ids or ()))
+    new = [i for i in unique if i not in (had or ())]
+    if any(s.kind == "gone" for s in await scope_items(db, org_id=org_id, ids=new)):
+        raise ScopeInvalid()
+    return unique or None
+
+
+async def scope_papers(
+    db: AsyncSession, *, org_id: UUID, scope: Sequence[str]
+) -> list[UUID]:
+    """The items to search for a non-empty scope: those named, and what its collections hold now.
+    May be empty (an empty collection): that is never the whole library."""
+    ids = [UUID(i) for i in scope]
+    held = await sorting.members(db, org_id=org_id, ids=ids)
+    return list(dict.fromkeys([*ids, *held]))
 
 
 def _page_out(p: DocumentPage) -> PageOut:

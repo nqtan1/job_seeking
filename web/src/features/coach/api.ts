@@ -74,6 +74,7 @@ export const createConversation = async (body: {
   job_id: string | null
   agent_id: string | null
   flow_id?: string
+  scope?: string[]
 }) => unwrap(await api.POST('/api/v1/coach/conversations', { body }))
 
 export type Citation = components['schemas']['Citation']

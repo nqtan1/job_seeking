@@ -12,7 +12,7 @@ from recruitai.ai.routing import check_choice
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.db import bind_org, end_bypass_rls
-from recruitai.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from recruitai.core.errors import Conflict, Forbidden, NotFound
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.storage import Storage
 from recruitai.modules.agents.helpers import service as helpers
@@ -34,7 +34,6 @@ from recruitai.modules.work.schemas import (
     ClaimOut,
     ClaimsOut,
     ReviewOut,
-    ScopeItem,
     SessionOut,
     SessionStepOut,
     SourceOut,
@@ -58,30 +57,6 @@ class ReviewPending(Conflict):
 class SessionRunning(Conflict):
     code = "session_running"
     default_detail = "The agent is still working on this. Wait for it to finish."
-
-
-class ScopeInvalid(ValidationFailed):
-    code = "scope_invalid"
-    default_detail = "Choose papers from your library."
-
-
-async def _scope_ids(
-    db: AsyncSession, org_id: UUID, ids: list[UUID] | None
-) -> list[str] | None:
-    """The ids to keep (no repeats; empty = the whole library = None); 422 when one is not one of
-    the org's library items (the same answer for a foreign and an unknown id)."""
-    unique = list(dict.fromkeys(ids or ()))
-    if not unique:
-        return None
-    if len(await library.titles(db, org_id=org_id, ids=unique)) != len(unique):
-        raise ScopeInvalid()
-    return [str(i) for i in unique]
-
-
-async def _scope_items(db: AsyncSession, org_id: UUID, work: Work) -> list[ScopeItem]:
-    ids = [UUID(i) for i in work.scope or ()]
-    titles = await library.titles(db, org_id=org_id, ids=ids)
-    return [ScopeItem(document_id=i, title=titles[i]) for i in ids if i in titles]
 
 
 def work_out(work: Work) -> WorkOut:
@@ -111,7 +86,7 @@ async def create_work(
 ) -> Work:
     """The work and, with a first ``message``, its first session, in one commit."""
     await bind_org(db, org_id)
-    kept = await _scope_ids(db, org_id, scope)
+    kept = await library.check_scope(db, org_id=org_id, ids=scope)
     work = await repo.add_work(
         db, org_id=org_id, user_id=user_id, title=title, group=group, scope=kept
     )
@@ -207,7 +182,7 @@ async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDeta
     return WorkDetail.model_validate(
         {
             **work_out(work).model_dump(),
-            "scope": await _scope_items(db, org_id, work),
+            "scope": await library.scope_items(db, org_id=org_id, ids=work.scope or ()),
             "messages": [
                 WorkMessageOut(
                     id=m.id,
@@ -234,7 +209,10 @@ async def set_scope(
 ) -> WorkDetail:
     """Replace the papers the work's sessions search (the next session reads the new list)."""
     await bind_org(db, org_id)
-    kept = await _scope_ids(db, org_id, scope)
+    work = await repo.get_work(db, org_id=org_id, work_id=work_id)
+    if work is None:
+        raise NotFound("Work not found.")
+    kept = await library.check_scope(db, org_id=org_id, ids=scope, had=work.scope)
     if not await repo.set_scope(db, org_id=org_id, work_id=work_id, scope=kept):
         raise NotFound("Work not found.")
     await db.commit()

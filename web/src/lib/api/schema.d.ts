@@ -259,6 +259,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scope Items
+         * @description The names of the places a search is limited to (a flow keeps only their ids).
+         */
+        get: operations["scope_items_api_v1_library_scope_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/collections/{collection_id}": {
         parameters: {
             query?: never;
@@ -1260,7 +1280,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Conversation
-         * @description Attach, switch or detach the job in focus (one per conversation).
+         * @description Change the job in focus (one per conversation), or where the chat searches the library.
          */
         patch: operations["patch_conversation_api_v1_coach_conversations__conversation_id__patch"];
         trace?: never;
@@ -2030,8 +2050,8 @@ export interface paths {
         head?: never;
         /**
          * Set Scope
-         * @description Change the papers the agent searches, between two questions: the list replaces the old one
-         *     (empty = the whole library). Every id must be one of your library items (`scope_invalid`).
+         * @description Change where the agent searches, between two questions: the list replaces the old one
+         *     (empty = the whole library). Every id must be your own collection or item (`scope_invalid`).
          */
         patch: operations["set_scope_api_v1_works__work_id__patch"];
         trace?: never;
@@ -4596,6 +4616,11 @@ export interface components {
              * @description A flow to chat with: its agents answer as a team. Not with ``agent_id``.
              */
             flow_id?: string | null;
+            /**
+             * Scope
+             * @description Where to search the library; null = as the flow does, else all of it.
+             */
+            scope?: string[] | null;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -4627,14 +4652,24 @@ export interface components {
              */
             started_at: string;
             focus?: components["schemas"]["FocusJob"] | null;
+            /**
+             * Scope
+             * @description Where this chat searches the library; empty = all of it.
+             */
+            scope: components["schemas"]["ScopeItem"][];
         };
-        /** ConversationPatch */
+        /**
+         * ConversationPatch
+         * @description Only what is sent changes.
+         */
         ConversationPatch: {
             /**
              * Job Id
              * @description The job to focus on (replaces the current one), or null to detach.
              */
-            job_id: string | null;
+            job_id?: string | null;
+            /** Scope */
+            scope?: string[] | null;
         };
         /** ConversationSummary */
         ConversationSummary: {
@@ -5700,6 +5735,12 @@ export interface components {
              * @default []
              */
             edges: components["schemas"]["Edge"][];
+            /**
+             * Scope
+             * @description Where the steps and agents search the library: collections and items, by id. Empty = the whole library.
+             * @default []
+             */
+            scope: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -7843,12 +7884,18 @@ export interface components {
         /** ScopeItem */
         ScopeItem: {
             /**
-             * Document Id
+             * Id
              * Format: uuid
              */
-            document_id: string;
+            id: string;
             /** Title */
             title: string | null;
+            /**
+             * Kind
+             * @description `gone`: deleted since, so nothing is searched there.
+             * @enum {string}
+             */
+            kind: "collection" | "paper" | "web" | "gone";
         };
         /**
          * SearchJobIn
@@ -9151,7 +9198,7 @@ export interface components {
             created_at: string;
             /**
              * Scope
-             * @description The library items its sessions search; empty = the whole library.
+             * @description Where its sessions search the library; empty = the whole library.
              */
             scope: components["schemas"]["ScopeItem"][];
             /**
@@ -9171,10 +9218,7 @@ export interface components {
             title: string;
             /** Group */
             group?: string | null;
-            /**
-             * Scope
-             * @description Library items the agent searches; none = the whole library.
-             */
+            /** Scope */
             scope?: string[] | null;
             /**
              * Message
@@ -9236,7 +9280,7 @@ export interface components {
         WorkScopeIn: {
             /**
              * Scope
-             * @description Library items the agent searches from now on (replaces the old list); empty = the whole library. An id that is not one of your library items is refused (`scope_invalid`).
+             * @description Where the library is searched: collections and single items, by id. A collection counts with what it holds when a search runs. Empty = the whole library.
              */
             scope: string[];
         };
@@ -10116,6 +10160,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scope_items_api_v1_library_scope_get: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

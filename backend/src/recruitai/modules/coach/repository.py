@@ -21,6 +21,7 @@ async def create_conversation(
     job_id: UUID | None,
     agent_id: UUID | None = None,
     flow_id: UUID | None = None,
+    scope: list[str] | None = None,
 ) -> Conversation:
     conversation = Conversation(
         org_id=org_id,
@@ -28,6 +29,7 @@ async def create_conversation(
         job_id=job_id,
         agent_id=agent_id,
         flow_id=flow_id,
+        scope=scope,
     )
     session.add(conversation)
     await session.flush()
@@ -349,6 +351,20 @@ async def set_job(
         update(Conversation)
         .where(Conversation.org_id == org_id, Conversation.id == conversation_id)
         .values(job_id=job_id)
+    )
+
+
+async def set_scope(
+    session: AsyncSession,
+    *,
+    org_id: UUID,
+    conversation_id: UUID,
+    scope: list[str] | None,
+) -> None:
+    await session.execute(
+        update(Conversation)
+        .where(Conversation.org_id == org_id, Conversation.id == conversation_id)
+        .values(scope=scope)
     )
 
 

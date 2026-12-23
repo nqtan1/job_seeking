@@ -117,7 +117,7 @@ def test_prompt_keeps_its_grounding_and_language_rules_and_is_versioned():
     assert "personal assistant" in p and "career coach" in p
     assert "Do not invent facts" in p  # grounded in the provided data
     assert "same language the user" in p  # answers in the user's language
-    assert coach.PROMPT_VERSION == "coach@12"
+    assert coach.PROMPT_VERSION == "coach@13"
 
 
 def test_message_bounds_and_optional_job():

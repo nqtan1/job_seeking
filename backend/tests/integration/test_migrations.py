@@ -529,7 +529,7 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
     try:
         insp = inspect(engine)
         assert {c["name"] for c in insp.get_columns("conversations")} == {
-            "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "kind",
+            "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "scope", "kind",
             "started_at",
         }  # fmt: skip
         assert {c["name"] for c in insp.get_columns("messages")} == {

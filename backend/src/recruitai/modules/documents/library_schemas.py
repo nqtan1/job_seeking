@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -102,6 +102,26 @@ class CollectionOut(BaseModel):
     count: int
     papers: int = Field(description="How many of its items are papers.")
     for_agents: int = Field(description="How many of its papers your agents may read.")
+
+
+MAX_SCOPE = 20
+
+ScopeIds = Annotated[
+    list[UUID],
+    Field(
+        max_length=MAX_SCOPE,
+        description="Where the library is searched: collections and single items, by id. A "
+        "collection counts with what it holds when a search runs. Empty = the whole library.",
+    ),
+]
+
+
+class ScopeItem(BaseModel):
+    id: UUID
+    title: str | None
+    kind: Literal["collection", "paper", "web", "gone"] = Field(
+        description="`gone`: deleted since, so nothing is searched there."
+    )
 
 
 class CollectionItemIn(BaseModel):

@@ -6,13 +6,14 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { useProfile } from '@/features/candidate/api'
 import { Modal } from '@/components/Modal'
 import { useT } from '@/i18n'
-import { useConversation, useMessages, useSetFocus } from './api'
+import { useConversation, useMessages } from './api'
 import { ChatList } from './ChatList'
 import { ChatBar } from './ChatBar'
 import { FlowHome } from './FlowTeam'
 import { ChatHome, Composer } from './ChatParts'
 import { PANE_KEYS, useWide, type PaneSet, type PaneState } from './lib'
 import { ChatPane } from './Pane'
+import { useChatScope, useJobFocus } from './about'
 import { Announce, Transcript } from './Transcript'
 import { useAskOnce, useChatTurn } from './turn'
 
@@ -23,18 +24,26 @@ export function ChatPage() {
   const { conversationId } = useParams()
   const history = useMessages(conversationId)
   const conversation = useConversation(conversationId)
-  const setFocus = useSetFocus(conversationId)
   const [params] = useSearchParams()
   // `/chat?job=<id>` ("Discuss this job"): the job to focus a new chat on.
-  const [draftJob, setDraftJob] = useState<string | null>(params.get('job'))
+  const job = useJobFocus(conversationId, params.get('job'))
   // `/chat?agent=<id>` (Agents page): chat with that helper; a stored chat keeps its own.
   const agentId = conversationId ? (conversation.data?.agent_id ?? null) : params.get('agent')
   // `/chat?flow=<id>` (Automate): chat with that flow, whose agents answer as a team
   const flowId = conversationId ? (conversation.data?.flow_id ?? null) : params.get('flow')
-  const focusJob = conversationId ? (conversation.data?.job_id ?? null) : draftJob
+  const scope = useChatScope(conversationId, { agentId, flowId })
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
   const { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate } =
-    useChatTurn(conversationId, draftJob, agentId, params.get('draft') ?? '', history.data, flowId)
+    useChatTurn(
+      conversationId,
+      job.draft,
+      agentId,
+      params.get('draft') ?? '',
+      history.data,
+      flowId,
+      undefined,
+      scope.draft,
+    )
   useAskOnce(send, !conversationId)
 
   const { wide, pane, setPane, paneOpen, show } = usePane()
@@ -89,15 +98,11 @@ export function ChatPage() {
             setText={setText}
             draft={draft}
             choice={choice}
+            scope={scope.bar}
             pending={!!pending}
             send={send}
             onStop={stop}
-            focus={{
-              jobId: focusJob,
-              focus: conversationId ? conversation.data?.focus : undefined,
-              disabled: setFocus.isPending,
-              onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
-            }}
+            focus={job.focus}
           />
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
+import type { components } from '@/lib/api/schema'
 import { uploadDocument } from '@/lib/api/documents'
 import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
@@ -55,6 +56,23 @@ export const useCollections = () =>
     queryKey: K.collections,
     queryFn: async () => unwrap(await api.GET('/api/v1/library/collections')),
   })
+
+export type ScopeItem = components['schemas']['ScopeItem']
+
+/** The names behind the ids a flow keeps; one not named yet shows as `…`. */
+export function useScopeNames(ids: string[]) {
+  const q = useQuery({
+    queryKey: K.scope(ids),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/library/scope', { params: { query: { ids } } })),
+  })
+  const items = ids.map(
+    (id): ScopeItem => q.data?.find((s) => s.id === id) ?? { id, title: '…', kind: 'paper' },
+  )
+  return { items, error: q.error }
+}
 
 export const useTidy = () =>
   useQuery({

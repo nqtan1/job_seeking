@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from 'cn'
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type ComponentProps, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -23,6 +23,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
+import { ScopeBar } from '@/features/library/ScopeBar'
 import { sendsMessage } from '@/lib/keys'
 import type { ModelChoice } from '@/lib/useModelChoice'
 import { useDeleteConversation, type Citation } from './api'
@@ -210,6 +211,7 @@ export function Composer(props: {
   onStop: () => void
   focus: Focus
   choice: ModelChoice
+  scope?: ComponentProps<typeof ScopeBar> // where the library is searched
 }) {
   const t = useT()
   const { text, setText, draft, pending, send, onStop } = props
@@ -226,6 +228,12 @@ export function Composer(props: {
   }
   return (
     <form onSubmit={submit} className="shrink-0 bg-paper pt-2 pb-1">
+      {/* above the box: under it, it would push the box away from the thumb and the keyboard */}
+      {props.scope && (
+        <div className="px-1 pb-1">
+          <ScopeBar {...props.scope} disabled={pending} />
+        </div>
+      )}
       <div
         {...drop.box}
         className={cn(

@@ -49,6 +49,7 @@ vi.mock('@/features/helpers/api', () => ({
     data: id && {
       name: 'Mira',
       avatar: { seed: 'a1', body: 0, palette: 0, eyes: 0, accessory: 0 },
+      spec: { tools: ['web_search'] },
     },
   }),
 }))

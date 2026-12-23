@@ -44,7 +44,9 @@ export function Sources({
   const list = useMemo(() => withPassages(query.data ?? [], read.data), [query.data, read.data])
   if (query.error) return <ErrorMessage error={query.error} />
   if (!query.data || read.isLoading) return <ListSkeleton />
-  const first = doc || (list.length ? '' : (scope[0]?.document_id ?? ''))
+  const first =
+    doc ||
+    (list.length ? '' : (scope.find((p) => p.kind === 'paper' || p.kind === 'web')?.id ?? ''))
   if (!list.length && !first) return <p className="t-note">{t('work.no_sources')}</p>
   // nothing chosen yet: the first source is open, so the paper is always on screen
   const chosen = list.find((s) => s.id === cite) ?? (first ? undefined : list[0])

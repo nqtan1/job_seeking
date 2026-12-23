@@ -333,6 +333,7 @@ async def _advance(
         output = await _execute_step(
             db, llm, kit, run, step, node, agents, values, org_id=org_id, run_id=run_id,
             given=agent_step.given_addresses(run, nodes, outputs),
+            scope=tuple(map(str, graph.scope)),
         )  # fmt: skip
         status[nid], outputs[nid] = "done", output
         if isinstance(node, g.OutputNode):
@@ -392,6 +393,7 @@ async def _execute_step(
     org_id: UUID,
     run_id: UUID,
     given: str,
+    scope: tuple[str, ...],
 ) -> dict[str, Any]:
     """Claim the step, run it, store its output. Raises ``_Stop`` if another worker has it. Every
     write checks this claim's ``attempt``: a worker that lost the step changes nothing."""
@@ -404,7 +406,7 @@ async def _execute_step(
 
     try:
         output, model, latency = await _run_node(
-            db, llm, kit, run, step, node, agents, values, attempt, given
+            db, llm, kit, run, step, node, agents, values, attempt, given, scope
         )
     except AppError as exc:
         await _fail(db, run, (step, node), exc.code, attempt=attempt)
@@ -431,6 +433,7 @@ async def _run_node(
     values: dict[str, str],
     attempt: int,
     given: str,
+    scope: tuple[str, ...],
 ) -> tuple[dict[str, Any], str | None, int | None]:
     """Runs one claimed step; a failure is raised as an ``AppError`` code."""
     match node:
@@ -456,10 +459,12 @@ async def _run_node(
             )
             try:
                 return await agent_step.run_agent(
-                    db, llm, run, node, agents, values, trace, given
+                    db, llm, run, node, agents, values, trace, given, scope
                 )
             except agent_step.StepLost:
                 raise _Stop from None
         case g.ToolNode():
-            return await tool_step.run_tool(db, llm, kit, run, step, node, values)
+            return await tool_step.run_tool(
+                db, llm, kit, run, step, node, values, scope
+            )
     raise AppError(code="unknown_node")

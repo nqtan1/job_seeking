@@ -6,7 +6,7 @@ export default {
   'lang.hint': 'Dùng cho ứng dụng, câu trả lời của AI, thư xin việc và các email chúng tôi gửi.',
   'err.upload_cv': 'Tải CV của tôi',
   'err.generic': 'Đã xảy ra lỗi. Vui lòng thử lại.',
-  'err.scope_invalid': 'Các bài báo đã chọn không còn trong thư viện. Hãy chọn lại.',
+  'err.scope_invalid': 'Bài báo hoặc bộ sưu tập đã chọn không còn trong thư viện. Hãy chọn lại.',
   'err.cv_required':
     'Hãy tải CV lên trước: độ phù hợp, thư xin việc và lời khuyên đều bắt đầu từ đó.',
   'err.tools_unavailable': 'Dịch vụ công cụ không phản hồi. Hãy thử lại sau một phút.',

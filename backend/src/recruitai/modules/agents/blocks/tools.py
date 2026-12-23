@@ -324,6 +324,7 @@ async def run_tool(
     run: FlowRun,
     node: g.ToolNode,
     values: dict[str, str],
+    scope: tuple[str, ...] = (),
 ) -> dict[str, str]:
     try:
         tool = registry.get(node.tool)
@@ -331,7 +332,18 @@ async def run_tool(
         raise ToolFailed() from None
     if not registry.has_handler(node.tool):  # a step the engine runs itself
         raise ToolFailed()
-    ctx = Ctx(db, llm, run.org_id, run.user_id, run.job_id, values, kit, run, node)
+    ctx = Ctx(
+        db,
+        llm,
+        run.org_id,
+        run.user_id,
+        run.job_id,
+        values,
+        kit,
+        run,
+        node,
+        scope=scope,
+    )
     try:
         # ponytail: a flow has no owner agent yet, so its steps run at level 3 (B9 adds the level)
         actor = Actor(run.org_id, run.user_id, "owner", "flow")

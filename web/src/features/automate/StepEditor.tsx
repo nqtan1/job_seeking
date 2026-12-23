@@ -3,6 +3,7 @@ import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useFlowRuns, useSchedules } from '@/features/helpers/api'
+import { FlowScope } from '@/features/helpers/FlowScope'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
@@ -23,6 +24,7 @@ import {
   lineOf,
   move,
   moveTo,
+  newStep,
   placeSteps,
   type Step,
   type Tools,
@@ -95,10 +97,11 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
   const runId = s.run || runs?.[0]?.id || '' // the latest run shows until another is picked
   const live = useRunEvents('flow', runId || null)
   const cadence = useSchedules(flow.id).data?.find((x) => x.enabled)?.cadence
-  const edit = (steps: Step[]) => {
-    setLine({ ...line, steps })
+  const change = (part: Partial<Line>) => {
+    setLine({ ...line, ...part })
     setDirty(true)
   }
+  const edit = (steps: Step[]) => change({ steps })
   const remove = (id: string) => (edit(line.steps.filter((x) => x.id !== id)), set({ step: '' }))
   const bad = (save.error as FieldErrors)?.errors ?? []
   const problems = (id: string) =>
@@ -113,7 +116,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
     : new Map()
   const submit = () =>
     save.mutate(
-      { based_on: flow.current_version, graph: graphOf(line, flow.graph.edges, tools) },
+      {
+        based_on: flow.current_version,
+        graph: graphOf(line, flow.graph.edges, tools),
+      },
       {
         onSuccess: () => toast(t('a.saved')),
         onError: (e) => {
@@ -127,6 +133,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
       <EditorHead flow={flow} dirty={dirty} saving={save.isPending} onSave={submit} />
       <SaveProblem error={save.error} fields={bad.length > 0} flowId={flow.id} />
       <ScheduleLine cadence={cadence} />
+      <FlowScope nodes={line.steps} scope={line.scope} onChange={(scope) => change({ scope })} />
       <RunBar
         flowId={flow.id}
         fields={line.input.fields}
@@ -150,15 +157,9 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
             onReorder={(id, to) => edit(moveTo(line.steps, id, to))}
             onRemove={remove}
             onAdd={(tool, at = line.steps.length) => {
-              const id = crypto.randomUUID()
-              edit(
-                insertAt(
-                  line.steps,
-                  { id, type: 'tool', tool, settings: {}, position: { x: 0, y: 0 } },
-                  at,
-                ),
-              )
-              set({ step: id })
+              const step = newStep(tool)
+              edit(insertAt(line.steps, step, at))
+              set({ step: step.id })
             }}
           />
           {i >= 0 && (

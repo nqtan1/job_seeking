@@ -137,7 +137,7 @@ export const useDecide = (sessionId: string) =>
     },
   })
 
-/** Replace the papers the work searches (empty = the whole library). The list updates at once and
+/** Replace where the work searches (empty = the whole library). The list updates at once and
  *  goes back if the server refuses (`scope_invalid`). */
 export function useSetScope(workId: string) {
   const qc = useQueryClient()
@@ -147,7 +147,7 @@ export function useSetScope(workId: string) {
       unwrap(
         await api.PATCH('/api/v1/works/{work_id}', {
           params: { path: { work_id: workId } },
-          body: { scope: scope.map((p) => p.document_id) },
+          body: { scope: scope.map((p) => p.id) },
         }),
       ),
     onMutate: async (scope) => {

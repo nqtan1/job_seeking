@@ -245,6 +245,13 @@ class Graph(BaseModel):
     schema_version: Literal[1, 2] = SCHEMA_VERSION
     nodes: list[Node] = Field(max_length=MAX_NODES)
     edges: list[Edge] = Field(default=[], max_length=MAX_EDGES)
+    # ADR 0081. Ids only (this module knows no library): one that is not the person's finds nothing
+    scope: list[UUID] = Field(
+        default=[],
+        max_length=20,
+        description="Where the steps and agents search the library: collections and items, by id. "
+        "Empty = the whole library.",
+    )
 
     @field_validator("schema_version")
     @classmethod

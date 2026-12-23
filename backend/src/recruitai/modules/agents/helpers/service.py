@@ -318,6 +318,7 @@ def tool_use(
     user_id: UUID | None,
     job_id: UUID | None,
     agent_id: UUID | None = None,
+    scope: tuple[str, ...] = (),
 ) -> runner.Use:
     """Binds a run's tool calls to its tenant, job and helper (its ``level`` is the authority of
     every call, ADR 0054; a call with no helper counts as level 3); each call ends its transaction (reads only,
@@ -325,7 +326,7 @@ def tool_use(
     rollback: a rollback would expire the flow engine's loaded run and step."""
 
     async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:
-        call = registry.Call(db, llm, org_id, user_id, job_id, values)
+        call = registry.Call(db, llm, org_id, user_id, job_id, values, scope=scope)
         level = 3
         if agent_id is not None:
             level = (await get_agent(db, org_id=org_id, agent_id=agent_id)).level

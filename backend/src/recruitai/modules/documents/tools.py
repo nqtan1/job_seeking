@@ -1,7 +1,6 @@
 """The library's tool (ADR 0058, 0078): ``knowledge_search``, registered in core.tools."""
 
 from itertools import chain, zip_longest
-from uuid import UUID
 
 from recruitai.ai.text import compact_json, fence
 from recruitai.config import get_settings
@@ -19,9 +18,12 @@ async def _knowledge_search(c: Call) -> dict[str, str]:
         raise ToolFailed(code="query_missing")
     k = int(c.get("k")) if c.get("k").strip().isdigit() else DEFAULT_K
     k = max(1, min(k, knowledge.MAX_K))
-    scope = [
-        UUID(i) for i in c.scope
-    ] or None  # the work's papers, if it has chosen some
+    # where the person limited the search; an empty collection finds nothing, not everything
+    scope = (
+        await library.scope_papers(c.db, org_id=c.org_id, scope=c.scope)
+        if c.scope
+        else None
+    )
     found = None
     if get_settings().rag_search and c.user_id:
         found = await rag.search(
@@ -58,7 +60,14 @@ async def _knowledge_search(c: Call) -> dict[str, str]:
             f"{note} {off} paper(s) are switched off by the user, so you cannot read them; if the "
             "question seems to be about one, say that it can be switched on in the Library."
         ).strip()
-    out = {"results": compact_json(results), "not_searchable": note}
+    places = await library.scope_items(c.db, org_id=c.org_id, ids=c.scope)
+    out = {
+        "results": compact_json(results),
+        "not_searchable": note,
+        "searched_in": fence(
+            "; ".join(one_line(p.title) or f"({p.kind}, no name)" for p in places)
+        ),
+    }
     if found is not None and found.facts:
         out["connections"] = compact_json(
             [
@@ -111,7 +120,7 @@ register(
         "knowledge_search",
         "web",
         (("query", True), ("k", False)),
-        ("results", "not_searchable")
+        ("results", "not_searchable", "searched_in")
         + (("connections",) if get_settings().rag_search else ()),
         ai_uses=1,  # embeds the query
         chat=True,
@@ -120,7 +129,9 @@ register(
         settings=_settings(),
         description=(
             "Search the papers in the user's library; returns the closest passages "
-            "with their item id and page, to cite. If not_searchable is set, say what it says."
+            "with their item id and page, to cite. If not_searchable is set, say what it says. "
+            "searched_in names the only collections or papers the user lets this search cover (empty = "
+            "the whole library): if the answer is not there, say so and that they can change it."
         )
         + (
             " connections lists facts linking people, things and ideas across papers, each with its page."

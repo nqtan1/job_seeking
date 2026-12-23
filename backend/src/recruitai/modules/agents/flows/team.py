@@ -47,6 +47,7 @@ class Team:
     fields: list[tuple[str, str, bool]]  # the Start step's (name, label, required)
     experts: list[Expert]
     last: str  # the last finished run's result, "" when none
+    scope: tuple[str, ...] = ()  # where the flow searches the library, if limited
 
 
 @dataclass
@@ -115,6 +116,7 @@ async def load(db: AsyncSession, *, org_id: UUID, flow_id: UUID) -> Team:
             for i, a in enumerate(pool, 1)
         ],
         last=compact_json(done)[:LAST_CHARS] if done else "",
+        scope=tuple(map(str, graph.scope)),
     )
 
 
@@ -128,6 +130,7 @@ async def consult(
     expert: Expert,
     task: str,
     given: str,
+    scope: tuple[str, ...] = (),
 ) -> Answer:
     """One agent does one task: the runner of a flow step, its own level at the gate. This is a chat,
     so its read tools serve here even when they are off in runs (``run_tools``). ``given``: the person's own words, the only text whose addresses it may open (ADR 0069)."""
@@ -140,7 +143,13 @@ async def consult(
     tools = runner.usable(spec, get_settings(), job=job_id is not None)
     answer = Answer("", untrusted=any(t.untrusted for t in tools))
     call = helpers.tool_use(
-        db, llm, org_id=org_id, user_id=user_id, job_id=job_id, agent_id=expert.agent_id
+        db,
+        llm,
+        org_id=org_id,
+        user_id=user_id,
+        job_id=job_id,
+        agent_id=expert.agent_id,
+        scope=scope,
     )
 
     async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:

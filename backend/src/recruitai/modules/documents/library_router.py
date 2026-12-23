@@ -20,6 +20,7 @@ from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.documents import library
 from recruitai.modules.documents.library_schemas import (
+    MAX_SCOPE,
     CollectionIn,
     CollectionItemIn,
     CollectionOut,
@@ -32,6 +33,7 @@ from recruitai.modules.documents.library_schemas import (
     ItemsOut,
     MergedOut,
     ReaderOut,
+    ScopeItem,
     TidyOut,
 )
 
@@ -75,6 +77,20 @@ async def list_library(
 async def list_collections(ctx: Ctx, db: Db) -> list[CollectionOut]:
     """Your collections with the number of items in each."""
     return await library.list_collections(db, org_id=ctx.org_id)
+
+
+@router.get(
+    "/scope",
+    response_model=list[ScopeItem],
+    responses=problem_responses(Unauthorized, ValidationFailed),
+)
+async def scope_items(
+    ctx: Ctx,
+    db: Db,
+    ids: Annotated[list[UUID], Query(min_length=1, max_length=MAX_SCOPE)],
+) -> list[ScopeItem]:
+    """The names of the places a search is limited to (a flow keeps only their ids)."""
+    return await library.scope_items(db, org_id=ctx.org_id, ids=ids)
 
 
 @router.post(

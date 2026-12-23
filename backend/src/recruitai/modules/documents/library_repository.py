@@ -60,19 +60,20 @@ async def list_items(
     return list(rows.scalars())
 
 
-async def titles(
+async def names(
     db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]
-) -> dict[UUID, str | None]:
-    """Title of each of the org's library items among ``ids`` (an unknown or foreign id is absent)."""
+) -> dict[UUID, tuple[str | None, str]]:
+    """(title, kind) of each of the org's library items among ``ids`` (an unknown or foreign id is
+    absent)."""
     await bind_org(db, org_id)
     rows = await db.execute(
-        select(Document.id, Document.title).where(
+        select(Document.id, Document.title, Document.kind).where(
             Document.org_id == org_id,
             Document.id.in_(ids),
             Document.kind.in_(LIBRARY_KINDS),
         )
     )
-    return {i: t for i, t in rows}
+    return {i: (title, kind) for i, title, kind in rows}
 
 
 async def get_item(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | None:

@@ -30,6 +30,7 @@ import { SchedulePanel } from './Schedules'
 import { usePlayback } from './playback'
 import type { Selection } from './Canvas'
 import { RunDialog } from './RunDialog'
+import { FlowScope } from './FlowScope'
 import { useFlowDraft } from './useFlowDraft'
 import {
   GraphView,
@@ -390,6 +391,14 @@ function Toolbar({
           <LayoutButton disabled={locked} setGraph={setGraph} setFit={setFit} />
         )}
         <NameInput detail={detail} patch={patch} />
+      </div>
+      <div className="basis-full">
+        <FlowScope
+          nodes={graph.nodes}
+          scope={graph.scope}
+          onChange={(scope) => setGraph((g) => ({ ...g, scope }))}
+          disabled={locked}
+        />
       </div>
     </div>
   )

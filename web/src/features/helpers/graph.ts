@@ -274,6 +274,7 @@ export function cloneNodes(g: Graph, ids: string[], dx = 40, dy = 40): Graph {
 export function emptyGraph(inputName: string, outputName: string, labels: [string, string]): Graph {
   return {
     schema_version: 1,
+    scope: [],
     nodes: [
       {
         type: 'input',

@@ -66,6 +66,7 @@ from recruitai.modules.coach.schemas import (
     TeamCheck,
     TokenUse,
 )
+from recruitai.modules.documents import library
 from recruitai.modules.jobs import service as jobs
 
 logger = logging.getLogger(__name__)
@@ -79,6 +80,7 @@ async def create_conversation(
     agent_id: UUID | None = None,
     flow_id: UUID | None = None,
     settings: Settings | None = None,
+    scope: list[UUID] | None = None,
 ) -> Conversation:
     """``agent_id``: a helper to chat with; ``flow_id``: a flow, whose agents answer as a team
     (404 for another org's or an archived one, or when helpers are switched off: ``settings`` is
@@ -90,8 +92,11 @@ async def create_conversation(
         await jobs.get_job(db, org_id=org_id, job_id=job_id)
     if agent_id is not None:
         await helper_spec(db, settings, org_id=org_id, agent_id=agent_id)
+    kept = await library.check_scope(db, org_id=org_id, ids=scope)
     if flow_id is not None:
-        await team_of(db, settings, org_id=org_id, flow_id=flow_id)
+        team = await team_of(db, settings, org_id=org_id, flow_id=flow_id)
+        if scope is None:  # nothing chosen: where the flow itself searches
+            kept = list(team.scope) or None
     conversation = await repository.create_conversation(
         db,
         org_id=org_id,
@@ -99,6 +104,7 @@ async def create_conversation(
         job_id=job_id,
         agent_id=agent_id,
         flow_id=flow_id,
+        scope=kept,
     )
     await db.commit()
     return conversation
@@ -167,6 +173,24 @@ async def set_job(
         await jobs.get_job(db, org_id=org_id, job_id=job_id)
     await repository.set_job(
         db, org_id=org_id, conversation_id=conversation_id, job_id=job_id
+    )
+    await db.commit()
+    await db.refresh(conversation)
+    return conversation
+
+
+async def set_scope(
+    db: AsyncSession, *, org_id: UUID, conversation_id: UUID, scope: list[UUID]
+) -> Conversation:
+    """Where the chat searches the library from the next message on (empty = all of it)."""
+    conversation = await get_conversation(
+        db, org_id=org_id, conversation_id=conversation_id
+    )
+    kept = await library.check_scope(
+        db, org_id=org_id, ids=scope, had=conversation.scope
+    )
+    await repository.set_scope(
+        db, org_id=org_id, conversation_id=conversation_id, scope=kept
     )
     await db.commit()
     await db.refresh(conversation)
@@ -534,6 +558,7 @@ def _turn_tools(
         lane=lane,
         message=message,
         files=seen,
+        scope=tuple(conversation.scope or ()),
     )
     return tools, tool_ctx, web
 
@@ -668,7 +693,7 @@ def _start_asks(
         started[n] = asyncio.create_task(
             flow_chat.ask(
                 ctx.lane, ctx.team, call, given=ctx.message, files=ctx.files.excerpts,
-                org_id=ctx.org_id, user_id=ctx.user_id, job_id=ctx.job_id,
+                org_id=ctx.org_id, user_id=ctx.user_id, job_id=ctx.job_id, scope=ctx.scope,
             )
         )  # fmt: skip
     return started

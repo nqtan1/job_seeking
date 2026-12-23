@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 from recruitai.core.inbox import Kind
+from recruitai.modules.documents.library_schemas import ScopeIds, ScopeItem
 
 Role = Literal["user", "assistant"]
 ConversationKind = Literal["chat", "assistant"]
@@ -27,12 +28,26 @@ class ConversationIn(BaseModel):
         None,
         description="A flow to chat with: its agents answer as a team. Not with ``agent_id``.",
     )
+    scope: ScopeIds | None = Field(
+        None,
+        description="Where to search the library; null = as the flow does, else all of it.",
+    )
 
 
 class ConversationPatch(BaseModel):
+    """Only what is sent changes."""
+
     job_id: UUID | None = Field(
-        description="The job to focus on (replaces the current one), or null to detach."
+        None,
+        description="The job to focus on (replaces the current one), or null to detach.",
     )
+    scope: ScopeIds | None = None
+
+    @model_validator(mode="after")
+    def _changes_something(self) -> "ConversationPatch":
+        if "job_id" not in self.model_fields_set and self.scope is None:
+            raise ValueError("nothing to change")
+        return self
 
 
 ModelChoice = Annotated[
@@ -261,6 +276,9 @@ class ConversationOut(BaseModel):
     kind: ConversationKind = "chat"
     started_at: datetime
     focus: FocusJob | None = None
+    scope: list[ScopeItem] = Field(
+        description="Where this chat searches the library; empty = all of it."
+    )
 
 
 class ActionDecision(BaseModel):

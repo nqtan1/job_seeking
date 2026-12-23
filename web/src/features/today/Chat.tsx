@@ -4,8 +4,9 @@ import { Link, useNavigate } from 'react-router'
 import { AiNote } from '@/components/AiNote'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { useConversation, useMessages, useSetFocus } from '@/features/coach/api'
+import { useMessages } from '@/features/coach/api'
 import { ChatHome, Composer } from '@/features/coach/ChatParts'
+import { useChatScope, useJobFocus } from '@/features/coach/about'
 import { Announce, Transcript } from '@/features/coach/Transcript'
 import { useChatTurn } from '@/features/coach/turn'
 import { useT } from '@/i18n'
@@ -50,10 +51,9 @@ function ChatColumn(p: {
   const text = useTodayText()
   const navigate = useNavigate()
   const history = useMessages(p.id)
-  const conversation = useConversation(p.id)
-  const setFocus = useSetFocus(p.id)
-  const [draftJob, setDraftJob] = useState<string | null>(null)
-  const chat = useChatTurn(p.id, draftJob, null, '', history.data, null, p.onOpened)
+  const job = useJobFocus(p.id)
+  const scope = useChatScope(p.id)
+  const chat = useChatTurn(p.id, job.draft, null, '', history.data, null, p.onOpened, scope.draft)
   const { pending } = chat
 
   // follow the reply inside the column only: scrollIntoView would move the whole page
@@ -119,15 +119,11 @@ function ChatColumn(p: {
         setText={chat.setText}
         draft={chat.draft}
         choice={chat.choice}
+        scope={scope.bar}
         pending={!!pending}
         send={chat.send}
         onStop={chat.stop}
-        focus={{
-          jobId: p.id ? (conversation.data?.job_id ?? null) : draftJob,
-          focus: conversation.data?.focus,
-          disabled: setFocus.isPending,
-          onChange: (id) => (p.id ? setFocus.mutate(id) : setDraftJob(id)),
-        }}
+        focus={job.focus}
       />
     </section>
   )

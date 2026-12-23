@@ -254,7 +254,7 @@ test('the whole conversation is one thread, oldest first; Enter sends, Shift+Ent
 test('the sources open the first paper by themselves, and a chosen paper opens on a click', async () => {
   const user = userEvent.setup()
   db.sources = [source]
-  db.scope = [{ document_id: 'd2', title: 'Paper B' }]
+  db.scope = [{ id: 'd2', title: 'Paper B', kind: 'paper' }]
   renderWithApp(
     <>
       <WorkPage />
@@ -269,7 +269,7 @@ test('the sources open the first paper by themselves, and a chosen paper opens o
 })
 
 test('no quote kept: the paper the work chose is open, then the library page the agent read', async () => {
-  db.scope = [{ document_id: 'd2', title: 'Paper B' }]
+  db.scope = [{ id: 'd2', title: 'Paper B', kind: 'paper' }]
   const view = renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
   expect(await screen.findByText('reader d2 page -')).toBeInTheDocument()
   view.unmount()

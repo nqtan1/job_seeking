@@ -27,6 +27,7 @@ function topicGraph(t: Text, daily: boolean): Graph {
   const query = t('w.query', { period: t(daily ? 'w.period_day' : 'w.period_week') })
   return {
     schema_version: 1,
+    scope: [],
     nodes: [
       {
         type: 'input',

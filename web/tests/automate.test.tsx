@@ -378,3 +378,35 @@ test('a step moves by its grip with the keyboard, and a dragged tool drops betwe
     .map((n: { tool: string }) => n.tool)
   expect(tools).toEqual(['wait', 'web_search', 'telegram_send', 'review'])
 })
+
+test('a flow that searches the library keeps its folder on every save, and can change it in place', async () => {
+  const user = userEvent.setup()
+  const [input, output] = FLOW.graph.nodes
+  const flow = {
+    ...FLOW,
+    graph: {
+      schema_version: 2,
+      scope: ['c1'],
+      nodes: [input, output, node(1, 'knowledge_search', { query: 'arms' })],
+      edges: [edge(0, 1), edge(1, 9)],
+    },
+  }
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string, o: never) => {
+    if (url === '/api/v1/flows/{flow_id}') return { data: flow }
+    if (url === '/api/v1/library/scope')
+      return { data: [{ id: 'c1', title: 'Robots', kind: 'collection' }] }
+    if (url === '/api/v1/library') return { data: { items: [], next: null } }
+    if (url === '/api/v1/library/collections')
+      return { data: [{ id: 'c2', name: 'Rivers', count: 1, papers: 1, for_agents: 1 }] }
+    return get(url, o)
+  })
+  mocks.PUT.mockResolvedValue({ data: { ...flow, current_version: 4 } })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  expect(await screen.findByText('Robots')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Choose where' }))
+  await user.click(await screen.findByRole('checkbox', { name: /Rivers/ }))
+  await user.click(screen.getByRole('button', { name: 'Save version' }))
+  await waitFor(() => expect(mocks.PUT).toHaveBeenCalled())
+  expect(mocks.PUT.mock.calls[0][1].body.graph.scope).toEqual(['c1', 'c2'])
+})

@@ -287,8 +287,8 @@ async def _plan(
         if old
         else ""
     )  # fmt: skip
-    chosen = await library.titles(
-        db, org_id=org, ids=[UUID(i) for i in (work.scope if work else None) or ()]
+    chosen = await library.scope_items(
+        db, org_id=org, ids=(work.scope if work else None) or ()
     )
     llm = with_model(llm, settings, FEATURE, session.model)
     mine = next((m.id for m in said if m.session_id == session.id), None)
@@ -309,7 +309,7 @@ async def _plan(
         files=seen,
         skills=skills,
         lessons=lessons,
-        papers=[t or "(untitled)" for t in chosen.values()],
+        papers=[f"{p.title or '(untitled)'} ({p.kind})" for p in chosen],
         about=await registry.about(db, org, ABOUT_CHARS),
     )
     system = with_language(system, await identity.user_language(db, session.user_id))
