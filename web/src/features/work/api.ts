@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
@@ -161,6 +161,7 @@ export function useSetScope(workId: string) {
 export const useTrace = (workId: string, sessionId: string, at: string) =>
   useQuery({
     queryKey: K.trace(workId, sessionId, at),
+    placeholderData: keepPreviousData, // the next step's read must not blank the open paper
     enabled: !!sessionId,
     queryFn: async () =>
       unwrap(

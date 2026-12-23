@@ -67,10 +67,11 @@ let db: {
   claims: object[]
   steps: object[]
   scope: object[]
+  trace: object[]
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  db = { messages: [], sessions: [], sources: [], claims: [], steps: [], scope: [] }
+  db = { messages: [], sessions: [], sources: [], claims: [], steps: [], scope: [], trace: [] }
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/works/{work_id}')
       return {
@@ -86,6 +87,8 @@ beforeEach(() => {
     if (url === '/api/v1/works/{work_id}/sources')
       return { data: { items: db.sources, next: null } }
     if (url === '/api/v1/works/{work_id}/claims') return { data: { items: db.claims, next: null } }
+    if (url === '/api/v1/works/{work_id}/sessions/{session_id}/trace')
+      return { data: { session_id: 's1', steps: db.trace } }
     if (url === '/api/v1/sessions/{session_id}/steps') return { data: db.steps }
     return { data: null }
   })
@@ -263,6 +266,35 @@ test('the sources open the first paper by themselves, and a chosen paper opens o
   await user.click(screen.getByRole('button', { name: 'Paper B' }))
   expect(await screen.findByText('reader d2 page -')).toBeInTheDocument()
   expect(screen.getByLabelText('url')).toHaveTextContent('doc=d2')
+})
+
+test('no quote kept: the paper the work chose is open, then the library page the agent read', async () => {
+  db.scope = [{ document_id: 'd2', title: 'Paper B' }]
+  const view = renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  expect(await screen.findByText('reader d2 page -')).toBeInTheDocument()
+  view.unmount()
+
+  const passage = (page: number, more: object = {}) => ({
+    document_id: 'd3',
+    url: null,
+    title: 'Paper C',
+    page,
+    quote: `read on page ${page}`,
+    evidence_id: null,
+    ...more,
+  })
+  db.sessions = [session('done')]
+  db.trace = [
+    // the same page twice is one source; a web page is not a library paper
+    { n: 1, claims: [], passages: [passage(4), passage(4), passage(9)] },
+    { n: 2, claims: [], passages: [passage(1, { document_id: null, url: 'https://x.test' })] },
+  ]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  expect(await screen.findByText('reader d3 page 4')).toBeInTheDocument()
+  const list = screen.getByRole('list', { name: 'Sources' })
+  expect(within(list).getAllByRole('button')).toHaveLength(2)
+  await userEvent.click(within(list).getByRole('button', { name: /read on page 9/ }))
+  expect(await screen.findByText('reader d3 page 9')).toBeInTheDocument()
 })
 
 test('a 409 while the agent works or waits is said in words, not as an error', async () => {
