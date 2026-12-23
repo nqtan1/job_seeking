@@ -252,7 +252,7 @@ test('loading, empty and error states', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/Server down|went wrong/i)
 })
 
-test('the chat column takes the cursor from ?ask=1, answers in place, and "New chat" empties it', async () => {
+test('the chat column answers in place, and "New chat" empties it', async () => {
   const board = mocks.GET.getMockImplementation()!
   const stored = [
     { id: 'm1', role: 'user', content: 'Plan my week', meta: null },
@@ -273,11 +273,10 @@ test('the chat column takes the cursor from ?ask=1, answers in place, and "New c
       <DaybookToday />
       <WorkPath />
     </>,
-    { at: '/?ask=1', path: '*' },
+    { at: '/', path: '*' },
   )
   const chat = within(await screen.findByRole('region', { name: 'Ask the Assistant' }))
   const box = chat.getByRole('textbox')
-  expect(box).toHaveFocus()
   await userEvent.type(box, 'Plan my week{Enter}')
   expect(await chat.findByText('Start with Acme.', { selector: 'p:not([role])' })).toBeVisible()
   expect(reply.stream.mock.lastCall?.slice(0, 2)).toEqual(['c1', 'Plan my week'])

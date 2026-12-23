@@ -24,6 +24,8 @@ export function Splitter(p: {
   left: React.ReactNode
   /** Nothing = the left column alone, at full width (it stays mounted when the right one closes). */
   right?: React.ReactNode
+  /** As tall as its room at every size; under lg one column at a time, the right one when it is there. */
+  fill?: boolean
 }) {
   const key = `split:${p.name}`
   const [share, setShare] = useState(() => saved(key, p.first))
@@ -41,6 +43,8 @@ export function Splitter(p: {
       style={{ '--left': `${share}%` } as React.CSSProperties}
       className={cn(
         'grid gap-8 pane:min-h-80 pane:flex-1 pane:grid-rows-[minmax(0,1fr)]',
+        p.fill && 'min-h-64 flex-1 grid-rows-[minmax(0,1fr)]',
+        p.fill && p.right && 'max-lg:[&>:first-child]:hidden',
         p.right && 'lg:grid-cols-[minmax(0,var(--left))_2rem_minmax(0,1fr)] lg:gap-x-0',
       )}
     >

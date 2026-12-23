@@ -97,8 +97,6 @@ export function WorkPage() {
   const show = (patch: Parameters<typeof set>[0]) => {
     setSide(true)
     set(patch)
-    // on a phone the pane sits under the conversation: bring it into view
-    setTimeout(() => document.getElementById('work-pane')?.scrollIntoView?.({ block: 'nearest' }))
   }
   const done = live.steps.filter((x) => x.state !== 'running').length
   useEffect(() => {
@@ -112,13 +110,13 @@ export function WorkPage() {
   if (!work.data) return <ListSkeleton />
   const waiting = liveId ? live.steps.findLast((x) => x.review && x.state === 'waiting') : undefined
   return (
-    <Workspace>
+    <Workspace className="h-full max-md:gap-2">
       <Header
         work={work.data}
         waiting={!!waiting}
         side={side}
         setSide={setSide}
-        onHow={(session) => set({ pane: 'steps', session })}
+        onHow={(session) => show({ pane: 'steps', session })}
       />
       <ScopeBar work={work.data} onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })} />
       {waiting && liveId && (
@@ -126,6 +124,7 @@ export function WorkPage() {
       )}
       <Splitter
         name="work"
+        fill
         label={t('work.resize')}
         first={60}
         left={

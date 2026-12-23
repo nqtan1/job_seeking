@@ -3,6 +3,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { sendsMessage } from '@/lib/keys'
 import { usePostMessage } from './api'
 import { useWorkText } from './messages'
 
@@ -40,8 +41,7 @@ export function MessageBox({ workId }: { workId: string }) {
           placeholder={t('work.message_ph')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            // Enter sends, Shift+Enter adds a line, an IME composition keeps its Enter
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (sendsMessage(e)) {
               e.preventDefault()
               send()
             }

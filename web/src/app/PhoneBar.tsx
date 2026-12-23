@@ -1,3 +1,4 @@
+import { Menu } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Modal } from '@/components/Modal'
 import { signOut } from '@/lib/auth'
@@ -8,11 +9,12 @@ import { BAR, MENU, useShellWords } from './daybook-nav'
 const FOCUS =
   'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion rounded-(--control-radius)'
 const TAB = cn(
-  'grid min-h-12 place-items-center px-1 font-ui text-xs font-semibold tracking-[.08em] uppercase',
+  'flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center font-ui text-[11px] leading-tight font-semibold',
   FOCUS,
 )
 
-/** The phone's bottom bar (hidden from 768 px): Today, Work, Ask, Inbox and the Menu button. */
+/** The phone's bottom bar (hidden from 768 px): Today, Work, Ask, Inbox and the Menu button.
+ *  It leaves while the keyboard is up, so the message keeps the room. */
 export function PhoneBar({
   inbox,
   onMenu,
@@ -26,7 +28,7 @@ export function PhoneBar({
     <nav
       data-phone-bar
       aria-label={w('places')}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink bg-paper pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink bg-paper pb-[env(safe-area-inset-bottom)] md:hidden typing:hidden"
     >
       <ul className="grid grid-cols-5 px-[env(safe-area-inset-left)]">
         {BAR.map((b) => {
@@ -36,13 +38,9 @@ export function PhoneBar({
               <Link
                 to={b.to}
                 aria-current={here ? 'page' : undefined}
-                className={cn(
-                  TAB,
-                  here
-                    ? 'text-ink underline decoration-vermilion decoration-2 underline-offset-[5px]'
-                    : 'text-soft',
-                )}
+                className={cn(TAB, here ? 'text-vermilion' : 'text-soft')}
               >
+                <b.icon className="size-5 shrink-0" aria-hidden />
                 <span>
                   {w(b.key)}
                   {b.key === 'inbox' && inbox > 0 && (
@@ -60,6 +58,7 @@ export function PhoneBar({
             onClick={(e) => onMenu(e.currentTarget)}
             className={cn(TAB, 'w-full text-soft')}
           >
+            <Menu className="size-5 shrink-0" aria-hidden />
             {w('menu')}
           </button>
         </li>

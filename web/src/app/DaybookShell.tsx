@@ -31,13 +31,18 @@ const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 const FILL =
   /^\/automate\/?$|^\/automations\/runs\/|^\/(|work\/[^/]+|chat|library|diary|agents|tools|inbox|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
 
+/** A conversation is one screen at every size: its header and message box stay, the messages scroll.
+ *  On a phone it takes the masthead's room too. */
+const TALK = /^\/(chat|work\/[^/]+)\/?(\/.*)?$/
+
 /** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
  *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
 export function DaybookShell() {
   const w = useShellWords()
   const me = useMe().data
-  const email = useAuthUser()?.email ?? ''
-  const fill = FILL.test(useLocation().pathname)
+  const { pathname } = useLocation()
+  const talk = TALK.test(pathname)
+  const height = talk ? 'h-full' : FILL.test(pathname) && 'pane:h-full'
   const inbox = useToday((d) => d.needs_you.length).data ?? 0
   const [menu, setMenu] = useState<HTMLElement | null>(null) // the button that opened the Menu
   const closeMenu = () => {
@@ -61,49 +66,17 @@ export function DaybookShell() {
       >
         {w('skip')}
       </a>
-      <header className="shrink-0 [view-transition-name:masthead] pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <header
+        className={cn(
+          'shrink-0 [view-transition-name:masthead] pt-[max(0.5rem,env(safe-area-inset-top))] typing:hidden',
+          talk && 'max-md:hidden',
+        )}
+      >
         {/* the places take a row of their own, under the buttons, when both do not fit (long words) */}
         <div className={cn(FRAME, 'flex flex-wrap-reverse items-center gap-x-4')}>
           <Places />
           <Season />
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px] md:shrink-0">
-            {me?.helpers_enabled && <PauseControl />}
-            <Link
-              to="/inbox"
-              className={cn(
-                'max-md:hidden',
-                inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink',
-                FOCUS,
-              )}
-            >
-              {inbox > 0 ? w('needYou').replace('{n}', String(inbox)) : w('inbox')}
-            </Link>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={(e) => setMenu(e.currentTarget)}
-              className={cn('text-soft hover:text-ink max-md:hidden', FOCUS)}
-            >
-              {w('menu')}
-            </button>
-            <kbd
-              title={w('search')}
-              className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft lg:inline"
-            >
-              ⌘K
-            </kbd>
-            <Link
-              to="/settings"
-              aria-label={w('settings')}
-              title={`${APP_NAME} · ${w('settings')}`}
-              className={cn(
-                'grid size-11 place-items-center rounded-full md:size-8 bg-ink text-[13px] font-semibold uppercase text-paper',
-                FOCUS,
-              )}
-            >
-              {initials(me?.user.display_name, email)}
-            </Link>
-          </div>
+          <Corner inbox={inbox} onMenu={setMenu} />
         </div>
         <div className={FRAME}>
           <div className="mt-0.5 border-t border-ink" />
@@ -115,12 +88,13 @@ export function DaybookShell() {
       <main
         id="daybook-main"
         className={cn(
-          'relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]',
+          'relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] typing:pb-0',
+          talk && 'max-md:pt-[env(safe-area-inset-top)]',
         )}
       >
-        <div className={cn(FRAME, 'py-4 md:py-5', fill && 'pane:h-full')}>
+        <div className={cn(FRAME, talk ? 'py-2 md:py-5 typing:py-1' : 'py-4 md:py-5', height)}>
           {/* cards built before the Daybook wear its tokens */}
-          <div className={cn(DAYBOOK_SKIN, fill && 'pane:h-full')}>
+          <div className={cn(DAYBOOK_SKIN, height)}>
             <Outlet />
           </div>
         </div>
@@ -128,6 +102,53 @@ export function DaybookShell() {
       <PhoneBar inbox={inbox} onMenu={setMenu} />
       <MenuSheet open={!!menu} onClose={closeMenu} />
       <Toaster />
+    </div>
+  )
+}
+
+/** The masthead's right end: pause, inbox, menu, account. */
+function Corner({ inbox, onMenu }: { inbox: number; onMenu: (opener: HTMLElement) => void }) {
+  const w = useShellWords()
+  const me = useMe().data
+  const email = useAuthUser()?.email ?? ''
+  return (
+    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px] md:shrink-0">
+      {me?.helpers_enabled && <PauseControl />}
+      <Link
+        to="/inbox"
+        className={cn(
+          'max-md:hidden',
+          inbox > 0 ? 'text-vermilion' : 'text-soft hover:text-ink',
+          FOCUS,
+        )}
+      >
+        {inbox > 0 ? w('needYou').replace('{n}', String(inbox)) : w('inbox')}
+      </Link>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={(e) => onMenu(e.currentTarget)}
+        className={cn('text-soft hover:text-ink max-md:hidden', FOCUS)}
+      >
+        {w('menu')}
+      </button>
+      <kbd
+        title={w('search')}
+        className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft lg:inline"
+      >
+        ⌘K
+      </kbd>
+      <Link
+        to="/settings"
+        aria-label={w('settings')}
+        title={`${APP_NAME} · ${w('settings')}`}
+        className={cn(
+          'grid size-11 place-items-center rounded-full md:size-8 bg-ink text-[13px] font-semibold uppercase text-paper',
+          FOCUS,
+        )}
+      >
+        {initials(me?.user.display_name, email)}
+      </Link>
     </div>
   )
 }
