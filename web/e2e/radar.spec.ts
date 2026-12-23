@@ -72,16 +72,29 @@ test('radar: the user sees it work, understands the matches and follows one to t
   await expect(strip.getByText(/looked at 3 new offers, kept 2/)).toBeVisible({ timeout: 60_000 })
 
   // Matches come with the reasons; the weak one is not hidden.
-  const best = page.getByRole('listitem').filter({ hasText: 'Développeur Python Backend' })
-  await expect(best.getByText('Fit 86%')).toBeVisible()
+  const list = page.getByRole('region', { name: 'New matches' })
+  const back = page.getByRole('button', { name: 'Back to the offers' }) // phone: one pane at a time
+  const toList = async () => {
+    if (await back.isVisible()) await back.click()
+  }
+  await list.getByRole('button', { name: /Développeur Python Backend/ }).click()
+  const best = page.getByRole('article', { name: 'Développeur Python Backend' })
+  await expect(best.getByRole('img', { name: 'Fit 86%' })).toBeVisible()
   await expect(best.getByText('Why it fits')).toBeVisible()
   await expect(best.getByText('Python and FastAPI experience')).toBeVisible()
-  const second = page.getByRole('listitem').filter({ hasText: 'Data Engineer Python' })
-  await expect(second.getByText('Fit 74%')).toBeVisible()
+  await shot(page, '3-offer')
+  await toList()
+  await list.getByRole('button', { name: /Data Engineer Python/ }).click()
+  const second = page.getByRole('article', { name: /Data Engineer Python/ })
+  await expect(second.getByRole('img', { name: 'Fit 74%' })).toBeVisible()
   await expect(second.getByText('Kubernetes')).toBeVisible() // what to watch
+  await toList()
   await page.getByText(/Checked but not shortlisted \(1\)/).click()
-  await expect(page.getByText(/Ingénieur Java Senior/)).toBeVisible()
-  await expect(page.getByText(/missing: Kubernetes/)).toBeVisible()
+  await page.getByRole('button', { name: /Ingénieur Java Senior/ }).click()
+  await expect(
+    page.getByRole('article', { name: /Ingénieur Java Senior/ }).getByText('Kubernetes'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Activity' }).click()
   await expect(page.getByRole('region', { name: 'Your last 30 days' })).toContainText('Looked at 3')
   await expect(page.getByRole('region', { name: 'What your radar did' })).toContainText(
     'looked at 3 new, kept 2',
@@ -90,23 +103,29 @@ test('radar: the user sees it work, understands the matches and follows one to t
   // (the badge showing up for unseen matches is covered by tests/radar-badge.test.tsx).
   await expect(places(page).getByLabel(/new matches/)).toHaveCount(0)
   await expect(page).toHaveTitle('Assistant')
+  await shot(page, '3-activity')
+  await page.getByRole('button', { name: 'Activity' }).click() // closes it
   await shot(page, '3-results')
 
   // Keep the best one: it goes on to the letter, and the radar keeps following it.
-  await page.getByRole('button', { name: 'Keep and write a letter' }).first().click()
+  await list.getByRole('button', { name: /Développeur Python Backend/ }).click()
+  await page.getByRole('button', { name: 'Keep and write a letter' }).click()
   await expect(page).toHaveURL(/\/letters\?job=/)
   await go(page, 'Radar')
   const following = page.getByRole('region', { name: 'Following up' })
-  await expect(following.getByText('Développeur Python Backend')).toBeVisible()
-  await following.getByRole('button', { name: 'I applied' }).click()
-  await expect(following.getByText('Applied')).toBeVisible()
+  await following.getByRole('button', { name: /Développeur Python Backend/ }).click()
+  await best.getByRole('button', { name: 'I applied' }).click()
+  await expect(best.getByText('Applied')).toBeVisible()
+  await page.getByRole('button', { name: 'Activity' }).click()
   await expect(page.getByRole('region', { name: 'Your last 30 days' })).toContainText(
     'Applied to 1',
   )
   await shot(page, '4-following')
 
   // From there, the whole offer and its analysis are one click away.
-  await following.getByRole('link', { name: 'Job & analysis' }).click()
+  await page.getByRole('button', { name: 'Activity' }).click()
+  await following.getByRole('button', { name: /Développeur Python Backend/ }).click()
+  await best.getByRole('link', { name: 'Job & analysis' }).click()
   await expect(page).toHaveURL(/\/jobs\/.+\/fit/)
   await expect(page.getByText('Job description')).toBeVisible()
   await expect(page.getByText('Développeur Python Backend chez Fictiva Logiciels.')).toBeVisible()
@@ -127,6 +146,7 @@ test('radar: the user sees it work, understands the matches and follows one to t
   // Disagree with a rejection: review it anyway, with no new AI call.
   await go(page, 'Radar')
   await page.getByText(/Checked but not shortlisted/).click()
+  await page.getByRole('button', { name: /Ingénieur Java Senior/ }).click()
   await page.getByRole('button', { name: 'Review Ingénieur Java Senior anyway' }).click()
   await expect(page).toHaveURL(/\/jobs\/.+\/fit/)
   await expect(page.getByRole('heading', { name: 'Ingénieur Java Senior' })).toBeVisible()

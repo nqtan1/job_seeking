@@ -1,39 +1,35 @@
-import { Radar } from 'lucide-react'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { useRadarStatus, useRunSearch } from './api'
+import { useConsent, useRadarStatus, useRunSearch } from './api'
 import { stopText, when } from './format'
-import { PANEL } from '@/lib/ui'
 
-/** The radar at a glance: working or idle, what it did last, when it runs next. */
+/** The radar in one line: what it did last (or is doing), when it runs next. */
 export function StatusStrip() {
   const { t, locale } = useI18n()
   const status = useRadarStatus(true)
   const retry = useRunSearch()
+  const consent = useConsent().data?.state
   if (!status.data?.searches) return null // no radar yet: the page shows its first-run card
-  const { running, last_run: last, next_run_at: next, new_matches: matches } = status.data
+  const { running, last_run: last, next_run_at: next } = status.data
   const interrupted = status.data.interrupted && !running && last
   return (
     <div className="space-y-2">
       <section
         aria-label={t('radar.s.aria')}
-        className={cn(PANEL, 'flex flex-wrap items-center gap-x-6 gap-y-2')}
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground"
       >
-        <p className="flex items-center gap-2 text-sm font-medium">
-          <span
-            className={cn(
-              'size-2.5 rounded-full',
-              running ? 'animate-pulse bg-success' : 'bg-muted-foreground',
-            )}
-          />
-          {running
-            ? t('radar.s.working', { found: last?.found ?? 0, scored: last?.scored ?? 0 })
-            : t('radar.s.idle')}
-        </p>
+        {running && (
+          <p className="flex items-center gap-2 font-medium text-foreground">
+            <span
+              className="size-2.5 animate-pulse rounded-full bg-success motion-reduce:animate-none"
+              aria-hidden
+            />
+            {t('radar.s.working', { found: last?.found ?? 0, scored: last?.scored ?? 0 })}
+          </p>
+        )}
         {last && !running && (
-          <p className="text-sm text-muted-foreground">
+          <p>
             {t('radar.s.last_run', {
               when: when(last.started_at, t, locale),
               count: last.scored,
@@ -45,13 +41,12 @@ export function StatusStrip() {
             })}
           </p>
         )}
-        <p className="text-sm text-muted-foreground">
-          {next ? t('radar.s.next', { when: when(next, t, locale) }) : t('radar.s.daily_off')}
-        </p>
-        <p className="ml-auto flex items-center gap-1.5 text-sm font-medium">
-          <Radar className="size-4 text-primary" />
-          {t('radar.s.matches', { count: matches })}
-        </p>
+        {/* without consent nothing runs by itself: the banner says so, no next run is promised */}
+        {(!consent || consent === 'granted') && (
+          <p>
+            {next ? t('radar.s.next', { when: when(next, t, locale) }) : t('radar.s.daily_off')}
+          </p>
+        )}
       </section>
       {interrupted && (
         <div

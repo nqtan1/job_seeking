@@ -21,7 +21,8 @@ export function FitRing({ value, size = 46 }: { value: number; size?: number }) 
         className="grid place-items-center rounded-full bg-card text-xs font-bold tabular-nums"
         style={{ width: size - 10, height: size - 10 }}
       >
-        {v}%
+        {v}
+        {size >= 40 && '%'}
       </span>
     </span>
   )

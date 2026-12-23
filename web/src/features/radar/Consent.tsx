@@ -6,8 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/Panel'
 import { useI18n, useT } from '@/i18n'
 import { useStepUp } from '@/lib/stepup'
-import { PANEL } from '@/lib/ui'
-import { cn } from 'cn'
 import {
   useConsent,
   useGrantConsent,
@@ -108,10 +106,10 @@ export function ConsentBanner() {
   return (
     <section
       aria-labelledby="consent-h"
-      className={cn(PANEL, 'flex flex-wrap items-center gap-x-6 gap-y-3')}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-2 border-warning py-1 pl-3"
     >
-      <div className="min-w-0 flex-[1_1_16rem] space-y-1">
-        <h2 id="consent-h" className="flex items-center gap-2 font-semibold">
+      <div className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="consent-h" className="flex items-center gap-2 text-sm font-semibold">
           {t('radar.c.banner_title')}
           <StatusBadge tone="warning">
             {state === 'granted'
@@ -130,11 +128,13 @@ export function ConsentBanner() {
         </p>
       </div>
       {state === 'granted' ? (
-        <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
+        <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
           {t('radar.c.resume')}
         </Button>
       ) : (
-        <Button onClick={() => setOpen(true)}>{t('radar.c.review')}</Button>
+        <Button size="sm" onClick={() => setOpen(true)}>
+          {t('radar.c.review')}
+        </Button>
       )}
       {resume.isError && <ErrorMessage error={resume.error} />}
       <ConsentDialog open={open} onClose={() => setOpen(false)} />

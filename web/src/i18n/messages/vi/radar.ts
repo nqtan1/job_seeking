@@ -51,8 +51,6 @@ export default {
   'radar.card.delete': 'Xóa',
   'radar.card.delete_aria': 'Xóa {name}',
   'radar.card.delete_confirm': 'Xóa tìm kiếm này',
-  'radar.card.step_search': 'Đang tìm tin tuyển dụng…',
-  'radar.card.step_score': 'Đang chấm mức phù hợp của bạn…',
   'radar.card.failed': 'Lượt chạy thất bại. Vui lòng thử lại sau.',
   'radar.ai_use': 'AI hôm nay: {used} / {quota} lượt · {percent}% số token',
   'radar.how.title': 'Radar hoạt động thế nào',
@@ -69,7 +67,7 @@ export default {
     'Tìm tin tuyển dụng mỗi sáng và chấm mức phù hợp của bạn. Bạn quyết định bước tiếp theo: radar không bao giờ nộp đơn thay bạn.',
   'radar.page.new_matches': 'Tin phù hợp mới',
   'radar.page.your_radars': 'Radar của bạn',
-  'radar.page.close': 'Đóng',
+  'radar.page.activity': 'Hoạt động',
   'radar.page.new_radar': 'Radar mới',
   'radar.link.title': 'Dừng radar việc làm chạy nền',
   'radar.link.done': 'Xong. Radar của bạn không còn chạy nền nữa.',
@@ -77,7 +75,6 @@ export default {
   'radar.link.failed':
     'Liên kết này không hợp lệ hoặc đã hết hạn. Hãy mở ứng dụng để thay đổi cài đặt.',
   'radar.link.button': 'Dừng radar chạy nền',
-  'radar.m.empty_title': 'Chưa có tin phù hợp mới',
   'radar.m.empty_desc':
     'Tin sẽ xuất hiện ở đây sau mỗi lượt chạy, cùng lý do. Bạn quyết định bước tiếp theo: không có gì được gửi đi đâu cả.',
   'radar.m.why_fits': 'Vì sao phù hợp',
@@ -92,11 +89,8 @@ export default {
   'radar.m.dismiss': 'Không quan tâm',
   'radar.m.following': 'Đang theo dõi',
   'radar.m.rejected': 'Đã xem nhưng không giữ lại ({count})',
-  'radar.m.rejected_hint':
-    'Các tin này thấp hơn mức tối thiểu của bạn. Nếu bạn không đồng ý, hãy xem xét một tin.',
   'radar.m.rejected_hint_min':
-    'Các tin này thấp hơn mức tối thiểu {min}% của bạn. Nếu bạn không đồng ý, hãy xem xét một tin.',
-  'radar.m.missing': 'thiếu: {text}',
+    'Tin này thấp hơn mức tối thiểu {min}% của bạn. Nếu bạn không đồng ý, vẫn có thể xem xét.',
   'radar.m.review_aria': 'Vẫn xem xét {title}',
   'radar.m.review': 'Vẫn xem xét',
   'radar.i.title': '{days} ngày qua của bạn',
@@ -111,7 +105,6 @@ export default {
   'radar.s.aria': 'Trạng thái radar',
   'radar.s.working': 'Đang chạy… tìm thấy {found}, đã chấm {scored}',
   'radar.s.none': 'Chưa có radar',
-  'radar.s.idle': 'Đang nghỉ',
   'radar.s.last_run_one': 'Lần chạy gần nhất {when}: đã xem {count} tin mới, giữ lại {kept}{stop}',
   'radar.s.last_run_other':
     'Lần chạy gần nhất {when}: đã xem {count} tin mới, giữ lại {kept}{stop}',
