@@ -54,7 +54,7 @@ export function DaybookToday() {
           <SaveDemo />
         </Suspense>
       )}
-      <div className="grid gap-8 pt-4 lg:grid-cols-12 lg:items-start">
+      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
         <div
           className={cn(
             'min-w-0 lg:[view-transition-name:today-chat]',
