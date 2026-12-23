@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
@@ -92,7 +92,7 @@ export function Agenda({
         ) : view === 'week' ? (
           <Week items={items} days={daysOf(range)} />
         ) : (
-          <Lines items={itemsOn(items, anchor)} />
+          <Lines items={itemsOn(items, anchor)} day={anchor} />
         )}
       </div>
       {later && <UpNext item={later} />}
@@ -178,27 +178,65 @@ function useTime() {
   return (iso: string) => f.format(new Date(iso))
 }
 
-/** A day's lines: the hours small above the title, so the title has the whole width of the column. */
-function Lines({ items }: { items: CalendarItem[] }) {
+/** The clock, read again every half minute. */
+function useNow() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+  return now
+}
+
+/** The red line of the current time. */
+function NowLine({ now }: { now: Date }) {
   const t = useCalendarText()
   const time = useTime()
-  if (items.length === 0) return <p className="t-note">{t('c.none')}</p>
+  return (
+    <div className="flex items-center gap-1.5 py-0.5 font-ui text-xs font-semibold text-destructive tabular-nums">
+      <span className="sr-only">{t('c.now')}</span>
+      <time dateTime={now.toISOString()}>{time(now.toISOString())}</time>
+      <span aria-hidden className="h-0.5 flex-1 rounded-full bg-destructive" />
+    </div>
+  )
+}
+
+/** A day's lines: the hours small above the title, so the title has the whole width of the column.
+ *  Today, the red line stands between what has started and what is still to come. */
+function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
+  const t = useCalendarText()
+  const time = useTime()
+  const now = useNow()
+  const isToday = dayKey(day) === dayKey(now)
+  const line = isToday && <NowLine now={now} />
+  if (items.length === 0)
+    return (
+      <>
+        {line}
+        <p className="t-note">{t('c.none')}</p>
+      </>
+    )
+  const upcoming = items.findIndex((i) => new Date(i.starts_at) > now)
+  const at = upcoming < 0 ? items.length : upcoming
   return (
     <ul>
-      {items.map((i) => (
-        <li
-          key={`${i.source}:${i.id}:${i.starts_at}`}
-          className="border-b border-rule py-1.5 last:border-b-0"
-        >
-          <span className="block font-ui text-xs text-soft tabular-nums">
-            {time(i.starts_at)}–{time(i.ends_at)}
-          </span>
-          <span className="block break-words text-[15px] leading-snug text-ink">
-            {i.title}
-            {i.status === 'proposed' && <span className="t-ui text-soft"> · {t('c.planned')}</span>}
-          </span>
-        </li>
+      {items.map((i, n) => (
+        <Fragment key={`${i.source}:${i.id}:${i.starts_at}`}>
+          {n === at && line && <li>{line}</li>}
+          <li className="border-b border-rule py-1.5 last:border-b-0">
+            <span className="block font-ui text-xs text-soft tabular-nums">
+              {time(i.starts_at)}–{time(i.ends_at)}
+            </span>
+            <span className="block break-words text-[15px] leading-snug text-ink">
+              {i.title}
+              {i.status === 'proposed' && (
+                <span className="t-ui text-soft"> · {t('c.planned')}</span>
+              )}
+            </span>
+          </li>
+        </Fragment>
       ))}
+      {at === items.length && line && <li>{line}</li>}
     </ul>
   )
 }
@@ -220,7 +258,7 @@ function Week({ items, days }: { items: CalendarItem[]; days: Date[] }) {
           )}
         >
           <h3 className="t-caps mb-1 first-letter:uppercase">{head.format(d)}</h3>
-          <Lines items={itemsOn(items, d)} />
+          <Lines items={itemsOn(items, d)} day={d} />
         </section>
       ))}
     </div>

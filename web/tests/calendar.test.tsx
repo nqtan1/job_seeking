@@ -97,3 +97,29 @@ test('not connected: the agenda says so and points to Tools', async () => {
   open('?date=2026-12-21')
   expect(await screen.findByRole('link', { name: 'Open Tools.' })).toHaveAttribute('href', '/tools')
 })
+
+test('today shows the current time between what has started and what is to come; other days do not', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T11:20:00') })
+  try {
+    const early = {
+      ...ITEMS[0]!,
+      starts_at: at('2026-12-23', '09:00'),
+      ends_at: at('2026-12-23', '10:00'),
+    }
+    mocks.GET.mockResolvedValue({ data: { connected: true, items: [early, ITEMS[1]] } })
+    const { unmount } = open('')
+    await screen.findByText('Dentist')
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toMatch(/Dentist/)
+    expect(lines[1]).toMatch(/^Now.*11:20/)
+    expect(lines[2]).toMatch(/Write report/)
+    unmount()
+
+    open('?view=week&date=2026-12-23') // seven days, one line
+    await screen.findByText('Dentist')
+    expect(screen.getAllByText('Now')).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
