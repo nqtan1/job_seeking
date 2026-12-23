@@ -32,7 +32,17 @@ async def _knowledge_search(c: Call) -> dict[str, str]:
         }
         for h in hits
     ]
-    return {"results": compact_json(results)}
+    hidden = await knowledge.count_unsearchable(
+        c.db, org_id=c.org_id, document_ids=scope
+    )
+    note = (
+        f"{hidden} paper(s) of the library cannot be searched yet (still being read, a failed "
+        "attempt, or no readable text), so they are not in these results. The library is not empty: tell the "
+        "user to open the Library, where each of them shows what to do."
+        if hidden
+        else ""
+    )
+    return {"results": compact_json(results), "not_searchable": note}
 
 
 register(
@@ -40,14 +50,14 @@ register(
         "knowledge_search",
         "web",
         (("query", True), ("k", False)),
-        ("results",),
+        ("results", "not_searchable"),
         ai_uses=1,  # embeds the query
         chat=True,
         untrusted=True,
         mcp=True,
         description=(
             "Search the papers in the user's library; returns the closest passages "
-            "with their item id and page, to cite."
+            "with their item id and page, to cite. If not_searchable is set, say what it says."
         ),
     ),
     _knowledge_search,

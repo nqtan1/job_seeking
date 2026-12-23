@@ -94,8 +94,10 @@ async def index_document(
 ) -> None:
     """Safe to run twice: an item already on the target index is skipped, and a text already
     embedded under the model reuses that vector (no model call). Then the next item still on an old
-    index is queued, or, when none is left, the old indexes go."""
+    index is queued, or, when none is left, the old indexes go and a paper whose own job failed is
+    queued. Only a newly indexed item queues that one: each step leaves fewer, so it always ends."""
     key = target()
+    added = False
     document = await repo.paper(db, org_id=org_id, doc_id=document_id)
     if not await repo.is_indexed(db, org_id=org_id, doc_id=document_id, key=key):
         pages = (
@@ -128,12 +130,24 @@ async def index_document(
             await repo.add_index(
                 db, org_id=org_id, doc_id=document_id, key=key, chunks=chunks
             )
+            added = True
     stale = await repo.stale_item(db, org_id=org_id, key=key)
     if stale is not None:
         await queue_index(db, org_id=org_id, document_id=stale)
     else:
         await repo.drop_other_keys(db, org_id=org_id, key=key)
+        missing_doc = await repo.missing_item(db, org_id=org_id) if added else None
+        if missing_doc is not None:
+            await queue_index(db, org_id=org_id, document_id=missing_doc)
     await db.commit()
+
+
+async def count_unsearchable(
+    db: AsyncSession, *, org_id: UUID, document_ids: Sequence[UUID] | None = None
+) -> int:
+    """Papers of the library (only ``document_ids`` when given) that ``search`` cannot see."""
+    states = await repo.search_states(db, org_id=org_id, ids=document_ids)
+    return sum(s != "ready" for s in states.values())
 
 
 async def search(

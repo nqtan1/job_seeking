@@ -13,6 +13,10 @@ overrides:
   websocket-driver: '>=0.8.3'
   # dompurify < 3.5.0 SAFE_FOR_TEMPLATES bypass, pulled by posthog-js
   dompurify: '>=3.5.0'
+  # parse5 < 8.1.1 DoS (GHSA-wp8c-jm64-5g84), pulled by rehype-katex > hast-util-from-html
+  'hast-util-from-html>parse5': '^8.1.1'
+  # katex < 0.18.2 (GHSA-238p-pmpm-9mq7), pulled by remark-math and rehype-katex: the version we use
+  katex: '^0.19.1'
 auditConfig:
   ignoreGhsas:
     # braces DoS via deeply nested patterns, no patched version; only reached through the shadcn CLI

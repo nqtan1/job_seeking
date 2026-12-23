@@ -51,8 +51,9 @@ async def extract_pages(task_run_id: str, org_id: str, document_id: str) -> None
 
 @blueprint.task(name="index_document")
 async def index_document(task_run_id: str, org_id: str, document_id: str) -> None:
-    """Embed a paper's chunks for ``knowledge_search`` (paid, so never retried: a failed run is
-    picked up by the org's next indexing). The uploader's AI quota pays; no uploader, no index."""
+    """Embed a paper's chunks for ``knowledge_search`` (paid, so never retried by itself: a
+    paper whose run failed is queued again after the org's next success, or by the
+    person). The uploader's AI quota pays; no uploader, no index."""
     from recruitai.ai.dependencies import build_llm_gateway
     from recruitai.ai.overrides import effective_settings
     from recruitai.config import get_settings

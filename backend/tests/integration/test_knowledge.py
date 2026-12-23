@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.core import tools as registry
 from recruitai.core.db import bind_org
+from recruitai.core.errors import UpstreamUnavailable
 from recruitai.core.storage import LocalStorage
 from recruitai.modules.documents import knowledge, library, service
 from recruitai.modules.documents import library_repository as pages_repo
@@ -157,6 +158,66 @@ async def test_new_chunker_version_builds_beside_the_old_index_until_the_switch(
     assert await _rows(db_session, org, 1) == 0  # switched: the old index is gone
     assert await _rows(db_session, org, 2) == old
     assert len(fake_llm.embed_calls) == 3  # same texts, same model: no new embedding
+
+
+async def test_a_paper_whose_indexing_failed_is_reported_then_caught_up_after_the_next_success(
+    db_session: AsyncSession,
+    fake_llm: FakeLLMGateway,
+    task_app,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    @asynccontextmanager
+    async def same_session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    monkeypatch.setattr("recruitai.worker.session_factory", same_session)
+    monkeypatch.setattr(
+        "recruitai.ai.dependencies.build_llm_gateway", lambda *a, **k: fake_llm
+    )
+    org, user = await _tenant(db_session)
+    lost = await _paper(db_session, org, user, SALMON)
+    scan = await _paper(db_session, org, user, " \n ")  # no text: never queued
+    fresh = await _paper(db_session, org, user, TAX)
+    await db_session.commit()
+
+    async def queued() -> list[str]:
+        rows = await db_session.execute(
+            text(
+                "SELECT args->>'document_id' FROM procrastinate_jobs WHERE task_name ="
+                " 'documents:index_document' AND args->>'org_id' = :o ORDER BY id"
+            ),
+            {"o": str(org)},
+        )
+        return list(rows.scalars())
+
+    async def run(doc: UUID) -> None:
+        await documents_tasks.index_document(str(uuid4()), str(org), str(doc))
+
+    async def note(*scope: UUID) -> str:
+        call = registry.Call(
+            db_session, fake_llm, org, user, None, {"query": "salmon"},
+            scope=tuple(map(str, scope)),
+        )  # fmt: skip
+        out = await registry.handler("knowledge_search")(call)
+        return out["not_searchable"]
+
+    async def down(*a: object, **k: object) -> list[list[float]]:
+        raise UpstreamUnavailable("down")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(fake_llm, "embed", down)
+        await run(lost)
+    assert await queued() == []  # a failure queues nothing: no loop, no quota spent
+    assert (await note()).startswith("3 paper(s)")  # not "the library is empty"
+
+    await run(fresh)
+    assert await queued() == [str(lost)]
+    await run(lost)
+    await run(lost)  # a second copy of the job
+    await run(scan)
+    assert await queued() == [str(lost)]  # nothing left to catch up: the chain ends
+    assert (await note()).startswith("1 paper(s)")  # the scan
+    assert await note(lost, fresh) == ""  # outside the work's papers: not its business
 
 
 async def test_search_finds_the_closest_passage_of_its_own_org_only(

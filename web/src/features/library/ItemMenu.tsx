@@ -3,10 +3,40 @@ import { type ContextMenuApi, copyText, only } from '@/components/contextMenu'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
-import { useDeleteItem } from './api'
+import { Button } from '@/components/ui/button'
+import { useDeleteItem, useRetryIndex } from './api'
 import { useLibraryText } from './messages'
 
-export type ItemTarget = { id: string; title: string }
+export type ItemTarget = { id: string; title: string; search_state: string | null }
+
+/** Why the agents cannot search this paper, and the way out. Nothing for one they can. */
+export function SearchState({ item }: { item: ItemTarget }) {
+  const t = useLibraryText()
+  const retry = useRetryIndex()
+  if (item.search_state === 'no_text')
+    return <p className="t-note">{t('library.search.no_text')}</p>
+  if (item.search_state !== 'pending') return null
+  return (
+    <div className="flex flex-wrap items-center gap-x-2">
+      <p className="t-note">{t('library.search.pending')}</p>
+      <Button
+        variant="link"
+        size="sm"
+        className="px-0"
+        disabled={retry.isPending}
+        aria-label={t('library.search.retry_named', {
+          title: item.title || t('library.untitled'),
+        })}
+        onClick={() =>
+          retry.mutate(item.id, { onSuccess: () => toast(t('library.search.retrying')) })
+        }
+      >
+        {t('library.search.retry')}
+      </Button>
+      <ErrorMessage error={retry.error} />
+    </div>
+  )
+}
 
 /** Right-click on a library row: open it in the preview, copy its title, delete it. */
 export function ItemMenu({
@@ -21,10 +51,11 @@ export function ItemMenu({
   const t = useT()
   const l = useLibraryText()
   const del = useDeleteItem()
+  const retry = useRetryIndex()
   const i = menu.state?.target
   return (
     <>
-      <ErrorMessage error={del.error} />
+      <ErrorMessage error={del.error ?? retry.error} />
       <RowMenu
         menu={menu}
         onOpen={(x) => onOpen(x.id)}
@@ -34,6 +65,12 @@ export function ItemMenu({
           del.mutate(x.id, { onSuccess: () => toast(l('library.deleted')) })
         }}
         extra={only([
+          i?.search_state === 'pending' && {
+            id: 'retry',
+            label: l('library.search.retry'),
+            onSelect: () =>
+              retry.mutate(i.id, { onSuccess: () => toast(l('library.search.retrying')) }),
+          },
           i && {
             id: 'title',
             label: t('menu.copy_title'),

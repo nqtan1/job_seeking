@@ -1,14 +1,14 @@
 import { FolderOpen } from 'lucide-react'
 import { cn } from 'cn'
 import { MenuButton } from '@/components/ContextMenu'
-import { useContextMenu } from '@/components/contextMenu'
+import { type ContextMenuApi, useContextMenu } from '@/components/contextMenu'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { type Filters, useLibrary } from './api'
-import { ItemMenu, type ItemTarget } from './ItemMenu'
+import { ItemMenu, type ItemTarget, SearchState } from './ItemMenu'
 import { DOT, isGroup } from './lib'
 import { PaperCheck } from './PaperSelect'
 import type { Paper } from './research'
@@ -23,6 +23,43 @@ function GroupDot({ group }: { group: string | null }) {
     </>
   ) : (
     <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-rule" />
+  )
+}
+
+const target = (i: Omit<ItemTarget, 'title'> & { title: string | null }): ItemTarget => ({
+  id: i.id,
+  title: i.title ?? '',
+  search_state: i.search_state,
+})
+
+/** The title (it opens the item), its menu, and what is wrong with it for the agents. */
+function TitleCell({
+  item,
+  group,
+  menu,
+  onOpen,
+}: {
+  item: ItemTarget
+  group: string | null
+  menu: ContextMenuApi<ItemTarget>
+  onOpen: (id: string) => void
+}) {
+  const t = useLibraryText()
+  return (
+    <td className="py-1 pr-2">
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={() => onOpen(item.id)}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-(--control-radius) text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
+        >
+          <GroupDot group={group} />
+          <span className="t-body min-w-0 truncate">{item.title || t('library.untitled')}</span>
+        </button>
+        <MenuButton menu={menu} target={item} />
+      </div>
+      <SearchState item={item} />
+    </td>
   )
 }
 
@@ -84,7 +121,7 @@ export function IndexTable({
           {items.map((i) => (
             <tr
               key={i.id}
-              {...menu.rowProps({ id: i.id, title: i.title ?? '' })}
+              {...menu.rowProps(target(i))}
               aria-current={i.id === doc || undefined}
               className={cn('group border-b border-rule', i.id === doc && 'bg-sheet')}
             >
@@ -95,19 +132,7 @@ export function IndexTable({
                   onChange={() => onPick({ id: i.id, title: i.title ?? '' })}
                 />
               </td>
-              <td className="flex items-center py-1 pr-2">
-                <button
-                  type="button"
-                  onClick={() => onOpen(i.id)}
-                  className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-(--control-radius) text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
-                >
-                  <GroupDot group={i.group} />
-                  <span className="t-body min-w-0 truncate">
-                    {i.title || t('library.untitled')}
-                  </span>
-                </button>
-                <MenuButton menu={menu} target={{ id: i.id, title: i.title ?? '' }} />
-              </td>
+              <TitleCell item={target(i)} group={i.group} menu={menu} onOpen={onOpen} />
               <td className="px-2 py-1 whitespace-nowrap text-soft">
                 {t(`library.kind.${i.kind as 'paper' | 'web'}`)}
               </td>

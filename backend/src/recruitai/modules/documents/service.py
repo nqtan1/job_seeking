@@ -158,15 +158,20 @@ async def upload(
     if kind != "paper":  # a paper is named after its first page, by the task below
         document.title = uploaded_name(filename)
     else:  # pages and boxes are read by the worker, once per file hash
-        await enqueue(
-            db,
-            task=EXTRACT_PAGES_TASK,
-            org_id=org_id,
-            kind="documents.extract_pages",
-            task_kwargs={"org_id": str(org_id), "document_id": str(document.id)},
-        )
+        await queue_pages(db, org_id=org_id, document_id=document.id)
     await db.commit()
     return document
+
+
+async def queue_pages(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> UUID:
+    """Read a paper's pages, then index it: in the caller's transaction, safe to queue twice."""
+    return await enqueue(
+        db,
+        task=EXTRACT_PAGES_TASK,
+        org_id=org_id,
+        kind="documents.extract_pages",
+        task_kwargs={"org_id": str(org_id), "document_id": str(document_id)},
+    )
 
 
 async def store_generated(

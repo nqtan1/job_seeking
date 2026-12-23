@@ -12,7 +12,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.storage import LocalStorage, ObjectNotFound
-from recruitai.modules.documents import library
+from recruitai.modules.documents import knowledge, library
 from recruitai.modules.documents import tasks as documents_tasks
 from recruitai.modules.documents.models import DocumentPage
 
@@ -262,6 +262,38 @@ async def test_saved_page_comes_back_sanitised(
     assert nonpdf.status_code == 422
 
 
+async def test_search_state_of_each_item_and_asking_to_index_again(
+    client: httpx.AsyncClient, ada, db_session, fake_storage, fake_llm, upload_paper
+):
+    org = await _org(client, ada)
+    paper, _ = await upload_paper(client, ada)
+    web = await _web(db_session, fake_storage, org, "A page")
+
+    async def states() -> dict[str, str | None]:
+        items = (await client.get("/api/v1/library", headers=ada)).json()["items"]
+        return {i["id"]: i["search_state"] for i in items}
+
+    assert await states() == {paper: "pending", web: None}
+    again = await client.post(f"/api/v1/library/{paper}/index", headers=ada)
+    assert again.status_code == 202
+    jobs = text(
+        "SELECT count(*) FROM procrastinate_jobs WHERE task_name ="
+        " 'documents:extract_pages' AND args->>'task_run_id' = :t"
+    )
+    assert await db_session.scalar(jobs, {"t": again.json()["task_id"]}) == 1
+    page = await client.post(f"/api/v1/library/{web}/index", headers=ada)
+    assert page.status_code == 404  # only papers are indexed
+
+    await knowledge.index_document(
+        db_session, fake_llm, org_id=org, document_id=UUID(paper)
+    )
+    assert (await states())[paper] == "ready"
+    await db_session.execute(text("DELETE FROM knowledge_sources"))
+    await db_session.execute(text("UPDATE document_pages SET text = E' \\n'"))
+    one = await client.get(f"/api/v1/library/{paper}", headers=ada)
+    assert one.json()["search_state"] == "no_text"
+
+
 async def test_other_org_gets_404_on_every_id_route(
     client: httpx.AsyncClient,
     ada,
@@ -284,6 +316,7 @@ async def test_other_org_gets_404_on_every_id_route(
         ("GET", f"{base}/{paper}/pages", None),
         ("PATCH", f"{base}/{paper}", {"title": "stolen"}),
         ("DELETE", f"{base}/{paper}", None),
+        ("POST", f"{base}/{paper}/index", None),
         ("DELETE", f"{base}/collections/{coll}", None),
         ("POST", f"{base}/collections/{coll}/items", {"document_id": paper}),
         ("DELETE", f"{base}/collections/{coll}/items/{paper}", None),

@@ -408,6 +408,27 @@ export interface paths {
         patch: operations["patch_item_api_v1_library__doc_id__patch"];
         trace?: never;
     };
+    "/api/v1/library/{doc_id}/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Index Item
+         * @description Try again to make a paper searchable by your agents (its `search_state` is `pending`).
+         *     Asking twice is fine: nothing already done is done again.
+         */
+        post: operations["index_item_api_v1_library__doc_id__index_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/{doc_id}/pages": {
         parameters: {
             query?: never;
@@ -5292,6 +5313,14 @@ export interface components {
              */
             link?: string | null;
         };
+        /** IndexAccepted */
+        IndexAccepted: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
         /** InputField */
         InputField: {
             /** Name */
@@ -5410,6 +5439,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Search State
+             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             */
+            search_state: ("ready" | "pending" | "no_text") | null;
             /** Links */
             links: string[];
             /** Collection Ids */
@@ -5439,6 +5473,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Search State
+             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             */
+            search_state: ("ready" | "pending" | "no_text") | null;
         };
         /** ItemPatch */
         ItemPatch: {
@@ -9901,6 +9940,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_item_api_v1_library__doc_id__index_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexAccepted"];
                 };
             };
             /** @description Authentication is required or the provided credentials are invalid. */

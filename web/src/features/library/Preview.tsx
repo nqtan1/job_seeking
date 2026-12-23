@@ -3,6 +3,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { useCollections, useItem, useToggleMember } from './api'
+import { SearchState } from './ItemMenu'
 import { isGroup, PREVIEW_HEIGHT } from './lib'
 import { ResearchThis } from './PaperSelect'
 import { useLibraryText } from './messages'
@@ -34,6 +35,7 @@ export function Preview({ docId, page }: { docId: string; page: number }) {
         </Kicker>
         <h2 className="t-display-m break-words">{d.title || t('library.untitled')}</h2>
       </div>
+      <SearchState item={{ id: d.id, title: d.title ?? '', search_state: d.search_state }} />
       <ResearchThis paper={{ id: d.id, title: d.title ?? '' }} />
       <Suspense fallback={<Frame />}>
         <Reader
