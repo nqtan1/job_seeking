@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.ids import new_id
-from recruitai.modules.coach.models import CoachAction, Conversation, Message
+from recruitai.modules.coach.models import ChatFile, CoachAction, Conversation, Message
 
 
 async def create_conversation(
@@ -19,9 +19,14 @@ async def create_conversation(
     candidate_id: UUID | None,
     job_id: UUID | None,
     agent_id: UUID | None = None,
+    flow_id: UUID | None = None,
 ) -> Conversation:
     conversation = Conversation(
-        org_id=org_id, candidate_id=candidate_id, job_id=job_id, agent_id=agent_id
+        org_id=org_id,
+        candidate_id=candidate_id,
+        job_id=job_id,
+        agent_id=agent_id,
+        flow_id=flow_id,
     )
     session.add(conversation)
     await session.flush()
@@ -94,11 +99,22 @@ async def get_conversation(
 async def list_conversations(
     session: AsyncSession, *, org_id: UUID, limit: int, offset: int
 ) -> list[tuple[Conversation, str | None, datetime]]:
-    """Newest activity first. The title is the first user message, so no extra column."""
+    """Newest activity first. The title is the first user message, so no extra column
+    (sent without a word: its file's name)."""
     first = (
         select(Message.content)
         .where(Message.conversation_id == Conversation.id, Message.role == "user")
         .order_by(Message.created_at)
+        .limit(1)
+        .scalar_subquery()
+    )
+    file = (
+        select(ChatFile.name)
+        .where(
+            ChatFile.conversation_id == Conversation.id,
+            ChatFile.message_id.is_not(None),
+        )
+        .order_by(ChatFile.created_at)
         .limit(1)
         .scalar_subquery()
     )
@@ -109,7 +125,7 @@ async def list_conversations(
     )
     updated = func.coalesce(last, Conversation.started_at)
     rows = await session.execute(
-        select(Conversation, first, updated)
+        select(Conversation, func.coalesce(func.nullif(first, ""), file), updated)
         .where(Conversation.org_id == org_id)
         .order_by(updated.desc(), Conversation.id)
         .limit(limit)

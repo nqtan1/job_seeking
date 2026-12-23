@@ -68,3 +68,34 @@ async def test_tool_events_show_the_inputs_then_the_start_of_the_answer_clipped(
     assert done.detail.startswith("title: Acme hires · summary: xxx")
     assert done.detail.endswith("x…")
     assert all(e.detail is None for e in events if e.kind != "tool")
+
+
+async def test_a_run_opens_at_most_max_pages_besides_its_other_tools():
+    llm = FakeLLMGateway()
+    urls = [f"https://example.test/{n}" for n in range(runner.MAX_PAGES + 1)]
+    pages = [
+        runner.Pick(tool="read_page", inputs=[runner.Arg(name="url", value=u)])
+        for u in urls
+    ]
+    search = runner.Pick(
+        tool="web_search", inputs=[runner.Arg(name="query", value="Acme")]
+    )
+    llm.queue("t", runner.Plan(calls=[*pages, search, search, search]))
+    llm.queue("t", runner.TextResult(text="ok"))
+    spec = VersionSpec(
+        instructions="Check.", tools=["web_search", "read_page"], run_tools=True,
+        inputs=[{"name": "notes", "label": "Notes"}], output=OutputSpec(kind="text"),
+    )  # fmt: skip
+    used: list[str] = []
+
+    async def use(tool: registry.Tool, values: dict[str, str]) -> dict[str, str]:
+        used.append(tool.id)
+        return {"text": "x"}
+
+    await runner.run(
+        llm, spec, values={"notes": ", ".join(urls)}, context={}, feature="t",
+        tools=[registry.get(t) for t in spec.tools], use=use,
+    )  # fmt: skip
+    assert used.count("read_page") == runner.MAX_PAGES
+    assert used.count("web_search") == runner.MAX_PICKS
+    assert "read_page does not count" in llm.calls[0].system

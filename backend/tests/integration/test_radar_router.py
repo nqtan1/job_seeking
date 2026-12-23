@@ -205,7 +205,14 @@ async def test_kill_switch_stops_run_now_and_usage_shows_the_daily_cap(
     usage = (await client.get(f"{BASE}/usage", headers=ada)).json()
 
     assert off.status_code == 503 and off.json()["code"] == "radar_disabled"
-    assert usage == {"used": 0, "quota": 50, "radar_stops_at": 35}
+    assert usage == {
+        "used": 0,
+        "quota": 50,
+        "radar_stops_at": 35,
+        "tokens_used": 0,
+        "tokens_quota": usage["tokens_quota"],
+    }
+    assert usage["tokens_quota"] > 0
 
 
 async def test_skipped_results_are_not_actionable_and_dead_shortlist_entries_are_hidden(

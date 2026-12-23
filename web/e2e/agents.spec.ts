@@ -9,14 +9,28 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
   await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible()
   await page.getByRole('button', { name: 'New agent' }).click() // a blank agent opens at once
   await expect(page).toHaveURL(/agent=/)
-  const index = page.getByRole('region', { name: 'Your agents' })
-  await expect(index.getByRole('button').first()).toContainText(/My agent.*A\d/)
+  // the cards only: the region starts with the skills shared by every agent
+  const cards = page.getByRole('list', { name: 'Your agents' })
+  await expect(cards.getByRole('button').first()).toContainText(/My agent.*A\d/)
   await expect(page.getByLabel('Instructions')).toContainText('Describe what this agent')
   await expectNoA11yViolations(page)
 
   await page.getByLabel('Instructions').fill('Keep answers short.')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/Saved as version \d+/)).toBeVisible()
+
+  // a verifier: it opens pages in flows, takes a second input and gives back separate fields
+  await page.getByRole('checkbox', { name: 'Read a web page' }).check()
+  await page.getByLabel('Also use these tools when it runs in a flow').check()
+  await page.getByRole('button', { name: 'Add an input' }).click()
+  await page.getByLabel('What it gives back').selectOption('fields')
+  await page.getByRole('button', { name: 'Add a field' }).click()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText(/Saved as version \d+/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Also use these tools when it runs in a flow')).toBeChecked()
+  await expect(page.getByLabel('Field name 2')).toHaveValue('field_2')
 
   await page.getByRole('button', { name: 'Level', exact: true }).click()
   await page.getByRole('radio', { name: /A1/ }).check()
@@ -33,7 +47,7 @@ test('Daybook agents: the list, Setup saved as a new version, levels, permission
     mimeType: 'text/markdown',
     buffer: Buffer.from('# Calm tone\nStay calm and kind.'),
   })
-  await expect(page.getByLabel('Name')).toHaveValue('Calm tone')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Calm tone')
   await expect(page.getByLabel('Instructions')).toHaveValue('Stay calm and kind.')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await skills.getByRole('button', { name: 'Add a skill' }).click()

@@ -11,7 +11,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { cn } from 'cn'
+import { useState, type FormEvent, type KeyboardEvent, type Ref } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -22,6 +23,8 @@ import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
 import { useDeleteConversation, type Citation } from './api'
+import { AttachButton, DraftList } from './Files'
+import type { DraftFiles } from './files'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
 
@@ -192,17 +195,26 @@ function JobFocus({ jobId, focus, onChange, disabled }: Focus) {
   )
 }
 
-/** The message box: text, the job in focus underneath, send (or stop while a reply streams). */
+/** The message box: files and text, the job in focus underneath, send (or stop while a reply
+ *  streams). Files are picked, dropped on the box or pasted. */
 export function Composer(props: {
   text: string
   setText: (text: string) => void
+  draft: DraftFiles
   pending: boolean
   send: (content: string) => Promise<void>
   onStop: () => void
   focus: Focus
+  box?: Ref<HTMLTextAreaElement>
 }) {
   const t = useT()
-  const { text, setText, pending, send, onStop } = props
+  const { text, setText, draft, pending, send, onStop, box } = props
+  const [over, setOver] = useState(false)
+  const take = (e: { preventDefault: () => void }, list: FileList) => {
+    if (!list.length) return // text dropped or pasted: the browser's own way
+    e.preventDefault()
+    if (!pending) draft.add([...list])
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void send(text)
@@ -216,10 +228,27 @@ export function Composer(props: {
   return (
     <form
       onSubmit={submit}
-      className="sticky bottom-0 z-10 bg-paper pt-2 pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
+      className="shrink-0 bg-paper pt-2 pb-1 flow:sticky flow:bottom-0 flow:z-10 flow:pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
     >
-      <div className="rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40">
+      <div
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          e.preventDefault() // also while a reply streams: a drop must never leave the page
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          setOver(false)
+          take(e, e.dataTransfer.files)
+        }}
+        className={cn(
+          'rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
+          over && 'border-vermilion bg-sheet',
+        )}
+      >
+        <DraftList draft={draft} disabled={pending} />
         <textarea
+          ref={box}
           aria-label={t('coach.message_aria')}
           aria-describedby="coach-hint"
           rows={1}
@@ -228,9 +257,11 @@ export function Composer(props: {
           placeholder={t('coach.placeholder')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
+          onPaste={(e) => take(e, e.clipboardData.files)}
           className="max-h-40 min-h-10 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none [field-sizing:content]"
         />
         <div className="flex items-center gap-2 px-1">
+          <AttachButton draft={draft} disabled={pending} />
           <div className="min-w-0 flex-1">
             <JobFocus {...props.focus} disabled={props.focus.disabled || pending} />
           </div>
@@ -245,7 +276,12 @@ export function Composer(props: {
               <Square />
             </Button>
           ) : (
-            <Button type="submit" size="icon" aria-label={t('coach.send')} disabled={!text.trim()}>
+            <Button
+              type="submit"
+              size="icon"
+              aria-label={t('coach.send')}
+              disabled={!text.trim() && !draft.files.length}
+            >
               <SendHorizontal />
             </Button>
           )}

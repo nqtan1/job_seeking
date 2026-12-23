@@ -52,6 +52,7 @@ def _fake_completion(name: str = "Ada") -> MagicMock:
     completion.choices[0].message.content = Extracted(name=name).model_dump_json()
     completion.usage.prompt_tokens = 7
     completion.usage.completion_tokens = 3
+    completion.usage.prompt_tokens_details = None
     return completion
 
 
@@ -273,7 +274,12 @@ async def _qwen_chunks(*texts: str, fail: Exception | None = None, hang: bool = 
     if hang:
         await asyncio.sleep(10)
     # vLLM/OpenAI send the token usage in a final chunk with no choices
-    yield MagicMock(choices=[], usage=MagicMock(prompt_tokens=9, completion_tokens=5))
+    yield MagicMock(
+        choices=[],
+        usage=MagicMock(
+            prompt_tokens=9, completion_tokens=5, prompt_tokens_details=None
+        ),
+    )
 
 
 def _qwen_stream_gateway(db, org_id, user_id, chunks, **settings):
@@ -514,3 +520,34 @@ async def test_converse_calls_a_tool_then_answers_over_the_openai_wire(db_sessio
         .all()
     )
     assert [(r.status, r.input_tokens) for r in rows] == [("ok", 4), ("ok", 4)]
+
+
+async def test_an_image_in_the_chat_goes_to_the_vision_server_without_tools(db_session):
+    from recruitai.ai.gateway import ToolSpec, UserTurn
+
+    async def nothing():
+        return
+        yield
+
+    text_client, vision = MagicMock(), MagicMock()
+    vision.chat.completions.create = AsyncMock(return_value=nothing())
+    org_id, user_id = await _org_user(db_session)
+    gateway = QwenGateway(
+        client=text_client,
+        vl_client=vision,
+        settings=_settings(qwen_vl_model_name="see-1"),
+        db=db_session,
+        org_id=org_id,
+        user_id=user_id,
+    )
+    caps = gateway.capabilities()
+    assert caps.sees_images and not caps.sees_pdfs
+    turn = UserTurn("What is it?", (TextPart("f1:"), FilePart(b"png", "image/png")))
+    async for _ in gateway.converse(
+        system="s", turns=[turn], tools=[ToolSpec("t", "d", {})], feature="coach@1"
+    ):
+        pass
+    sent = vision.chat.completions.create.await_args.kwargs
+    assert sent["model"] == "see-1" and "tools" not in sent
+    kinds = [c["type"] for c in sent["messages"][1]["content"]]
+    assert kinds == ["text", "image_url", "text"]

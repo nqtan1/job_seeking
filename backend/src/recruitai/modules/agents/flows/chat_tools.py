@@ -5,13 +5,15 @@ both only fill what already exists. Chat only (``Tool.chat_only``): never a flow
 ``hunter_args`` and ``routine_args`` are what the chat stores on the card, so the card shows
 exactly what the handler then runs (PA-11)."""
 
+import json
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.text import addresses
 from recruitai.core import tools as registry
 from recruitai.core.errors import NotFound, ValidationFailed
-from recruitai.core.tools import Call, Cap, Tool, ToolFailed, register
+from recruitai.core.tools import Call, Cap, Tool, ToolFailed, register, visible
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as repo
 from recruitai.modules.agents.flows import runs as flow_runs
@@ -29,6 +31,16 @@ class RoutineNotFound(ToolFailed):
 class RoutineAmbiguous(ToolFailed):
     code = "routine_ambiguous"
     default_detail = "Several flows match that name: say which one."
+
+
+class RoutineNeedsInput(ToolFailed):
+    code = "routine_needs_input"
+    default_detail = "That flow needs an input: ask for it."
+
+
+class AddressNotTyped(ToolFailed):
+    code = "address_not_typed_by_user"
+    default_detail = "Write the web address in your message to use it."
 
 
 class RoutineHasOutsideSteps(ToolFailed):
@@ -121,12 +133,66 @@ async def routine(db: AsyncSession, *, org_id: UUID, flow_id: str, name: str) ->
     return flow
 
 
+GIVEN = "input_"  # how a card keeps the flow's own inputs, so it shows each one
+
+
+def _given(raw: str) -> dict[str, str]:
+    """The model's ``inputs`` (a JSON object) as text values; anything else counts as none."""
+    try:
+        data = json.loads(raw or "{}")
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(k): kept
+        for k, v in data.items()
+        if isinstance(v, str) and (kept := visible(v).strip())
+    }
+
+
+async def _scheduled(db: AsyncSession, org_id: UUID, flow_id: UUID) -> RunIn | None:
+    """The inputs a flow is scheduled with, so "run my job hunter" just works."""
+    saved = await repo.list_schedules(db, org_id=org_id, flow_id=flow_id)
+    if not saved:
+        return None
+    return RunIn(inputs=dict(saved[0].inputs), job_id=saved[0].job_id)
+
+
 async def routine_args(
-    db: AsyncSession, org_id: UUID, values: dict[str, str]
+    db: AsyncSession,
+    org_id: UUID,
+    values: dict[str, str],
+    flow_id: UUID | None = None,
+    *,
+    said: str = "",
 ) -> dict[str, str]:
-    """What a ``run_routine`` card stores: the resolved flow's id and real name."""
-    flow = await routine(db, org_id=org_id, flow_id="", name=values.get("name", ""))
-    return {"name": flow.name, "flow_id": str(flow.id)}
+    """What a ``run_routine`` card stores: the resolved flow's id and real name, and the inputs
+    given for it (only the ones its Start step has). ``flow_id``: the flow being chatted with.
+    ``said``: the person's message. A run may open the addresses in its inputs (ADR 0069), so each
+    one must be in it: a hostile page could have made the model write any other."""
+    flow = await routine(
+        db,
+        org_id=org_id,
+        flow_id=str(flow_id or ""),
+        name=values.get("name", ""),
+    )
+    _, version = await flows.get_detail(db, org_id=org_id, flow_id=flow.id)
+    fields = flows.start_fields(version)
+    given = _given(values.get("inputs", ""))
+    kept = {f.name: given[f.name] for f in fields if f.name in given}
+    if addresses("\n".join(kept.values())) - addresses(said):
+        raise AddressNotTyped()
+    if any(f.required and f.name not in kept for f in fields):
+        saved = await _scheduled(db, org_id, flow.id)
+        have = {**(saved.inputs if saved else {}), **kept}
+        if any(f.required and not have.get(f.name, "").strip() for f in fields):
+            raise RoutineNeedsInput()
+    return {
+        "name": flow.name,
+        "flow_id": str(flow.id),
+        **{GIVEN + k: v for k, v in kept.items()},
+    }
 
 
 async def _run_routine(c: Call) -> dict[str, str]:
@@ -135,13 +201,11 @@ async def _run_routine(c: Call) -> dict[str, str]:
     flow = await routine(
         c.db, org_id=c.org_id, flow_id=c.get("flow_id"), name=c.get("name")
     )
-    # the inputs it is scheduled with (the hunter's search), so "run my job hunter" just works
-    saved = await repo.list_schedules(c.db, org_id=c.org_id, flow_id=flow.id)
-    data = (
-        RunIn(inputs=dict(saved[0].inputs), job_id=saved[0].job_id)
-        if saved
-        else RunIn(job_id=c.job_id)
-    )
+    given = {
+        k.removeprefix(GIVEN): v for k, v in c.values.items() if k.startswith(GIVEN)
+    }
+    saved = await _scheduled(c.db, c.org_id, flow.id) or RunIn(job_id=c.job_id)
+    data = RunIn(inputs={**saved.inputs, **given}, job_id=saved.job_id or c.job_id)
     run, _ = await flow_runs.start_run(
         c.db,
         org_id=c.org_id,
@@ -173,9 +237,10 @@ for _tool, _handler in (
         Tool(
             "run_routine",
             "core",
-            (("name", True),),
+            (("name", True), ("inputs", False)),
             ("run_id",),
-            description="Start one of the user's flows now, by its name.",
+            description="Start one of the user's flows now, by its name. inputs: a JSON object "
+            "with the values its Start step asks for, if any.",
             effect="write",
             cap=Cap(20),
             chat=True,

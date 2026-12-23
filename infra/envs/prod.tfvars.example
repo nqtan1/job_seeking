@@ -16,3 +16,6 @@ deploy_run        = false # true after secrets have values and images are pushed
 api_min_instances = 1     # no cold start
 sentry_dsn        = ""    # backend Sentry project DSN (ADR 0040)
 browser_api_key_id = "<uid>" # gcloud services api-keys list (Browser key, auto created by Firebase)
+
+# Higher AI limits for these verified e-mails (ADR 0068).
+# ai_high_limit_emails = ["you@example.com"]

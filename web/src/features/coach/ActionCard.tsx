@@ -88,7 +88,9 @@ function Values({
 }) {
   const { t, locale } = useI18n()
   if (values.length === 0) return null
-  const label = (k: string) => {
+  const label = (name: string) => {
+    const k = name.replace(/^input_/, '') // a flow's own input, as its Start step names it
+    if (k !== name) return k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ')
     const key = `coach.action.${kind}.${k}`
     if (has(key)) return t(key as Key)
     const words = k.replace(/_/g, ' ')
@@ -118,10 +120,17 @@ function Details({ card }: { card: ActionCardData }) {
   const { t } = useI18n()
   const hidden = card.tool === 'set_up_job_hunter' ? ['hour', 'min_fit'] : []
   const shown = (values: Record<string, string>, skip: string[]) =>
-    Object.entries(values).filter(([k]) => !k.endsWith('_id') && !skip.includes(k))
+    Object.entries(values).filter(
+      ([k]) => (k.startsWith('input_') || !k.endsWith('_id')) && !skip.includes(k),
+    )
   return (
     <>
-      <Values title={t('coach.action.details')} kind="arg" values={shown(card.args, hidden)} />
+      <Values
+        title={t('coach.action.details')}
+        kind="arg"
+        values={shown(card.args, hidden)}
+        open={Object.keys(card.args).some((k) => k.startsWith('input_'))}
+      />
       {card.status === 'done' && (
         <Values
           title={t('coach.action.result')}

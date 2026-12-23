@@ -29,6 +29,7 @@ export function SkillList({ agentId }: { agentId: string | null }) {
   const mine = all.filter((s) => s.agent_id === agentId)
   const shared = agentId ? all.filter((s) => s.agent_id === null) : []
   const on = mine.filter((s) => s.enabled).length
+  const bare = !agentId && mine.length === 0 // nothing shared yet: the title and the buttons say enough
   const max = agentId ? SKILL_CAP.agent : SKILL_CAP.all
   return (
     <section
@@ -45,17 +46,18 @@ export function SkillList({ agentId }: { agentId: string | null }) {
           {agentId ? t('agents.skills_title') : t('agents.skills_all_title')}
         </span>
       </Kicker>
-      <p className="t-note">{t('agents.skills_note')}</p>
       {skills.error ? (
         <ErrorMessage error={skills.error} />
       ) : skills.isPending ? (
         <ListSkeleton rows={2} />
       ) : (
         <>
-          <p className="t-ui text-soft" role="status">
-            {t('agents.skills_counter', { n: on, max })}
-          </p>
-          {mine.length === 0 && !editing && (
+          {!bare && (
+            <p className="t-ui text-soft" role="status">
+              {t('agents.skills_counter', { n: on, max })}
+            </p>
+          )}
+          {agentId && mine.length === 0 && !editing && (
             <p className="t-ui text-soft">{t('agents.skills_empty')}</p>
           )}
           <ul className="divide-y divide-rule border-y border-rule empty:hidden">

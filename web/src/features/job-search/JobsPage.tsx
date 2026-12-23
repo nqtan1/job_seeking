@@ -42,7 +42,7 @@ function useOffers(params: SearchParams | undefined) {
 
 type View = 'saved' | 'found'
 
-/** Offers | the selected offer, side by side on a wide screen, stacked on a phone. */
+/** The offers column and the selected offer's column (the page's grid places them). */
 function Panes(p: {
   offers: Offer[]
   grouped: boolean
@@ -62,8 +62,13 @@ function Panes(p: {
   const t = useT()
   const fromRadar = useRadarJobIds()
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(20rem,2fr)_3fr]">
-      <div className={cn('min-w-0', p.detail && 'hidden lg:block')}>
+    <>
+      <div
+        className={cn(
+          'min-w-0 xl:pane:min-h-0 xl:pane:overflow-y-auto xl:pr-2',
+          p.detail && 'hidden xl:block',
+        )}
+      >
         <OfferList
           offers={p.offers}
           grouped={p.grouped}
@@ -74,8 +79,13 @@ function Panes(p: {
         />
         {p.more}
       </div>
-      <div className={cn('min-w-0 space-y-3', !p.detail && 'hidden lg:block')}>
-        <Button variant="ghost" size="sm" className="lg:hidden" onClick={p.onBack}>
+      <div
+        className={cn(
+          'min-w-0 space-y-3 xl:pane:min-h-0 xl:pane:overflow-y-auto xl:border-l xl:border-rule xl:pl-4',
+          !p.detail && 'hidden xl:block',
+        )}
+      >
+        <Button variant="ghost" size="sm" className="xl:hidden" onClick={p.onBack}>
           <ArrowLeft data-icon="inline-start" aria-hidden />
           {t('jobs.back_list')}
         </Button>
@@ -89,7 +99,7 @@ function Panes(p: {
             />
           ))}
       </div>
-    </div>
+    </>
   )
 }
 
@@ -116,21 +126,73 @@ function NoOffers({ saved }: { saved: boolean }) {
   )
 }
 
+/** The left column: the search, the lists and their options, the filters. */
+function FiltersColumn(p: {
+  card: Omit<Parameters<typeof SearchCard>[0], 'children'>
+  applied: number
+  toolbar: Parameters<typeof Toolbar>[0]
+  offers: Offer[]
+  f: Filters
+  setF: (f: Filters) => void
+}) {
+  const t = useT()
+  return (
+    <aside
+      aria-label={t('jobs.filters')}
+      className="min-w-0 space-y-3 xl:pane:min-h-0 xl:pane:overflow-y-auto xl:pr-2"
+    >
+      <SearchCard key={p.applied} {...p.card} />
+      <Toolbar {...p.toolbar} />
+      <FilterChips offers={p.offers} f={p.f} setF={p.setF} />
+    </aside>
+  )
+}
+
+type PanesProps = Parameters<typeof Panes>[0]
+
+/** The offers and the selected offer's columns, or what stands in for them (loading, an error,
+ *  nothing yet); the page's grid places them. */
+function Results(p: {
+  view: View
+  offers: Offer[]
+  q: string | undefined
+  jobs: ReturnType<typeof useOffers>['jobs']
+  search: ReturnType<typeof useOffers>['search']
+  addForm: ReactNode
+  panes: PanesProps
+}) {
+  const { view, jobs, search } = p
+  const span = (node: ReactNode) => (
+    <div className="xl:col-span-2 xl:pane:overflow-y-auto">{node}</div>
+  )
+  if (view === 'found' && search.isError) return span(<ErrorMessage error={search.error} />)
+  if (view === 'saved' ? jobs.isPending : search.isPending) return span(<ListSkeleton />)
+  if (view === 'saved' && jobs.isError) return span(<ErrorMessage error={jobs.error} />)
+  if (p.offers.length === 0) return span(p.addForm || <NoOffers saved={view === 'saved' && !p.q} />)
+  return <Panes {...p.panes} />
+}
+
+/** How the list is ordered and grouped. */
+function useListOptions() {
+  const [sort, setSort] = useState<'new' | 'fit'>('new')
+  const [grouped, setGrouped] = useState(false)
+  return { sort, setSort, grouped, setGrouped }
+}
+
 /** Job search (ADR 0048): search card, filter chips, offers | the selected offer. */
 export function JobsPage() {
   const add = useAddJob()
   const [params, setParams] = useState<SearchParams>()
   const [view, setView] = useState<View>('saved')
   const [f, setF] = useState<Filters>({})
-  const [sort, setSort] = useState<'new' | 'fit'>('new')
-  const [grouped, setGrouped] = useState(false)
+  const opts = useListOptions()
   const [applied, setApplied] = useState(0) // remounts the search card on a saved view
   const [sel, setSel] = useState<string>()
   const [adding, setAdding] = useState(false) // the add form takes the side column
   const [detail, setDetail] = useState(false) // phone: detail instead of list
   const { jobs, search, saved, found, total, q } = useOffers(params)
   const base = view === 'found' ? found : saved
-  const shown = sorted(applyFilters(base, f), sort)
+  const shown = sorted(applyFilters(base, f), opts.sort)
   const current: Offer | undefined = shown.find((o) => o.key === sel) ?? shown[0]
   const filtered = Object.values(f).some((v) => v && v !== 'all')
   const pick = (key: string) => {
@@ -147,8 +209,18 @@ export function JobsPage() {
     setApplied(applied + 1)
     setView(v.params ? 'found' : 'saved')
   }
+  const toolbar = {
+    view,
+    setView,
+    saved: total,
+    found: params ? found.length : undefined,
+    count: shown.length,
+    views: { params, f },
+    onApply: applyView,
+    ...opts,
+  }
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4 xl:pane:h-full xl:pane:min-h-0">
       <JobsHeader
         params={params}
         adding={adding}
@@ -157,62 +229,52 @@ export function JobsPage() {
           setDetail(!adding)
         }}
       />
-      <SearchCard
-        key={applied}
-        values={params}
-        busy={search.isFetching}
-        onSearch={(p) => {
-          setParams({ ...p })
-          setView('found')
-          setSel(undefined)
-          setDetail(false)
-        }}
-      />
-      <div className="space-y-3">
-        <Toolbar
-          view={view}
-          setView={setView}
-          saved={total}
-          found={params ? found.length : undefined}
-          count={shown.length}
-          views={{ params, f }}
-          onApply={applyView}
-          grouped={grouped}
-          setGrouped={setGrouped}
-          sort={sort}
-          setSort={setSort}
+      {/* wide screens: filters | offers | the offer and its analysis, each scrolling by itself */}
+      <div className="grid gap-4 xl:pane:min-h-80 xl:pane:flex-1 xl:grid-cols-[17rem_minmax(18rem,2fr)_3fr] xl:pane:grid-rows-[minmax(0,1fr)]">
+        <FiltersColumn
+          card={{
+            values: params,
+            busy: search.isFetching,
+            onSearch: (p) => {
+              setParams({ ...p })
+              setView('found')
+              setSel(undefined)
+              setDetail(false)
+            },
+          }}
+          applied={applied}
+          toolbar={toolbar}
+          offers={base}
+          f={f}
+          setF={setF}
         />
-        <FilterChips offers={base} f={f} setF={setF} />
-        {view === 'found' && search.isError && <ErrorMessage error={search.error} />}
-        {(view === 'saved' ? jobs.isPending : search.isPending) ? (
-          <ListSkeleton />
-        ) : view === 'saved' && jobs.isError ? (
-          <ErrorMessage error={jobs.error} />
-        ) : base.length === 0 ? (
-          view === 'found' && search.isError ? null : (
-            addForm || <NoOffers saved={view === 'saved' && !q} />
-          )
-        ) : (
-          <Panes
-            offers={shown}
-            grouped={grouped}
-            current={current}
-            onSelect={(k) => {
+        <Results
+          view={view}
+          offers={base}
+          q={q}
+          jobs={jobs}
+          search={search}
+          addForm={addForm}
+          panes={{
+            offers: shown,
+            grouped: opts.grouped,
+            current,
+            onSelect: (k) => {
               setSel(k)
               setDetail(k !== undefined)
-            }}
-            onClear={filtered ? () => setF({}) : undefined}
-            add={add}
-            onSaved={pick}
-            addForm={addForm}
-            more={view === 'saved' && <SavedMore jobs={jobs} />}
-            detail={detail}
-            onBack={() => {
+            },
+            onClear: filtered ? () => setF({}) : undefined,
+            add,
+            onSaved: pick,
+            addForm,
+            more: view === 'saved' && <SavedMore jobs={jobs} />,
+            detail,
+            onBack: () => {
               setDetail(false)
               setAdding(false)
-            }}
-          />
-        )}
+            },
+          }}
+        />
       </div>
     </div>
   )

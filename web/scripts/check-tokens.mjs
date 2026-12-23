@@ -13,8 +13,13 @@ const LEGACY = [
   'features/helpers/Canvas.tsx',
   'features/helpers/avatar.ts',
 ]
-// Agent drawings (Pip, avatars) are illustrations with their own palettes, not interface colours.
-const DRAWINGS = ['components/agent/AgentAvatar.tsx', 'components/agent/lib.ts']
+// Drawings (Pip, avatars, the masthead's seasons) are illustrations with their own palettes, not interface colours.
+const DRAWINGS = [
+  'components/agent/AgentAvatar.tsx',
+  'components/agent/lib.ts',
+  'features/seasons/Vignette.tsx',
+  'features/seasons/shapes.ts',
+]
 const SKIP = ['styles/tokens.css', 'lib/api/schema.d.ts', ...LEGACY, ...DRAWINGS]
 
 function* files(dir) {

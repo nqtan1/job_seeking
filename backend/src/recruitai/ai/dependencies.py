@@ -2,7 +2,8 @@
 ``ai_calls`` attribution can't be forgotten by a caller. Tests override this dependency
 with ``FakeLLMGateway``."""
 
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 from uuid import UUID
@@ -10,10 +11,15 @@ from uuid import UUID
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import BackendCapabilities, LLMGateway
+from recruitai.ai.gateway import (
+    BackendCapabilities,
+    Lane,
+    LLMGateway,
+    qwen_capabilities,
+)
 from recruitai.ai.overrides import effective_settings
 from recruitai.config import Provider, Settings, get_settings
-from recruitai.core.db import get_db
+from recruitai.core.db import bind_org, get_db, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
 
 if TYPE_CHECKING:
@@ -72,9 +78,7 @@ class _RoutingGateway:
         # Provider-level facts: answered without building a client (a missing key or URL
         # must not fail a route that never calls a model).
         if self._settings.provider_for(feature) == "qwen":
-            return BackendCapabilities(
-                function_calling=self._settings.qwen_tools, web_grounding=False
-            )
+            return qwen_capabilities(self._settings)
         return BackendCapabilities()
 
     def converse(self, **kwargs: Any) -> AsyncGenerator[Any]:
@@ -146,3 +150,25 @@ async def get_llm_gateway(
         org_id=ctx.org_id,
         user_id=ctx.user_id,
     )
+
+
+def get_lane(
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Lane:
+    """Opens a session of its own, bound to the caller's org, with a gateway on it: model calls that
+    run at the same time cannot share the request's session (ADR 0070)."""
+
+    @asynccontextmanager
+    async def lane() -> AsyncIterator[tuple[AsyncSession, LLMGateway]]:
+        async with new_session() as db:
+            await bind_org(db, ctx.org_id)
+            llm = build_llm_gateway(
+                await effective_settings(settings, db),
+                db,
+                org_id=ctx.org_id,
+                user_id=ctx.user_id,
+            )
+            yield db, llm
+
+    return lane

@@ -40,7 +40,7 @@ ORG_TABLES = (
     "mcp_servers", "tool_checks",
     "evidence", "claims",
     "skills", "skill_versions", "lessons",
-    "calendar_blocks",
+    "calendar_blocks", "chat_files",
 )  # fmt: skip
 
 
@@ -135,6 +135,12 @@ async def _fill_account(
     conversation = (
         await client.post("/api/v1/coach/conversations", headers=headers, json={})
     ).json()
+    kept = await client.post(
+        f"/api/v1/coach/conversations/{conversation['id']}/files",
+        headers=headers,
+        files={"file": ("note.md", b"for this chat")},
+    )
+    assert kept.status_code == 201, kept.text
     llm.queue_stream(coach_prompt.PROMPT_VERSION, ["Bonjour"])
     await client.post(
         f"/api/v1/coach/conversations/{conversation['id']}/messages",

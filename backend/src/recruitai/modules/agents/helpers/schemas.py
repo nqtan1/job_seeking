@@ -38,10 +38,16 @@ MAX_TOOLS = 12
 DEFAULT_TOOLS = ["profile_read", "job_lookup", "fit_read", "web_search"]
 
 
-def chat_tool(id: str) -> bool:
-    """Writes and capped tools too: in chat they only propose, the user confirms (ADR 0042)."""
+READ_PAGE = "read_page"  # for an agent's runs only: chat never offers it (ADR 0069)
+
+
+def agent_tool(id: str) -> bool:
+    """What an agent may be given. Writes and capped tools too: in chat they only propose, the
+    user confirms (ADR 0042)."""
     tool = registry.all().get(id)
-    return tool is not None and tool.chat and tool.effect != "outside"
+    return tool is not None and (
+        id == READ_PAGE or (tool.chat and tool.effect != "outside")
+    )
 
 
 FieldName = Annotated[str, StringConstraints(pattern=NAME)]
@@ -139,8 +145,8 @@ class VersionSpec(BaseModel):
     def _tools(cls, tools: list[str]) -> list[str]:
         if len(set(tools)) != len(tools):
             raise ValueError("duplicate tools")
-        if bad := [t for t in tools if not chat_tool(t)]:
-            raise ValueError(f"'{bad[0]}' is not a tool a helper can use in chat")
+        if bad := [t for t in tools if not agent_tool(t)]:
+            raise ValueError(f"'{bad[0]}' is not a tool a helper can use")
         return tools
 
     @model_validator(mode="after")
@@ -184,6 +190,10 @@ class AgentPatch(Strict):
     name: str | None = Field(None, min_length=1, max_length=80)
     description: str | None = Field(None, max_length=200)
     avatar: Avatar | None = None
+    reviewer_id: UUID | None = Field(
+        None,
+        description="The higher agent that reviews its waiting steps; null clears it.",
+    )  # sent as null on purpose = clear: see ``model_fields_set``
 
     @model_validator(mode="after")
     def _name(self) -> Self:
@@ -218,6 +228,7 @@ class AgentOut(BaseModel):
         " within your permissions"
     )
     archived: bool
+    reviewer_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -231,6 +242,7 @@ class AgentOut(BaseModel):
             current_version=a.current_version,
             level=a.level,
             archived=a.archived_at is not None,
+            reviewer_id=a.reviewer_id,
             created_at=a.created_at,
             updated_at=a.updated_at,
         )

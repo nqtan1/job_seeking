@@ -1,13 +1,18 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { DaybookShell } from '@/app/DaybookShell'
 import { DaybookToday } from '@/features/today/Daybook'
 import { pathOf, type TodayItem } from '@/features/today/lib'
-import { renderWithApp } from './utils'
+import { quietApp, renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
+const reply = vi.hoisted(() => ({ stream: vi.fn() }))
+vi.mock('@/features/coach/api', async (original) => ({
+  ...(await original<object>()),
+  streamMessage: reply.stream,
+}))
 
 const W = '00000000-0000-4000-8000-00000000000'
 const item = (kind: TodayItem['kind'], title: string, link: TodayItem['link'], more = {}) => ({
@@ -51,11 +56,28 @@ const BRIEF = {
   ],
 }
 
+const EVENTS = [
+  {
+    id: 'e1',
+    title: 'Deep work',
+    source: 'google',
+    status: 'busy',
+    starts_at: new Date().toISOString(),
+    ends_at: new Date(Date.now() + 6e4).toISOString(),
+  },
+]
+
 let today: { data?: unknown; error?: unknown }
+let apps: object[]
 beforeEach(() => {
   vi.clearAllMocks()
   today = { data: BRIEF }
-  mocks.GET.mockImplementation(async () => today)
+  apps = []
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/applications') return { data: apps }
+    if (url === '/api/v1/jobs') return { data: [] }
+    return url === '/api/v1/calendar' ? { data: { connected: true, items: EVENTS } } : today
+  })
 })
 
 test('every kind of line opens exactly its thing', () => {
@@ -64,13 +86,13 @@ test('every kind of line opens exactly its thing', () => {
     [{ route: 'work', ids: { work_id: `${W}1` } }, `/work/${W}1`],
     [NEEDS[0].link, `/automate?flow=f1&run=${W}2&step=n7`],
     [BRIEF.results[0].link, `/automations/runs/${W}5`],
-    [BRIEF.calendar[0].link, `/?block=${W}6`],
+    [BRIEF.calendar[0].link, '/'],
   ]
   for (const [link, path] of cases) expect(pathOf(link)).toBe(path)
 })
 
-test('the board: needs you first by expiry, lines are links, the chosen block is marked', async () => {
-  renderWithApp(<DaybookToday />, { at: `/?block=${W}6`, path: '/' })
+test('the board: needs you first by expiry, lines are links, the agenda turns to the week in place', async () => {
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
   const needs = await screen.findByRole('region', { name: /Needs you/ })
   const links = within(needs).getAllByRole('link')
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
@@ -80,10 +102,75 @@ test('the board: needs you first by expiry, lines are links, the chosen block is
   expect(links[0]).toHaveTextContent('expires in 3 days')
   expect(links[1]).not.toHaveTextContent('expires')
   expect(screen.getByRole('link', { name: /EU AI Act summary/ })).toBeInTheDocument()
-  const block = within(screen.getByRole('region', { name: /The day/ })).getByRole('link', {
-    name: /Deep work/,
+  const agenda = within(screen.getByRole('region', { name: 'Calendar' }))
+  expect(await agenda.findByText('Deep work')).toBeInTheDocument()
+  await userEvent.click(agenda.getByRole('button', { name: 'Week' }))
+  expect(agenda.getAllByRole('heading', { level: 3 })).toHaveLength(7)
+  expect(agenda.getByText('Deep work')).toBeInTheDocument()
+  expect(needs).toBeInTheDocument() // still the same page
+})
+
+test('right click on a result opens it, or deletes its run after asking; a refusal is said', async () => {
+  const open = async () => {
+    fireEvent.contextMenu(await screen.findByRole('link', { name: /EU AI Act summary/ }))
+    return within(screen.getByRole('menu'))
+  }
+  renderWithApp(
+    <>
+      <DaybookToday />
+      <WorkPath />
+    </>,
+    { at: '/', path: '*' },
+  )
+  mocks.DELETE.mockResolvedValueOnce({ error: { code: 'run_live', detail: 'Still going.' } })
+  await userEvent.click((await open()).getByRole('menuitem', { name: 'Delete' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled() // the first click only asks
+  await userEvent.click(screen.getByRole('menuitem', { name: /Confirm: delete/ }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Still going.')
+
+  mocks.DELETE.mockResolvedValueOnce({ response: { status: 204 } })
+  await userEvent.click((await open()).getByRole('menuitem', { name: 'Delete' }))
+  today = { data: { ...BRIEF, results: [] } }
+  await userEvent.click(screen.getByRole('menuitem', { name: /Confirm: delete/ }))
+  expect(await screen.findByText('No result came in this week.')).toBeInTheDocument()
+  expect(mocks.DELETE).toHaveBeenLastCalledWith('/api/v1/flow-runs/{run_id}', {
+    params: { path: { run_id: `${W}5` } },
   })
-  expect(block).toHaveAttribute('aria-current', 'true')
+})
+
+test('the "..." button of a result has the same menu, and Open goes to the result', async () => {
+  renderWithApp(
+    <>
+      <DaybookToday />
+      <WorkPath />
+    </>,
+    { at: '/', path: '*' },
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'More actions' })) // results only
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
+  expect(await screen.findByText(`at /automations/runs/${W}5`)).toBeInTheDocument()
+})
+
+test('the job search block: due things with their next step, saved offers, hidden without a tracker', async () => {
+  const soon = new Date(Date.now() + 1.5 * 864e5).toISOString()
+  apps = [
+    quietApp,
+    { ...quietApp, id: 'a2', company_name: 'Soon', status: 'interview', interview_at: soon },
+    { ...quietApp, id: 'a3', status: 'to_apply' },
+  ]
+  const { unmount } = renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  const todo = within(await screen.findByRole('region', { name: /Job search: to do/ }))
+  expect(todo.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Interview at Soon in 2 daysPrepare',
+    'Acme: no reply after 8 daysDraft a follow-up',
+  ])
+  expect(todo.getByText(/Saved, not applied yet: 1/)).toBeInTheDocument()
+  unmount()
+
+  apps = []
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  await screen.findByRole('region', { name: /Needs you/ })
+  expect(screen.queryByRole('region', { name: /Job search/ })).not.toBeInTheDocument()
 })
 
 test('loading, empty and error states', async () => {
@@ -92,7 +179,7 @@ test('loading, empty and error states', async () => {
   expect(screen.getByRole('status', { name: /Loading/ })).toBeInTheDocument() // the skeleton while it loads
   expect(await screen.findByText('Nothing waits for you.')).toBeInTheDocument()
   expect(screen.getByText('Nothing is running.')).toBeInTheDocument()
-  expect(screen.getByText('No block planned.')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Calendar' })).toBeInTheDocument()
   unmount()
 
   today = { error: { title: 'Server down', status: 500 } }
@@ -100,8 +187,22 @@ test('loading, empty and error states', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/Server down|went wrong/i)
 })
 
-test('the ask box takes the cursor from ?ask=1, creates a work with the question as its first message in one request and opens it', async () => {
-  mocks.POST.mockResolvedValue({ data: { id: 'w9', title: 'Plan my week' } })
+test('the chat column takes the cursor from ?ask=1, answers in place, and "New chat" empties it', async () => {
+  const board = mocks.GET.getMockImplementation()!
+  const stored = [
+    { id: 'm1', role: 'user', content: 'Plan my week', meta: null },
+    { id: 'm2', role: 'assistant', content: 'Start with Acme.', meta: null },
+  ]
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url.endsWith('/messages')) return { data: stored }
+    if (url.endsWith('/{conversation_id}')) return { data: { id: 'c1', job_id: null } }
+    return board(url)
+  })
+  mocks.POST.mockResolvedValue({ data: { id: 'c1' } })
+  reply.stream.mockImplementation(async (_id, _text, onEvent) => {
+    onEvent('token', { text: 'Start with Acme.' })
+    onEvent('done', { message_id: 'm2' })
+  })
   renderWithApp(
     <>
       <DaybookToday />
@@ -109,17 +210,19 @@ test('the ask box takes the cursor from ?ask=1, creates a work with the question
     </>,
     { at: '/?ask=1', path: '*' },
   )
-  expect(screen.getByRole('textbox', { name: 'Ask the Assistant' })).toHaveFocus()
-  await userEvent.type(
-    screen.getByRole('textbox', { name: 'Ask the Assistant' }),
-    '  Plan my week ',
+  const chat = within(await screen.findByRole('region', { name: 'Ask the Assistant' }))
+  const box = chat.getByRole('textbox')
+  expect(box).toHaveFocus()
+  await userEvent.type(box, 'Plan my week{Enter}')
+  expect(await chat.findByText('Start with Acme.', { selector: 'p:not([role])' })).toBeVisible()
+  expect(reply.stream.mock.lastCall?.slice(0, 2)).toEqual(['c1', 'Plan my week'])
+  expect(screen.getByText('at /')).toBeInTheDocument() // still on Today
+  expect(await chat.findByRole('link', { name: 'Open the full chat' })).toHaveAttribute(
+    'href',
+    '/chat/c1',
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Start' }))
-  expect(mocks.POST).toHaveBeenCalledTimes(1) // one request makes the work and starts its session
-  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/works', {
-    body: { title: 'Plan my week', message: 'Plan my week' },
-  })
-  expect(await screen.findByText('at /work/w9')).toBeInTheDocument()
+  await userEvent.click(chat.getByRole('button', { name: 'New chat' }))
+  expect(chat.queryByText('Plan my week')).not.toBeInTheDocument()
 })
 
 function WorkPath() {

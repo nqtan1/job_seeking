@@ -117,7 +117,13 @@ async def seed_org(
         prompt_version="seed@1", quota=100,
     )  # fmt: skip
     await usage.finish_call(
-        db, ai_call_id, input_tokens=5, output_tokens=7, latency_ms=3, status="ok"
+        db,
+        ai_call_id,
+        input_tokens=5,
+        output_tokens=7,
+        units=12,
+        latency_ms=3,
+        status="ok",
     )
     await cv_repo.add(
         db, org_id=org.id, document_id=cv.id, parent_id=None,

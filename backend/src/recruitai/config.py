@@ -40,6 +40,15 @@ class AgentLLM(BaseModel):
     model: str | None = None
 
 
+class TokenWeights(BaseModel):
+    """What one token of a model counts for against the token limits (ADR 0068). 1 = a token;
+    put prices or ratios here to make an expensive model weigh more."""
+
+    input: float = Field(default=1.0, ge=0)
+    output: float = Field(default=1.0, ge=0)
+    cached_input: float | None = Field(default=None, ge=0)  # None = like input
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         # ENV_FILE overrides the path ("" disables it: the e2e stack must behave as CI, which has no .env).
@@ -136,6 +145,19 @@ class Settings(BaseSettings):
     # All users together, per UTC day. The real stop for account farming: many fresh accounts at
     # 50 calls each cannot spend more than this. Refused calls say "daily limit reached".
     ai_daily_quota_global: int = 5000
+    # The same three limits in token units per UTC day (ADR 0068); either kind refuses.
+    ai_daily_tokens_per_user: int = Field(500_000, ge=0)
+    ai_daily_tokens_unverified: int = Field(60_000, ge=0)
+    ai_daily_tokens_global: int = Field(5_000_000, ge=0)
+    # Held against the limits while a call runs (its size is unknown until it ends).
+    ai_call_reserve_tokens: int = Field(15_000, ge=0)
+    # Per model name, plus ``default``. Empty = every token counts 1.
+    token_weights: dict[str, TokenWeights] = {}
+    # Verified e-mails with the higher limits below, not held by the platform caps. Grants nothing
+    # else (not admin). Personal data: set by env only, e.g. AI_HIGH_LIMIT_EMAILS='["me@x.fr"]'.
+    ai_high_limit_emails: list[str] = []
+    ai_high_limit_calls: int = Field(500, ge=0)
+    ai_high_limit_tokens: int = Field(5_000_000, ge=0)
     # Uploaded files (CV, job description, attachment) one org may add per 24 h (documents/service.py).
     documents_max_per_day: int = Field(50, ge=1)
     # Every authenticated request, per user and per minute and per instance: bounds a script that

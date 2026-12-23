@@ -1,6 +1,7 @@
 import { ClipboardList, Kanban, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { cn } from 'cn'
 import { useT } from '@/i18n'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -34,6 +35,21 @@ function Filter({ value, onChange }: { value: string; onChange: (v: string) => v
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
+    </div>
+  )
+}
+
+function LoadingBoard() {
+  const t = useT()
+  return (
+    <div role="status" aria-label={t('tracker.loading')} className="flex gap-3 overflow-hidden">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="w-full space-y-2 md:w-72 md:shrink-0">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ))}
     </div>
   )
 }
@@ -86,45 +102,45 @@ export function TrackerPage() {
           <ApplicationForm onDone={() => setAdding(false)} />
         </Panel>
       )}
-      {apps.data && <AttentionPanel apps={apps.data} />}
-      <Funnel />
-      {apps.isPending && (
-        <div role="status" aria-label={t('tracker.loading')} className="flex gap-3 overflow-hidden">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="w-full space-y-2 md:w-72 md:shrink-0">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ))}
-        </div>
-      )}
-      {apps.isError && <ErrorMessage error={apps.error} />}
-      {change.isError && <ErrorMessage error={change.error} />}
-      {apps.data?.length === 0 && (
-        <EmptyState
-          icon={Kanban}
-          title={t('tracker.empty.title')}
-          description={t('tracker.empty.description')}
-          action={
-            !adding && (
-              <Button onClick={() => setAdding(true)}>
-                <Plus /> {t('tracker.track')}
-              </Button>
-            )
-          }
-        />
-      )}
-      {apps.data && apps.data.length > 0 && (
-        <>
-          <Filter value={query} onChange={setQuery} />
-          {shown.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('tracker.filter_none')}</p>
-          ) : (
-            <Board apps={shown} attention={attention} onOpen={setOpenId} onDrop={drop} />
+      {/* what needs the person in a column of its own; on a phone it comes first */}
+      <div
+        className={cn(
+          attention.size > 0 &&
+            'grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-6',
+        )}
+      >
+        {apps.data && <AttentionPanel apps={apps.data} />}
+        <div className="min-w-0 space-y-4">
+          <Funnel />
+          {apps.isPending && <LoadingBoard />}
+          {apps.isError && <ErrorMessage error={apps.error} />}
+          {change.isError && <ErrorMessage error={change.error} />}
+          {apps.data?.length === 0 && (
+            <EmptyState
+              icon={Kanban}
+              title={t('tracker.empty.title')}
+              description={t('tracker.empty.description')}
+              action={
+                !adding && (
+                  <Button onClick={() => setAdding(true)}>
+                    <Plus /> {t('tracker.track')}
+                  </Button>
+                )
+              }
+            />
           )}
-        </>
-      )}
+          {apps.data && apps.data.length > 0 && (
+            <>
+              <Filter value={query} onChange={setQuery} />
+              {shown.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('tracker.filter_none')}</p>
+              ) : (
+                <Board apps={shown} attention={attention} onOpen={setOpenId} onDrop={drop} />
+              )}
+            </>
+          )}
+        </div>
+      </div>
       {open && <ApplicationDrawer key={open.id} app={open} onClose={() => setOpenId(undefined)} />}
     </Page>
   )

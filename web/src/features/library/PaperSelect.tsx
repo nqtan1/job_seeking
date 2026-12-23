@@ -40,7 +40,7 @@ export function ResearchBar({ picked, onClear }: { picked: Paper[]; onClear: () 
         e.preventDefault()
         start(picked, q)
       }}
-      className="sticky bottom-16 z-10 space-y-2 border-t-2 border-ink bg-paper p-3 lg:bottom-0"
+      className="sticky bottom-0 z-10 space-y-2 border-t-2 border-ink bg-paper p-3"
     >
       <Input
         value={q}

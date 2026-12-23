@@ -24,6 +24,7 @@ export function PhoneBar({
   const { pathname } = useLocation()
   return (
     <nav
+      data-phone-bar
       aria-label={w('places')}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-ink bg-paper pb-[env(safe-area-inset-bottom)] md:hidden"
     >

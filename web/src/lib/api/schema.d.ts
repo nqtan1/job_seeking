@@ -393,7 +393,12 @@ export interface paths {
         get: operations["read_item_api_v1_library__doc_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Item
+         * @description Delete a paper or a saved page for good: its file, its place in collections, its search
+         *     index and the quotes agents took from it.
+         */
+        delete: operations["delete_item_api_v1_library__doc_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -401,6 +406,27 @@ export interface paths {
          * @description Rename an item or set its group (an empty group clears it).
          */
         patch: operations["patch_item_api_v1_library__doc_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/library/{doc_id}/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Index Item
+         * @description Try again to make a paper searchable by your agents (its `search_state` is `pending`).
+         *     Asking twice is fine: nothing already done is done again.
+         */
+        post: operations["index_item_api_v1_library__doc_id__index_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/library/{doc_id}/pages": {
@@ -1206,7 +1232,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Conversation
-         * @description Permanently deletes the conversation and all its messages.
+         * @description Permanently deletes the conversation, all its messages and its files.
          */
         delete: operations["delete_conversation_api_v1_coach_conversations__conversation_id__delete"];
         options?: never;
@@ -1269,6 +1295,48 @@ export interface paths {
          */
         post: operations["decide_action_api_v1_coach_conversations__conversation_id__actions__action_id__post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/conversations/{conversation_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File
+         * @description Add an image, a PDF, a Word file, Markdown or text to this chat; send it with a message's
+         *     ``file_ids``. One that is never sent is deleted after a day.
+         */
+        post: operations["upload_chat_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/conversations/{conversation_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read File */
+        get: operations["read_file_api_v1_coach_conversations__conversation_id__files__file_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete File
+         * @description Remove a file from this chat for good: the agent no longer sees it. The replies stay.
+         */
+        delete: operations["delete_file_api_v1_coach_conversations__conversation_id__files__file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1766,7 +1834,12 @@ export interface paths {
         get: operations["get_work_api_v1_works__work_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Work
+         * @description Delete a work for good: its conversation, its sessions, their steps and quotes. 409
+         *     `session_running` while the agent still works on it.
+         */
+        delete: operations["delete_work_api_v1_works__work_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -2275,7 +2348,12 @@ export interface paths {
         get: operations["read_run_api_v1_flow_runs__run_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Run
+         * @description Delete an ended run for good: its result, steps, and the runs it started. Notes kept from it
+         *     stay. 409 `run_live` while it, or a run it started, is still going.
+         */
+        delete: operations["delete_run_api_v1_flow_runs__run_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2938,8 +3016,8 @@ export interface paths {
         };
         /**
          * Ai Use
-         * @description Today's AI calls against the daily quota, and where the radar stops (it leaves some
-         *     calls free for the user's own chat and letters).
+         * @description Today's AI calls and tokens against the daily limits, and where the radar stops (it leaves
+         *     some free for the user's own chat and letters).
          */
         get: operations["ai_use_api_v1_radar_usage_get"];
         put?: never;
@@ -3251,6 +3329,8 @@ export interface components {
             level: number;
             /** Archived */
             archived: boolean;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3289,6 +3369,8 @@ export interface components {
             level: number;
             /** Archived */
             archived: boolean;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3331,6 +3413,10 @@ export interface components {
              * Format: uuid
              */
             agent_version_id: string;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
+            /** Rounds */
+            rounds?: number | null;
         };
         /** AgentOut */
         AgentOut: {
@@ -3353,6 +3439,8 @@ export interface components {
             level: number;
             /** Archived */
             archived: boolean;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3371,6 +3459,11 @@ export interface components {
             /** Description */
             description?: string | null;
             avatar?: components["schemas"]["Avatar"] | null;
+            /**
+             * Reviewer Id
+             * @description The higher agent that reviews its waiting steps; null clears it.
+             */
+            reviewer_id?: string | null;
         };
         /** AgentVersionOut */
         AgentVersionOut: {
@@ -3493,6 +3586,10 @@ export interface components {
             quota: number;
             /** Radar Stops At */
             radar_stops_at: number;
+            /** Tokens Used */
+            tokens_used: number;
+            /** Tokens Quota */
+            tokens_quota: number;
         };
         /**
          * Answer
@@ -3822,6 +3919,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_chat_file */
+        Body_upload_chat_file: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_document_api_v1_documents_post */
         Body_upload_document_api_v1_documents_post: {
             /** Kind */
@@ -3901,6 +4003,87 @@ export interface components {
             connected: boolean;
             /** Items */
             items: components["schemas"]["CalendarItem"][];
+        };
+        /** ChatFileDetail */
+        ChatFileDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /**
+             * Pages
+             * @description Of a PDF; 1 for anything else.
+             */
+            pages: number;
+            /**
+             * Truncated
+             * @description Too long: its end was not kept.
+             */
+            truncated: boolean;
+            /**
+             * Message Id
+             * @description Null until it is sent.
+             */
+            message_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Url
+             * @description A signed link that works for a few minutes.
+             */
+            url: string;
+            /**
+             * Text
+             * @description The start of what the agent reads; empty for an image or a scan.
+             */
+            text: string;
+        };
+        /**
+         * ChatFileOut
+         * @description A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said.
+         */
+        ChatFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /**
+             * Pages
+             * @description Of a PDF; 1 for anything else.
+             */
+            pages: number;
+            /**
+             * Truncated
+             * @description Too long: its end was not kept.
+             */
+            truncated: boolean;
+            /**
+             * Message Id
+             * @description Null until it is sent.
+             */
+            message_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** Citation */
         Citation: {
@@ -4192,6 +4375,11 @@ export interface components {
              * @description A helper to chat with. Optional: null is the default coach.
              */
             agent_id?: string | null;
+            /**
+             * Flow Id
+             * @description A flow to chat with: its agents answer as a team. Not with ``agent_id``.
+             */
+            flow_id?: string | null;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -4209,6 +4397,8 @@ export interface components {
             job_id: string | null;
             /** Agent Id */
             agent_id: string | null;
+            /** Flow Id */
+            flow_id: string | null;
             /**
              * Kind
              * @default chat
@@ -4248,7 +4438,7 @@ export interface components {
             kind: "chat" | "assistant";
             /**
              * Title
-             * @description The first message, clipped; null if none was sent.
+             * @description The first message, clipped, or its first file's name; null if none was sent.
              */
             title: string | null;
             /**
@@ -4268,16 +4458,15 @@ export interface components {
             parent_review_id?: string | null;
             /** Blocks */
             blocks?: components["schemas"]["Block"][] | null;
-            /**
-             * Track
-             * @enum {string}
-             */
-            track: "backend" | "frontend" | "fullstack" | "data" | "devops" | "ml" | "mobile";
+            /** Track */
+            track: string;
             /**
              * Level
              * @enum {string}
              */
             level: "intern" | "junior" | "mid" | "senior" | "staff";
+            /** Name */
+            name?: string | null;
         };
         /** CvReviewListItem */
         CvReviewListItem: {
@@ -4290,6 +4479,8 @@ export interface components {
             document_id: string | null;
             /** Parent Id */
             parent_id: string | null;
+            /** Name */
+            name: string | null;
             /** Track */
             track: string;
             /** Level */
@@ -4313,6 +4504,8 @@ export interface components {
             document_id: string | null;
             /** Parent Id */
             parent_id: string | null;
+            /** Name */
+            name: string | null;
             /** Track */
             track: string;
             /** Level */
@@ -4386,6 +4579,8 @@ export interface components {
             document_id: string;
             /** Kind */
             kind: string;
+            /** Name */
+            name: string | null;
             /** Mime */
             mime: string;
             /** Size */
@@ -5118,6 +5313,14 @@ export interface components {
              */
             link?: string | null;
         };
+        /** IndexAccepted */
+        IndexAccepted: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
         /** InputField */
         InputField: {
             /** Name */
@@ -5236,6 +5439,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Search State
+             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             */
+            search_state: ("ready" | "pending" | "no_text") | null;
             /** Links */
             links: string[];
             /** Collection Ids */
@@ -5265,6 +5473,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Search State
+             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             */
+            search_state: ("ready" | "pending" | "no_text") | null;
         };
         /** ItemPatch */
         ItemPatch: {
@@ -5784,8 +5997,16 @@ export interface components {
         };
         /** MessageIn */
         MessageIn: {
-            /** Content */
+            /**
+             * Content
+             * @default
+             */
             content: string;
+            /**
+             * File Ids
+             * @description Files uploaded to this conversation, to send with the message.
+             */
+            file_ids?: string[];
         };
         /**
          * MessageMeta
@@ -5830,7 +6051,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error.
+             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown.
              */
             degraded?: string[];
             /**
@@ -5839,6 +6060,8 @@ export interface components {
              */
             actions?: components["schemas"]["ProposalMeta"][];
             inbox?: components["schemas"]["InboxMeta"] | null;
+            /** @description Only when a flow's agents were asked. */
+            check?: components["schemas"]["TeamCheck"] | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -5860,6 +6083,8 @@ export interface components {
              */
             created_at: string;
             meta?: components["schemas"]["MessageMeta"] | null;
+            /** Files */
+            files?: components["schemas"]["ChatFileOut"][];
         };
         /** MissingItem */
         MissingItem: {
@@ -6620,11 +6845,8 @@ export interface components {
         RecheckIn: {
             /** Blocks */
             blocks: components["schemas"]["Block"][];
-            /**
-             * Track
-             * @enum {string}
-             */
-            track: "backend" | "frontend" | "fullstack" | "data" | "devops" | "ml" | "mobile";
+            /** Track */
+            track: string;
             /**
              * Level
              * @enum {string}
@@ -7549,6 +7771,27 @@ export interface components {
             status: "done" | "error";
             /** Ms */
             ms: number;
+            /**
+             * Agent Id
+             * @description The agent asked, in a flow's chat.
+             */
+            agent_id?: string | null;
+            /**
+             * Agent
+             * @description Its name when it was asked.
+             */
+            agent?: string | null;
+            /**
+             * Why
+             * @description Why it was chosen, in the lead's words.
+             */
+            why?: string | null;
+            /**
+             * Untrusted
+             * @description The agent could read text from strangers (a web page).
+             * @default false
+             */
+            untrusted: boolean;
         };
         /** StepOut */
         StepOut: {
@@ -7619,6 +7862,45 @@ export interface components {
             error_code: string | null;
             /** Download Url */
             download_url?: string | null;
+        };
+        /**
+         * TeamCheck
+         * @description The check of a flow chat's answer (ADR 0070): quotes looked up by code, not a confidence.
+         */
+        TeamCheck: {
+            /** Points */
+            points?: components["schemas"]["TeamPoint"][];
+            /**
+             * Missing
+             * @description What the request asked and the answer lacks.
+             * @default
+             */
+            missing: string;
+        };
+        /**
+         * TeamPoint
+         * @description One statement of a flow chat's answer and where code found it.
+         */
+        TeamPoint: {
+            /** Text */
+            text: string;
+            /**
+             * Backed
+             * @description `source`: its quote is in something the team read; `agent`: only in an agent's own report; `none`: no quote was found.
+             * @enum {string}
+             */
+            backed: "source" | "agent" | "none";
+            /**
+             * Who
+             * @description The agent that read or reported it; empty: your data.
+             * @default
+             */
+            who: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
         };
         /** TidyItemOut */
         TidyItemOut: {
@@ -7824,6 +8106,8 @@ export interface components {
             settings: components["schemas"]["FieldOut"][];
             /** Level */
             level: number;
+            /** Grantable */
+            grantable: boolean;
         };
         /**
          * ToolTryIn
@@ -9581,6 +9865,56 @@ export interface operations {
             };
         };
     };
+    delete_item_api_v1_library__doc_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     patch_item_api_v1_library__doc_id__patch: {
         parameters: {
             query?: never;
@@ -9606,6 +9940,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_item_api_v1_library__doc_id__index_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexAccepted"];
                 };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
@@ -12830,7 +13217,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), then one `done` or `error` {code, detail}. */
+            /** @description Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), `check` (a flow's chat: TeamCheck), then one `done` or `error` {code, detail}. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12997,6 +13384,167 @@ export interface operations {
             };
             /** @description This action expired: ask for it again in the chat. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_chat_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_chat_file"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_coach_conversations__conversation_id__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_api_v1_coach_conversations__conversation_id__files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15001,6 +15549,74 @@ export interface operations {
             };
         };
     };
+    delete_work_api_v1_works__work_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_scope_api_v1_works__work_id__patch: {
         parameters: {
             query?: never;
@@ -16760,6 +17376,65 @@ export interface operations {
             };
             /** @description The requested resource was not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_run_api_v1_flow_runs__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -160,7 +160,13 @@ async def _hunter(ctx: ToolContext, args: dict[str, str]) -> Prepared:
 
 async def _routine(ctx: ToolContext, args: dict[str, str]) -> Prepared:
     try:
-        return await chat_tools.routine_args(ctx.db, ctx.org_id, args)
+        return await chat_tools.routine_args(
+            ctx.db,
+            ctx.org_id,
+            args,
+            ctx.team.flow_id if ctx.team else None,
+            said=ctx.message,
+        )
     except AppError as exc:  # not found, ambiguous, sends messages
         return exc.code
 

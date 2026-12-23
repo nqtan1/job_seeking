@@ -53,6 +53,7 @@ def _fake_response(name: str = "Ada") -> MagicMock:
     resp.usage_metadata.prompt_token_count = 10
     resp.usage_metadata.candidates_token_count = 5
     resp.usage_metadata.thoughts_token_count = 0
+    resp.usage_metadata.cached_content_token_count = None
     return resp
 
 
@@ -197,6 +198,7 @@ async def test_mismatched_schema_raises_upstream_unavailable(db_session):
     resp = MagicMock()
     resp.parsed = Other(n=1)  # not an Extracted
     resp.usage_metadata = None
+    resp.text = "not what was asked"
     client = _mock_client(response=resp)
     gateway = GeminiGateway(
         client=client,
@@ -244,7 +246,10 @@ async def _gemini_chunks(
 
     for i, text in enumerate(texts):
         usage = MagicMock(
-            prompt_token_count=11, candidates_token_count=4, thoughts_token_count=0
+            prompt_token_count=11,
+            candidates_token_count=4,
+            thoughts_token_count=0,
+            cached_content_token_count=None,
         )
         last = i == len(texts) - 1
         yield MagicMock(text=text, usage_metadata=usage if last and not fail else None)
@@ -370,7 +375,10 @@ async def _converse_chunks(*part_lists):
         yield MagicMock(
             candidates=[MagicMock(content=types.Content(role="model", parts=parts))],
             usage_metadata=MagicMock(
-                prompt_token_count=20, candidates_token_count=5, thoughts_token_count=7
+                prompt_token_count=20,
+                candidates_token_count=5,
+                thoughts_token_count=7,
+                cached_content_token_count=None,
             ),
         )
 
@@ -428,6 +436,18 @@ async def test_converse_yields_thoughts_text_usage_and_whole_tool_calls(db_sessi
     ).scalar_one()
     assert (row.status, row.input_tokens) == ("ok", 20)
 
+    gateway, client = _stream_gateway(
+        db_session, org_id, user_id, _converse_chunks(parts[:2], parts[2:])
+    )
+    spec = ToolSpec("get_job", "Read.", {"type": "object", "properties": {}})
+    async for _ in gateway.converse(
+        system="s", turns=[UserTurn("hi")], tools=[spec], feature="coach@3",
+        must_call=True,
+    ):  # fmt: skip
+        pass
+    config = client.aio.models.generate_content_stream.await_args.kwargs["config"]
+    assert config.tool_config.function_calling_config.mode == "ANY"  # forced call
+
 
 async def test_a_follow_up_call_of_the_turn_is_counted_but_not_refused_by_quota(
     db_session,
@@ -455,3 +475,20 @@ async def test_a_follow_up_call_of_the_turn_is_counted_but_not_refused_by_quota(
         continuation=True,
     ):
         pass
+
+
+async def test_converse_hands_the_files_of_a_turn_over_as_they_are(db_session):
+    from recruitai.ai.gateway import FilePart, UserTurn
+
+    org_id, user_id = await _org_user(db_session)
+    gateway, client = _stream_gateway(db_session, org_id, user_id, _converse_chunks([]))
+    files = (TextPart("f1:"), FilePart(b"%PDF-1.4", "application/pdf", 2))
+    async for _ in gateway.converse(
+        system="s", turns=[UserTurn("Read it", files)], tools=[], feature="coach@3"
+    ):
+        pass
+    sent = client.aio.models.generate_content_stream.await_args.kwargs["contents"]
+    first, pdf, last = sent[0].parts
+    assert (first.text, last.text) == ("f1:", "Read it")  # the words come last
+    blob = pdf.inline_data
+    assert (blob.mime_type, blob.data) == ("application/pdf", b"%PDF-1.4")

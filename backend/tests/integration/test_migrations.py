@@ -135,6 +135,9 @@ AI_CALLS_COLUMNS = {
     "prompt_version",
     "input_tokens",
     "output_tokens",
+    "cached_tokens",
+    "units",
+    "estimated",
     "latency_ms",
     "status",
     "created_at",
@@ -237,6 +240,7 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "skill_versions",
         "lessons",
         "calendar_blocks",
+        "chat_files",
     }
 
 
@@ -297,6 +301,7 @@ def test_ai_calls_are_metadata_only_with_the_expected_constraints(insp):
         "ck_ai_calls_status",
         "ck_ai_calls_tokens",
         "ck_ai_calls_latency",
+        "ck_ai_calls_units",
     }
     assert _allowed(checks["ck_ai_calls_status"]) == {"ok", "error"}
 
@@ -519,7 +524,8 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
     try:
         insp = inspect(engine)
         assert {c["name"] for c in insp.get_columns("conversations")} == {
-            "id", "org_id", "candidate_id", "job_id", "agent_id", "kind", "started_at",
+            "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "kind",
+            "started_at",
         }  # fmt: skip
         assert {c["name"] for c in insp.get_columns("messages")} == {
             "id", "conversation_id", "org_id", "role", "content", "created_at", "meta",
@@ -533,6 +539,7 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
             "candidate_profiles": "CASCADE",
             "job_postings": "SET NULL",
             "agents": "SET NULL",
+            "flows": "SET NULL",
         }
         assert {i["name"] for i in insp.get_indexes("messages")} == {
             "ix_messages_conversation_id_created_at",

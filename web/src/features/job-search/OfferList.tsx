@@ -120,30 +120,33 @@ function OfferItem({
       )}
     >
       {o.fit && <FitRing value={o.fit.score} size={34} />}
-      <button
-        type="button"
-        data-offer={o.key}
-        aria-pressed={on}
-        onClick={() => onSelect(o.key)}
-        className="min-w-0 flex-1 rounded-md text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        <span className="block truncate text-sm font-medium">{o.title}</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {metaLine(o, o.posted ? [relTime(o.posted, locale)] : []) || t('jobs.company_unset')}
-        </span>
-      </button>
-      <RiskBadge offer={o} />
-      {o.job && fromRadar.has(o.job.id) && (
-        <StatusBadge tone="info">{t('jobs.from_radar')}</StatusBadge>
-      )}
-      {o.job && !o.fit && (
-        <Link
-          to={`/jobs/${o.job.id}/fit`}
-          className="shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
+      {/* the title keeps 12rem: the labels go under it when both do not fit */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          data-offer={o.key}
+          aria-pressed={on}
+          onClick={() => onSelect(o.key)}
+          className="min-w-0 flex-[1_1_12rem] rounded-md text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
-          {t('jobs.check_my_fit')}
-        </Link>
-      )}
+          <span className="block truncate text-sm font-medium">{o.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {metaLine(o, o.posted ? [relTime(o.posted, locale)] : []) || t('jobs.company_unset')}
+          </span>
+        </button>
+        <RiskBadge offer={o} />
+        {o.job && fromRadar.has(o.job.id) && (
+          <StatusBadge tone="info">{t('jobs.from_radar')}</StatusBadge>
+        )}
+        {o.job && !o.fit && (
+          <Link
+            to={`/jobs/${o.job.id}/fit`}
+            className="shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t('jobs.check_my_fit')}
+          </Link>
+        )}
+      </div>
       <MenuButton menu={menu} target={o} />
     </li>
   )

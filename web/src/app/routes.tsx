@@ -29,9 +29,8 @@ const shellPages: RouteObject[] = [
     lazy: () => import('@/features/today/Daybook').then((m) => ({ Component: m.DaybookToday })),
   },
   {
-    path: '/calendar',
-    lazy: () =>
-      import('@/features/calendar/CalendarPage').then((m) => ({ Component: m.CalendarPage })),
+    path: '/calendar', // the agenda lives on Today; its view and day stay in the address
+    loader: ({ request }) => redirect(`/${new URL(request.url).search}`),
   },
   {
     path: '/chat',

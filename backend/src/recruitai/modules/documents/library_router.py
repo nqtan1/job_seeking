@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import get_db
 from recruitai.core.errors import (
     Conflict,
@@ -14,6 +15,7 @@ from recruitai.core.errors import (
     ValidationFailed,
     problem_responses,
 )
+from recruitai.core.ratelimit import limit_ai
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.documents import library
@@ -21,6 +23,7 @@ from recruitai.modules.documents.library_schemas import (
     CollectionIn,
     CollectionItemIn,
     CollectionOut,
+    IndexAccepted,
     ItemDetailOut,
     ItemOut,
     ItemPatch,
@@ -144,11 +147,34 @@ async def read_item(doc_id: UUID, ctx: Ctx, db: Db, storage: Files) -> ItemDetai
     return await library.detail(db, storage, org_id=ctx.org_id, doc_id=doc_id)
 
 
+@router.delete("/{doc_id}", status_code=204, responses=_404)
+async def delete_item(doc_id: UUID, ctx: Ctx, db: Db, storage: Files) -> None:
+    """Delete a paper or a saved page for good: its file, its place in collections, its search
+    index and the quotes agents took from it."""
+    await library.delete_item(db, storage, org_id=ctx.org_id, doc_id=doc_id)
+
+
 @router.patch("/{doc_id}", response_model=ItemOut, responses=_404)
 async def patch_item(doc_id: UUID, body: ItemPatch, ctx: Ctx, db: Db) -> ItemOut:
     """Rename an item or set its group (an empty group clears it)."""
     return await library.patch(
         db, org_id=ctx.org_id, doc_id=doc_id, fields=body.model_dump(exclude_unset=True)
+    )
+
+
+@router.post(
+    "/{doc_id}/index",
+    status_code=202,
+    response_model=IndexAccepted,
+    # Indexing costs a model call: App Check applies (core/app_check.py).
+    dependencies=[Depends(verify_app_check), Depends(limit_ai)],
+    responses=_404,
+)
+async def index_item(doc_id: UUID, ctx: Ctx, db: Db) -> IndexAccepted:
+    """Try again to make a paper searchable by your agents (its `search_state` is `pending`).
+    Asking twice is fine: nothing already done is done again."""
+    return IndexAccepted(
+        task_id=await library.retry_index(db, org_id=ctx.org_id, doc_id=doc_id)
     )
 
 

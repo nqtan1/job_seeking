@@ -22,7 +22,7 @@ export function AutomatePage() {
         <p className="t-display-l">{t('a.title')}</p>
       </header>
       <Rule kind="double" />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
+      <div className="grid gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <FlowList chosen={s.flow} onPick={(id) => set({ flow: id, step: '', run: '' })} />
         <div className="min-w-0">
           {!s.flow ? (

@@ -112,6 +112,12 @@ variable "totp_mfa" {
   description = "Offer TOTP as an opt-in second factor. Needs the project upgraded to Firebase Auth with Identity Platform first (ADR 0050)."
 }
 
+variable "ai_high_limit_emails" {
+  description = "Verified e-mails with higher AI limits (ADR 0068). Personal data: set it in your *.tfvars, never in git."
+  type        = list(string)
+  default     = []
+}
+
 variable "connection_secrets_ready" {
   description = "Set true after adding a value to the Google OAuth and Telegram secrets (infra/README.md \"Connections\"): mounts them on the api, worker and tools. False: people use keys typed in the app."
   type        = bool

@@ -106,7 +106,9 @@ jobs:
       - name: pip-audit (locked runtime dependencies)
         run: |
           uv export --frozen --no-dev --no-emit-project -o /tmp/req.txt
-          uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip
+          # pillow CVE-2026-137940: no patched version. Needs ImageMath on a 32-bit TIFF; we use neither
+          # (tests/unit/test_pillow_advisory.py). Remove both once pillow > 13.0.0 is out.
+          uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
   security-web:
     name: Security · web dependencies

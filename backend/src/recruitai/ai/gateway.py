@@ -5,14 +5,16 @@ callers needing history pass it in ``parts``.
 """
 
 import hashlib
-from collections.abc import AsyncGenerator, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, Callable, Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.config import Settings
 from recruitai.core.errors import AppError, UpstreamUnavailable
 
 T = TypeVar("T", bound=BaseModel)
@@ -39,6 +41,7 @@ class TextPart:
 class FilePart:
     data: bytes
     mime_type: str
+    pages: int = 1  # of a PDF: what it is estimated to weigh (``ai/metering.py``)
 
 
 Part = TextPart | FilePart
@@ -51,6 +54,20 @@ class BackendCapabilities:
 
     function_calling: bool = True
     web_grounding: bool = True
+    # files a ``UserTurn`` may carry (ADR 0073); what a model cannot see is given as text
+    sees_images: bool = True
+    sees_pdfs: bool = True
+
+
+def qwen_capabilities(settings: Settings) -> BackendCapabilities:
+    """Of the OpenAI-compatible servers, from settings alone. Tool calling needs vLLM started with
+    --enable-auto-tool-choice (QWEN_TOOLS); images need the vision server; no PDF."""
+    return BackendCapabilities(
+        function_calling=settings.qwen_tools,
+        web_grounding=False,
+        sees_images=bool(settings.qwen_vl_model_name),
+        sees_pdfs=False,
+    )
 
 
 @dataclass(frozen=True)
@@ -77,6 +94,8 @@ class ToolResult:
 @dataclass(frozen=True)
 class UserTurn:
     text: str
+    # files to look at, each with a line of text naming it; read before ``text``
+    parts: tuple[Part, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -162,10 +181,12 @@ class LLMGateway(Protocol):
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         """One model call of the coach's tool loop, streamed. ``allow_tools=False`` forces a
-        plain answer. ``continuation`` marks a follow-up call of the same user turn: it is
+        plain answer; ``must_call=True`` asks for a tool call and no answer yet (a backend that cannot
+        force one leaves the choice to the model). ``continuation`` marks a follow-up call of the same user turn: it is
         metered in ``ai_calls`` but not refused by the daily quota mid-turn."""
         ...
 
@@ -213,6 +234,11 @@ class LLMGateway(Protocol):
         ``generate``; stateless too: a multi-turn caller passes the whole history in ``parts``.
         Errors before the first chunk raise as usual; no retries once streaming has begun."""
         ...
+
+
+# Opens a database session of its own with a gateway bound to it: a session serves one model call at
+# a time, so calls that run together each need theirs (ADR 0070).
+Lane = Callable[[], AbstractAsyncContextManager[tuple[AsyncSession, LLMGateway]]]
 
 
 @contextmanager
@@ -336,6 +362,7 @@ class FakeLLMGateway:
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         self.converse_calls.append(
@@ -343,6 +370,7 @@ class FakeLLMGateway:
                 "turns": turns,
                 "tools": tools,
                 "allow_tools": allow_tools,
+                "must_call": must_call,
                 "system": system,
                 "continuation": continuation,
             }

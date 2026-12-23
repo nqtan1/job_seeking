@@ -14,16 +14,19 @@ for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED"):
 # The job provider is faked below, but the tool is "Not set up" without credentials (CI has no .env).
 for _key in ("FRANCE_TRAVAIL_CLIENT_ID", "FRANCE_TRAVAIL_CLIENT_SECRET"):
     os.environ.setdefault(_key, "e2e-fake")
-from collections.abc import AsyncGenerator
-from typing import Any
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
-from recruitai.ai.dependencies import get_llm_gateway
-from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.dependencies import get_lane, get_llm_gateway
+from recruitai.ai.gateway import ChatEvent, FakeLLMGateway, ToolCall, ToolCalls
 from recruitai.core.app_check import verify_app_check
+from recruitai.core.db import bind_org, new_session
+from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.main import create_app
-from recruitai.modules.agents.helpers.runner import TextResult
+from recruitai.modules.agents.helpers.runner import Plan, TextResult
 from recruitai.modules.candidates.schemas import (
     CVInformation,
     Experience,
@@ -31,6 +34,7 @@ from recruitai.modules.candidates.schemas import (
     PersonalInfo,
     RawSkill,
 )
+from recruitai.modules.coach.team import ASK, Review
 from recruitai.modules.jobs.router import get_job_provider
 from recruitai.modules.jobs.schemas import JobPosition
 from recruitai.modules.letters.schemas import (
@@ -117,7 +121,16 @@ CANNED: dict[str, Any] = {
             )
         ]
     ),
+    "Plan": Plan(),
     "TextResult": TextResult(text="A canned helper answer."),
+    "Review": Review.model_validate(  # the check of a flow chat's answer
+        {
+            "points": [
+                {"text": "The agent answered", "quote": "A canned helper answer."},
+                {"text": "The profile is solid", "quote": "nowhere to be found"},
+            ]
+        }
+    ),
 }
 
 
@@ -140,6 +153,25 @@ class CannedLLMGateway(FakeLLMGateway):
         for chunk in ("Votre ", "profil ", "est solide."):
             yield chunk
 
+    async def converse(self, **kwargs: Any) -> AsyncGenerator[ChatEvent]:  # type: ignore[override]
+        """A flow's chat asks its first agent, then answers; any other chat answers at once."""
+        if len(kwargs["turns"]) == 1 and ASK in {t.name for t in kwargs["tools"]}:
+            args = {"agent": "a1", "task": "Answer it.", "why": "It fits best."}
+            yield ToolCalls([ToolCall(ASK, args)], None)
+            return
+        async for event in super().converse(**kwargs):
+            yield event
+
+
+def canned_lane(ctx: Annotated[OrgContext, Depends(get_org_context)]) -> Any:
+    @asynccontextmanager
+    async def lane() -> AsyncIterator[Any]:
+        async with new_session() as db:
+            await bind_org(db, ctx.org_id)
+            yield db, CannedLLMGateway()
+
+    return lane
+
 
 def build_app() -> FastAPI:
     app = create_app()
@@ -148,6 +180,7 @@ def build_app() -> FastAPI:
     app.dependency_overrides[get_radar_provider] = lambda: RadarProvider()
     if os.environ.get("E2E_LIVE_LLM") != "1":
         app.dependency_overrides[get_llm_gateway] = lambda: CannedLLMGateway()
+        app.dependency_overrides[get_lane] = canned_lane
     return app
 
 

@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.compress import fit
 from recruitai.ai.gateway import LLMGateway, generate_retrying_invalid
 from recruitai.ai.prompts.language import with_language
 from recruitai.ai.prompts.session import FEATURE
@@ -33,14 +34,20 @@ from recruitai.modules.work import evidence, exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.context import (
     ABOUT_CHARS,
+    DIGEST_CHARS,
     RESULT_CHARS,
     build_context,
-    clip,
+    split_window,
+    step_line,
 )
 from recruitai.modules.work.models import SessionStep, WorkSession
 
 STEP_TASK = "work:session_step"  # registered by the worker (namespace "work")
 STEP_KIND = "work.session_step"
+REVIEW_TASK = (
+    "work:review_step"  # a reviewer agent decides a waiting step (delegate.py)
+)
+REVIEW_KIND = "work.review_step"
 # ponytail: a flat estimate per model call; real prices per model when ai_calls carries a cost
 EUR_PER_AI_USE = 0.02
 Limit = Literal["steps", "ai_uses", "minutes", "eur"]
@@ -246,13 +253,23 @@ async def _plan(
     skills, lessons = await helpers.guidance(
         db, org_id=org, agent_id=session.agent_id, work_id=session.work_id
     )
+    old, recent = split_window([s for s in earlier if s.n < current.n])
+    digest = (
+        await fit(
+            llm, "\n\n".join(step_line(s) for s in old), budget=DIGEST_CHARS,
+            purpose="the first steps of a research session (what it did and found), read by the agent that continues it",
+        )
+        if old
+        else ""
+    )  # fmt: skip
     chosen = await library.titles(
         db, org_id=org, ids=[UUID(i) for i in (work.scope if work else None) or ()]
     )
     system, parts = build_context(
         title=work.title if work else "",
         messages=[(m.role, m.text) for m in said],
-        steps=[s for s in earlier if s.n < current.n],
+        steps=recent,
+        digest=digest,
         tools=list((await offered(db, org, settings)).values()),
         skills=skills,
         lessons=lessons,
@@ -432,7 +449,13 @@ async def _run_tool(
     out.pop(
         registry.SUGGESTIONS, None
     )  # shown with grounded results only, never stored here
-    result = {k: clip(registry.visible(v), RESULT_CHARS) for k, v in out.items()}
+    result = {
+        k: await fit(
+            llm, registry.visible(v), budget=RESULT_CHARS,
+            purpose="what a tool returned in a research session: the next steps and the final answer rest on it",
+        )
+        for k, v in out.items()
+    }  # fmt: skip
     await repo.set_step(
         db, org_id=org, step_id=current.id, state="ok", reason="ok", result=result
     )
@@ -452,7 +475,10 @@ async def _outcome(
     ends)."""
     org = session.org_id
     if isinstance(exc, NeedsReview):
-        await _wait(db, session, current, tool.id)
+        boss = await helpers.reviewer_of(
+            db, org_id=org, agent_id=session.agent_id, tool=tool
+        )
+        await _wait(db, session, current, tool.id, by_agent=boss is not None)
         return False
     if isinstance(exc, registry.ToolFailed):
         await repo.set_step(
@@ -488,9 +514,20 @@ async def next_step(
     return True
 
 
+async def tell_review(db: AsyncSession, session: WorkSession) -> None:
+    """The step waits for the person (the caller commits)."""
+    await _tell(db, session, "review_needed")
+
+
 async def _wait(
-    db: AsyncSession, session: WorkSession, current: SessionStep, tool: str
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    tool: str,
+    by_agent: bool = False,
 ) -> None:
+    """The step waits for a review. With ``by_agent`` the reviewer agent decides first and the
+    person is told only if it hands the step over (``delegate``)."""
     org = session.org_id
     if not await repo.set_session(
         db, org_id=org, session_id=session.id, status="waiting", reason="needs_review",
@@ -504,5 +541,12 @@ async def _wait(
     )  # fmt: skip
     review = _event(current, "waiting", title=tool, tool=tool, reason="needs_review")
     await _emit(db, session, "review", review)
-    await _tell(db, session, "review_needed")
+    if by_agent:
+        await enqueue(
+            db, task=REVIEW_TASK, org_id=org, kind=REVIEW_KIND,
+            task_kwargs={"org_id": str(org), "session_id": str(session.id)},
+            lock=f"session:{session.id}",
+        )  # fmt: skip
+    else:
+        await _tell(db, session, "review_needed")
     await db.commit()

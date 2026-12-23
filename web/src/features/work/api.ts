@@ -77,6 +77,22 @@ export function useCreateWork() {
   })
 }
 
+/** For good: its conversation, steps and quotes go too. 409 `session_running` while the agent works. */
+export function useDeleteWork() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) =>
+      void unwrap(
+        await api.DELETE('/api/v1/works/{work_id}', { params: { path: { work_id: id } } }),
+      ),
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: K.work(id) })
+      void qc.invalidateQueries({ queryKey: K.list })
+      void qc.invalidateQueries({ queryKey: ['today'] })
+    },
+  })
+}
+
 /** Ask the agent: starts a session (202). 409 `session_running` / `review_pending` while the last
  *  one still runs or waits for a review. */
 export function usePostMessage(workId: string) {

@@ -1,13 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { useChatTurn } from '@/features/coach/turn'
 import userEvent from '@testing-library/user-event'
 import { ChatPage } from '@/features/coach/ChatPage'
-import { createConversation, decideAction, streamMessage } from '@/features/coach/api'
+import {
+  createConversation,
+  decideAction,
+  fetchMessages,
+  streamMessage,
+} from '@/features/coach/api'
+import { MAX_FILES, MAX_FILE_BYTES } from '@/features/coach/files'
 import { askCoachUrl } from '@/features/coach/link'
 import { renderWithApp } from './utils'
 
+const files = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
+vi.mock('@/lib/api/client', () => ({ api: files }))
 const mocks = vi.hoisted(() => ({
   profile: { data: { id: 'p' } as unknown, isPending: false },
   finish: () => {},
@@ -20,7 +28,23 @@ vi.mock('@/features/job-search/api', () => ({
   }),
 }))
 vi.mock('@/features/helpers/api', () => ({
-  useAgents: () => ({ data: [{ id: 'a1', name: 'Mira' }] }),
+  useAgents: () => ({
+    data: [
+      {
+        id: 'a1',
+        name: 'Mira',
+        avatar: { seed: 'a1', body: 0, palette: 0, eyes: 0, accessory: 0 },
+      },
+    ],
+  }),
+  useFlows: () => ({ data: [{ id: 'f1', name: 'City desk', archived: false }] }),
+  useFlow: (id?: string) => ({
+    data: id && {
+      name: 'City desk',
+      description: 'Facts about cities',
+      graph: { nodes: [{ type: 'agent', agent_id: 'a1', reviewer_id: null }] },
+    },
+  }),
   useAgent: (id?: string) => ({
     data: id && {
       name: 'Mira',
@@ -36,6 +60,7 @@ vi.mock('@/features/coach/api', () => ({
   useDeleteConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useSetFocus: () => ({ mutate: vi.fn(), isPending: false }),
   useMessages: () => ({ data: mocks.messages, isLoading: false, isPending: true }),
+  fetchMessages: vi.fn(),
   createConversation: vi.fn(async () => ({ id: 'c1' })),
   regenerateReply: vi.fn(),
   decideAction: vi.fn(async (_c: string, _a: string, d: string) => ({
@@ -285,13 +310,13 @@ test('from xl the pane sits beside the chat, and the URL brings back what it sho
 })
 
 const pair = [
-  { role: 'user', content: 'Save it' },
-  { role: 'assistant', content: 'Done.' },
-]
+  { id: 'm1', role: 'user', content: 'Save it' },
+  { id: 'm2', role: 'assistant', content: 'Done.' },
+] as Awaited<ReturnType<typeof fetchMessages>>
 
-function brokenTurn(qc: QueryClient, storedDuringTurn: boolean) {
+function brokenTurn(qc: QueryClient, chat: string | null = 'c1') {
+  vi.mocked(fetchMessages).mockResolvedValue(pair)
   vi.mocked(streamMessage).mockImplementationOnce(async () => {
-    if (storedDuringTurn) qc.setQueryData(['messages', 'c1'], pair) // the server finished it
     throw new Error('network')
   })
   const wrap = ({ children }: { children: React.ReactNode }) => (
@@ -299,20 +324,166 @@ function brokenTurn(qc: QueryClient, storedDuringTurn: boolean) {
       <MemoryRouter>{children}</MemoryRouter>
     </QueryClientProvider>
   )
-  return renderHook(() => useChatTurn('c1', null, null, '', undefined), { wrapper: wrap })
+  return renderHook(() => useChatTurn(chat ?? undefined, null, null, '', undefined), {
+    wrapper: wrap,
+  })
 }
 
 test('a broken stream shows the reply the server stored, not an error', async () => {
-  const { result } = brokenTurn(new QueryClient(), true)
-  await result.current.send('Save it')
-  await waitFor(() => expect(result.current.pending).toBeUndefined())
-  expect(result.current.error).toBeUndefined()
+  // also the first message of a new chat, which has no message list on the page yet
+  for (const chat of ['c1', null]) {
+    const { result } = brokenTurn(new QueryClient(), chat)
+    await result.current.send('Save it')
+    await waitFor(() => expect(result.current.pending).toBeUndefined())
+    expect(result.current.error).toBeUndefined()
+    expect(result.current.text).toBe('')
+  }
 })
 
 test('an older identical pair is not taken for this turn: the error stays', async () => {
   const qc = new QueryClient()
   qc.setQueryData(['messages', 'c1'], pair) // the same text was sent and answered before
-  const { result } = brokenTurn(qc, false)
+  const { result } = brokenTurn(qc)
   await result.current.send('Save it')
   await waitFor(() => expect(result.current.error).toBeDefined())
+})
+
+test('a flow is chatted with as a team: who was asked and why, and where each point comes from', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = undefined
+  const { unmount } = renderWithApp(<ChatPage />, { at: '/chat', path: '/chat' })
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Agent' }), 'flow=f1')
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('City desk')
+  expect(screen.getByRole('list', { name: 'Agents of this flow' })).toHaveTextContent('Mira')
+  await userEvent.click(screen.getByRole('button', { name: 'What can you do for me?' }))
+  expect(createConversation).toHaveBeenLastCalledWith({
+    job_id: null,
+    agent_id: null,
+    flow_id: 'f1',
+  })
+  mocks.finish()
+  unmount()
+
+  const step = { ms: 1, status: 'done', untrusted: false }
+  mocks.messages = [
+    { id: 'u', role: 'user', content: 'Hi', meta: null },
+    {
+      id: 'm',
+      role: 'assistant',
+      content: 'Hello!',
+      meta: { steps: [{ ...step, tool: 'answer_directly' }] },
+    },
+  ]
+  const direct = renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  expect(screen.getAllByText('No agent was needed for this reply').length).toBeGreaterThan(0)
+  direct.unmount()
+  mocks.messages = [
+    { id: 'u', role: 'user', content: 'Lyon?', meta: null },
+    {
+      id: 'm',
+      role: 'assistant',
+      content: 'Lyon has 520,000 people.',
+      meta: {
+        steps: [
+          { ...step, tool: 'ask_agent', agent: 'Mira', agent_id: 'a1', why: 'Knows cities.' },
+          { ...step, tool: 'team_check' },
+        ],
+        check: {
+          points: [
+            { text: 'Its size', backed: 'source', who: 'Mira', quote: '520,000 inhabitants' },
+            { text: 'Its mood', backed: 'agent', who: 'Mira', quote: '' },
+            { text: 'Its mayor', backed: 'none', who: '', quote: '' },
+          ],
+          missing: '',
+        },
+      },
+    },
+  ]
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  expect(screen.getByRole('list', { name: 'Agents asked' })).toHaveTextContent(
+    'Mira: Knows cities.',
+  )
+  expect(screen.getByText('1 of 3 key points found in a source')).toBeInTheDocument()
+  expect(screen.getByText('In a source Mira read')).toBeInTheDocument()
+  expect(screen.getByText('Only in what Mira reported, no source')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ask to fix these points' }))
+  // only the point nobody could back is sent back to the flow
+  const sent = vi.mocked(streamMessage).mock.lastCall![1]
+  expect(sent).toContain('- Its mayor')
+  expect(sent).not.toContain('Its size')
+  mocks.finish()
+  mocks.messages = undefined
+})
+
+const file = (name: string, size = 4) => new File([new Uint8Array(size)], name)
+
+test('files are picked, dropped or pasted, checked at once, and uploaded with the message', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  mocks.messages = undefined
+  vi.mocked(createConversation).mockClear()
+  renderWithApp(<ChatPage />, { at: '/chat', path: '/chat' })
+  const box = screen.getByRole('textbox', { name: /message/i })
+  const picker = screen.getByLabelText('Files to send')
+  const send = screen.getByRole('button', { name: 'Send' })
+  expect(send).toBeDisabled()
+  fireEvent.change(picker, {
+    target: { files: [file('lease.pdf'), file('sheet.xlsx'), file('big.pdf', MAX_FILE_BYTES + 1)] },
+  })
+  const kept = () => screen.getByRole('list', { name: 'Files to send with this message' })
+  expect(within(kept()).getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByText(/sheet.xlsx: This file type cannot be read/)).toBeInTheDocument()
+  expect(screen.getByText(/big.pdf: The file is too large/)).toBeInTheDocument()
+
+  fireEvent.paste(box, { clipboardData: { files: [file('shot.png')] } })
+  fireEvent.drop(box, {
+    dataTransfer: { files: Array.from({ length: MAX_FILES }, (_, i) => file(`n${i}.md`)) },
+  })
+  expect(within(kept()).getAllByRole('listitem')).toHaveLength(MAX_FILES)
+  expect(screen.getAllByText(/not added, 5 files at most/)).toHaveLength(2)
+  for (const n of [0, 1, 2])
+    await userEvent.click(screen.getByRole('button', { name: `Remove n${n}.md` }))
+
+  // the upload fails: nothing is lost, and the second try uses the chat already opened
+  files.POST.mockResolvedValueOnce({ data: { id: 'x1' } })
+  files.POST.mockResolvedValueOnce({ error: { code: 'documents_limit' } })
+  vi.mocked(streamMessage).mockClear()
+  await userEvent.click(send)
+  expect(await screen.findByText(/upload limit/)).toBeInTheDocument()
+  expect(within(kept()).getAllByRole('listitem')).toHaveLength(2)
+  expect(streamMessage).not.toHaveBeenCalled()
+
+  files.POST.mockImplementation(async (_: string, o: { body: { file: File } }) => ({
+    data: { id: `id-${o.body.file.name}` },
+  }))
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await waitFor(() => expect(streamMessage).toHaveBeenCalled())
+  expect(vi.mocked(streamMessage).mock.lastCall![4]).toEqual(['id-lease.pdf', 'id-shot.png'])
+  expect(createConversation).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('list', { name: 'Files sent' })).toHaveTextContent('lease.pdf')
+  mocks.finish()
+})
+
+test('a sent file opens beside the chat, says it stays there, and can be removed', async () => {
+  const sent = { id: 'f1', name: 'todo.md', mime: 'text/plain', size: 2048, pages: 1 }
+  mocks.messages = [
+    { id: 'u', role: 'user', content: '', meta: null, files: [{ ...sent, truncated: false }] },
+    { id: 'm', role: 'assistant', content: 'Read.', meta: { steps: [] } },
+  ]
+  files.GET.mockResolvedValue({ data: { ...sent, truncated: false, url: '/f', text: 'Buy milk' } })
+  files.DELETE.mockResolvedValue({ data: undefined, response: { status: 204 } })
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  await userEvent.click(screen.getByRole('button', { name: 'Show todo.md' }))
+  const pane = await screen.findByRole('dialog')
+  expect(await within(pane).findByText('Buy milk')).toBeInTheDocument()
+  expect(within(pane).getByText(/Only this chat can read these files/)).toBeInTheDocument()
+  expect(within(pane).getByRole('link', { name: 'Open the file' })).toHaveAttribute('href', '/f')
+  await userEvent.click(within(pane).getByRole('button', { name: 'Remove' }))
+  await userEvent.click(within(pane).getByRole('button', { name: 'Confirm remove' }))
+  await waitFor(() =>
+    expect(files.DELETE.mock.lastCall![1].params.path).toEqual({
+      conversation_id: 'c1',
+      file_id: 'f1',
+    }),
+  )
+  mocks.messages = undefined
 })

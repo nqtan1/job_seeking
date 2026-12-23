@@ -42,7 +42,8 @@ from recruitai.ai.gateway import (
     provider_errors,
     without_nul,
 )
-from recruitai.ai.usage import NO_LIMIT, CallStats, tracked_call
+from recruitai.ai.metering import Meter, estimate_prompt
+from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
 from recruitai.core.errors import UpstreamUnavailable
 
@@ -58,9 +59,8 @@ def _contents(turns: list[Turn]) -> list[types.Content]:
     out: list[types.Content] = []
     for turn in turns:
         if isinstance(turn, UserTurn):
-            out.append(
-                types.Content(role="user", parts=[types.Part.from_text(text=turn.text)])
-            )
+            parts = [_to_genai_part(p) for p in (*turn.parts, TextPart(turn.text))]
+            out.append(types.Content(role="user", parts=parts))
         elif isinstance(turn, ToolCallTurn):
             out.append(turn.raw)  # the model's own message, signatures included
         elif isinstance(turn, ToolResultTurn):
@@ -103,6 +103,17 @@ def _counted(usage: types.GenerateContentResponseUsageMetadata) -> tuple[int, in
         usage.prompt_token_count or 0,
         (usage.candidates_token_count or 0) + thinking,
         thinking,
+    )
+
+
+def _count(call: Meter, usage: types.GenerateContentResponseUsageMetadata) -> None:
+    # ``tool_use_prompt_token_count`` is left out: our only built-in tool is Google Search, whose
+    # retrieved text Google does not charge as input.
+    input_tokens, output_tokens, _ = _counted(usage)
+    call.count(
+        input=input_tokens,
+        output=output_tokens,
+        cached=usage.cached_content_token_count or 0,
     )
 
 
@@ -203,7 +214,7 @@ class GeminiGateway:
 
     def _tracked(
         self, feature: str, model_name: str, *, continuation: bool = False
-    ) -> AbstractAsyncContextManager[CallStats]:
+    ) -> AbstractAsyncContextManager[Meter]:
         return tracked_call(
             self._db,
             org_id=self._org_id,
@@ -231,6 +242,7 @@ class GeminiGateway:
             thinking_config=_thinking(self._settings, feature, show=False),
         )
         async with self._tracked(feature, model_name) as call:
+            call.prompt_estimate = estimate_prompt(system, parts)
             with provider_errors(*_SDK_ERRORS):
                 response = await self._call_with_retries(
                     model_name=model_name,
@@ -239,7 +251,9 @@ class GeminiGateway:
                 )
             usage = response.usage_metadata
             if usage is not None:
-                call.input_tokens, call.output_tokens, _ = _counted(usage)
+                _count(call, usage)
+            else:
+                call.received(response.text or "")
             parsed = response.parsed
             if not isinstance(parsed, schema):
                 # The model failed to honor response_schema: an upstream failure, not a
@@ -258,7 +272,9 @@ class GeminiGateway:
         config = types.EmbedContentConfig(output_dimensionality=EMBED_DIM)
         vectors: list[list[float]] = []
         client = self._embed_client()
-        async with self._tracked(feature, model_name):
+        async with self._tracked(feature, model_name) as call:
+            call.prompt_estimate = estimate_prompt("", texts)
+            counted: list[float | None] = []
             with provider_errors(*_SDK_ERRORS):
                 for i in range(0, len(texts), size):
                     batch: list[types.ContentUnion] = [*texts[i : i + size]]
@@ -270,7 +286,12 @@ class GeminiGateway:
                             config=config,
                         )
                     )
-                    vectors += [list(e.values or []) for e in response.embeddings or []]
+                    for e in response.embeddings or []:
+                        vectors.append(list(e.values or []))
+                        stats = e.statistics  # Vertex only
+                        counted.append(stats.token_count if stats else None)
+                    if None not in counted:
+                        call.count(input=int(sum(filter(None, counted))), output=0)
             if len(vectors) != len(texts) or any(len(v) != EMBED_DIM for v in vectors):
                 raise UpstreamUnavailable(
                     "The AI provider returned an unparseable response.",
@@ -289,6 +310,7 @@ class GeminiGateway:
         model_name = _model_name(self._settings, model, feature)
         timeout = self._settings.ai_call_timeout_s
         async with self._tracked(feature, model_name) as call:
+            call.prompt_estimate = estimate_prompt(system, parts)
             with provider_errors(*_SDK_ERRORS):
                 chunks = await asyncio.wait_for(
                     self._client.aio.models.generate_content_stream(
@@ -308,10 +330,9 @@ class GeminiGateway:
                     except StopAsyncIteration:
                         break
                     if chunk.usage_metadata is not None:
-                        call.input_tokens, call.output_tokens, _ = _counted(
-                            chunk.usage_metadata
-                        )
+                        _count(call, chunk.usage_metadata)
                     if chunk.text:
+                        call.received(chunk.text)
                         yield chunk.text
 
     async def converse(
@@ -323,6 +344,7 @@ class GeminiGateway:
         feature: str,
         model: Literal["fast", "smart"] = "fast",
         allow_tools: bool = True,
+        must_call: bool = False,
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
         model_name = _model_name(self._settings, model, feature)
@@ -344,18 +366,22 @@ class GeminiGateway:
             automatic_function_calling=types.AutomaticFunctionCallingConfig(
                 disable=True
             ),
-            # NONE keeps the declarations (the history holds earlier calls) but forbids new ones.
+            # NONE keeps the declarations (the history holds earlier calls) but forbids new ones;
+            # ANY: a call, never text.
             tool_config=types.ToolConfig(
                 function_calling_config=types.FunctionCallingConfig(
-                    mode=types.FunctionCallingConfigMode.NONE
+                    mode=types.FunctionCallingConfigMode.ANY
+                    if allow_tools
+                    else types.FunctionCallingConfigMode.NONE
                 )
             )
-            if declarations and not allow_tools
+            if declarations and (must_call or not allow_tools)
             else None,
         )
         async with self._tracked(
             feature, model_name, continuation=continuation
         ) as call:
+            call.prompt_estimate = estimate_prompt(system, turns, tools)
             with provider_errors(*_SDK_ERRORS):
                 chunks = await asyncio.wait_for(
                     self._client.aio.models.generate_content_stream(
@@ -378,7 +404,7 @@ class GeminiGateway:
                         break
                     if chunk.usage_metadata is not None:
                         counted = _counted(chunk.usage_metadata)
-                        call.input_tokens, call.output_tokens, _ = counted
+                        _count(call, chunk.usage_metadata)
                     candidate = chunk.candidates[0] if chunk.candidates else None
                     for part in (
                         (candidate.content.parts or [])
@@ -386,6 +412,7 @@ class GeminiGateway:
                         else []
                     ):
                         parts.append(part)
+                        call.received(part.text or "")
                         if part.function_call is not None:
                             calls.append(
                                 ToolCall(
@@ -413,6 +440,7 @@ class GeminiGateway:
         async with self._tracked(
             feature, model_name, continuation=continuation
         ) as call:
+            call.prompt_estimate = estimate_prompt(system, [query])
             with provider_errors(*_SDK_ERRORS):
                 response = await self._call_with_retries(
                     model_name=model_name,
@@ -421,7 +449,9 @@ class GeminiGateway:
                 )
             usage = response.usage_metadata
             if usage is not None:
-                call.input_tokens, call.output_tokens, _ = _counted(usage)
+                _count(call, usage)
+            else:
+                call.received(response.text or "")
         candidate = response.candidates[0] if response.candidates else None
         meta = candidate.grounding_metadata if candidate else None
         sources: list[Source] = []

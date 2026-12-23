@@ -3,17 +3,19 @@ import {
   LayoutGrid,
   ListOrdered,
   Lock,
+  MessageCircle,
   Pencil,
   Play,
   Save,
   Workflow,
 } from 'lucide-react'
 import { type Dispatch, type SetStateAction, Suspense, lazy, useState } from 'react'
+import { Link } from 'react-router'
 import { useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Spinner } from '@/components/Spinner'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   type Agent,
@@ -50,6 +52,7 @@ type Labels = { titles: ReadonlyMap<string, string>; avatars: ReadonlyMap<string
 
 /** Saved state, "Save version" and "Run" in the page header. */
 export function RunActions({
+  flowId,
   dirty,
   base,
   saving,
@@ -58,6 +61,7 @@ export function RunActions({
   onSave,
   onRun,
 }: {
+  flowId: string
   dirty: boolean
   base: number
   saving: boolean
@@ -80,6 +84,9 @@ export function RunActions({
         )}
         {dirty ? t('helpers.unsaved') : t('helpers.flow.status_saved')}
       </span>
+      <Link to={`/chat?flow=${flowId}`} className={buttonVariants({ variant: 'outline' })}>
+        <MessageCircle data-icon="inline-start" /> {t('menu.chat_flow')}
+      </Link>
       <Button variant="outline" onClick={onSave} disabled={!dirty || saving}>
         {saving ? <Spinner /> : <Save data-icon="inline-start" />}
         {t('helpers.save_version')} · v{base}

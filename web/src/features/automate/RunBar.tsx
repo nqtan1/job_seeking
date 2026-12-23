@@ -41,7 +41,7 @@ export function RunBar({
     >
       <div className="flex flex-wrap items-end gap-3">
         {fields.map((f) => (
-          <div key={f.name} className="min-w-40 flex-1">
+          <div key={f.name} className="min-w-40 flex-1 space-y-1.5">
             <Label htmlFor={`run-${f.name}`}>
               {t('a.inputs')}: {f.label}
             </Label>

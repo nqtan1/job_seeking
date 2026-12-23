@@ -104,6 +104,7 @@ function Editor({ detail }: { detail: FlowDetail }) {
       back={{ to: '/automate', label: t('helpers.back_flows') }}
       actions={
         <RunActions
+          flowId={detail.id}
           dirty={dirty}
           base={draft.base}
           saving={add.isPending}

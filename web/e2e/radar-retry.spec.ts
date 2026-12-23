@@ -44,9 +44,12 @@ test('radar: a run interrupted by the AI is explained, loses nothing and is retr
   await expect(alert).toBeVisible({ timeout: 60_000 })
   await expect(alert).toContainText('the AI was unavailable')
   await expect(alert).toContainText('found 3 offers and scored 0. Nothing was lost')
+  const activity = page.getByRole('button', { name: 'Activity' })
+  await activity.click()
   await expect(page.getByRole('region', { name: 'What your radar did' })).toContainText(
     'the AI was unavailable',
   )
+  await activity.click() // back to the offers
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '6-interrupted.png'), fullPage: true })
 
   // The AI is back: one click, no waiting for the cool-down, the same offers are scored.
@@ -59,9 +62,9 @@ test('radar: a run interrupted by the AI is explained, loses nothing and is retr
   await expect(page.getByRole('alert').filter({ hasText: 'interrupted' })).toHaveCount(0)
   // The two kept offers are listed at once (opening the list marks them seen, so the strip's
   // unseen counter is already back to zero).
-  await expect(
-    page.getByRole('region', { name: 'New matches' }).getByRole('button', { name: 'Keep' }),
-  ).toHaveCount(2)
+  await expect(page.getByRole('region', { name: 'New matches' }).getByRole('listitem')).toHaveCount(
+    2,
+  )
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '7-retried.png'), fullPage: true })
   await expectNoA11yViolations(page)
 })

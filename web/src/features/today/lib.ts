@@ -21,7 +21,7 @@ export function pathOf({ route, ids }: TodayLink): string {
     case 'result':
       return `/automations/runs/${ids.result_id}` // a result is a flow run's answer (as in Results)
     case 'calendar':
-      return `/${query({ block: ids.block_id })}` // no calendar screen yet: Today highlights it
+      return '/' // the agenda is on Today
   }
 }
 

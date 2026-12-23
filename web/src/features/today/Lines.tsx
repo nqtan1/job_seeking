@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { MenuButton } from '@/components/ContextMenu'
+import type { ContextMenuApi } from '@/components/contextMenu'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
 import { cn } from 'cn'
@@ -8,42 +11,87 @@ import { useTodayText } from './messages'
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
-/** One section of the board: a small-caps heading, then its lines or a quiet "nothing here". */
-export function Section({
+/** One block of the board: its title stays, what is long scrolls inside it. Blocks share the height
+ *  of the column (the longest gives way first); an empty one is a single quiet line. */
+export function Block({
   id,
   title,
+  count,
+  note,
+  alert,
+  footer,
+  className,
+  children,
+}: {
+  id: string
+  title: string
+  count: number
+  /** What an empty block says, beside its title. */
+  note: ReactNode
+  alert?: boolean
+  footer?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section
+      aria-labelledby={`${id}-h`}
+      id={id}
+      className={cn(
+        'flex min-w-0 flex-col rounded-(--control-radius) border border-rule bg-sheet/40 px-3 py-2.5 lg:px-4',
+        count === 0 ? 'shrink-0' : count === 1 ? 'pane:min-h-24' : 'pane:min-h-32',
+        className,
+      )}
+    >
+      <div className="flex shrink-0 flex-wrap items-baseline gap-x-3">
+        <h2
+          id={`${id}-h`}
+          className={cn('t-caps', alert && count > 0 ? 'text-vermilion' : 'text-ink')}
+        >
+          {title}
+          {count > 0 && <span className="text-soft"> · {count}</span>}
+        </h2>
+        {count === 0 && <p className="t-note">{note}</p>}
+      </div>
+      {count > 0 && (
+        // `relative`: a screen-reader label inside must not stretch the page
+        <div className="relative -mx-1 min-h-0 overflow-y-auto px-1 py-1 flow:max-h-80">
+          {children}
+        </div>
+      )}
+      {footer && <div className="t-note shrink-0 pt-1">{footer}</div>}
+    </section>
+  )
+}
+
+/** A block of lines that each open their thing. */
+export function Section({
   empty,
   items,
   now,
-  block,
-  alert,
   action,
-  footer,
+  menu,
+  ...block
 }: {
   id: string
   title: string
   empty: string
   items: TodayItem[]
   now: number
-  block?: string
   alert?: boolean
+  footer?: ReactNode
+  className?: string
   /** The one next step shown under an empty state. */
   action?: { to: string; label: string }
-  /** A link kept under the lines too (the empty state shows `action` instead). */
-  footer?: { to: string; label: string }
+  /** The right-click menu of the lines (the caller renders it). */
+  menu?: ContextMenuApi<TodayItem>
 }) {
   return (
-    <section
-      aria-labelledby={`${id}-h`}
-      id={id}
-      className="min-w-0 rounded-(--control-radius) border border-rule bg-sheet/40 p-3 lg:p-4"
-    >
-      <h2 id={`${id}-h`} className={cn('t-caps mb-1', alert ? 'text-vermilion' : 'text-ink')}>
-        {title}
-        {items.length > 0 && <span className="text-soft"> · {items.length}</span>}
-      </h2>
-      {items.length === 0 ? (
-        <p className="t-note">
+    <Block
+      {...block}
+      count={items.length}
+      note={
+        <>
           {empty}
           {action && (
             <>
@@ -53,55 +101,39 @@ export function Section({
               </Link>
             </>
           )}
-        </p>
-      ) : (
-        <ul>
-          {items.map((i) => (
-            <li key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}>
-              <Line item={i} now={now} on={!!block && i.link.ids.block_id === block} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {footer && items.length > 0 && (
-        <p className="mt-2">
-          <Link to={footer.to} className={cn('t-ui text-vermilion underline', FOCUS)}>
-            {footer.label}
-          </Link>
-        </p>
-      )}
-    </section>
+        </>
+      }
+    >
+      <ul>
+        {items.map((i) => (
+          <li
+            key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}
+            {...menu?.rowProps(i)}
+            className="group flex items-center border-b border-rule last:border-b-0"
+          >
+            <Line item={i} now={now} />
+            {menu && <MenuButton menu={menu} target={i} />}
+          </li>
+        ))}
+      </ul>
+    </Block>
   )
 }
 
-/** A line opens exactly its thing (`pathOf`); the chosen calendar block is marked and in view. */
-function Line({ item, now, on }: { item: TodayItem; now: number; on: boolean }) {
-  const { locale } = useI18n()
-  const hour = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
-  const calendar = item.kind === 'calendar_block'
+/** A line opens exactly its thing (`pathOf`). */
+function Line({ item, now }: { item: TodayItem; now: number }) {
   return (
     <Link
       to={pathOf(item.link)}
-      aria-current={on || undefined}
-      ref={on ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}
       className={cn(
-        'flex min-h-11 items-start gap-3 border-b border-rule py-2 transition-colors duration-(--motion-quick) hover:bg-sheet',
-        on && 'bg-mark',
+        'flex min-h-11 min-w-0 flex-1 items-start gap-3 py-2 transition-colors duration-(--motion-quick) hover:bg-sheet',
         FOCUS,
       )}
     >
-      {calendar && (
-        <span className="t-ui w-12 shrink-0 pt-0.5 text-soft tabular-nums">{hour(item.at)}</span>
-      )}
       <span className="min-w-0 flex-1">
         <span className="block break-words text-[15px] leading-snug text-ink">{item.title}</span>
         <span className="t-ui block text-soft">
-          {calendar && item.ends_at ? (
-            `${hour(item.at)}–${hour(item.ends_at)}`
-          ) : (
-            <Sub item={item} now={now} />
-          )}
+          <Sub item={item} now={now} />
         </span>
       </span>
     </Link>

@@ -44,7 +44,7 @@ export function SidePane({
     <aside
       id="work-pane"
       aria-label={t('work.pane')}
-      className="min-w-0 space-y-4 xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:self-start xl:overflow-y-auto xl:border-l xl:border-rule xl:pl-6"
+      className="min-h-0 min-w-0 space-y-4 pane:h-full pane:overflow-y-auto lg:border-l lg:border-rule lg:pl-6"
     >
       <div className="flex gap-4 border-b border-rule">
         {tab(!steps && !read, t('work.sources'), '')}

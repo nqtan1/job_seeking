@@ -15,6 +15,7 @@ from recruitai.ai import usage
 from recruitai.config import Settings
 from recruitai.core import inbox
 from recruitai.core import tools as registry
+from recruitai.core.db import bind_org
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.modules.agents.blocks.errors import DailyLimit
 from recruitai.modules.agents.flows import engine, feedback
@@ -47,6 +48,11 @@ REVIEW_TTL = timedelta(days=14)  # a review nobody does: the sweep cancels the r
 
 class OrgBusy(Conflict):
     """Too many live runs right now: transient, unlike an archived flow."""
+
+
+class RunLive(Conflict):
+    code = "run_live"
+    default_detail = "This run, or one it started, is still going. Wait for it to end."
 
 
 def stale_after(settings: Settings) -> timedelta:
@@ -229,6 +235,9 @@ async def fan_out(
         )  # every item is checked before the first run starts
     per_run = ai_calls(graph)
     used = await usage.count_calls_today(db, user_id=parent.user_id)
+    daily_quota = await usage.raised_quota(
+        db, user_id=parent.user_id, quota=daily_quota
+    )
     room = max(daily_quota - used, 0)
     affordable = len(prepared) if per_run == 0 else room // per_run
     runs: list[FlowRun] = []
@@ -391,6 +400,16 @@ async def cancel_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> FlowRun
     await db.commit()
     await db.refresh(run)
     return run
+
+
+async def delete_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+    """For good, once ended: a live run's worker would have nowhere to put its answer."""
+    await bind_org(db, org_id)
+    await get_run(db, org_id=org_id, run_id=run_id)
+    if not await repo.delete_run(db, org_id=org_id, run_id=run_id):
+        await db.rollback()
+        raise RunLive()
+    await db.commit()
 
 
 async def decide_review(

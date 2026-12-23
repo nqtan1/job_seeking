@@ -20,6 +20,8 @@ export default {
   'err.forbidden': 'Vous n’avez pas le droit d’effectuer cette action.',
   'err.not_found': 'Impossible de trouver cet élément. Il a peut-être été supprimé.',
   'err.conflict': 'Cela entre en conflit avec l’état actuel. Rechargez et réessayez.',
+  'err.run_live':
+    'Cette exécution, ou une qu’elle a lancée, est encore en cours. Attendez qu’elle se termine.',
   'err.validation_failed': 'Certaines informations ne sont pas valides. Vérifiez-les et réessayez.',
   'err.rate_limited': 'Trop de requêtes. Patientez un instant puis réessayez.',
   'err.quota_exceeded': 'Vous avez atteint la limite quotidienne d’actions IA. Réessayez demain.',
@@ -33,6 +35,16 @@ export default {
   'err.link_invalid': 'Ce lien est invalide ou a expiré.',
   'err.email_not_verified':
     'Confirmez d’abord votre adresse e-mail : nous vous avons envoyé un lien. Vous pouvez le renvoyer depuis les Paramètres.',
+  'err.file_unsupported':
+    'Ce type de fichier n’est pas lisible. Envoyez une image (PNG, JPEG, WebP), un PDF, un fichier Word (.docx), du Markdown ou du texte.',
+  'err.file_too_large': 'Le fichier est trop volumineux (10 Mo au plus).',
+  'err.file_unreadable':
+    'Le fichier n’a pas pu être ouvert. Est-il endommagé ou protégé par un mot de passe ?',
+  'err.file_empty': 'Le fichier est vide.',
+  'err.file_scan_too_long': 'Ce PDF numérisé est trop long : envoyez 30 pages au plus à la fois.',
+  'err.file_gone': 'Un fichier de ce message n’est plus disponible. Joignez-le de nouveau.',
+  'err.chat_files_full':
+    'Cette discussion contient déjà le nombre maximal de fichiers. Retirez-en un ou commencez une nouvelle discussion.',
   'err.documents_limit': 'Vous avez atteint la limite de téléversements du jour. Réessayez demain.',
   'err.task_timeout': 'Cela a pris trop de temps et a été arrêté. Veuillez réessayer.',
   'err.letter_failed': 'La lettre n’a pas pu être rédigée. Veuillez réessayer.',
@@ -234,6 +246,7 @@ export default {
   'menu.open_page': 'Ouvrir la page',
   'menu.open_pane': 'Ouvrir dans le volet',
   'menu.skills': 'Compétences',
+  'menu.chat_flow': 'Discuter avec ce flux',
   'menu.chat_agent': 'Discuter avec cet agent',
   'menu.edit': 'Modifier',
   'menu.up': 'Monter',

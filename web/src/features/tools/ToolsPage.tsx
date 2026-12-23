@@ -1,24 +1,20 @@
-import { LevelBadge } from '@/components/agent/LevelBadge'
+import { Split, SCROLL, Workspace } from '@/components/Workspace'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { Button } from '@/components/ui/button'
-import { useT } from '@/i18n'
 import { useSearchState } from '@/lib/useSearchState'
 import { cn } from 'cn'
-import { type Tool, toolText, useTools, useToolsStatus } from '@/lib/tools'
-import { useRunChecks, useToolSettings } from './api'
+import { useTools } from '@/lib/tools'
+import { useRunChecks } from './api'
 import { GooglePanel, TelegramPanel } from './Connections'
 import { McpPanel } from './McpServers'
+import { ConnectionGrid, ToolGrid } from './ToolCards'
 import { ToolPanel } from './ToolPanel'
-import { StateText } from './StateText'
-import { needsSettings, toolLevel, toolState } from './lib'
 import { useToolsText } from './messages'
 
 const KEYS = ['tool', 'connect'] as const
-const ROW =
-  'flex min-h-11 w-full items-center gap-3 rounded-(--control-radius) py-1 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
 /** `/tools` (Daybook): every tool with its level, state and settings, and the outside accounts and
  *  MCP servers they use. The chosen one opens on the right (`?tool=` or `?connect=` in the URL). */
@@ -41,9 +37,9 @@ export function ToolsPage() {
     <McpPanel />
   ) : null
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1">
+    <Workspace className="gap-6">
+      <header className="flex shrink-0 flex-wrap items-end gap-4">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <Kicker>{t('tools.title')}</Kicker>
           <h1 className="t-display-m">{t('tools.title')}</h1>
           <p className="t-note">{t('tools.lead')}</p>
@@ -58,9 +54,9 @@ export function ToolsPage() {
         </p>
       )}
       <ErrorMessage error={check.error} />
-      <Rule kind="double" />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section aria-label={t('tools.index')} className="min-w-0 space-y-6">
+      <Rule kind="double" className="shrink-0" />
+      <Split cols="lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section aria-label={t('tools.index')} className={cn(SCROLL, 'space-y-6 lg:pr-2')}>
           {tools.error ? (
             <ErrorMessage error={tools.error} />
           ) : tools.isPending ? (
@@ -70,58 +66,14 @@ export function ToolsPage() {
               {t('tools.empty')}. {t('tools.empty_hint')}
             </p>
           ) : (
-            <ul className="divide-y divide-rule border-y border-ink">
-              {list.map((x) => (
-                <li key={x.id}>
-                  <ToolRow tool={x} here={x.id === s.tool} onOpen={() => open({ tool: x.id })} />
-                </li>
-              ))}
-            </ul>
+            <ToolGrid tools={list} chosen={s.tool} onOpen={(id) => open({ tool: id })} />
           )}
-          <section aria-labelledby="tools-connections" className="space-y-1">
-            <Kicker>
-              <span id="tools-connections">{t('tools.connections')}</span>
-            </Kicker>
-            <ul className="t-body divide-y divide-rule border-y border-ink">
-              {(['google', 'telegram', 'mcp'] as const).map((c) => (
-                <li key={c}>
-                  <button
-                    type="button"
-                    aria-current={s.connect === c || undefined}
-                    onClick={() => open({ connect: c })}
-                    className={cn(ROW, s.connect === c && 'bg-sheet')}
-                  >
-                    {t(c === 'mcp' ? 'tools.mcp' : `tools.${c}`)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <ConnectionGrid chosen={s.connect} onOpen={(id) => open({ connect: id })} />
         </section>
-        <div className={cn('min-w-0', panel && 'max-lg:order-first')}>
+        <div className={cn(SCROLL, 'lg:pr-2', panel && 'max-lg:order-first')}>
           {panel ?? <p className="t-note">{t('tools.pick')}</p>}
         </div>
-      </div>
-    </div>
-  )
-}
-
-function ToolRow({ tool, here, onOpen }: { tool: Tool; here: boolean; onOpen: () => void }) {
-  const tt = useT()
-  const settings = useToolSettings(tool.id, needsSettings(tool)).data
-  const health = useToolsStatus().data?.tools[tool.id]
-  return (
-    <button
-      type="button"
-      aria-current={here || undefined}
-      onClick={onOpen}
-      className={cn(ROW, here && 'bg-sheet')}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="t-body font-semibold">{toolText(tt, tool.id, 'name')}</span>{' '}
-        <LevelBadge level={toolLevel(tool)} />
-      </span>
-      <StateText state={toolState(health, settings)} />
-    </button>
+      </Split>
+    </Workspace>
   )
 }

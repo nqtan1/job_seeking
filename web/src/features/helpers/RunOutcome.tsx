@@ -12,7 +12,7 @@ import type { Graph } from './graph'
 import { RunDialog } from './RunDialog'
 
 /** A rejected run, in words, with a new run of the same inputs and the note as its focus. */
-function Rejected({ run, graph, note }: { run: Run; graph: Graph; note: string }) {
+export function Rejected({ run, graph, note }: { run: Run; graph: Graph; note: string }) {
   const t = useT()
   const navigate = useNavigate()
   const flow = useFlow(run.flow_id)
@@ -44,17 +44,8 @@ function Rejected({ run, graph, note }: { run: Run; graph: Graph; note: string }
   )
 }
 
-/** Under a finished run: what a rejection means, and the rating. */
-export function RunOutcome({ run, graph }: { run: Run; graph: Graph | undefined }) {
-  const rated = !!useMe().data?.results_enabled
-  if (run.status !== 'done') return null
-  const rejected = run.result?.decision === 'rejected'
-  return (
-    <>
-      {rejected && graph && (
-        <Rejected run={run} graph={graph} note={String(run.result?.note ?? '')} />
-      )}
-      {rated && <Rating key={run.id} runId={run.id} rating={run.rating} note={run.feedback} />}
-    </>
-  )
+/** "Was this useful?", for accounts that keep results. */
+export function RunRating({ run }: { run: Run }) {
+  if (!useMe().data?.results_enabled) return null
+  return <Rating key={run.id} runId={run.id} rating={run.rating} note={run.feedback} />
 }

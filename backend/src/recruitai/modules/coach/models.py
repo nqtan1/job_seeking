@@ -1,4 +1,4 @@
-"""``conversations``, ``messages`` (ADR 0016) and ``coach_actions`` (ADR 0042). ``org_id`` is repeated
+"""``conversations``, ``messages`` (ADR 0016), ``coach_actions`` (ADR 0042) and ``chat_files`` (ADR 0073). ``org_id`` is repeated
 so queries and privacy deletion filter by tenant directly; a conversation outlives its job (``SET NULL``)."""
 
 import uuid
@@ -51,6 +51,10 @@ class Conversation(Base):
     # the helper chatted with (ADR 0039); null = the default coach
     agent_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("agents.id", ondelete="SET NULL")
+    )
+    # the flow chatted with (ADR 0070): its agents are the team; null = not a flow's chat
+    flow_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("flows.id", ondelete="SET NULL")
     )
     # 'assistant': the inbox where run results and reminders land (ADR 0042, ``coach/inbox.py``)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="chat")
@@ -126,3 +130,44 @@ class CoachAction(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ChatFile(Base):
+    """A file shared in one chat (ADR 0073): only that chat reads it, and it goes with it.
+    ``message_id`` null: uploaded, not sent yet (swept after a day). ``text``: what was read from
+    it at upload, empty for an image or a scan. Row-level security (ADR 0055)."""
+
+    __tablename__ = "chat_files"
+    __table_args__ = (
+        CheckConstraint("size >= 0", name="size"),
+        CheckConstraint("pages >= 1", name="pages"),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256"),
+        CheckConstraint("char_length(text) <= 400000", name="text"),
+        Index(
+            "ix_chat_files_conversation_id_created_at", "conversation_id", "created_at"
+        ),
+        Index("ix_chat_files_org_id_created_at", "org_id", "created_at"),
+        Index("ix_chat_files_message_id", "message_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    message_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    mime: Mapped[str] = mapped_column(String(100), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)  # as uploaded
+    storage_key: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    pages: Mapped[int] = mapped_column(Integer, nullable=False)
+    truncated: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

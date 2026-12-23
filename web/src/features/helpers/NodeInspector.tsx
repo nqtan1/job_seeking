@@ -1,4 +1,4 @@
-import { ChevronDown, FlaskConical, Plus, X } from 'lucide-react'
+import { ChevronDown, FlaskConical } from 'lucide-react'
 import { type Dispatch, type SetStateAction, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { type Key, catalogs, useT } from '@/i18n'
@@ -8,7 +8,8 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { toolText, useToolsStatus } from '@/lib/tools'
-import { useAgent, useFlows } from './api'
+import { useAgent, useAgents, useFlows } from './api'
+import { type FieldList, Fields } from './Fields'
 import { ToolHealth } from './ToolHealth'
 import { type AvatarSpec, PALETTES } from '@/components/agent/lib'
 import {
@@ -16,7 +17,6 @@ import {
   type GraphNode,
   MAX_INPUT_CHARS,
   type VersionSpec,
-  freeName,
   patchNode,
   typeKey,
   MAX_FIXED_CHARS,
@@ -27,87 +27,6 @@ import { KIND } from './nodeKind'
 import { outputFields } from './samples'
 import { OutputList } from './EdgeInspector'
 import { TryPanel } from './TryPanel'
-
-type FieldList = { name: string; label: string; required?: boolean }[]
-const toName = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/\s+/g, '_')
-    .replace(/[^a-z0-9_]/g, '')
-    .replace(/^[^a-z]+/, '')
-    .slice(0, 32)
-
-function Fields({
-  value,
-  onChange,
-  max = 6,
-}: {
-  value: FieldList
-  onChange: (v: FieldList) => void
-  max?: number
-}) {
-  const t = useT()
-  return (
-    <div tabIndex={-1} className="space-y-2 outline-none">
-      {value.map((f, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <Input
-            aria-label={`${t('helpers.input_label')} ${i + 1}`}
-            value={f.label}
-            maxLength={60}
-            onChange={(e) =>
-              onChange(value.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))
-            }
-          />
-          <Input
-            aria-label={`${t('helpers.input_name')} ${i + 1}`}
-            className="w-28 font-mono text-xs"
-            value={f.name}
-            maxLength={32}
-            onChange={(e) =>
-              onChange(value.map((x, k) => (k === i ? { ...x, name: toName(e.target.value) } : x)))
-            }
-          />
-          {value.length > 1 && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`${t('helpers.remove')}: ${f.label || f.name}`}
-              onClick={(e) => {
-                e.currentTarget.parentElement?.parentElement?.focus()
-                onChange(value.filter((_, k) => k !== i))
-              }}
-            >
-              <X />
-            </Button>
-          )}
-        </div>
-      ))}
-      {value.length < max && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            onChange([
-              ...value,
-              {
-                name: freeName(
-                  'field',
-                  value.map((x) => x.name),
-                ),
-                label: t('helpers.new_input'),
-                required: true,
-              },
-            ])
-          }
-        >
-          <Plus data-icon="inline-start" />
-          {t('helpers.add_input')}
-        </Button>
-      )}
-    </div>
-  )
-}
 
 const MAX_WAIT_MINUTES = 7 * 24 * 60
 
@@ -400,6 +319,46 @@ function TransformSettings({ node, patch }: { node: Of<'transform'>; patch: Patc
   )
 }
 
+/** Team review: the agent that checks this step's answer and how many times it may send it back. */
+function TeamReview({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
+  const t = useT()
+  const others = (useAgents().data ?? []).filter((a) => !a.archived && a.id !== node.agent_id)
+  return (
+    <div className="space-y-2 border-t pt-2">
+      <Label htmlFor="team-reviewer">{t('helpers.inspect.reviewer')}</Label>
+      <NativeSelect
+        id="team-reviewer"
+        value={node.reviewer_id ?? ''}
+        onChange={(e) => patch({ reviewer_id: e.target.value || null } as Partial<GraphNode>)}
+      >
+        <option value="">{t('helpers.inspect.reviewer_none')}</option>
+        {others.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </NativeSelect>
+      {node.reviewer_id && (
+        <>
+          <Label htmlFor="team-rounds">{t('helpers.inspect.rounds')}</Label>
+          <NativeSelect
+            id="team-rounds"
+            value={String(node.rounds ?? 2)}
+            onChange={(e) => patch({ rounds: Number(e.target.value) } as Partial<GraphNode>)}
+          >
+            {[1, 2, 3].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </NativeSelect>
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">{t('helpers.inspect.reviewer_hint')}</p>
+    </div>
+  )
+}
+
 function AgentSettings({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
   const t = useT()
   const agent = useAgent(node.agent_id)
@@ -414,6 +373,7 @@ function AgentSettings({ node, patch }: { node: Of<'agent'>; patch: Patch }) {
       <p className="font-mono text-xs text-muted-foreground">
         {t('helpers.id')}: {node.agent_id}
       </p>
+      <TeamReview node={node} patch={patch} />
       {agent.data && agent.data.version_id !== node.agent_version_id && (
         <Button
           size="sm"

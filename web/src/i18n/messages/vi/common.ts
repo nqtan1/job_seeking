@@ -18,6 +18,8 @@ export default {
   'err.forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'err.not_found': 'Không tìm thấy mục này. Có thể nó đã bị xóa.',
   'err.conflict': 'Thao tác xung đột với trạng thái hiện tại. Hãy tải lại và thử lại.',
+  'err.run_live':
+    'Lần chạy này, hoặc một lần chạy do nó khởi động, vẫn đang chạy. Hãy chờ nó kết thúc.',
   'err.validation_failed': 'Một số thông tin không hợp lệ. Hãy kiểm tra và thử lại.',
   'err.rate_limited': 'Quá nhiều yêu cầu. Hãy đợi một chút rồi thử lại.',
   'err.quota_exceeded': 'Bạn đã đạt giới hạn thao tác AI hôm nay. Hãy thử lại vào ngày mai.',
@@ -31,6 +33,15 @@ export default {
   'err.link_invalid': 'Liên kết này không hợp lệ hoặc đã hết hạn.',
   'err.email_not_verified':
     'Hãy xác nhận địa chỉ email trước: chúng tôi đã gửi cho bạn một liên kết. Bạn có thể gửi lại từ Cài đặt.',
+  'err.file_unsupported':
+    'Không đọc được loại tệp này. Hãy gửi ảnh (PNG, JPEG, WebP), PDF, tệp Word (.docx), Markdown hoặc văn bản.',
+  'err.file_too_large': 'Tệp quá lớn (tối đa 10 MB).',
+  'err.file_unreadable': 'Không mở được tệp. Tệp có bị hỏng hoặc đặt mật khẩu không?',
+  'err.file_empty': 'Tệp trống.',
+  'err.file_scan_too_long': 'PDF quét này quá dài: mỗi lần gửi tối đa 30 trang.',
+  'err.file_gone': 'Một tệp của tin nhắn này không còn nữa. Hãy đính kèm lại.',
+  'err.chat_files_full':
+    'Cuộc trò chuyện này đã đủ số tệp tối đa. Hãy gỡ bớt một tệp hoặc bắt đầu cuộc trò chuyện mới.',
   'err.documents_limit': 'Bạn đã đạt giới hạn tải lên trong ngày. Vui lòng thử lại vào ngày mai.',
   'err.task_timeout': 'Việc này mất quá nhiều thời gian và đã bị dừng. Vui lòng thử lại.',
   'err.letter_failed': 'Không thể viết thư. Vui lòng thử lại.',
@@ -224,6 +235,7 @@ export default {
   'menu.open_page': 'Mở trang',
   'menu.open_pane': 'Mở trong khung',
   'menu.skills': 'Kỹ năng',
+  'menu.chat_flow': 'Trò chuyện với quy trình này',
   'menu.chat_agent': 'Trò chuyện với agent này',
   'menu.edit': 'Sửa',
   'menu.up': 'Lên trên',

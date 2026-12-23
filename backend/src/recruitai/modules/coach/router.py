@@ -13,8 +13,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.dependencies import get_llm_gateway
-from recruitai.ai.gateway import LLMGateway
+from recruitai.ai.dependencies import get_lane, get_llm_gateway
+from recruitai.ai.gateway import Lane, LLMGateway
 from recruitai.config import Settings, get_settings
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import get_db
@@ -29,6 +29,7 @@ from recruitai.core.errors import (
 )
 from recruitai.core.logging import get_context
 from recruitai.core.ratelimit import limit_ai
+from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.coach import actions, service
 from recruitai.modules.coach.models import Conversation
@@ -56,6 +57,7 @@ async def _conversation_out(db: AsyncSession, c: Conversation) -> ConversationOu
         candidate_id=c.candidate_id,
         job_id=c.job_id,
         agent_id=c.agent_id,
+        flow_id=c.flow_id,
         kind=cast(ConversationKind, c.kind),  # the DB CHECK: one of two
         started_at=c.started_at,
         focus=FocusJob(job_id=focus[0], title=focus[1], company=focus[2])
@@ -170,6 +172,7 @@ async def create_conversation(
         org_id=ctx.org_id,
         job_id=body.job_id,
         agent_id=body.agent_id,
+        flow_id=body.flow_id,
         settings=settings,
     )
     return await _conversation_out(db, conversation)
@@ -259,10 +262,11 @@ async def delete_conversation(
     conversation_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> Response:
-    """Permanently deletes the conversation and all its messages."""
+    """Permanently deletes the conversation, all its messages and its files."""
     await service.delete_conversation(
-        db, org_id=ctx.org_id, conversation_id=conversation_id
+        db, storage, org_id=ctx.org_id, conversation_id=conversation_id
     )
     return Response(status_code=204)
 
@@ -300,7 +304,7 @@ async def list_messages(
             Unauthorized, NotFound, ValidationFailed, UpstreamUnavailable
         ),
         200: {
-            "description": "Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), then one `done` or `error` {code, detail}.",
+            "description": "Server-Sent Events: `token` {text}, `proposal` {action_id, tool, summary, args, untrusted} (a card to confirm), `check` (a flow's chat: TeamCheck), then one `done` or `error` {code, detail}.",
             "content": {"text/event-stream": {}},
         },
     },
@@ -312,6 +316,8 @@ async def send_message(
     db: Annotated[AsyncSession, Depends(get_db)],
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
     settings: Annotated[Settings, Depends(get_settings)],
+    lane: Annotated[Lane, Depends(get_lane)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -321,8 +327,11 @@ async def send_message(
             org_id=ctx.org_id,
             conversation_id=conversation_id,
             content=body.content,
+            file_ids=body.file_ids,
             language=ctx.language,
             user_id=ctx.user_id,
+            lane=lane,
+            storage=storage,
         )
     )
 
@@ -347,6 +356,8 @@ async def regenerate(
     db: Annotated[AsyncSession, Depends(get_db)],
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
     settings: Annotated[Settings, Depends(get_settings)],
+    lane: Annotated[Lane, Depends(get_lane)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -359,6 +370,8 @@ async def regenerate(
             replace_last=True,
             language=ctx.language,
             user_id=ctx.user_id,
+            lane=lane,
+            storage=storage,
         )
     )
 

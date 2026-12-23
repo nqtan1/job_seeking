@@ -50,6 +50,7 @@ const tool = (id: string, effect: string, daily_cap: number | null) => ({
   mcp: false,
   settings: [],
   level: effect === 'outside' ? 3 : 0,
+  grantable: effect === 'outside' && id !== 'telegram_send', // Telegram writes only to your own chat: nothing to match
 })
 
 let state: { level: number; version: number; paused: string | null }
@@ -63,7 +64,13 @@ beforeEach(() => {
     if (url === '/api/v1/agents/{agent_id}')
       return { data: { ...agent, version_id: `v${state.version}`, spec } }
     if (url === '/api/v1/tools')
-      return { data: [tool('web_search', 'read', null), tool('send_email', 'outside', 3)] }
+      return {
+        data: [
+          tool('web_search', 'read', null),
+          tool('send_email', 'outside', 3),
+          tool('telegram_send', 'outside', 3),
+        ],
+      }
     if (url === '/api/v1/agents/pause-all') return { data: { paused_at: state.paused } }
     return { data: { items: [] } }
   })
@@ -94,6 +101,8 @@ test('level picker to A4: the server asks for a fresh sign-in, the dialog opens,
 test('a permission with more uses a day than the tool allows is refused before any call', async () => {
   open('level')
   await userEvent.type(await screen.findByLabelText('To whom or what'), 'me@example.com')
+  const offered = within(screen.getByLabelText('Tool')).getAllByRole('option')
+  expect(offered).toHaveLength(1) // a tool no permission can match is not listed (it only gave a 422)
   const cap = screen.getByLabelText('Uses a day')
   await userEvent.clear(cap)
   await userEvent.type(cap, '4')
@@ -193,4 +202,57 @@ test('Archive agent calls DELETE after a confirm and leaves the panel', async ()
     }),
   )
   expect(await screen.findByText('Pick an agent to set it up here.')).toBeInTheDocument()
+})
+
+test('the pencil renames the agent where its name is shown; Escape and an empty name change nothing', async () => {
+  mocks.PATCH.mockResolvedValue({ data: { ...base, name: 'Reader' } })
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByLabelText('Agent name')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Rename' }))
+  await userEvent.clear(screen.getByLabelText('Agent name'))
+  await userEvent.click(screen.getByRole('button', { name: 'Save name' }))
+  expect(mocks.PATCH).not.toHaveBeenCalled() // blank: nothing sent, the name stays
+  await userEvent.click(screen.getByRole('button', { name: 'Rename' }))
+  const field = screen.getByLabelText('Agent name')
+  await userEvent.clear(field)
+  await userEvent.type(field, '  Reader {Enter}')
+  await waitFor(() => expect(mocks.PATCH).toHaveBeenCalledTimes(1))
+  expect(mocks.PATCH.mock.calls[0][1]).toMatchObject({
+    params: { path: { agent_id: 'a1' } },
+    body: { name: 'Reader' },
+  })
+})
+
+test('a higher agent can be chosen as reviewer, and "Me" takes it back', async () => {
+  const boss = { ...base, id: 'a2', name: 'Lead' }
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string, ...rest: unknown[]) =>
+    url === '/api/v1/agents'
+      ? { data: [boss, base].map((a) => ({ ...a, level: 3, current_version: 1, tools: [] })) }
+      : get(url, ...rest),
+  )
+  mocks.PATCH.mockResolvedValue({ data: { ...base, reviewer_id: 'a2' } })
+  open('level')
+  await userEvent.selectOptions(await screen.findByLabelText('Reviewed by'), 'a2')
+  await waitFor(() => expect(mocks.PATCH).toHaveBeenCalledTimes(1))
+  expect(mocks.PATCH.mock.calls[0][1]).toMatchObject({ body: { reviewer_id: 'a2' } })
+  expect(screen.queryByRole('option', { name: 'Paper scout' })).not.toBeInTheDocument() // not itself
+})
+
+test('the ready-made solver is created with its instructions, the careful model and no tools', async () => {
+  mocks.POST.mockResolvedValue({ data: { id: 'a2' } })
+  renderWithApp(<AgentsPage />, { at: '/agents', path: '/agents' })
+  await userEvent.click(await screen.findByRole('button', { name: /Solve and explain/ }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/agents', {
+    body: expect.objectContaining({
+      name: 'Solve and explain',
+      spec: expect.objectContaining({
+        model_tier: 'smart',
+        tools: [],
+        instructions: expect.stringContaining('one step at a time'),
+      }),
+    }),
+  })
 })

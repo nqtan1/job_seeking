@@ -27,37 +27,41 @@ async def test_get_tools_lists_the_packs_that_are_on(
     # chat only: no flow step
     assert set(by_id) == {i for i, t in tools.all().items() if not t.chat_only}
     assert by_id["web_search"]["level"] == 1  # reads untrusted text: research level
-    assert by_id["send_email"] == {
-        "id": "send_email",
-        "pack": "messages",
-        "inputs": [
-            {"name": "to", "required": True},
-            {"name": "subject", "required": True},
-            {"name": "body", "required": True},
-        ],
-        "outputs": ["status"],
-        "effect": "outside",
-        "ai_uses": 0,
-        "daily_cap": 20,
-        "needs_job": False,
-        "chat": False,
-        "page": None,
-        "mcp": False,
-        "level": 3,  # acts outside the app
-        # what a flow step can have typed on it: one text field per input
-        "settings": [
-            {
-                "key": k,
-                "kind": "text",
-                "label_key": f"helpers.fixed.{k}",
-                "required": False,
-                "choices": [],
-                "min": None,
-                "max": None,
-            }
-            for k in ("to", "subject", "body")
-        ],
-    }
+    assert (
+        by_id["send_email"]
+        == {
+            "id": "send_email",
+            "pack": "messages",
+            "inputs": [
+                {"name": "to", "required": True},
+                {"name": "subject", "required": True},
+                {"name": "body", "required": True},
+            ],
+            "outputs": ["status"],
+            "effect": "outside",
+            "ai_uses": 0,
+            "daily_cap": 20,
+            "needs_job": False,
+            "chat": False,
+            "page": None,
+            "mcp": False,
+            "level": 3,  # acts outside the app
+            "grantable": True,  # its target ("to") is one of its inputs: a permission can match it
+            # what a flow step can have typed on it: one text field per input
+            "settings": [
+                {
+                    "key": k,
+                    "kind": "text",
+                    "label_key": f"helpers.fixed.{k}",
+                    "required": False,
+                    "choices": [],
+                    "min": None,
+                    "max": None,
+                }
+                for k in ("to", "subject", "body")
+            ],
+        }
+    )
 
     # a pack behind a Settings flag (here the web pack, behind radar_enabled) disappears when it is off
     web = {

@@ -4,6 +4,7 @@ Assistant conversation, with ``meta.inbox = {kind, link}`` and server-built text
 export and deletion cover it like any message. When the user linked Telegram, a task mirrors the
 line there after the commit (only the ones in ``PUSHED``) (enqueued in the caller's transaction, so a rollback sends nothing)."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -27,6 +28,8 @@ blueprint = procrastinate.Blueprint()  # registered by the worker, namespace "co
 TELEGRAM_TASK = "coach:telegram_line"
 TEMPLATE_VERSION = "inbox-v1"  # the text is a server template: no prompt, no model
 MAX_TEXT = 500
+MAX_LINES = 5  # listed under the text; the rest is a "+ n"
+MAX_LINE = 160
 # Telegram is for what needs the person or went wrong; "done" lines stay in the inbox (a flow
 # that should message the person says so with its own telegram step).
 PUSHED: frozenset[str] = frozenset({"run_failed", "review_needed", "reminder"})
@@ -42,9 +45,9 @@ _TEXT: dict[str, dict[Language, str]] = {
         "vi": "{name}: thất bại ({code}).",
     },
     "reminder": {
-        "en": "Reminders: {count} follow-up(s) or interview(s) today.",
-        "fr": "Rappels : {count} relance(s) ou entretien(s) aujourd'hui.",
-        "vi": "Nhắc việc: {count} lần theo dõi hoặc phỏng vấn hôm nay.",
+        "en": "Your job search today: {count} to do.",
+        "fr": "Votre recherche d'emploi aujourd'hui : {count} à faire.",
+        "vi": "Tìm việc hôm nay: {count} việc cần làm.",
     },
     # never the text under review: this line is mirrored to Telegram (ADR 0052)
     "review_needed": {
@@ -93,6 +96,7 @@ async def _post(
     kind: inbox.Kind,
     params: dict[str, str | int],
     link: str | None,
+    lines: Sequence[str] = (),
 ) -> None:
     conversation = await assistant_conversation(db, org_id=org_id)
     today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -107,13 +111,17 @@ async def _post(
     )
     code = params.get("code")
     text = str(code) if code in ("review_expired", "children_failed") else kind
+    content = _TEXT[text][await identity.user_language(db, user_id)].format_map(
+        {k: registry.one_line(str(v))[:80] for k, v in params.items()}
+    )[:MAX_TEXT]
+    listed = [registry.one_line(line)[:MAX_LINE] for line in lines[:MAX_LINES]]
+    if len(lines) > MAX_LINES:
+        listed.append(f"+ {len(lines) - MAX_LINES}")
     message = await repository.add_assistant_message(
         db,
         org_id=org_id,
         conversation_id=conversation.id,
-        content=_TEXT[text][await identity.user_language(db, user_id)].format_map(
-            {k: registry.one_line(str(v))[:80] for k, v in params.items()}
-        )[:MAX_TEXT],
+        content="\n".join([content, *listed]),
         meta=meta.model_dump(mode="json"),
     )
     # connections are part of agents: switched off, nothing goes to Telegram

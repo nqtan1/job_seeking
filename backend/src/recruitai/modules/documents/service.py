@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.config import get_settings
 from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
-from recruitai.core.filenames import safe_filename
+from recruitai.core.filenames import safe_filename, uploaded_name
 from recruitai.core.storage import ObjectNotFound, Storage, object_key
 from recruitai.core.tasks import enqueue
 from recruitai.modules.documents import (
@@ -126,13 +126,14 @@ async def upload(
     uploaded_by: UUID | None,
     kind: str,
     data: bytes,
+    filename: str | None = None,
 ) -> Document:
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValidationFailed("File exceeds the size limit.")
     if kind not in ALLOWED_KINDS:
         raise ValidationFailed(f"kind must be one of {sorted(ALLOWED_KINDS)}.")
-    # Per day, not in total: uploaded files cannot be deleted one by one (only account deletion
-    # and the inactive-account sweep remove them), so a total cap would lock an org out for good.
+    # Per day, not in total: a CV or an ad cannot be deleted one by one (only account deletion and
+    # the inactive-account sweep remove them), so a total cap would lock an org out for good.
     cap = get_settings().documents_max_per_day
     since = datetime.now(UTC) - timedelta(days=1)
     if (
@@ -154,16 +155,23 @@ async def upload(
     document = await _store(
         db, storage, org_id=org_id, uploaded_by=uploaded_by, kind=kind, data=data
     )
-    if kind == "paper":  # pages and boxes are read by the worker, once per file hash
-        await enqueue(
-            db,
-            task=EXTRACT_PAGES_TASK,
-            org_id=org_id,
-            kind="documents.extract_pages",
-            task_kwargs={"org_id": str(org_id), "document_id": str(document.id)},
-        )
+    if kind != "paper":  # a paper is named after its first page, by the task below
+        document.title = uploaded_name(filename)
+    else:  # pages and boxes are read by the worker, once per file hash
+        await queue_pages(db, org_id=org_id, document_id=document.id)
     await db.commit()
     return document
+
+
+async def queue_pages(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> UUID:
+    """Read a paper's pages, then index it: in the caller's transaction, safe to queue twice."""
+    return await enqueue(
+        db,
+        task=EXTRACT_PAGES_TASK,
+        org_id=org_id,
+        kind="documents.extract_pages",
+        task_kwargs={"org_id": str(org_id), "document_id": str(document_id)},
+    )
 
 
 async def store_generated(

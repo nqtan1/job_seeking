@@ -5,10 +5,11 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import rows_affected
+from recruitai.core.run_events import RunEvent
 from recruitai.modules.work.models import (
     Claim,
     Evidence,
@@ -45,6 +46,22 @@ async def get_work(
     """``lock``: hold the row until commit (one message at a time on a work)."""
     query = select(Work).where(Work.org_id == org_id, Work.id == work_id)
     return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def delete_work(db: AsyncSession, *, org_id: UUID, work: Work) -> None:
+    """The work with all that hangs on it (messages, sessions, steps, quotes: by cascade) and its
+    sessions' live events, which have no foreign key."""
+    sessions = select(WorkSession.id).where(
+        WorkSession.org_id == org_id, WorkSession.work_id == work.id
+    )
+    await db.execute(
+        delete(RunEvent).where(
+            RunEvent.org_id == org_id,
+            RunEvent.kind == "session",
+            RunEvent.run_id.in_(sessions),
+        )
+    )
+    await db.execute(delete(Work).where(Work.org_id == org_id, Work.id == work.id))
 
 
 async def set_scope(

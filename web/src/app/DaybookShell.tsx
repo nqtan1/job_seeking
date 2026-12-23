@@ -7,6 +7,7 @@ import { Rule } from '@/components/type/Rule'
 import { Toaster } from '@/components/Toaster'
 import { PauseControl } from '@/features/agents/PauseControl'
 import { SessionGuard } from '@/features/auth/SessionGuard'
+import { Season } from '@/features/seasons/Season'
 import { useRadarTitle } from '@/features/radar/useRadarTitle'
 import { useMe } from '@/lib/me'
 import { useAuthUser } from '@/lib/auth'
@@ -25,12 +26,18 @@ const FOCUS =
 /** The one page frame: masthead and content share it (wide: up to 1440 px, margins 32-40, 24 on a phone). */
 const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 
+/** Screens laid out as a workspace (`pane`: columns that scroll on their own). The page scrolls only
+ *  when the window has no room for them, so nothing is ever out of reach. */
+const FILL =
+  /^\/(|work\/[^/]+|chat|library|agents|tools|inbox|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
+
 /** The Daybook shell: a paper page under a masthead, no sidebar. On a phone (< 768 px) the places
  *  move to a bottom bar (Today, Work, Ask, Inbox, Menu); the Menu sheet holds every place. */
 export function DaybookShell() {
   const w = useShellWords()
   const me = useMe().data
   const email = useAuthUser()?.email ?? ''
+  const fill = FILL.test(useLocation().pathname)
   const inbox = useToday((d) => d.needs_you.length).data ?? 0
   const [menu, setMenu] = useState<HTMLElement | null>(null) // the button that opened the Menu
   const closeMenu = () => {
@@ -43,7 +50,7 @@ export function DaybookShell() {
   }, [me?.language])
 
   return (
-    <div className="flex h-dvh flex-col bg-paper font-serif text-ink">
+    <div className="isolate flex h-dvh flex-col bg-paper font-serif text-ink">
       <SessionGuard />
       <a
         href="#daybook-main"
@@ -54,10 +61,12 @@ export function DaybookShell() {
       >
         {w('skip')}
       </a>
-      <header className="shrink-0 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className={cn(FRAME, 'flex items-center gap-4')}>
+      <header className="shrink-0 [view-transition-name:masthead] pt-[max(0.5rem,env(safe-area-inset-top))]">
+        {/* the places take a row of their own, under the buttons, when both do not fit (long words) */}
+        <div className={cn(FRAME, 'flex flex-wrap-reverse items-center gap-x-4')}>
           <Places />
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px]">
+          <Season />
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px] md:shrink-0">
             {me?.helpers_enabled && <PauseControl />}
             <Link
               to="/inbox"
@@ -79,7 +88,7 @@ export function DaybookShell() {
             </button>
             <kbd
               title={w('search')}
-              className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft md:inline"
+              className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft lg:inline"
             >
               ⌘K
             </kbd>
@@ -105,11 +114,13 @@ export function DaybookShell() {
       <OfflineNotice />
       <main
         id="daybook-main"
-        className="relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]"
+        className={cn(
+          'relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]',
+        )}
       >
-        <div className={cn(FRAME, 'py-4 md:py-5')}>
+        <div className={cn(FRAME, 'py-4 md:py-5', fill && 'pane:h-full')}>
           {/* cards built before the Daybook wear its tokens */}
-          <div className={DAYBOOK_SKIN}>
+          <div className={cn(DAYBOOK_SKIN, fill && 'pane:h-full')}>
             <Outlet />
           </div>
         </div>
@@ -126,8 +137,8 @@ function Places() {
   const w = useShellWords()
   const { pathname } = useLocation()
   return (
-    <nav aria-label={w('main')} className="min-w-0 flex-1 max-md:hidden">
-      <ul className="t-caps flex gap-5 overflow-x-auto">
+    <nav aria-label={w('main')} className="min-w-0 flex-auto max-md:hidden">
+      <ul className="t-caps flex gap-3 overflow-x-auto lg:gap-5">
         {PLACES.map((p) => {
           const here = p.on(pathname)
           return (

@@ -12,7 +12,30 @@ SCHEMA_VERSION = 1
 MAX_BLOCKS = 150
 MAX_CHARS = 600
 
-Track = Literal["backend", "frontend", "fullstack", "data", "devops", "ml", "mobile"]
+MAX_TRACK = 60
+MAX_NAME = 80
+
+
+def _one_line(value: str) -> str:
+    return " ".join(value.split())
+
+
+# The field the CV is judged for: a preset key (the web translates it) or the person's own words.
+Track = Annotated[
+    str,
+    Field(min_length=1, max_length=MAX_TRACK),
+    AfterValidator(_one_line),
+]
+
+
+# What the person calls this review ("CV Marketing 2026"); blank = none.
+def _name(value: str | None) -> str | None:
+    return _one_line(value) or None if value else None
+
+
+ReviewName = Annotated[
+    str | None, Field(default=None, max_length=MAX_NAME), AfterValidator(_name)
+]
 Level = Literal["intern", "junior", "mid", "senior", "staff"]
 Rating = Literal["good", "moderate", "poor"]
 
@@ -140,6 +163,7 @@ class CvReviewIn(BaseModel):
     blocks: Blocks | None = None
     track: Track
     level: Level
+    name: ReviewName = None
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:
@@ -162,6 +186,7 @@ class CvReviewListItem(BaseModel):
     id: UUID
     document_id: UUID | None
     parent_id: UUID | None
+    name: str | None
     track: str
     level: str
     score: int

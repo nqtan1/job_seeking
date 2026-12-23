@@ -12,19 +12,22 @@ from pydantic import BaseModel, Field, create_model
 
 from recruitai.ai.gateway import LLMGateway, Part, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts import helper
-from recruitai.ai.text import fence
+from recruitai.ai.text import addresses, fence
 from recruitai.config import Settings
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError, ValidationFailed
+from recruitai.core.http_fetch import UrlNotAllowed
 from recruitai.core.step_events import Emitter, OnEvent
 from recruitai.modules.agents.helpers.schemas import (
     EXTRA_INPUT,
+    READ_PAGE,
     OutputSpec,
     VersionSpec,
 )
 
 MAX_TEXT = 20_000
 MAX_PICKS = 2  # tool calls one run may make before answering
+MAX_PAGES = 4  # pages it may open besides (ADR 0069), each counted by the daily cap
 MAX_ARG = 500  # characters per tool input the model writes
 MAX_TOOL_TEXT = 6_000  # characters of one tool's answer handed to the model
 DETAIL_MAX = 300  # characters of a tool call's inputs or answer shown in the trace
@@ -100,8 +103,9 @@ class Outcome:
 
 
 def usable(spec: VersionSpec, settings: Settings, *, job: bool) -> list[registry.Tool]:
-    """The helper's own tools a run may call by itself: tools-service reads with no daily cap.
-    Writes, capped and outside tools stay steps of their own, with their ledger (ADR 0043)."""
+    """The helper's own tools a run may call by itself: tools-service reads with no daily cap, and
+    the page reader (its cap is claimed by the gate, ADR 0069). Writes, other capped tools and
+    outside tools stay steps of their own, with their ledger (ADR 0043)."""
     if not spec.run_tools:
         return []
     found = (registry.all().get(i) for i in spec.tools)
@@ -109,9 +113,8 @@ def usable(spec: VersionSpec, settings: Settings, *, job: bool) -> list[registry
         t
         for t in found
         if t is not None
-        and t.mcp
         and t.effect == "read"
-        and t.cap is None
+        and ((t.mcp and t.cap is None) or t.id == READ_PAGE)
         and (t.flag is None or getattr(settings, t.flag))
         and (job or not t.needs_job)
     ]
@@ -176,15 +179,23 @@ async def _gather(
     feature: str,
     emit: Emitter,
     picks: int,
+    given: str,
 ) -> list[Part]:
-    """One planning call picks up to ``picks`` of the helper's tools, then they run; their answers
-    join the data as fenced blocks. ponytail: one round, no tool reading another's answer; a real
-    loop (converse) if helpers need chained lookups."""
+    """One planning call picks up to ``picks`` of the helper's tools (and ``MAX_PAGES`` pages), then
+    they run; their answers join the data as fenced blocks. A page is opened only when its address
+    is in ``given``, which no model wrote: one steered by a hostile text cannot put data in an
+    address of its own (ADR 0069). ponytail: one round, no tool reading another's
+    answer; a real loop (converse) if helpers need chained lookups."""
     async with _phase(emit, "plan"):
         plan = await generate_retrying_invalid(
             llm,
             schema=Plan,
-            system=helper.plan_prompt(spec.instructions, _menu(tools), picks),
+            system=helper.plan_prompt(
+                spec.instructions,
+                _menu(tools),
+                picks,
+                pages=MAX_PAGES if any(t.id == READ_PAGE for t in tools) else 0,
+            ),
             parts=parts,
             feature=feature,
             model=spec.model_tier,
@@ -192,14 +203,23 @@ async def _gather(
     by_id = {t.id: t for t in tools}
     found: list[Part] = []
     offered = [(by_id[p.tool], p) for p in plan.calls if p.tool in by_id]
-    for tool, pick in offered[:picks]:  # a tool it was not offered is ignored
+    pages = [o for o in offered if o[0].id == READ_PAGE][:MAX_PAGES]
+    others = [o for o in offered if o[0].id != READ_PAGE][:picks]
+    known = addresses(given) if pages else set()
+    for tool, pick in others + pages:  # a tool it was not offered is ignored
         names = {n for n, _ in tool.inputs}
         values = {a.name: a.value[:MAX_ARG] for a in pick.inputs if a.name in names}
         t = await emit("tool", "running", tool=tool.id, detail=_detail(values))
+        page = {"url": values.get("url", "").strip()} if tool.id == READ_PAGE else {}
         try:
-            out = await use(tool, values)
+            if page and page["url"] not in known:
+                raise UrlNotAllowed()
+            out = page | await use(tool, values)
         except registry.ToolFailed as exc:
             await emit("tool", "error", tool=tool.id, code=exc.code, since=t)
+            if page:  # said, or the answer would pass over a source nobody could open
+                said = f"url: {page['url']}\nerror: this page could not be opened"
+                found.append(data_block(f"tool {tool.id}", said))
             continue
         except (
             Exception
@@ -230,10 +250,13 @@ async def run(
     use: Use | None = None,
     on_event: OnEvent = None,
     picks: int = MAX_PICKS,
+    given: str | None = None,
 ) -> Outcome:
     """``values`` are the declared inputs, ``context`` the attached sources (name → text), and the
     answers of the ``tools`` it chose to call through ``use`` (see ``usable``). Nothing else reaches
-    a step (ADR 0031, no shared memory). ``on_event`` gets the step events (ADR 0045)."""
+    a step (ADR 0031, no shared memory). ``on_event`` gets the step events (ADR 0045).
+    ``given``: the text whose addresses it may open; none = ``values``, right only when a person
+    typed them (a trial)."""
     check_inputs(spec, values)
     names = [i.name for i in spec.inputs]
     if EXTRA_INPUT not in names:
@@ -247,7 +270,10 @@ async def run(
     started = time.monotonic()
     emit = Emitter(on_event)
     if tools and use:
-        parts += await _gather(llm, spec, parts, tools, use, feature, emit, picks)
+        parts += await _gather(
+            llm, spec, parts, tools, use, feature, emit, picks,
+            given="\n".join(values.values()) if given is None else given,
+        )  # fmt: skip
     parts.append(
         TextPart("Do the task in the owner instructions using the data above.")
     )

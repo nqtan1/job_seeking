@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { renderWithApp } from './utils'
@@ -20,8 +20,16 @@ const paper = {
   mime: 'application/pdf',
   size: 10,
   created_at: '2026-12-01T10:00:00Z',
+  search_state: 'ready' as string | null,
 }
-const web = { ...paper, id: 'd2', kind: 'web', title: 'A saved article', group: null }
+const web = {
+  ...paper,
+  id: 'd2',
+  kind: 'web',
+  title: 'A saved article',
+  group: null,
+  search_state: null,
+}
 const tidy = {
   id: 's1',
   reason: 'same_title',
@@ -95,6 +103,28 @@ test('a link with ?doc= opens that document at a fixed height; a row click sets 
   expect(await screen.findByText('reader d2 pdf 520')).toBeInTheDocument()
 })
 
+test('a paper the agents cannot search says so and can be retried; a scan has no retry', async () => {
+  state.items = [
+    paper,
+    { ...paper, id: 'd3', title: 'Lost', search_state: 'pending' },
+    { ...paper, id: 'd4', title: 'Scan', search_state: 'no_text' },
+    web,
+  ]
+  open()
+  expect(await screen.findAllByText('Not searchable by your agents yet')).toHaveLength(1)
+  expect(screen.getAllByText(/No readable text/)).toHaveLength(1)
+  const retry = screen.getAllByRole('button', { name: 'Retry: make Lost searchable' })
+  expect(retry).toHaveLength(1)
+  state.items = [{ ...paper, id: 'd3', title: 'Lost' }] // the list is read again after the retry
+  await userEvent.click(retry[0])
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/library/{doc_id}/index', {
+    params: { path: { doc_id: 'd3' } },
+  })
+  await waitFor(() =>
+    expect(screen.queryByText('Not searchable by your agents yet')).not.toBeInTheDocument(),
+  )
+})
+
 test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', async () => {
   open()
   await userEvent.click(await screen.findByRole('button', { name: 'Merge' }))
@@ -142,4 +172,19 @@ test('several PDFs upload one after another; one failure shows its reason and th
     expect(status).toHaveTextContent(/a\.pdf\s*Added.*b\.pdf\s*Failed.*c\.pdf\s*Added/s),
   )
   expect(mocks.POST).toHaveBeenCalledTimes(3)
+})
+
+test('right click deletes an item after a second click and closes its preview', async () => {
+  const user = userEvent.setup()
+  mocks.DELETE.mockResolvedValue({})
+  open('/library?doc=d1')
+  expect(await screen.findByText(/^reader d1/)).toBeInTheDocument()
+  const table = await screen.findByRole('table', { name: 'Library items' })
+  fireEvent.contextMenu(within(table).getByText('Attention is all you need'))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  await user.click(screen.getByRole('menuitem', { name: /its quotes/ }))
+  expect(mocks.DELETE).toHaveBeenCalledWith('/api/v1/library/{doc_id}', {
+    params: { path: { doc_id: 'd1' } },
+  })
+  await waitFor(() => expect(screen.queryByText(/^reader d1/)).not.toBeInTheDocument())
 })

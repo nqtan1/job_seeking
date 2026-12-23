@@ -19,6 +19,7 @@ locals {
     APP_BASE_URL              = "https://${var.project_id}.web.app" # links in e-mails; custom domain: change here + hosting_domains
     SECRETS_BACKEND           = "kms"                               # people's secrets (ADR 0056); the migrate job does not get it
     SECRETS_KMS_KEY           = google_kms_crypto_key.secrets.id
+    AI_HIGH_LIMIT_EMAILS      = jsonencode(var.ai_high_limit_emails)
   }
   # Deterministic Cloud Run URL (name + project number + region): known before the service exists,
   # unchanged by deploys. Never rename recruitai-tools.

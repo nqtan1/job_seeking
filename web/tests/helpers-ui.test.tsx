@@ -81,7 +81,10 @@ beforeEach(() => {
   localStorage.clear()
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/agents/{agent_id}') return { data: AGENT }
-    if (url === '/api/v1/radar/usage') return { data: { used: 10, quota: 50, radar_stops_at: 40 } }
+    if (url === '/api/v1/radar/usage')
+      return {
+        data: { used: 10, quota: 50, radar_stops_at: 40, tokens_used: 0, tokens_quota: 1000 },
+      }
     return { data: [] }
   })
 })
@@ -222,7 +225,9 @@ test('a finished run leads with its summary and the result, then the steps', asy
   expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(
     'A canned helper answer.',
   )
-  // the trace opens on the answer; picking a step shows what it did
+  // the steps are folded under the answer; picking one shows what it did
+  expect(screen.queryByRole('region', { name: 'Steps' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByText('How it was made'))
   await userEvent.click(
     within(screen.getByRole('region', { name: 'Steps' })).getByRole('button', { name: /Mira/ }),
   )
@@ -296,6 +301,58 @@ test('a research run prints its answer as prose, numbered sources with their dom
   expect(source).toHaveTextContent('example.com') // the domain, not the whole address
   expect(within(answer).getByRole('button', { name: 'Copy' })).toBeInTheDocument()
   expect(answer).not.toHaveTextContent('JSON')
+})
+
+test('a result with several fields: key facts, titled sections and tables in words, never JSON', async () => {
+  const graph = emptyGraph('notes', 'result', ['Notes', 'Result'])
+  graph.nodes[0] = {
+    ...graph.nodes[0],
+    fields: [{ name: 'notes', label: 'Company to prepare', required: true }],
+  } as (typeof graph.nodes)[number]
+  const run = {
+    id: 'r5',
+    flow_id: 'f1',
+    flow_version_id: 'fv1',
+    status: 'done',
+    error_code: null,
+    created_at: '2026-11-02T10:00:00Z',
+    started_at: '2026-11-02T10:00:00Z',
+    finished_at: '2026-11-02T10:00:04Z',
+    inputs: { notes: 'Nordlys' },
+    job_id: null,
+    result: {
+      fit_score: 78,
+      remote: true,
+      empty: '',
+      contacts: [{ name: 'Recruiter', next_step: 'Call' }, { name: 'Manager' }],
+    },
+    handoffs: [],
+    steps: [],
+  }
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/flow-runs/{run_id}') return { data: run }
+    if (url === '/api/v1/flows/{flow_id}/versions')
+      return { data: [{ id: 'fv1', flow_id: 'f1', version: 1, graph, note: '', created_at: '' }] }
+    return { data: [] }
+  })
+  mocks.POST.mockResolvedValue({ data: {} })
+  open(<RunPage />, '/automations/runs/:runId', '/automations/runs/r5')
+
+  expect(await screen.findByText('Company to prepare')).toBeInTheDocument() // the flow's own label
+  const answer = screen.getByRole('region', { name: 'Result' })
+  expect(answer).toHaveTextContent('Fit score78')
+  expect(answer).toHaveTextContent('RemoteYes')
+  expect(answer).not.toHaveTextContent('Empty')
+  expect(within(answer).getByRole('heading', { name: 'Contacts' })).toBeInTheDocument()
+  expect(within(answer).getByRole('columnheader', { name: 'Next step' })).toBeInTheDocument()
+  expect(within(answer).getByRole('cell', { name: 'Call' })).toBeInTheDocument()
+  expect(answer).not.toHaveTextContent('{')
+  // what is kept in the Library reads the same way
+  await userEvent.click(screen.getByRole('button', { name: 'Keep' }))
+  await waitFor(() => expect(mocks.POST).toHaveBeenCalled())
+  expect(mocks.POST.mock.lastCall?.[1].body.body).toBe(
+    '## Fit score\n\n78\n\n## Remote\n\nYes\n\n## Contacts\n\n- Name: Recruiter; Next step: Call\n- Name: Manager',
+  )
 })
 
 test('recent runs link back to their run page, newest first', async () => {
@@ -561,7 +618,10 @@ describe('the live run in the editor', () => {
     mocks.GET.mockImplementation(async (url: string) => {
       if (url === '/api/v1/flows/{flow_id}') return { data: FLOW }
       if (url === '/api/v1/flow-runs/{run_id}') return { data: Object.values(current).at(-1) }
-      if (url === '/api/v1/radar/usage') return { data: { used: 1, quota: 50, radar_stops_at: 40 } }
+      if (url === '/api/v1/radar/usage')
+        return {
+          data: { used: 1, quota: 50, radar_stops_at: 40, tokens_used: 0, tokens_quota: 1000 },
+        }
       return { data: [] }
     })
     mocks.POST.mockImplementation(async (url: string) => {
@@ -621,7 +681,11 @@ describe('the live run in the editor', () => {
 
   test('a helper step can be tested on its own with its pinned spec', async () => {
     const user = userEvent.setup()
-    mocks.GET.mockResolvedValue({ data: { used: 1, quota: 50, radar_stops_at: 40 } })
+    mocks.GET.mockImplementation(async (url: string) =>
+      url === '/api/v1/agents'
+        ? { data: [] } // the list the inspector's reviewer menu reads
+        : { data: { used: 1, quota: 50, radar_stops_at: 40, tokens_used: 0, tokens_quota: 1000 } },
+    )
     const spec = {
       role: 'custom' as const,
       instructions: 'x',
@@ -765,7 +829,7 @@ test('a running run is a Live view: what each step is doing now, then its input,
     '33',
   )
   // three columns: the steps, the flow map, and the running step's details (opened first)
-  expect(screen.getByRole('region', { name: 'Steps' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Steps' })).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Flow map' })).toBeInTheDocument()
   expect(await screen.findByText('Search the web…')).toBeInTheDocument()
   const panel = screen.getByRole('region', { name: 'Mira' })

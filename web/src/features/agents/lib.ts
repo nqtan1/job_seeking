@@ -3,11 +3,43 @@ import type { components } from '@/lib/api/schema'
 type S = components['schemas']
 
 export const MAX_TOOLS = 12 // backend helpers/schemas.MAX_TOOLS
+/** A tool an agent can be given (backend helpers/schemas.agent_tool): the chat ones, and the page
+ *  reader, which only works in runs. */
+export const givable = (t: S['ToolOut']) =>
+  t.id === 'read_page' || (t.chat && t.effect !== 'outside')
+
+export const FIELD_TYPES = ['text', 'number', 'boolean', 'choice', 'list'] as const
+type Shape = Pick<S['VersionSpec'], 'inputs' | 'output'>
+export type ShapeProblem = 'blank' | 'twice' | 'options'
+
+/** The answer as the server takes it: choices trimmed, and only on a choice. */
+export const cleanOutput = (o: S['OutputSpec']): S['OutputSpec'] => ({
+  kind: o.kind,
+  fields:
+    o.kind === 'text'
+      ? []
+      : (o.fields ?? []).map((f) => ({
+          ...f,
+          options:
+            f.type === 'choice' ? (f.options ?? []).map((x) => x.trim()).filter(Boolean) : [],
+        })),
+})
+
+/** What is wrong with an agent's inputs or answer fields (the server checks the same), or null. */
+export function shapeProblem({ inputs = [], output }: Shape): ShapeProblem | null {
+  const fields = output ? (cleanOutput(output).fields ?? []) : []
+  if (inputs.some((i) => !i.name || !i.label.trim()) || fields.some((f) => !f.name)) return 'blank'
+  if ([inputs, fields].some((l) => new Set(l.map((x) => x.name)).size < l.length)) return 'twice'
+  const bad = (o: string[]) =>
+    o.length < 2 || o.length > 8 || new Set(o).size < o.length || o.some((x) => x.length > 40)
+  return fields.some((f) => f.type === 'choice' && bad(f.options ?? [])) ? 'options' : null
+}
+
 export const SOURCES = ['profile', 'job', 'fit', 'memory', 'situation'] as const
 export const PERMISSION_MAX_DAYS = 90 // backend helpers/authority.PERMISSION_MAX_DAYS
 
 /** A tool that can get a standing permission: it acts outside and has a daily limit. */
-export const grantable = (t: S['ToolOut']) => t.effect === 'outside' && !!t.daily_cap
+export const grantable = (t: S['ToolOut']) => t.grantable && !!t.daily_cap
 
 /** `YYYY-MM-DD` of a local day, `days` after `from`. */
 export function day(from: Date, days = 0): string {

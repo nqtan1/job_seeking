@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.prompts.review_step import FEATURE as REVIEW_FEATURE
 from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
@@ -20,7 +21,8 @@ from recruitai.modules.agents.blocks import tools
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import knowledge
 from recruitai.modules.privacy import service as privacy
-from recruitai.modules.work import evidence, exfil, loop, review
+from recruitai.modules.work import delegate, evidence, exfil, loop, review
+from recruitai.modules.work.delegate import Verdict
 from recruitai.modules.work.loop import Arg, Next
 from tests.integration.test_flows import org_of
 from tests.integration.test_knowledge import _paper
@@ -557,6 +559,7 @@ async def test_every_work_and_session_route_is_private_to_its_org(
         ("GET", f"/works/{work}", None),
         ("POST", f"/works/{work}/messages", {"message": "hi"}),
         ("GET", f"/works/{work}/sources", None),
+        ("DELETE", f"/works/{work}", None),
         ("GET", f"/sessions/{sid}/steps", None),
         ("POST", f"/sessions/{sid}/approve", None),
         ("POST", f"/sessions/{sid}/edit", edit),
@@ -734,3 +737,110 @@ async def test_an_answer_that_cites_no_source_it_read_is_marked_not_checked(
         )
     assert [list(c) for c in claims] == [[False], []]
     assert await _told(db_session, "run_done") == ["Paper: done."] * 2
+
+
+async def _with_reviewer(client, db_session, who, name: str) -> tuple[UUID, UUID]:
+    """A worker agent whose reviewer is a second agent (set through the API); (worker, boss)."""
+    spec = {"instructions": "Check the step against the request."}
+    made = []
+    for n in (name, f"{name} lead"):
+        r = await client.post(
+            f"{BASE}/agents", headers=who, json={"name": n, "spec": spec}
+        )
+        assert r.status_code == 201, r.text
+        made.append(r.json()["id"])
+    patch = await client.patch(
+        f"{BASE}/agents/{made[0]}", headers=who, json={"reviewer_id": made[1]}
+    )
+    assert patch.status_code == 200 and patch.json()["reviewer_id"] == made[1]
+    return UUID(made[0]), UUID(made[1])
+
+
+async def test_a_reviewer_agent_decides_its_agents_waiting_step_and_the_person_keeps_the_rest(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    worker, boss = await _with_reviewer(client, db_session, ada, "Scout")
+    url = f"{BASE}/agents"
+    for body, code in (  # not itself, and the chain never loops back
+        ({"reviewer_id": str(worker)}, 422),
+        ({"reviewer_id": None}, 200),
+    ):
+        got = await client.patch(f"{url}/{worker}", headers=ada, json=body)
+        assert got.status_code == code, got.text
+    assert (
+        await client.patch(
+            f"{url}/{worker}", headers=ada, json={"reviewer_id": str(boss)}
+        )
+    ).status_code == 200
+    loop_back = await client.patch(
+        f"{url}/{boss}", headers=ada, json={"reviewer_id": str(worker)}
+    )
+    assert loop_back.status_code == 422
+
+    async def waiting_send() -> tuple[UUID, UUID]:
+        org, sid = await start(client, ada, "Send it")
+        await db_session.execute(
+            text("UPDATE sessions SET agent_id = :a WHERE id = :s"),
+            {"a": worker, "s": sid},
+        )
+        fake_llm.queue(FEATURE, pick("send_test", to="x@example.test"))
+        await run(db_session, fake_llm, org, sid)
+        assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
+        return org, sid
+
+    # approved by the reviewer: it runs once, and the step says who decided
+    org, sid = await waiting_send()
+    fake_llm.queue(
+        REVIEW_FEATURE, Verdict(decision="approve", note="Matches the request.")
+    )
+    await delegate.decide(db_session, fake_llm, org_id=org, session_id=sid)
+    fake_llm.queue(FEATURE, answer("Sent."))
+    await run(db_session, fake_llm, org, sid)
+    assert sent == [{"to": "x@example.test"}]
+    plan = await db_session.scalar(
+        text("SELECT plan FROM session_steps WHERE session_id = :s AND n = 1"),
+        {"s": sid},
+    )
+    assert plan["approved_by"] == f"agent:{boss}"
+
+    # rejected: nothing goes out; unsure (escalate): still waiting for the person
+    org, sid = await waiting_send()
+    fake_llm.queue(REVIEW_FEATURE, Verdict(decision="reject", note="Wrong address."))
+    await delegate.decide(db_session, fake_llm, org_id=org, session_id=sid)
+    assert (await state(db_session, sid))[1][0][1:] == (
+        "failed",
+        "send_test",
+        "needs_review",
+    )
+    org, sid = await waiting_send()
+    fake_llm.queue(REVIEW_FEATURE, Verdict(decision="escalate"))
+    await delegate.decide(db_session, fake_llm, org_id=org, session_id=sid)
+    assert (await state(db_session, sid))[0][0] == "waiting"
+    assert len(sent) == 1
+
+
+async def test_a_work_is_deleted_with_everything_on_it_but_not_while_its_agent_works(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await start(client, ada)
+    work = await db_session.scalar(
+        text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
+    )
+    busy = await client.delete(f"{BASE}/works/{work}", headers=ada)
+    assert busy.status_code == 409 and busy.json()["code"] == "session_running"
+
+    fake_llm.queue(FEATURE, answer("Done."))
+    await run(db_session, fake_llm, org, sid)
+    left = text(
+        "SELECT (SELECT count(*) FROM run_events WHERE run_id = :s)"
+        " + (SELECT count(*) FROM session_steps WHERE session_id = :s)"
+        " + (SELECT count(*) FROM work_messages WHERE work_id = :w)"
+    )
+    ids = {"s": sid, "w": work}
+    assert await db_session.scalar(left, ids) > 0
+
+    gone = await client.delete(f"{BASE}/works/{work}", headers=ada)
+    assert gone.status_code == 204
+    assert await db_session.scalar(left, ids) == 0
+    again = await client.delete(f"{BASE}/works/{work}", headers=ada)
+    assert again.status_code == 404

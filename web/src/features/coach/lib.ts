@@ -17,8 +17,8 @@ export function useWide() {
   return wide
 }
 
-/** The pane's state in the URL: what it shows, for which answer, and which source / job / run. */
-export const PANE_KEYS = ['pane', 'msg', 'cite', 'job', 'run'] as const
+/** The pane's state in the URL: what it shows, for which answer, and which source / job / run / file. */
+export const PANE_KEYS = ['pane', 'msg', 'cite', 'job', 'run', 'file'] as const
 export type PaneState = Record<(typeof PANE_KEYS)[number], string>
 export type PaneSet = (patch: Partial<PaneState>) => void
 
@@ -32,3 +32,6 @@ export const paneMessage = (all: Message[], id: string) =>
 /** Two citation targets of the context menu are the same source. */
 export const sameCite = (a: { c: { uri: string } }, b: { c: { uri: string } }) =>
   a.c.uri === b.c.uri
+
+/** The connection ended before the reply did. */
+export class StreamCut extends Error {}

@@ -77,6 +77,16 @@ class AgentNode(_Node):
     type: Literal["agent"] = "agent"
     agent_id: UUID
     agent_version_id: UUID
+    # Team review: a higher agent checks the answer and may send it back with feedback, at most
+    # ``rounds`` times (ADR 0067). Its latest version is used; none = no review.
+    reviewer_id: UUID | None = None
+    rounds: int | None = Field(None, ge=1, le=3)  # none = 2
+
+    @model_validator(mode="after")
+    def _reviewer(self) -> "AgentNode":
+        if self.reviewer_id == self.agent_id:
+            raise ValueError("an agent cannot review itself")
+        return self
 
 
 class ConditionNode(_Node):

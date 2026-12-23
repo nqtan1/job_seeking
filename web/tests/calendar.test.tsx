@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
-import { CalendarPage } from '@/features/calendar/CalendarPage'
+import { Agenda } from '@/features/calendar/Agenda'
 import { daysOf, parseDay, rangeOf } from '@/features/calendar/lib'
 import { renderWithApp } from './utils'
 
@@ -38,13 +38,13 @@ function Where() {
   const { search } = useLocation()
   return <p data-testid="where">{search}</p>
 }
-const open = (search: string) =>
+const open = (search: string, next: { title: string; at: string }[] = []) =>
   renderWithApp(
     <>
-      <CalendarPage />
+      <Agenda next={next} />
       <Where />
     </>,
-    { at: `/calendar${search}`, path: '/calendar' },
+    { at: `/${search}`, path: '/' },
   )
 const asked = () => {
   const { start, end } = mocks.GET.mock.calls.at(-1)![1].params.query
@@ -60,30 +60,66 @@ test('the date helpers make a day, a Monday-first week and a month of six weeks 
   expect(parseDay('2026-02-31', d).getTime()).not.toBe(parseDay('2026-02-28').getTime()) // not a real day: today
 })
 
-test('day, week and month each ask for their own range; a day of the month opens the day', async () => {
+test('day, week and month change in place from one read; a day of the month opens the day', async () => {
   const user = userEvent.setup()
   open('?date=2026-12-21')
   expect(await screen.findByText('Dentist')).toBeInTheDocument()
   expect(screen.queryByText(/Write report/)).not.toBeInTheDocument() // the 23rd is not today's view
-  expect(asked()).toBe(1)
+  expect(asked()).toBe(42) // the month's six weeks hold the day and the week
 
   await user.click(screen.getByRole('button', { name: 'Week' }))
   expect(await screen.findByText(/Write report/)).toBeInTheDocument()
   expect(screen.getByText(/·\s*planned/)).toBeInTheDocument() // a proposed block says so
-  expect(asked()).toBe(7)
 
   await user.click(screen.getByRole('button', { name: 'Month' }))
-  expect(asked()).toBe(42)
   const cell = await screen.findByRole('button', { name: /Open .*23/ })
   expect(within(cell).getByText(/Write report/)).toBeInTheDocument()
   await user.click(cell)
   expect(screen.getByTestId('where')).toHaveTextContent('date=2026-12-23')
   expect(screen.getByTestId('where')).not.toHaveTextContent('view=')
   expect(await screen.findByText(/Write report/)).toBeInTheDocument()
+  expect(mocks.GET).toHaveBeenCalledTimes(1)
 })
 
-test('not connected: the page says so and points to Tools', async () => {
+test('an empty today says what comes next; another day does not', async () => {
+  connected = false
+  const next = [{ title: 'Standup', at: new Date(Date.now() + 3 * 864e5).toISOString() }]
+  const { unmount } = open('', next)
+  expect(await screen.findByText(/^Next: Standup, /)).toBeInTheDocument()
+  unmount()
+  open('?date=2026-01-05', next)
+  expect(await screen.findByText('Nothing planned.')).toBeInTheDocument()
+  expect(screen.queryByText(/Standup/)).not.toBeInTheDocument()
+})
+
+test('not connected: the agenda says so and points to Tools', async () => {
   connected = false
   open('?date=2026-12-21')
   expect(await screen.findByRole('link', { name: 'Open Tools.' })).toHaveAttribute('href', '/tools')
+})
+
+test('today shows the current time between what has started and what is to come; other days do not', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T11:20:00') })
+  try {
+    const early = {
+      ...ITEMS[0]!,
+      starts_at: at('2026-12-23', '09:00'),
+      ends_at: at('2026-12-23', '10:00'),
+    }
+    mocks.GET.mockResolvedValue({ data: { connected: true, items: [early, ITEMS[1]] } })
+    const { unmount } = open('')
+    await screen.findByText('Dentist')
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toMatch(/Dentist/)
+    expect(lines[1]).toMatch(/^Now.*11:20/)
+    expect(lines[2]).toMatch(/Write report/)
+    unmount()
+
+    open('?view=week&date=2026-12-23') // seven days, one line
+    await screen.findByText('Dentist')
+    expect(screen.getAllByText('Now')).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })

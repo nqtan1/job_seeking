@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useFlowRuns, useSchedules } from '@/features/helpers/api'
@@ -55,8 +56,18 @@ export function StepEditor({
       <p className="t-note">{t('a.full_editor')}</p>
       <Link to={`/automations/${flow.id}`} className={buttonVariants({ variant: 'outline' })}>
         {t('a.open_full')}
-      </Link>
+      </Link>{' '}
+      <ChatLink flowId={flow.id} />
     </div>
+  )
+}
+
+/** Chat with the saved flow: its agents answer as a team (ADR 0070). */
+function ChatLink({ flowId }: { flowId: string }) {
+  return (
+    <Link to={`/chat?flow=${flowId}`} className={buttonVariants({ variant: 'outline' })}>
+      <MessageCircle aria-hidden /> {useT()('menu.chat_flow')}
+    </Link>
   )
 }
 
@@ -126,7 +137,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
       />
       <Rule />
       <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <RunPane flowId={flow.id} runId={runId} name={flow.name} onPick={(run) => set({ run })} />
+        <RunPane flowId={flow.id} runId={runId} onPick={(run) => set({ run })} />
         <div className="min-w-0 space-y-6">
           <StepList
             line={line}
@@ -197,11 +208,13 @@ function EditorHead(p: { flow: FlowDetail; dirty: boolean; saving: boolean; onSa
   const t = useAutomateText()
   return (
     <header className="flex flex-wrap items-end gap-3">
-      <div className="min-w-0 flex-1">
+      {/* the title keeps a readable width: the buttons go under it when both do not fit */}
+      <div className="min-w-0 flex-[1_1_20rem] break-words">
         <Kicker>{t('a.version', p.flow.current_version)}</Kicker>
         <h1 className="t-display-m">{p.flow.name}</h1>
       </div>
       {p.dirty && <span className="t-ui text-soft">{t('a.unsaved')}</span>}
+      <ChatLink flowId={p.flow.id} />
       <Link to={`/automations/${p.flow.id}`} className={buttonVariants({ variant: 'outline' })}>
         {t('a.open_canvas')}
       </Link>

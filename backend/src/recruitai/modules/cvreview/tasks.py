@@ -45,6 +45,7 @@ async def evaluate(
     parent_id: str | None,
     track: str,
     level: str,
+    name: str | None = None,
     blocks: list[dict[str, str]]
     | None = None,  # dropped from the job args once the job is final
 ) -> None:
@@ -84,6 +85,7 @@ async def evaluate(
                 language=await identity.user_language(session, user),
                 track=track,
                 level=level,
+                name=name,
                 source=source,
                 parent_id=parent,
             )

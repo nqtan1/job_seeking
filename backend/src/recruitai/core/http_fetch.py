@@ -97,9 +97,12 @@ async def pin(url: str) -> tuple[str, str]:
     that resolves only to public addresses. Returns the URL with the host replaced by the checked
     IP (connect there, send ``Host`` and SNI as the name) and the host name. Every hop of a
     redirect goes through it again."""
-    parts = urlsplit(url)
-    host = parts.hostname or ""
-    if parts.scheme != "https" or parts.port not in (None, 443) or parts.username:
+    try:
+        parts = urlsplit(url)
+        host, port = parts.hostname or "", parts.port
+    except ValueError:  # a broken port or bracket
+        raise UrlNotAllowed() from None
+    if parts.scheme != "https" or port not in (None, 443) or parts.username:
         raise UrlNotAllowed()
     if not host:
         raise UrlNotAllowed()

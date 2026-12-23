@@ -31,45 +31,47 @@ export function Conversation({
   const byId = new Map(sources.map((s) => [s.id, s]))
   const end = useStickToEnd(work.messages.length * 1000 + (live?.view.steps.length ?? 0))
   return (
-    <section aria-label={t('work.conversation')} className="min-w-0 space-y-4">
-      {!work.messages.length && !live && <p className="t-note">{t('work.start')}</p>}
-      <ol className="divide-y divide-rule">
-        {work.messages.map((m) => (
-          <li key={m.id} className="py-4">
-            {m.role === 'person' ? (
-              <>
-                <p className="t-caps mb-1 text-soft">{t('work.you')}</p>
-                <p className="border-l-2 border-ink pl-3 font-display text-xl italic">{m.text}</p>
-              </>
-            ) : (
-              <Answer
-                text={m.text}
-                claims={claims.filter((c) => c.session_id === m.session_id)}
-                sources={byId}
-                onCite={onCite}
-                onHow={m.session_id ? () => onHow(m.session_id as string) : undefined}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
-      {live && <LiveSteps view={live.view} />}
-      {!live && last?.status === 'failed' && (
-        <p role="status" className="t-ui text-vermilion">
-          {t('work.live.failed')}{' '}
-          {last.reason
-            ? reasonText(last.reason, lang)
-            : last.stopped_by && t(`work.stopped.${last.stopped_by}`)}{' '}
-          <button
-            type="button"
-            className="underline underline-offset-2"
-            onClick={() => onHow(last.id)}
-          >
-            {t('work.how')}
-          </button>
-        </p>
-      )}
-      <div ref={end} />
+    <section aria-label={t('work.conversation')} className="flex min-h-0 min-w-0 flex-col">
+      <div className="min-h-0 flex-1 space-y-4 pane:overflow-y-auto lg:pr-2">
+        {!work.messages.length && !live && <p className="t-note">{t('work.start')}</p>}
+        <ol className="divide-y divide-rule">
+          {work.messages.map((m) => (
+            <li key={m.id} className="py-4">
+              {m.role === 'person' ? (
+                <>
+                  <p className="t-caps mb-1 text-soft">{t('work.you')}</p>
+                  <p className="border-l-2 border-ink pl-3 font-display text-xl italic">{m.text}</p>
+                </>
+              ) : (
+                <Answer
+                  text={m.text}
+                  claims={claims.filter((c) => c.session_id === m.session_id)}
+                  sources={byId}
+                  onCite={onCite}
+                  onHow={m.session_id ? () => onHow(m.session_id as string) : undefined}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+        {live && <LiveSteps view={live.view} />}
+        {!live && last?.status === 'failed' && (
+          <p role="status" className="t-ui text-vermilion">
+            {t('work.live.failed')}{' '}
+            {last.reason
+              ? reasonText(last.reason, lang)
+              : last.stopped_by && t(`work.stopped.${last.stopped_by}`)}{' '}
+            <button
+              type="button"
+              className="underline underline-offset-2"
+              onClick={() => onHow(last.id)}
+            >
+              {t('work.how')}
+            </button>
+          </p>
+        )}
+        <div ref={end} />
+      </div>
       <MessageBox workId={work.id} />
     </section>
   )

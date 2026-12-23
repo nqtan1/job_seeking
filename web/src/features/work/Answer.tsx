@@ -1,3 +1,4 @@
+import { Markdown } from '@/features/coach/Markdown'
 import { Cite } from '@/components/type/Cite'
 import type { Claim, Source } from './api'
 import { safeLink } from '@/lib/links'
@@ -27,7 +28,9 @@ export function Answer({
   return (
     <div className="space-y-2">
       <p className="t-caps text-soft">{t('work.agent')}</p>
-      <p className="t-lead whitespace-pre-line">{text}</p>
+      <div className="t-lead">
+        <Markdown>{text}</Markdown>
+      </div>
       {claims.length > 0 && (
         <ul aria-label={t('work.found')} className="t-body space-y-1 border-l-2 border-rule pl-3">
           {claims.map((c) => {

@@ -9,6 +9,7 @@ const calendar = defineMessages({
     'c.week': 'Week',
     'c.month': 'Month',
     'c.today': 'Today',
+    'c.now': 'Now',
     'c.prev': 'Previous',
     'c.next': 'Next',
     'c.none': 'Nothing planned.',
@@ -17,6 +18,7 @@ const calendar = defineMessages({
     'c.planned': 'planned',
     'c.more': '+{n} more',
     'c.open_day': 'Open {day}',
+    'c.up_next': 'Next: {what}, {when}',
   },
   fr: {
     'c.title': 'Agenda',
@@ -25,6 +27,7 @@ const calendar = defineMessages({
     'c.week': 'Semaine',
     'c.month': 'Mois',
     'c.today': "Aujourd'hui",
+    'c.now': 'Maintenant',
     'c.prev': 'Précédent',
     'c.next': 'Suivant',
     'c.none': 'Rien de prévu.',
@@ -33,6 +36,7 @@ const calendar = defineMessages({
     'c.planned': 'prévu',
     'c.more': '+{n} autres',
     'c.open_day': 'Ouvrir {day}',
+    'c.up_next': 'À venir : {what}, {when}',
   },
   vi: {
     'c.title': 'Lịch',
@@ -41,6 +45,7 @@ const calendar = defineMessages({
     'c.week': 'Tuần',
     'c.month': 'Tháng',
     'c.today': 'Hôm nay',
+    'c.now': 'Bây giờ',
     'c.prev': 'Trước',
     'c.next': 'Sau',
     'c.none': 'Chưa có gì được lên kế hoạch.',
@@ -49,11 +54,12 @@ const calendar = defineMessages({
     'c.planned': 'đã lên kế hoạch',
     'c.more': '+{n} mục khác',
     'c.open_day': 'Mở {day}',
+    'c.up_next': 'Sắp tới: {what}, {when}',
   },
 })
 type CalendarKey = keyof (typeof calendar)['en']
 
-/** The calendar screen's own words (en/fr/vi), loaded with its lazy chunk; `{name}` is filled in. */
+/** The agenda's own words (en/fr/vi), loaded with Today's lazy chunk; `{name}` is filled in. */
 export function useCalendarText() {
   const { lang } = useI18n()
   return (key: CalendarKey, vars?: Record<string, string>) =>

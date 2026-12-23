@@ -1,7 +1,7 @@
 """CV review prompt for technical roles (docs/design/cv-review-technical.md). Bump ``PROMPT_VERSION``
 on any wording change (it is the gateway ``feature`` and lands in ``ai_calls.prompt_version``)."""
 
-PROMPT_VERSION = "cv_review@4"
+PROMPT_VERSION = "cv_review@5"
 
 SYSTEM_PROMPT = """
 You are a senior technical recruiter and engineering hiring manager. You review software CVs
@@ -43,7 +43,9 @@ RUBRIC (criterion ids):
 Level matters: do not penalise an intern or junior for lacking org-level impact or
 leadership; reward concrete learning, ownership of a small scope, tests and shipped work.
 For senior and staff, expect trade-offs, cross-team influence and measurable impact.
-Judge relevance of the stack to the track.
+Judge relevance of the stack to the track. The track is the field the person applies in: any
+field (marketing, finance, healthcare, teaching, trades, design...), not only software. Outside
+software, "stack" means the tools, software, methods and certifications of that field.
 
 Also return scope (ownership and scope), stack (shown credibly in use), projects (strength of
 the projects) and progression (growing responsibility, dates that add up, no unexplained gap),

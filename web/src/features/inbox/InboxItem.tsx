@@ -1,5 +1,9 @@
 import { Link } from 'react-router'
+import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
+import { useApplications } from '@/features/tracker/api'
+import { needsAttention } from '@/features/tracker/attention'
+import { AttentionList } from '@/features/tracker/Insights'
 import { useI18n } from '@/i18n'
 import { appPath } from '@/lib/inbox'
 import { relTime, when } from '@/lib/time'
@@ -35,7 +39,8 @@ export function Row({ item, here, onOpen }: { item: Item; here: boolean; onOpen:
         <span className="t-ui text-soft"> · {t(`inbox.from.${item.source}`)}</span>
         <span
           className={cn(
-            't-body line-clamp-2 block break-words',
+            't-body block break-words',
+            item.kind === 'reminder' ? 'whitespace-pre-line' : 'line-clamp-2',
             item.kind === 'review' && 'font-semibold',
           )}
         >
@@ -44,6 +49,21 @@ export function Row({ item, here, onOpen }: { item: Item; here: boolean; onOpen:
       </span>
       <Ago iso={item.at} />
     </button>
+  )
+}
+
+/** An opened reminder lists what is still to do now, each with its next step: the message itself is
+ *  the morning's picture. */
+function StillToDo() {
+  const t = useInboxText()
+  const apps = useApplications()
+  if (apps.error) return <ErrorMessage error={apps.error} />
+  if (!apps.data) return null
+  const items = needsAttention(apps.data)
+  return items.length > 0 ? (
+    <AttentionList items={items} />
+  ) : (
+    <p className="t-note">{t('inbox.reminder_done')}</p>
   )
 }
 
@@ -60,8 +80,9 @@ export function Detail({ item, onDone }: { item: Item; onDone: () => void }) {
         {t(`inbox.kind.${item.kind}`)} · {t(`inbox.from.${item.source}`)} · <Ago iso={item.at} />
       </Kicker>
       <h2 id="inbox-item" className="t-display-m break-words">
-        {item.title}
+        {item.kind === 'reminder' ? item.title.split('\n')[0] : item.title}
       </h2>
+      {item.kind === 'reminder' && <StillToDo />}
       {item.source === 'flow' && <FlowReviewDetail runId={item.runId} onDone={onDone} />}
       {item.source === 'session' && (
         <SessionReviewDetail sessionId={item.sessionId} onDone={onDone} />

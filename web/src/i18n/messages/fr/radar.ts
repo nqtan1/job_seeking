@@ -51,11 +51,8 @@ export default {
   'radar.card.delete': 'Supprimer',
   'radar.card.delete_aria': 'Supprimer {name}',
   'radar.card.delete_confirm': 'Supprimer cette recherche',
-  'radar.card.step_search': 'Recherche des offres…',
-  'radar.card.step_score': 'Évaluation de votre adéquation…',
   'radar.card.failed': 'La recherche a échoué. Veuillez réessayer plus tard.',
-  'radar.ai_use':
-    'Usage IA aujourd’hui : {used} sur {quota}. Votre radar se met en pause à {stops} pour que le chat et les lettres continuent de fonctionner.',
+  'radar.ai_use': 'IA aujourd’hui : {used} / {quota} actions · {percent} % des jetons',
   'radar.how.title': 'Comment fonctionne le radar',
   'radar.how.1': 'Chaque matin, il cherche sur France Travail avec vos mots-clés.',
   'radar.how.2':
@@ -63,6 +60,8 @@ export default {
   'radar.how.3':
     'Les bonnes offres vous attendent ici, avec les raisons. Vous les gardez, les écartez ou les examinez.',
   'radar.how.4': 'Il ne postule jamais à votre place et ne contacte jamais une entreprise.',
+  'radar.how.5':
+    'Il se met en pause à {stops} actions IA par jour, ou plus tôt si les jetons manquent, pour que le chat et les lettres continuent de fonctionner.',
   'radar.starter': 'Partez de votre CV : cherchez des offres de {title}.',
   'radar.starter_btn': 'Lancer ce radar',
   'radar.page.title': 'Radar d’offres',
@@ -70,7 +69,7 @@ export default {
     'Cherche des offres chaque matin et évalue votre adéquation. Vous décidez de la suite : il ne postule jamais à votre place.',
   'radar.page.new_matches': 'Nouvelles correspondances',
   'radar.page.your_radars': 'Vos radars',
-  'radar.page.close': 'Fermer',
+  'radar.page.activity': 'Activité',
   'radar.page.new_radar': 'Nouveau radar',
   'radar.link.title': 'Arrêter les radars d’offres en arrière-plan',
   'radar.link.done': 'C’est fait. Vos radars ne s’exécutent plus en arrière-plan.',
@@ -78,7 +77,6 @@ export default {
   'radar.link.failed':
     'Ce lien est invalide ou a expiré. Ouvrez l’application pour modifier vos paramètres.',
   'radar.link.button': 'Arrêter les radars en arrière-plan',
-  'radar.m.empty_title': 'Aucune nouvelle correspondance',
   'radar.m.empty_desc':
     'Elles apparaissent ici après une recherche, avec les raisons. Vous décidez de la suite : rien n’est envoyé nulle part.',
   'radar.m.why_fits': 'Pourquoi elle vous correspond',
@@ -93,11 +91,8 @@ export default {
   'radar.m.dismiss': 'Pas intéressé(e)',
   'radar.m.following': 'À suivre',
   'radar.m.rejected': 'Examinées mais non retenues ({count})',
-  'radar.m.rejected_hint':
-    'Ces offres sont sous votre minimum. Si vous n’êtes pas d’accord, examinez-en une quand même.',
   'radar.m.rejected_hint_min':
-    'Ces offres sont sous votre minimum de {min} %. Si vous n’êtes pas d’accord, examinez-en une quand même.',
-  'radar.m.missing': 'manque : {text}',
+    'Cette offre est sous votre minimum de {min} %. Si vous n’êtes pas d’accord, examinez-la quand même.',
   'radar.m.review_aria': 'Examiner {title} quand même',
   'radar.m.review': 'Examiner quand même',
   'radar.i.title': 'Vos {days} derniers jours',
@@ -113,7 +108,6 @@ export default {
   'radar.s.aria': 'État du radar',
   'radar.s.working': 'En cours… {found} trouvées, {scored} évaluées',
   'radar.s.none': 'Pas encore de radar',
-  'radar.s.idle': 'Au repos',
   'radar.s.last_run_one':
     'Dernière recherche {when} : {count} nouvelle offre examinée, {kept} retenues{stop}',
   'radar.s.last_run_other':

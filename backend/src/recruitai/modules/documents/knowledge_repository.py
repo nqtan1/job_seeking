@@ -2,10 +2,10 @@
 org first; every query also filters ``org_id``. An index = (embedding model, chunker version)."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import and_, delete, func, select, tuple_
+from sqlalchemy import and_, case, delete, exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,17 @@ from recruitai.modules.documents.models import (
 )
 
 Key = tuple[str, int]  # (embed_model, chunker_version)
+SearchState = Literal["ready", "pending", "no_text"]
+
+# of the ``Document`` in the outer query
+_INDEXED = exists().where(
+    KnowledgeSource.org_id == Document.org_id,
+    KnowledgeSource.document_id == Document.id,
+)
+_PAGES = exists().where(
+    DocumentPage.org_id == Document.org_id, DocumentPage.sha256 == Document.sha256
+)
+_TEXT = _PAGES.where(DocumentPage.text.regexp_match(r"\S"))
 
 
 async def paper(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | None:
@@ -142,6 +153,41 @@ async def stale_item(db: AsyncSession, *, org_id: UUID, key: Key) -> UUID | None
         .order_by(KnowledgeSource.created_at)
         .limit(1)
     )
+
+
+async def missing_item(db: AsyncSession, *, org_id: UUID) -> UUID | None:
+    """The oldest paper with text that is on no index (its job failed). One whose uploader is gone
+    is left out: nobody's AI quota can pay for it."""
+    # ponytail: always the oldest, so one that keeps failing hides the others from the catch-up;
+    # each can still be retried by hand. Count attempts if that is ever seen.
+    await bind_org(db, org_id)
+    return await db.scalar(
+        select(Document.id)
+        .where(
+            Document.org_id == org_id,
+            Document.kind == "paper",
+            Document.uploaded_by.is_not(None),
+            ~_INDEXED,
+            _TEXT,
+        )
+        .order_by(Document.created_at, Document.id)
+        .limit(1)
+    )
+
+
+async def search_states(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID] | None = None
+) -> dict[UUID, SearchState]:
+    """Whether agents can search each of the org's papers (among ``ids`` when given): ``no_text`` =
+    its pages were read and hold none (a scan); ``pending`` = not yet, or its job failed."""
+    await bind_org(db, org_id)
+    query = select(
+        Document.id,
+        case((_INDEXED, "ready"), (and_(_PAGES, ~_TEXT), "no_text"), else_="pending"),
+    ).where(Document.org_id == org_id, Document.kind == "paper")
+    if ids is not None:
+        query = query.where(Document.id.in_(ids))
+    return {i: state for i, state in await db.execute(query)}
 
 
 async def drop_other_keys(db: AsyncSession, *, org_id: UUID, key: Key) -> None:

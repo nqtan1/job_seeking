@@ -142,8 +142,8 @@ function AttachSelect({
   onAttached: (id: string) => void
 }) {
   const { t, locale } = useI18n()
-  const docName = (d: { kind: string; created_at: string; size: number }) =>
-    `${KINDS.includes(d.kind) ? t(`tracker.docs.kind_${d.kind}` as 'tracker.docs.kind_cv') : d.kind} · ${new Date(d.created_at).toLocaleDateString(locale)} · ${Math.max(1, Math.round(d.size / 1024))} KB`
+  const docName = (d: AvailableDoc) =>
+    `${d.name ?? (KINDS.includes(d.kind) ? t(`tracker.docs.kind_${d.kind}` as 'tracker.docs.kind_cv') : d.kind)} · ${new Date(d.created_at).toLocaleDateString(locale)} · ${Math.max(1, Math.round(d.size / 1024))} KB`
   return (
     <NativeSelect
       aria-label={t('tracker.docs.attach_aria')}

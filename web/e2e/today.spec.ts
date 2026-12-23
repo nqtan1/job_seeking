@@ -38,61 +38,127 @@ const BRIEF = {
   running: [
     line('work_running', 'Long-context methods', 'work', { work_id: ID(1), session_id: ID(3) }),
   ],
-  results: [line('result', 'EU AI Act summary', 'result', { result_id: ID(5) })],
+  results: [
+    line('result', 'EU AI Act summary', 'result', { result_id: ID(5) }),
+    ...Array.from({ length: 20 }, (_, i) =>
+      line('result', `Older digest ${i + 1}`, 'result', { result_id: ID(5) }),
+    ),
+  ],
   calendar: [line('calendar_block', 'Deep work', 'calendar', { block_id: ID(6) }, { ends_at: at })],
 }
+const EVENTS = [
+  {
+    id: 'e1',
+    title: 'Deep work',
+    source: 'google',
+    status: 'busy',
+    starts_at: at,
+    ends_at: new Date(Date.now() + 6e4).toISOString(),
+  },
+]
+const application = {
+  job_id: null,
+  job_title: 'Data Engineer',
+  applied_at: null,
+  updated_at: new Date(Date.now() - 8.5 * 864e5).toISOString(),
+  interview_at: null,
+}
+const APPLICATIONS = [
+  { ...application, id: ID(8), company_name: 'Quiet Inc', status: 'applied' },
+  {
+    ...application,
+    id: ID(9),
+    company_name: 'Soon Ltd',
+    status: 'interview',
+    interview_at: new Date(Date.now() + 1.5 * 864e5).toISOString(),
+  },
+]
 
-test('today: every line opens its thing, the ask box starts a work', async ({ page }) => {
+test('today: every line opens its thing, the Assistant answers in its column', async ({ page }) => {
   await signUp(page, 'today')
   await page.goto('/')
   await expect(page.getByText('Nothing waits for you.')).toBeVisible() // the real, empty brief
   await expectNoA11yViolations(page)
 
   await page.route('**/api/v1/today', (route) => route.fulfill({ json: BRIEF }))
+  await page.route('**/api/v1/calendar?*', (route) =>
+    route.fulfill({ json: { connected: true, items: EVENTS } }),
+  )
+  await page.route('**/api/v1/applications', (route) => route.fulfill({ json: APPLICATIONS }))
   await page.goto('/')
   const needs = page.getByRole('region', { name: /Needs you/ })
   await expect(needs.getByRole('link', { name: /Weekly digest/ })).toContainText(
     'expires in 3 days',
   )
+  const todo = page.getByRole('region', { name: /Job search: to do/ })
+  await expect(todo).toContainText('Interview at Soon Ltd in 2 days')
+  await expect(todo.getByRole('link', { name: 'Draft a follow-up' })).toBeVisible()
   const hrefs = {
     'Weekly digest': `/automate?flow=${ID(7)}&run=${ID(2)}&step=n1`,
     'Lease reply': `/work/${ID(1)}?session=${ID(3)}&step=${ID(4)}`,
     'Long-context methods': `/work/${ID(1)}?session=${ID(3)}`,
     'EU AI Act summary': `/automations/runs/${ID(5)}`,
-    'Deep work': `/?block=${ID(6)}`,
   }
   for (const [name, href] of Object.entries(hrefs))
     await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
   await expectNoA11yViolations(page)
 
-  // a calendar line marks its block on the board, by keyboard
-  await page.getByRole('link', { name: /Deep work/ }).focus()
+  // a long block scrolls inside: on a desktop the page itself does not, and its last line is reachable
+  const spare = await page.locator('#daybook-main').evaluate((e) => e.scrollHeight - e.clientHeight)
+  if (test.info().project.name === 'desktop') expect(spare).toBeLessThanOrEqual(1)
+  await page.getByRole('link', { name: /Older digest 20/ }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('link', { name: /Older digest 20/ })).toBeInViewport()
+
+  // a result has the right-click menu
+  const result = page.getByRole('link', { name: /EU AI Act summary/ })
+  await result.scrollIntoViewIfNeeded() // scrolling closes a menu: on a phone the row is far down
+  await result.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Escape')
+
+  // the agenda changes view in place, by keyboard; its old address lands on the same view
+  const agenda = page.getByRole('region', { name: 'Calendar' })
+  await expect(agenda.getByText('Deep work')).toBeVisible()
+  await agenda.getByRole('button', { name: 'Week' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(new RegExp(`block=${ID(6)}`))
-  await expect(page.getByRole('link', { name: /Deep work/ })).toHaveAttribute(
-    'aria-current',
-    'true',
-  )
+  await expect(page).toHaveURL(/\/\?view=week$/)
+  await expect(agenda.getByRole('heading', { level: 3 })).toHaveCount(7)
+  await expect(needs).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.goto('/calendar?view=month')
+  await expect(page).toHaveURL(/\/\?view=month$/)
+  await expect(agenda.getByText(/Deep work/).first()).toBeAttached()
+  await expectNoA11yViolations(page)
 
   await page.getByRole('link', { name: /Weekly digest/ }).click()
   await expect(page).toHaveURL(new RegExp(`/automate\\?flow=${ID(7)}&run=${ID(2)}&step=n1$`))
   await page.goBack()
 
-  await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')
-  await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
+  // the Assistant answers in its column; the chat is in the address, so a reload keeps it
+  const chat = page.getByRole('region', { name: 'Ask the Assistant' })
+  await chat.getByLabel('Message', { exact: true }).fill('Plan my week')
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  const answer = chat.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' })
+  await expect(answer).toBeVisible({ timeout: 60_000 })
+  await expect(page).toHaveURL(/[?&]chat=[0-9a-f-]{36}/)
+  await page.reload()
+  await expect(answer).toBeVisible()
+  await expectNoA11yViolations(page)
 })
 
 test('a failed session is said on the work, and the next question is answered', async ({
   page,
 }) => {
   await signUp(page, 'failask')
-  await page.goto('/')
+  await page.goto('/work')
+  await page.getByRole('main').getByRole('textbox').fill('My week')
+  await page.getByRole('button', { name: 'Start a work' }).click()
+  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
   fs.mkdirSync(path.dirname(AI_OFF), { recursive: true })
   fs.writeFileSync(AI_OFF, '')
-  await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')
-  await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
+  await page.getByLabel('Message').fill('Plan my week')
+  await page.getByRole('button', { name: 'Send' }).click()
   const note = page.getByText(/The session stopped/)
   await expect(note).toBeVisible()
   await expect(note.getByRole('button', { name: 'How I got this' })).toBeVisible()

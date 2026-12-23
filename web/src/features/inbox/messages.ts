@@ -26,6 +26,7 @@ const inbox = defineMessages({
     'inbox.from.session': 'Work',
     'inbox.from.line': 'Assistant',
     'inbox.open': 'Open',
+    'inbox.reminder_done': 'Nothing left to do: no interview or follow-up is due.',
     'inbox.open_run': 'Open the run',
     'inbox.flow_lead':
       'The flow stopped here and waits for you. Edit before approving if you like.',
@@ -60,6 +61,7 @@ const inbox = defineMessages({
     'inbox.from.session': 'Travail',
     'inbox.from.line': 'Assistant',
     'inbox.open': 'Ouvrir',
+    'inbox.reminder_done': 'Plus rien à faire : aucun entretien ni relance à prévoir.',
     'inbox.open_run': "Ouvrir l'exécution",
     'inbox.flow_lead':
       "Le flux s'est arrêté ici et vous attend. Modifiez avant d'approuver si vous voulez.",
@@ -94,6 +96,7 @@ const inbox = defineMessages({
     'inbox.from.session': 'Công việc',
     'inbox.from.line': 'Trợ lý',
     'inbox.open': 'Mở',
+    'inbox.reminder_done': 'Không còn việc gì: không có phỏng vấn hay lời nhắc nào đến hạn.',
     'inbox.open_run': 'Mở lần chạy',
     'inbox.flow_lead': 'Quy trình dừng ở đây và chờ bạn. Bạn có thể chỉnh sửa trước khi phê duyệt.',
     'inbox.session_lead': 'Agent muốn dùng {tool} và chờ bạn đồng ý.',

@@ -142,10 +142,16 @@ async def warm_up() -> None:
 
 async def get_db() -> AsyncIterator[AsyncSession]:
     """Session-per-request dependency. Does not commit; see the module docstring."""
+    async with new_session() as session:
+        yield session
+
+
+def new_session() -> AsyncSession:
+    """A session besides the request's own, for work done at the same time as it. The caller closes
+    it (``async with``) and binds its org (``bind_org``)."""
     if _session_factory is None:
         raise RuntimeError("database not initialised (init_db was not called)")
-    async with _session_factory() as session:
-        yield session
+    return _session_factory()
 
 
 # Row-level security (ADR 0055): policies read ``app.org_id`` / ``app.bypass``. A setting made with

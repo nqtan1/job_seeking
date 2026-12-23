@@ -24,7 +24,10 @@ const LINK = 'text-vermilion underline underline-offset-2'
 function ReportLink({ href, children }: ComponentProps<'a'>) {
   if (href?.startsWith('#source-'))
     return (
-      <a href={href} className={LINK}>
+      <a
+        href={href}
+        className="mx-0.5 align-super text-[0.7em] leading-none font-semibold text-vermilion underline-offset-2 hover:underline"
+      >
         {children}
       </a>
     )
@@ -41,11 +44,16 @@ function ReportLink({ href, children }: ComponentProps<'a'>) {
 
 const components = {
   a: ReportLink,
-  h1: (p: ComponentProps<'h3'>) => <h3 className="t-lead mt-4 font-semibold">{p.children}</h3>,
-  h2: (p: ComponentProps<'h3'>) => <h3 className="t-lead mt-4 font-semibold">{p.children}</h3>,
-  h3: (p: ComponentProps<'h4'>) => <h4 className="mt-3 font-semibold">{p.children}</h4>,
+  h1: (p: ComponentProps<'h3'>) => <h3>{p.children}</h3>,
+  h2: (p: ComponentProps<'h3'>) => <h3>{p.children}</h3>,
+  h3: (p: ComponentProps<'h4'>) => <h4>{p.children}</h4>,
   ul: (p: ComponentProps<'ul'>) => <ul className="list-disc space-y-1 pl-5">{p.children}</ul>,
   ol: (p: ComponentProps<'ol'>) => <ol className="list-decimal space-y-1 pl-5">{p.children}</ol>,
+  table: (p: ComponentProps<'table'>) => (
+    <div className="overflow-x-auto">
+      <table>{p.children}</table>
+    </div>
+  ),
 }
 
 /** A research report with its numbered sources and, as Google requires, its search suggestions.
@@ -62,8 +70,8 @@ export function Report({
   const t = useT()
   const list = sourcesOf(sources)
   return (
-    <div className="min-w-0 space-y-4">
-      <div className="t-body max-w-prose space-y-3 break-words">
+    <div className="run-doc min-w-0 space-y-4">
+      <div className="t-body max-w-[44rem] space-y-3 break-words">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={components}
@@ -73,26 +81,28 @@ export function Report({
         </ReactMarkdown>
       </div>
       {list.length > 0 && (
-        <section aria-label={t('helpers.report.sources')} className="space-y-2">
+        <section aria-label={t('helpers.report.sources')} className="space-y-2 pt-4">
           <Rule />
-          <h3 className="t-caps text-soft">{t('helpers.report.sources')}</h3>
-          <ol className="t-ui m-0 list-none space-y-1.5 p-0">
+          <h3>{t('helpers.report.sources')}</h3>
+          <ol className="t-ui m-0 list-none divide-y divide-rule p-0">
             {list.map((s) => (
-              <li key={s.n} id={`source-${s.n}`} className="break-words target:bg-sheet">
-                <span className="text-soft tabular-nums">{s.n}. </span>
-                {safeLink(s.url) ? (
-                  <a
-                    href={safeLink(s.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={LINK}
-                  >
-                    {s.title}
-                  </a>
-                ) : (
-                  s.title
-                )}
-                {s.url && <span className="text-soft"> · {domain(s.url)}</span>}
+              <li key={s.n} id={`source-${s.n}`} className="flex gap-3 py-2.5 target:bg-muted">
+                <span className="w-5 shrink-0 text-right text-soft tabular-nums">{s.n}</span>
+                <span className="min-w-0 break-words">
+                  {safeLink(s.url) ? (
+                    <a
+                      href={safeLink(s.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={LINK}
+                    >
+                      {s.title}
+                    </a>
+                  ) : (
+                    s.title
+                  )}
+                  {s.url && <span className="block text-soft">{domain(s.url)}</span>}
+                </span>
               </li>
             ))}
           </ol>

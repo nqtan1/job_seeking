@@ -38,6 +38,7 @@ class CvReview(Base):
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("cv_reviews.id", ondelete="SET NULL"), nullable=True
     )
+    name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     track: Mapped[str] = mapped_column(String, nullable=False)
     level: Mapped[str] = mapped_column(String, nullable=False)
     score: Mapped[int] = mapped_column(Integer, nullable=False)

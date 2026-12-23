@@ -53,3 +53,14 @@ agents:
 
 # Every AI call of every user per UTC day. Launch budget, not a tripwire (per-user stays 50).
 ai_daily_quota_global: 5000
+# Token limits per UTC day (ADR 0068), beside the call limits.
+ai_daily_tokens_per_user: 500000
+ai_daily_tokens_unverified: 60000
+ai_daily_tokens_global: 5000000
+ai_call_reserve_tokens: 15000
+# 1 unit = the price of one Gemini 3.8 Flash input token (Vertex EU list prices from 2027-01-01).
+# ``default`` is the Flash rate, so a model missing here is charged as an expensive one.
+token_weights:
+  default: {input: 1, output: 5, cached_input: 0.1}
+  gemini-3.5-flash-lite: {input: 0.2, output: 1.7, cached_input: 0.02}
+  gemini-embedding-001: {input: 0.1}

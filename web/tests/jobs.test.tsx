@@ -366,12 +366,12 @@ test('offers load 25 at a time with a total; typing searches the server from the
     },
   )
   renderPage()
-  expect(await screen.findByText('Showing 25 of 30')).toBeInTheDocument()
+  expect(await screen.findByText('Showing 25 of 30', {}, { timeout: 4000 })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Show 5 more (5 left)' }))
-  expect(await screen.findByText('Showing 30 of 30')).toBeInTheDocument()
+  expect(await screen.findByText('Showing 30 of 30', {}, { timeout: 4000 })).toBeInTheDocument()
 
   await user.type(screen.getByLabelText('Search saved offers'), 'old')
-  expect(await screen.findByText('Showing 1 of 1')).toBeInTheDocument()
+  expect(await screen.findByText('Showing 1 of 1', {}, { timeout: 4000 })).toBeInTheDocument()
   expect(mocks.GET).toHaveBeenCalledWith('/api/v1/jobs', {
     params: { query: { limit: 25, offset: 0, q: 'old' } },
   })

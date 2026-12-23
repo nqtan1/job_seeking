@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { Link, useBlocker } from 'react-router'
 import { useT } from '@/i18n'
+import { fieldLabel } from './answer'
 import { useErrHint } from './playback'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -129,9 +130,6 @@ const FOLD_CHARS = 400 // longer text, or more than 6 lines, folds behind "Show 
 const FOLD_LINES = 6
 const LIST_ITEMS = 5
 
-/** `job_title` → "Job title": field names read as labels, not code. */
-const label = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)).replaceAll('_', ' ')
-
 /** A value short enough for a tile (one line, no list): the rest gets the full width. */
 const isShort = (v: unknown) =>
   typeof v === 'number' ||
@@ -222,8 +220,8 @@ export function Result({
   )
   if (title)
     return (
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div className="flex items-center gap-3 border-b bg-linear-to-r from-primary/10 via-accent/50 to-transparent px-4 py-3 sm:px-5">
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <div className="flex items-center gap-3 border-b px-4 py-2 sm:px-5">
           <div className="min-w-0 flex-1">{title}</div>
           {tools}
         </div>
@@ -248,7 +246,7 @@ function Field({ name, v, large }: { name: string; v: unknown; large?: boolean }
       )}
     >
       <p className="mb-1 text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
-        {label(name)}
+        {fieldLabel(name)}
       </p>
       <div className={cn('text-sm', short && large && 'text-base font-medium')}>
         <Value v={v} />
@@ -343,7 +341,7 @@ function Pairs({ record }: { record: Record<string, unknown> }) {
     <dl className="grid grid-cols-[minmax(0,8rem)_1fr] gap-x-3 gap-y-0.5">
       {keys.map((k) => (
         <div key={k} className="contents">
-          <dt className="truncate text-xs text-muted-foreground">{label(k)}</dt>
+          <dt className="truncate text-xs text-muted-foreground">{fieldLabel(k)}</dt>
           <dd className="truncate" title={short(record[k])}>
             {short(record[k])}
           </dd>

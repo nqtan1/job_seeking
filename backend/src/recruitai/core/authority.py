@@ -96,6 +96,17 @@ class Denied(AppError):
         self.reason = reason
 
 
+def can_grant(tool: Tool) -> bool:
+    """Can a standing permission match this tool? Only an outside tool with a daily limit whose
+    target is one of its inputs: what the gate can read. ``telegram_send`` names ``chat`` but takes
+    no such input (it writes only to the person's own chat), so it cannot."""
+    return (
+        tool.effect == "outside"
+        and tool.cap is not None
+        and tool.target in {name for name, _ in tool.inputs}
+    )
+
+
 def tool_level(tool: Tool) -> Level:
     if tool.effect == "outside":
         return 3

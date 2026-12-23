@@ -12,6 +12,11 @@ const agents = defineMessages({
     'agents.new_name': 'My agent',
     'agents.new_instructions': 'Describe what this agent should do, in plain words.',
     'agents.new_notes': 'Notes',
+    'agents.solver_name': 'Solve and explain',
+    'agents.solver_description': 'Works through maths, logic and reasoning problems step by step.',
+    'agents.solver_notes': 'Problem',
+    'agents.solver_instructions':
+      'Solve the problem you are given: maths, logic or any task that needs reasoning. Answer in the language of the problem. Restate briefly what is given and what is asked, then solve every part, one step at a time, saying why each step holds. For questions about a parameter, check both ends of each interval and the special cases. Check the result against the conditions, then finish with a short final answer for each part. If the statement is ambiguous, say which reading you use.',
     'agents.pick': 'Pick an agent to set it up here.',
     'agents.archive': 'Archive this agent',
     'agents.archive_confirm': 'Yes, archive',
@@ -19,6 +24,15 @@ const agents = defineMessages({
     'agents.archived': 'Agent archived.',
     'agents.archive_hint': 'It leaves the list. Its past runs and the flows that use it stay.',
     'agents.version': 'Version {n}',
+    'agents.reviewer': 'Reviewed by',
+    'agents.reviewer_me': 'Me (every review waits for me)',
+    'agents.reviewer_saved': 'Reviewer saved',
+    'agents.reviewer_hint':
+      'A higher agent reads this agent’s steps that wait for approval and approves or rejects them, or hands them back to you. Sending an email or deleting an event always stays with you.',
+    'agents.rename': 'Rename',
+    'agents.rename_label': 'Agent name',
+    'agents.rename_save': 'Save name',
+    'agents.rename_cancel': 'Cancel',
     'agents.tabs': 'Agent sections',
     'agents.tab.setup': 'Setup',
     'agents.tab.level': 'Level',
@@ -78,8 +92,6 @@ const agents = defineMessages({
     'agents.tab.skills': 'Skills',
     'agents.skills_title': 'Skills',
     'agents.skills_all_title': 'Skills for every agent',
-    'agents.skills_note':
-      'Used when this agent works on a Work. The Assistant chat and flows do not use skills.',
     'agents.skills_all_note':
       'Skills for every agent also apply here. They are edited on the Agents screen.',
     'agents.skills_row': 'Skills: {n} of {max} on',
@@ -134,6 +146,12 @@ const agents = defineMessages({
     'agents.new_name': 'Mon agent',
     'agents.new_instructions': 'Décrivez avec vos mots ce que cet agent doit faire.',
     'agents.new_notes': 'Notes',
+    'agents.solver_name': 'Résoudre et expliquer',
+    'agents.solver_description':
+      'Résout pas à pas des problèmes de maths, de logique et de raisonnement.',
+    'agents.solver_notes': 'Problème',
+    'agents.solver_instructions':
+      'Résolvez le problème donné : maths, logique ou toute tâche qui demande de raisonner. Répondez dans la langue du problème. Rappelez brièvement les données et la question, puis résolvez chaque partie étape par étape, en justifiant chaque étape. Pour une question avec un paramètre, vérifiez les deux bornes de chaque intervalle et les cas particuliers. Vérifiez le résultat avec les conditions, puis terminez par une réponse finale courte pour chaque partie. Si l’énoncé est ambigu, dites quelle lecture vous retenez.',
     'agents.pick': 'Choisissez un agent pour le configurer ici.',
     'agents.archive': 'Archiver cet agent',
     'agents.archive_confirm': 'Oui, archiver',
@@ -142,6 +160,15 @@ const agents = defineMessages({
     'agents.archive_hint':
       'Il quitte la liste. Ses exécutions passées et les flux qui l’utilisent restent.',
     'agents.version': 'Version {n}',
+    'agents.reviewer': 'Relu par',
+    'agents.reviewer_me': 'Moi (chaque relecture m’attend)',
+    'agents.reviewer_saved': 'Relecteur enregistré',
+    'agents.reviewer_hint':
+      'Un agent supérieur lit les étapes de cet agent qui attendent une approbation, puis les approuve, les rejette ou vous les renvoie. L’envoi d’un e-mail ou la suppression d’un événement reste toujours pour vous.',
+    'agents.rename': 'Renommer',
+    'agents.rename_label': 'Nom de l’agent',
+    'agents.rename_save': 'Enregistrer le nom',
+    'agents.rename_cancel': 'Annuler',
     'agents.tabs': 'Sections de l’agent',
     'agents.tab.setup': 'Configuration',
     'agents.tab.level': 'Niveau',
@@ -196,7 +223,7 @@ const agents = defineMessages({
     'agents.look_option': 'Apparence {n}',
     'agents.look_current': 'Apparence actuelle',
     'agents.look_saved': 'Apparence modifiée.',
-    'agents.pause': 'Mettre tous les agents en pause',
+    'agents.pause': 'Suspendre les agents',
     'agents.resume': 'Relancer tous les agents',
     'agents.paused':
       'Tous les agents sont en pause : ils lisent, mais n’écrivent et n’agissent sur rien.',
@@ -205,8 +232,6 @@ const agents = defineMessages({
     'agents.tab.skills': 'Compétences',
     'agents.skills_title': 'Compétences',
     'agents.skills_all_title': 'Compétences pour tous les agents',
-    'agents.skills_note':
-      'Utilisées quand cet agent travaille sur un Travail. Le chat Assistant et les flux n’utilisent pas les compétences.',
     'agents.skills_all_note':
       'Les compétences pour tous les agents s’appliquent aussi ici. Elles se modifient sur l’écran Agents.',
     'agents.skills_row': 'Compétences : {n} sur {max} activées',
@@ -263,6 +288,11 @@ const agents = defineMessages({
     'agents.new_name': 'Agent của tôi',
     'agents.new_instructions': 'Hãy mô tả bằng lời của bạn agent này cần làm gì.',
     'agents.new_notes': 'Ghi chú',
+    'agents.solver_name': 'Giải và giải thích',
+    'agents.solver_description': 'Giải từng bước các bài toán, bài logic và bài cần suy luận.',
+    'agents.solver_notes': 'Đề bài',
+    'agents.solver_instructions':
+      'Hãy giải đề bài được đưa ra: toán, logic hoặc bất kỳ việc nào cần suy luận. Trả lời bằng ngôn ngữ của đề bài. Nhắc lại ngắn gọn giả thiết và yêu cầu, rồi giải từng ý, từng bước một, nêu rõ lý do của mỗi bước. Với câu hỏi có tham số, hãy kiểm tra cả hai đầu mút của mỗi khoảng và các trường hợp đặc biệt. Đối chiếu kết quả với điều kiện, rồi kết thúc bằng đáp án ngắn gọn cho từng ý. Nếu đề bài chưa rõ, hãy nói bạn hiểu theo cách nào.',
     'agents.pick': 'Chọn một agent để thiết lập tại đây.',
     'agents.archive': 'Lưu trữ agent này',
     'agents.archive_confirm': 'Có, lưu trữ',
@@ -271,6 +301,15 @@ const agents = defineMessages({
     'agents.archive_hint':
       'Agent sẽ biến mất khỏi danh sách. Các lần chạy cũ và quy trình đang dùng nó vẫn còn.',
     'agents.version': 'Phiên bản {n}',
+    'agents.reviewer': 'Người duyệt',
+    'agents.reviewer_me': 'Tôi (mọi bước duyệt đều chờ tôi)',
+    'agents.reviewer_saved': 'Đã lưu người duyệt',
+    'agents.reviewer_hint':
+      'Một agent cấp cao hơn đọc các bước của agent này đang chờ phê duyệt rồi phê duyệt, từ chối hoặc trả lại cho bạn. Gửi e-mail hoặc xóa sự kiện luôn do bạn quyết định.',
+    'agents.rename': 'Đổi tên',
+    'agents.rename_label': 'Tên của agent',
+    'agents.rename_save': 'Lưu tên',
+    'agents.rename_cancel': 'Hủy',
     'agents.tabs': 'Các phần của agent',
     'agents.tab.setup': 'Thiết lập',
     'agents.tab.level': 'Cấp độ',
@@ -332,8 +371,6 @@ const agents = defineMessages({
     'agents.tab.skills': 'Kỹ năng',
     'agents.skills_title': 'Kỹ năng',
     'agents.skills_all_title': 'Kỹ năng cho mọi agent',
-    'agents.skills_note':
-      'Dùng khi agent này làm một Công việc. Trò chuyện với Trợ lý và các quy trình không dùng kỹ năng.',
     'agents.skills_all_note':
       'Kỹ năng cho mọi agent cũng áp dụng ở đây. Chúng được sửa trên màn hình Agent.',
     'agents.skills_row': 'Kỹ năng: {n} trên {max} đang bật',

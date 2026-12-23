@@ -1,10 +1,12 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
-import { Children, type ReactNode } from 'react'
+import { Children, type ReactNode, useEffect, useState } from 'react'
 import { useContextMenu } from '@/components/contextMenu'
 import type { Citation } from './api'
 import { CiteMenu, type CiteTarget } from './CiteMenu'
 import { sameCite } from './lib'
+import type { Plugins } from './math'
 
 // Raw HTML in a reply is never rendered (react-markdown escapes it) and `javascript:` URLs are
 // dropped by its default URL transform. Links open in a new tab, without referrer.
@@ -72,6 +74,18 @@ function withCites(node: ReactNode, cites: Citation[], onCite: (i: number) => vo
   )
 }
 
+type Math = Plugins
+
+/** Maths ($…$, $$…$$) is drawn by KaTeX, loaded only when a text has some: no cost on the first load. */
+function useMath(text: string): Math | null {
+  const [math, setMath] = useState<Math | null>(null)
+  const needed = /\$[^$]+\$/.test(text)
+  useEffect(() => {
+    if (needed && !math) void import('./math').then((m) => setMath(m.math))
+  }, [needed, math])
+  return math
+}
+
 export function Markdown({
   children,
   cites = [],
@@ -91,9 +105,11 @@ export function Markdown({
           li: ({ children: c }) => <li>{withCites(c, cites, onCite)}</li>,
         }
       : components
+  const math = useMath(children)
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={math ? [remarkGfm, remarkBreaks, math.remark] : [remarkGfm, remarkBreaks]}
+      rehypePlugins={math ? [math.rehype] : []}
       components={withLinks}
       disallowedElements={['img']} // an image URL is a way to smuggle data out
     >

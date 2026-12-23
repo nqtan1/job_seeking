@@ -10,9 +10,11 @@ import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
 import { useClaims, useSources, useWork } from './api'
 import { Conversation } from './Conversation'
+import { DeleteWork } from './DeleteWork'
 import { wideNow } from './lib'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
+import { Split, Workspace } from '@/components/Workspace'
 import { SessionReview } from './SessionReview'
 import { ScopeBar } from './ScopeBar'
 import { SidePane } from './SidePane'
@@ -59,8 +61,8 @@ export function WorkPage() {
   const answer = work.data.messages.findLast((m) => m.role !== 'person')?.text
   const status = waiting ? 'waiting' : liveId ? 'running' : latest?.status
   return (
-    <div className="space-y-4">
-      <header className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-paper px-1 py-2">
+    <Workspace>
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule pb-2">
         <Link
           to="/work"
           className="t-ui text-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
@@ -91,13 +93,14 @@ export function WorkPage() {
           <Button variant="ghost" size="sm" aria-expanded={side} onClick={() => setSide(!side)}>
             {side ? t('work.hide_pane') : t('work.show_pane')}
           </Button>
+          <DeleteWork id={id} />
         </div>
       </header>
       <ScopeBar work={work.data} onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })} />
       {waiting && liveId && (
         <SessionReview key={waiting.id} sessionId={liveId} stepId={waiting.id} />
       )}
-      <div className={cn('grid gap-8', side && 'xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]')}>
+      <Split cols={cn(side && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]')}>
         <Conversation
           work={work.data}
           sources={sources.data ?? []}
@@ -116,7 +119,7 @@ export function WorkPage() {
             at={s.session && s.session !== liveId ? '' : `${done}:${live.state}`}
           />
         )}
-      </div>
-    </div>
+      </Split>
+    </Workspace>
   )
 }
