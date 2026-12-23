@@ -15,6 +15,22 @@ export default {
   'err.request_id': 'identifiant de requête : {id}',
   'err.crash': 'Un problème est survenu',
   'err.reload': 'Recharger',
+  'fix.how': 'Comment résoudre',
+  'fix.close': 'Fermer ce message',
+  'fix.open_tools': 'Ouvrir Outils',
+  'fix.wait': 'Rien n’est cassé de votre côté. Attendez une minute, puis recommencez.',
+  'fix.tomorrow':
+    'C’est une limite quotidienne, pas une panne. Elle repart à zéro demain ; tout ce qui n’en dépend pas fonctionne encore.',
+  'fix.room': 'Supprimez un élément dont vous n’avez plus besoin, puis recommencez.',
+  'fix.connect':
+    'Il faut un compte connecté. Connectez-le dans Outils, puis revenez et recommencez.',
+  'fix.sign_in': 'Déconnectez-vous depuis le menu, reconnectez-vous, puis recommencez.',
+  'fix.cv': 'Ajoutez votre CV une seule fois : tout ce qui en a besoin fonctionnera ensuite.',
+  'fix.input': 'Vérifiez ce que vous avez saisi ou le fichier choisi, corrigez, puis recommencez.',
+  'fix.reload':
+    'Quelque chose a changé depuis l’ouverture de cette page. Rechargez-la pour voir l’état actuel, puis recommencez.',
+  'fix.general':
+    'Recommencez. Si le message revient, rechargez la page. S’il persiste, gardez l’identifiant de requête s’il y en a un : il aide à trouver la cause.',
   'err.unauthorized': 'Votre session est terminée. Veuillez vous reconnecter.',
   'err.reauth_required': 'Veuillez vous reconnecter pour confirmer votre identité.',
   'err.forbidden': 'Vous n’avez pas le droit d’effectuer cette action.',

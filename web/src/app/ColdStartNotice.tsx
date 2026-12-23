@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Notice } from '@/components/Notice'
 import { useT } from '@/i18n'
 import { useMe } from '@/lib/me'
 
@@ -14,11 +15,7 @@ export function ColdStartNotice() {
     return () => clearTimeout(t)
   }, [pending])
   if (!pending || !slow) return null
-  return (
-    <p role="status" className="border-b bg-muted px-4 py-2 text-sm text-muted-foreground">
-      {tr('app.cold_start')}
-    </p>
-  )
+  return <Notice id="cold-start">{tr('app.cold_start')}</Notice>
 }
 
 const onNet = (cb: () => void) => {
@@ -30,17 +27,10 @@ const onNet = (cb: () => void) => {
   }
 }
 
-/** One quiet row while the browser is offline (every screen, no per-screen code). */
+/** A quiet notice while the browser is offline (every screen, no per-screen code). */
 export function OfflineNotice() {
   const tr = useT()
   const online = useSyncExternalStore(onNet, () => navigator.onLine)
   if (online) return null
-  return (
-    <p
-      role="status"
-      className="border-b bg-muted px-4 py-2 text-center text-sm text-muted-foreground"
-    >
-      {tr('app.offline')}
-    </p>
-  )
+  return <Notice id="offline">{tr('app.offline')}</Notice>
 }

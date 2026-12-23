@@ -4,7 +4,7 @@ let next = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
-/** A short confirmation ("Profile saved."). Errors stay inline, next to what failed. */
+/** A short confirmation ("Profile saved."). Errors go through `ErrorMessage`. */
 export function toast(text: string) {
   const id = next++
   toasts = [...toasts, { id, text }]

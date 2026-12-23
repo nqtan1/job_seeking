@@ -75,7 +75,7 @@ export function Block({
           {children}
         </div>
       )}
-      {footer && <div className="t-note mt-auto shrink-0 pt-1">{footer}</div>}
+      {footer && <div className="t-note mt-auto shrink-0 pt-1 empty:hidden">{footer}</div>}
     </section>
   )
 }

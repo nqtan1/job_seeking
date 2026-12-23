@@ -13,6 +13,22 @@ export default {
   'err.request_id': 'mã yêu cầu: {id}',
   'err.crash': 'Đã xảy ra sự cố',
   'err.reload': 'Tải lại',
+  'fix.how': 'Cách khắc phục',
+  'fix.close': 'Đóng thông báo này',
+  'fix.open_tools': 'Mở Công cụ',
+  'fix.wait': 'Không có gì hỏng ở phía bạn. Hãy đợi một phút rồi làm lại.',
+  'fix.tomorrow':
+    'Đây là giới hạn theo ngày, không phải lỗi. Ngày mai sẽ được tính lại; những phần không dùng đến giới hạn này vẫn hoạt động.',
+  'fix.room': 'Hãy xóa một mục bạn không cần nữa rồi làm lại.',
+  'fix.connect':
+    'Việc này cần một tài khoản đã kết nối. Hãy kết nối trong Công cụ rồi quay lại làm lại.',
+  'fix.sign_in': 'Đăng xuất từ menu, đăng nhập lại rồi làm lại.',
+  'fix.cv': 'Chỉ cần thêm CV một lần: mọi phần cần CV sẽ hoạt động.',
+  'fix.input': 'Kiểm tra nội dung bạn nhập hoặc tệp đã chọn, sửa lại rồi làm lại.',
+  'fix.reload':
+    'Có thay đổi từ lúc bạn mở trang này. Hãy tải lại để xem trạng thái hiện tại rồi làm lại.',
+  'fix.general':
+    'Hãy làm lại. Nếu thông báo vẫn hiện, hãy tải lại trang. Nếu vẫn còn, hãy giữ mã yêu cầu (nếu có): mã này giúp tìm nguyên nhân.',
   'err.unauthorized': 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.',
   'err.reauth_required': 'Vui lòng đăng nhập lại để xác nhận đó là bạn.',
   'err.forbidden': 'Bạn không có quyền thực hiện thao tác này.',

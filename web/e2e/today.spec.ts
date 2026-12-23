@@ -202,6 +202,44 @@ test('my list: a line taken with + or dragged in, ticked, kept after a reload', 
   }
 })
 
+test('a refused action is said over the page: no block moves, a click says how to fix it', async ({
+  page,
+}) => {
+  await signUp(page, 'notice')
+  await page.goto('/')
+  const blocks = page.locator('#daybook-main section')
+  const boxes = () =>
+    blocks.evaluateAll((all) =>
+      all.map((e) => {
+        const { x, y, width, height } = e.getBoundingClientRect()
+        return [e.id, x, y, width, height].join(' ')
+      }),
+    )
+  await expect(page.getByText('Nothing waits for you.')).toBeVisible()
+  const input = page.getByRole('region', { name: /My list/ }).getByLabel('New task')
+  await input.fill('Buy stamps')
+  await page.waitForLoadState('networkidle')
+  const before = await boxes()
+  await page.route('**/api/v1/todos', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 429, json: { code: 'rate_limited', detail: 'Too many requests.' } })
+      : route.fallback(),
+  )
+  await input.press('Enter')
+  const notice = page.getByRole('alert').filter({ hasText: 'Too many requests.' })
+  await expect(notice).toBeVisible()
+  expect(await boxes()).toEqual(before)
+  await expectNoA11yViolations(page)
+  await page.screenshot({ path: test.info().outputPath('notice.png') })
+  await notice.getByText('How to fix').click()
+  await expect(notice.getByText(/Wait a minute/)).toBeVisible()
+  expect(await boxes()).toEqual(before)
+  await expectNoA11yViolations(page)
+  await page.screenshot({ path: test.info().outputPath('notice-open.png') })
+  await notice.getByRole('button', { name: 'Close this message' }).click()
+  await expect(notice).toHaveCount(0)
+})
+
 test('a failed session is said on the work, and the next question is answered', async ({
   page,
 }) => {

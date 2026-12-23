@@ -10,6 +10,22 @@ export const common = {
   'err.request_id': 'request id: {id}',
   'err.crash': 'Something went wrong',
   'err.reload': 'Reload',
+  'fix.how': 'How to fix',
+  'fix.close': 'Close this message',
+  'fix.open_tools': 'Open Tools',
+  'fix.wait': 'Nothing is broken on your side. Wait a minute, then do it again.',
+  'fix.tomorrow':
+    'This is a daily limit, not a fault. It starts again tomorrow; everything that does not need it still works.',
+  'fix.room': 'Remove something you no longer need, then do it again.',
+  'fix.connect':
+    'This needs a connected account. Connect it in Tools, then come back and do it again.',
+  'fix.sign_in': 'Sign out from the menu, sign in again, then do it once more.',
+  'fix.cv': 'Add your CV once: everything that needs it will then work.',
+  'fix.input': 'Check what you typed or the file you chose, change it, then do it again.',
+  'fix.reload':
+    'Something changed since this page was opened. Reload it to see how things are now, then do it again.',
+  'fix.general':
+    'Do it again. If the message comes back, reload the page. If it still does, keep the request id when there is one: it helps find the cause.',
   'err.unauthorized': 'Your session has ended. Please sign in again.',
   'err.reauth_required': 'Please sign in again to confirm it is you.',
   'err.forbidden': 'You are not allowed to do this.',

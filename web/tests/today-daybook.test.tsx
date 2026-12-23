@@ -226,7 +226,7 @@ test('the checklist: taken with + or dragged, once; a tick shows at once and a r
   const box = list.getByRole('checkbox', { name: 'Done: Buy stamps' })
   mocks.PATCH.mockResolvedValueOnce({ error: { code: 'x', detail: 'Not saved.' } })
   await userEvent.click(box)
-  expect(await list.findByRole('alert')).toHaveTextContent('Not saved.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not saved.') // over the page, not in the block
   expect(box).not.toBeChecked()
 
   mocks.PATCH.mockImplementation(async () => {
