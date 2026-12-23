@@ -20,6 +20,8 @@ export default {
   'err.forbidden': 'Vous n’avez pas le droit d’effectuer cette action.',
   'err.not_found': 'Impossible de trouver cet élément. Il a peut-être été supprimé.',
   'err.conflict': 'Cela entre en conflit avec l’état actuel. Rechargez et réessayez.',
+  'err.run_live':
+    'Cette exécution, ou une qu’elle a lancée, est encore en cours. Attendez qu’elle se termine.',
   'err.validation_failed': 'Certaines informations ne sont pas valides. Vérifiez-les et réessayez.',
   'err.rate_limited': 'Trop de requêtes. Patientez un instant puis réessayez.',
   'err.quota_exceeded': 'Vous avez atteint la limite quotidienne d’actions IA. Réessayez demain.',

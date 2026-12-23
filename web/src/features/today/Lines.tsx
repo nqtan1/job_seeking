@@ -1,4 +1,6 @@
 import { Link } from 'react-router'
+import { MenuButton } from '@/components/ContextMenu'
+import type { ContextMenuApi } from '@/components/contextMenu'
 import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
 import { cn } from 'cn'
@@ -17,6 +19,7 @@ export function Section({
   now,
   alert,
   action,
+  menu,
 }: {
   id: string
   title: string
@@ -26,6 +29,8 @@ export function Section({
   alert?: boolean
   /** The one next step shown under an empty state. */
   action?: { to: string; label: string }
+  /** The right-click menu of the lines (the caller renders it). */
+  menu?: ContextMenuApi<TodayItem>
 }) {
   return (
     <section
@@ -52,8 +57,13 @@ export function Section({
       ) : (
         <ul>
           {items.map((i) => (
-            <li key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}>
+            <li
+              key={`${i.kind}:${Object.values(i.link.ids).join(':')}:${i.at}:${i.title}`}
+              {...menu?.rowProps(i)}
+              className="group flex items-center border-b border-rule"
+            >
               <Line item={i} now={now} />
+              {menu && <MenuButton menu={menu} target={i} />}
             </li>
           ))}
         </ul>
@@ -68,7 +78,7 @@ function Line({ item, now }: { item: TodayItem; now: number }) {
     <Link
       to={pathOf(item.link)}
       className={cn(
-        'flex min-h-11 items-start gap-3 border-b border-rule py-2 transition-colors duration-(--motion-quick) hover:bg-sheet',
+        'flex min-h-11 min-w-0 flex-1 items-start gap-3 py-2 transition-colors duration-(--motion-quick) hover:bg-sheet',
         FOCUS,
       )}
     >

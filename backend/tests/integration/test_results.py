@@ -6,6 +6,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway
@@ -236,3 +237,57 @@ async def test_feedback_rates_a_run_and_becomes_the_flows_lessons(
         assert res.status_code == 422, bad
     assert (await _rate(runs[1], -1, "mine now", headers=bob)).status_code == 404
     assert await _listed(runs[1]) == (1, "note 1")
+
+
+async def test_a_deleted_result_is_gone_with_its_runs_but_still_counts_in_the_caps(
+    client: httpx.AsyncClient, db_session, fake_llm: FakeLLMGateway, task_app, ada, bob
+):
+    org = await org_of(client, ada)
+    i, o = input_node("n"), output_node("r")
+    flow = await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
+    run, child, other = [
+        await run_now(client, db_session, fake_llm, ada, flow, {"n": n}, org)
+        for n in ("parent", "child", "other")
+    ]
+    ids = {"run": run["id"], "child": child["id"]}
+    await db_session.execute(
+        text("UPDATE flow_runs SET parent_run_id = :run WHERE id = :child"), ids
+    )
+    await db_session.execute(
+        text(
+            "INSERT INTO flow_effects (id, org_id, user_id, run_id, node_id, kind)"
+            " SELECT gen_random_uuid(), org_id, user_id, id, gen_random_uuid(), 'send_email'"
+            " FROM flow_runs WHERE id = :run"
+        ),
+        ids,
+    )
+
+    async def set_status(run_id: str, status: str) -> None:
+        await db_session.execute(
+            text("UPDATE flow_runs SET status = :s WHERE id = :r"),
+            {"s": status, "r": run_id},
+        )
+        await db_session.commit()
+
+    async def delete(who, run_id: str) -> httpx.Response:
+        return await client.delete(f"/api/v1/flow-runs/{run_id}", headers=who)
+
+    async def count(sql: str) -> int:
+        return (await db_session.execute(text(sql), ids)).scalar_one()
+
+    events = "SELECT count(*) FROM run_events WHERE run_id IN (:run, :child)"
+    assert (await delete(bob, run["id"])).status_code == 404
+    # refused while a run it started, or the run that started it, is live
+    for live, target in ((child, run), (run, child), (run, run)):
+        await set_status(live["id"], "running")
+        refused = await delete(ada, target["id"])
+        assert refused.status_code == 409 and refused.json()["code"] == "run_live"
+        await set_status(live["id"], "done")
+    assert await count(events) > 0
+
+    assert (await delete(ada, run["id"])).status_code == 204
+    left = (await client.get(BASE, headers=ada)).json()
+    assert [r["id"] for r in left] == [other["id"]]
+    assert (await delete(ada, child["id"])).status_code == 404
+    assert await count(events) == 0
+    assert await count("SELECT count(*) FROM flow_effects WHERE run_id IS NULL") == 1

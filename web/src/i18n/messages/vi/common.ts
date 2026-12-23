@@ -18,6 +18,8 @@ export default {
   'err.forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'err.not_found': 'Không tìm thấy mục này. Có thể nó đã bị xóa.',
   'err.conflict': 'Thao tác xung đột với trạng thái hiện tại. Hãy tải lại và thử lại.',
+  'err.run_live':
+    'Lần chạy này, hoặc một lần chạy do nó khởi động, vẫn đang chạy. Hãy chờ nó kết thúc.',
   'err.validation_failed': 'Một số thông tin không hợp lệ. Hãy kiểm tra và thử lại.',
   'err.rate_limited': 'Quá nhiều yêu cầu. Hãy đợi một chút rồi thử lại.',
   'err.quota_exceeded': 'Bạn đã đạt giới hạn thao tác AI hôm nay. Hãy thử lại vào ngày mai.',
