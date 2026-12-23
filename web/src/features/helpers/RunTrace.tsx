@@ -47,6 +47,8 @@ type TraceProps = {
   map?: ReactNode
   selected?: string
   onSelect?: (id: string) => void
+  /** False where the page shows the answer in a view of its own: the trace is the steps only. */
+  answer?: boolean
 }
 
 /**
@@ -62,15 +64,16 @@ export function Trace(p: TraceProps) {
   const wide = useWide()
   const headingId = useId()
   const full = p.map !== undefined
+  const answer = p.answer !== false && !full
   const selected =
     p.selected ??
-    (chosen && p.steps.has(chosen) ? chosen : firstPick(rows, p.steps, p.graph, p.run))
+    (chosen && p.steps.has(chosen) ? chosen : firstPick(rows, p.steps, p.graph, p.run, answer))
   const step = selected ? p.steps.get(selected) : undefined
   const node = p.graph.nodes.find((n) => n.id === selected)
   const nodeOf = (id: string) => p.graph.nodes.find((n) => n.id === id)
   // a finished run opens on its answer, even before its Result step is listed
   const panel =
-    !full && p.run.status === 'done' && (chosen === null || node?.type === 'output') ? (
+    answer && p.run.status === 'done' && (chosen === null || node?.type === 'output') ? (
       <RunAnswer run={p.run} graph={p.graph} facts={false} />
     ) : (
       selected &&
@@ -121,7 +124,10 @@ export function Trace(p: TraceProps) {
     <div className="@container space-y-5">
       <div className={cn('grid items-start gap-5', full ? GRID_FULL : GRID)}>
         {full ? (
-          <section aria-labelledby={headingId} className="space-y-2 @3xl:sticky @3xl:top-20">
+          <section
+            aria-labelledby={headingId}
+            className="space-y-2 @3xl:sticky @3xl:top-20 pane:@3xl:top-0"
+          >
             <h2 id={headingId} className={COLUMN_TITLE}>
               {t('helpers.view.steps')}
             </h2>

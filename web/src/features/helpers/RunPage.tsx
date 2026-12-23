@@ -1,8 +1,9 @@
 import '@/features/helpers/lib'
-import { Ban, ChevronRight, Pause, Play } from 'lucide-react'
-import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { Ban, Pause, Play } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useI18n, useT } from '@/i18n'
+import { cn } from 'cn'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { KeepButton } from '@/features/results/KeepButton'
 import { track } from '@/lib/analytics'
 import { isLive, useReviewRun, useRun } from '@/lib/flowRun'
-import { SUMMARY } from '@/lib/ui'
 import { replayFrames, useElapsed, useErrText, usePlayback } from './playback'
 import {
   type Run,
@@ -39,7 +39,7 @@ import { RunAnswer } from './RunAnswer'
 import { MapSection } from './RunMap'
 import { Rejected, RunRating } from './RunOutcome'
 import { Trace } from './RunTrace'
-import { Details, ErrorWithHint, RunStatusBadge } from './ui'
+import { Details, ErrorWithHint, RunStatusBadge, ViewSwitch } from './ui'
 import type { Selection } from './Canvas'
 import { ResumeButton } from './RunParts'
 
@@ -56,7 +56,7 @@ export function RunPage() {
   }, [live])
   if (run.data && tools.data) return <View run={run.data} name={flow.data?.name} />
   return (
-    <Page title={t('helpers.run')} back={{ to: '/automate', label: t('nav.flows') }}>
+    <Page fill title={t('helpers.run')} back={{ to: '/automate', label: t('nav.flows') }}>
       {run.error || tools.error ? (
         <ErrorMessage error={run.error ?? tools.error} />
       ) : (
@@ -318,26 +318,6 @@ function ReviewArea({ run }: { run: Run }) {
   )
 }
 
-/** The steps and the map under an answer: folded, since the answer is what the person came for. The
- *  map measures its frame when it is drawn, so it is only drawn once open. */
-function HowMade({ children }: { children: ReactNode }) {
-  const t = useT()
-  const [open, setOpen] = useState(false)
-  return (
-    <details
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="group space-y-4 border-t-2 border-ink pt-3"
-    >
-      <summary className={SUMMARY}>
-        <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
-        {t('helpers.answer.how')}
-      </summary>
-      {open && children}
-    </details>
-  )
-}
-
 /** The run step by step: the list, the selected step's details, and the map with its replay. */
 function RunSteps({
   run,
@@ -428,6 +408,8 @@ function View({ run, name }: { run: Run; name: string | undefined }) {
   const rejected = run.result?.decision === 'rejected'
   const answered = run.status === 'done' && !rejected
   const header = { run, live: isLive(run.status), stepFailed, resume, cancel }
+  // one at a time, each as tall as the window: the answer, or the steps and the map
+  const [view, setView] = useState<'answer' | 'how'>('answer')
   const steps = graph ? (
     <RunSteps run={run} graph={graph} resume={resume} />
   ) : (
@@ -436,11 +418,17 @@ function View({ run, name }: { run: Run; name: string | undefined }) {
 
   return (
     <Page
+      fill
       title={name ?? t('helpers.run')}
       back={{ to: '/automate', label: t('nav.flows') }}
       actions={<RunActions {...header} name={name} graph={graph} />}
     >
-      <div className="mx-auto max-w-[100rem] space-y-6">
+      <div
+        className={cn(
+          'flex flex-col gap-4',
+          answered && view === 'answer' && 'pane:h-full pane:min-h-80',
+        )}
+      >
         <RunHeader {...header} answered={answered} />
         <ReviewArea run={run} />
         {rejected && graph && (
@@ -448,10 +436,24 @@ function View({ run, name }: { run: Run; name: string | undefined }) {
         )}
         {answered ? (
           <>
-            <RunAnswer run={run} graph={graph}>
-              <RunRating run={run} />
-            </RunAnswer>
-            <HowMade>{steps}</HowMade>
+            <ViewSwitch
+              label={t('helpers.view')}
+              views={[
+                ['answer', t('helpers.node.output')],
+                ['how', t('helpers.answer.how')],
+              ]}
+              view={view}
+              onView={setView}
+            />
+            {view === 'answer' ? (
+              <div className="pane:min-h-0 pane:flex-1">
+                <RunAnswer fill run={run} graph={graph}>
+                  <RunRating run={run} />
+                </RunAnswer>
+              </div>
+            ) : (
+              steps
+            )}
           </>
         ) : (
           <>

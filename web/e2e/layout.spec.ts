@@ -94,7 +94,11 @@ async function fill(page: Page) {
   const flow = new URL(page.url()).pathname.split('/')[2]
   await page.getByRole('button', { name: 'Run flow' }).click()
   await page.getByRole('dialog').getByLabel('Question').fill('How fast did solar grow in 2025?')
+  const started = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/runs'),
+  )
   await page.getByRole('dialog').getByRole('button', { name: 'Watch it run' }).click()
+  const run = (await (await started).json()).id
   await expect(page.getByText('Waiting', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
 
   await page.goto('/agents')
@@ -127,7 +131,7 @@ async function fill(page: Page) {
   return {
     today: '/', diary: '/diary', jobs: '/jobs', radar: '/radar', tracker: '/tracker', profile: '/profile', cvreview: '/cv-review', letters: '/letters',
     agents: '/agents', agent: `/agents?agent=${agent}`, tools: '/tools?tool=web_search', automate: `/automate?flow=${flow}`, ready: '/automate/ready-made',
-    canvas: `/automations/${flow}`, works: '/work', work, library: '/library', inbox: '/inbox', settings: '/settings', chat: '/chat', flowchat: `/chat?flow=${flow}`,
+    canvas: `/automations/${flow}`, run: `/automations/runs/${run}`, works: '/work', work, library: '/library', inbox: '/inbox', settings: '/settings', chat: '/chat', flowchat: `/chat?flow=${flow}`,
   } // prettier-ignore
 }
 

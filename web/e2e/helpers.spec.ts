@@ -63,7 +63,7 @@ test('the full flow editor: agent step → run in place → run page → replay 
   await expect(page.getByRole('region', { name: 'Result' })).toContainText(
     'A canned helper answer.',
   )
-  await page.getByText('How it was made').click() // the steps are folded under the answer
+  await page.getByRole('button', { name: 'How it was made' }).click() // one view at a time
   await expect(page.getByRole('region', { name: 'Steps' })).toBeVisible()
   // a step opens on Input → What it did → Output (the live view's step details)
   // the running step opens by itself (on a phone a second click would fold it): open it only if closed

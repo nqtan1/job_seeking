@@ -59,7 +59,7 @@ function Asked({ run, graph }: { run: Run; graph: Graph | undefined }) {
   const asked = answerFields(run.inputs)
   if (!asked.length) return null
   return (
-    <dl aria-label={t('helpers.answer.asked')} className="m-0 space-y-2">
+    <dl aria-label={t('helpers.answer.asked')} className="m-0 space-y-2 border-b-2 border-ink pb-5">
       {asked.map(([k, v]) => (
         <div key={k}>
           <dt className="t-ui text-soft">{labelOf(k)}</dt>
@@ -81,7 +81,9 @@ function useHeadings(text: string) {
   const id = useId()
   const [headings, setHeadings] = useState<Heading[]>([])
   useEffect(() => {
-    const found = [...(body.current?.querySelectorAll('h3') ?? [])]
+    const all = (tags: string) => [...(body.current?.querySelectorAll(tags) ?? [])]
+    const top = all('h3')
+    const found = top.length < MIN_CONTENTS ? all('h3, h4') : top // some reports only use small ones
     setHeadings(
       found.map((h, i) => {
         h.id = `${id}-${i}`
@@ -164,6 +166,7 @@ export function RunAnswer({
   graph,
   name,
   facts = true,
+  fill = false,
   children,
 }: {
   run: Run
@@ -171,6 +174,8 @@ export function RunAnswer({
   /** Titles the sheet where the page around it does not already say which flow this is. */
   name?: string
   facts?: boolean
+  /** The sheet is as tall as the room it gets (`pane` windows) and its text scrolls inside it. */
+  fill?: boolean
   /** Under the sheet (the rating). */
   children?: ReactNode
 }) {
@@ -179,31 +184,59 @@ export function RunAnswer({
   const { body, headings } = useHeadings(text)
   if (run.status !== 'done' || run.result?.decision === 'rejected') return null
   return (
-    <section aria-label={t('helpers.node.output')} className="@container min-w-0">
-      <div className={cn('grid gap-4 @4xl:gap-8', facts && '@4xl:grid-cols-[minmax(0,1fr)_14rem]')}>
+    <section
+      aria-label={t('helpers.node.output')}
+      className={cn('@container min-w-0', fill && 'pane:h-full')}
+    >
+      <div
+        className={cn(
+          'grid gap-4 @4xl:gap-8',
+          facts && '@4xl:grid-cols-[minmax(0,1fr)_14rem]',
+          fill && 'pane:h-full pane:grid-rows-[minmax(0,1fr)]',
+        )}
+      >
         {facts && (
-          <aside className="flex flex-col gap-6 @4xl:sticky @4xl:top-20 @4xl:order-last @4xl:self-start">
+          <aside
+            className={cn(
+              'flex flex-col gap-6 @4xl:order-last',
+              fill
+                ? 'pane:min-h-0 pane:overflow-y-auto'
+                : '@4xl:sticky @4xl:top-20 @4xl:self-start',
+            )}
+          >
             <Facts run={run} />
             <Contents headings={headings} />
           </aside>
         )}
-        <div className="min-w-0 space-y-4">
-          <article className="border border-rule bg-sheet px-4 py-5 shadow-panel @2xl:px-10 @2xl:py-9">
-            <div className="mx-auto max-w-[44rem]">
-              <header className="space-y-4 border-b-2 border-ink pb-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="t-caps text-soft">{t('helpers.node.output')}</h2>
-                  {text && <CopyAnswer text={text} />}
-                </div>
+        <div className={cn('flex min-w-0 flex-col gap-4', fill && 'pane:min-h-0')}>
+          <article
+            className={cn(
+              'flex flex-col border border-rule bg-sheet shadow-panel',
+              fill && 'pane:min-h-0 pane:flex-1',
+            )}
+          >
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-rule px-4 py-2 @2xl:px-10">
+              <h2 className="t-caps text-soft">{t('helpers.node.output')}</h2>
+              {text && <CopyAnswer text={text} />}
+            </header>
+            <div
+              tabIndex={fill ? 0 : undefined}
+              className={cn(
+                'relative px-4 py-5 @2xl:px-10 @2xl:py-7',
+                fill &&
+                  'outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-vermilion pane:min-h-0 pane:flex-1 pane:overflow-y-auto',
+              )}
+            >
+              <div className="mx-auto max-w-[44rem] space-y-6">
                 {name && <p className="t-display-m text-balance">{name}</p>}
                 <Asked run={run} graph={graph} />
-              </header>
-              <div ref={body} className="run-doc t-body space-y-4 pt-6 break-words">
-                <RunAnswerBody run={run} graph={graph} />
+                <div ref={body} className="run-doc t-body space-y-4 break-words">
+                  <RunAnswerBody run={run} graph={graph} />
+                </div>
               </div>
             </div>
           </article>
-          {children}
+          {children && <div className="shrink-0">{children}</div>}
         </div>
       </div>
     </section>
