@@ -17,7 +17,7 @@ from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.core.errors import UpstreamUnavailable
 from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
-from recruitai.modules.coach import actions, guard, service
+from recruitai.modules.coach import actions, context, guard, service
 from tests.integration.coach_replies import events, with_tools
 from tests.integration.test_letters_service import _tenant
 
@@ -74,6 +74,28 @@ async def test_the_model_reads_the_job_then_answers(
         await service.list_messages(db_session, org_id=org.id, conversation_id=conv.id)
     )[1].meta
     assert meta.steps[0].tool == "get_job" and meta.degraded == []
+
+
+async def test_without_a_job_a_long_profile_is_in_the_prompt_instead_of_behind_a_tool(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway
+):
+    """Longer than the prompt's usual share (6,000), shorter than what the tool gives (12,000)."""
+    org, posting = await _tenant(db_session, "a")
+    row = await context.profile_of(db_session, org.id)
+    assert row is not None
+    row.data = {**row.data, "summary": "x" * 8_000 + "THE-END"}
+    await db_session.commit()
+    for job_id in (None, posting.id):
+        conv = await service.create_conversation(
+            db_session, org_id=org.id, job_id=job_id
+        )
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Ok.")])
+        await _run(db_session, fake_llm, org, conv)
+        call = fake_llm.converse_calls[-1]
+        offered = {t.name for t in call["tools"]}
+        assert ("THE-END" in call["turns"][0].text) == (job_id is None)
+        assert ("get_profile" in offered) == (job_id is not None)
+        assert len(offered) <= MAX_TOOLS
 
 
 async def test_web_research_returns_sources_and_the_suggestion_chip(

@@ -183,10 +183,12 @@ async def profile_of(db: AsyncSession, org_id: UUID) -> CandidateProfile | None:
         return None
 
 
-def _profile_block(profile: dict[str, Any], counts: dict[str, Any]) -> str:
+def _profile_block(
+    profile: dict[str, Any], counts: dict[str, Any], limit: int = PROFILE_CHARS
+) -> str:
     if not profile:
         return ""
-    text, cut = json_block(identity_free(profile), PROFILE_CHARS)
+    text, cut = json_block(identity_free(profile), limit)
     text = fence(text)
     counts["profile"] = {"chars": len(text), "truncated": cut}
     return f"\n<user_profile>\n{text}\n</user_profile>\n"
@@ -201,8 +203,9 @@ def _tool_ids(
         # a flow's chat runs its own flow (``run_this_flow``), not one found by name
         return [t for t in ids if t not in ("run_routine", "set_up_job_hunter")]
     if spec is None and not job_attached:
-        # in place of the tools that need a job: a turn never offers more than MAX_TOOLS
-        return [*ids, *helpers.CALENDAR_TOOLS]
+        # in place of the tools that need a job, and of the profile's, whole in this prompt:
+        # a turn never offers more than MAX_TOOLS
+        return [t for t in ids if t != "profile_read"] + helpers.CALENDAR_TOOLS
     return ids
 
 
@@ -244,7 +247,6 @@ async def build_prompt(
         "history": {"kept": len(history), "dropped": dropped},
         "files": files.counts,
     }
-    profile_block = _profile_block(profile, counts)
     about_block = await registry.about(db, org_id, candidates.MEMORY_TEXT_MAX, counts)
     how_block = await _how_block(db, org_id, conversation.agent_id, counts)
     job_block = fit_block = saved_block = ""
@@ -261,6 +263,11 @@ async def build_prompt(
         )
     else:
         saved_block = await _saved_jobs_block(db, org_id, counts)
+    # with no job in focus the Assistant has no tool for the profile: as much as that tool gives
+    whole = spec is None and team is None and job is None
+    profile_block = _profile_block(
+        profile, counts, TOOL_RESULT_CHARS if whole else PROFILE_CHARS
+    )
     title = job.data.get("title") if job is not None else None
     return Prompt(
         text=_TURN.format(
