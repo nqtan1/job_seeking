@@ -71,11 +71,11 @@ export function Block({
       </div>
       {count !== 0 && (
         // `relative`: a screen-reader label inside must not stretch the page
-        <div className="relative -mx-1 min-h-0 overflow-y-auto px-1 py-1 flow:max-h-80">
+        <div className="relative -mx-1 min-h-0 grow overflow-y-auto px-1 py-1 flow:max-h-80">
           {children}
         </div>
       )}
-      {footer && <div className="t-note shrink-0 pt-1">{footer}</div>}
+      {footer && <div className="t-note mt-auto shrink-0 pt-1">{footer}</div>}
     </section>
   )
 }

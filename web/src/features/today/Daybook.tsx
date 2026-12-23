@@ -35,16 +35,22 @@ const demoResult = () => {
   }
 }
 
-/** Under a week or a month the page scrolls: the chat and the blocks take most of a window then. */
-const UNDER = 'pane:h-[calc(100dvh-10rem)]'
 const COLUMN =
   'relative flex min-h-0 min-w-0 flex-col gap-3 max-lg:contents lg:col-span-4 pane:overflow-y-auto'
 
 /** The chat's width, by how many columns stand beside it. */
 const CHAT = ['lg:col-span-12', 'lg:col-span-8', 'lg:col-span-4 xl:col-span-5']
-// the calendar over the whole width, the other blocks of its column in a row under it
-const ON_TOP =
-  'min-w-0 max-lg:contents lg:order-first lg:col-span-12 lg:flex lg:flex-wrap lg:items-start lg:gap-3 lg:*:max-h-96 lg:*:grow lg:*:basis-80 lg:[&>#calendar]:order-first lg:[&>#calendar]:min-h-0 lg:[&>#calendar]:max-h-none lg:[&>#calendar]:basis-full'
+/** A week or a month: the column that holds the calendar, across the page. In a `pane` window it is
+ *  the top half: the calendar stays, the other blocks of its column scroll beside it. */
+const ON_TOP = cn(
+  'min-w-0 max-lg:contents lg:order-first lg:col-span-12',
+  'lg:flow:flex lg:flow:flex-wrap lg:flow:items-start lg:flow:gap-3 lg:flow:*:max-h-96 lg:flow:*:grow lg:flow:*:basis-80',
+  'lg:flow:[&>#calendar]:order-first lg:flow:[&>#calendar]:max-h-none lg:flow:[&>#calendar]:basis-full',
+  // the last row takes the calendar's spare height, so the blocks beside it stay together
+  'pane:relative pane:grid pane:min-h-0 pane:grid-rows-[repeat(20,max-content)_1fr] pane:gap-x-3 pane:overflow-y-auto pane:[container-type:size]',
+  'pane:has-[>:nth-child(2)]:grid-cols-[minmax(0,1fr)_18rem] pane:*:col-start-2 pane:*:mb-3 pane:*:max-h-72',
+  'pane:[&>#calendar]:sticky pane:[&>#calendar]:top-0 pane:[&>#calendar]:col-start-1 pane:[&>#calendar]:row-span-full pane:[&>#calendar]:mb-0 pane:[&>#calendar]:h-[100cqh] pane:[&>#calendar]:max-h-none',
+)
 
 /** What the person is arranging: nothing is saved before "Done". `add` = the column a block is
  *  being added to. */
@@ -52,7 +58,7 @@ type Draft = { blocks: TodayBlock[]; add?: Column }
 
 /** `/` with the Daybook: the date, then the person's blocks in two columns (ADR 0074; as it comes,
  *  the agenda and the person's list left, what needs you, runs and came in right) around the chat with the Assistant. A
- *  week or a month takes the whole width, the blocks go under it. In a `pane` window the day fits
+ *  week or a month takes the whole width, the blocks go under it. In a `pane` window every view fits
  *  the window: each block scrolls inside, the page does not. */
 export function DaybookToday() {
   const { locale } = useI18n()
@@ -82,7 +88,7 @@ export function DaybookToday() {
     })
   const side = { shown, draft, setDraft, top, now, standard: !own, slim: beside.length === 2 }
   return (
-    <div className={cn('flex flex-col gap-4', !wide && 'pane:h-full')}>
+    <div className="flex flex-col gap-4 pane:h-full">
       <Head
         date={date}
         draft={!!draft}
@@ -101,14 +107,13 @@ export function DaybookToday() {
       )}
       <div
         className={cn(
-          'grid gap-4 lg:grid-cols-12 lg:gap-6 lg:flow:items-start',
-          !wide && 'pane:min-h-112 pane:flex-1 pane:grid-rows-1',
+          'grid gap-4 lg:grid-cols-12 lg:gap-6 lg:flow:items-start pane:min-h-112 pane:flex-1',
+          wide ? 'pane:grid-rows-2' : 'pane:grid-rows-1',
         )}
       >
         <div
           className={cn(
             'min-h-0 min-w-0 lg:[view-transition-name:today-chat]',
-            wide && UNDER,
             CHAT[beside.length],
           )}
         >
@@ -180,7 +185,6 @@ function Side(p: {
         p.top === column ? ON_TOP : COLUMN,
         p.top !== column && isLeft && 'lg:order-first',
         isLeft && p.slim && 'xl:col-span-3',
-        p.top && p.top !== column && UNDER,
         isLeft ? 'lg:[view-transition-name:today-agenda]' : 'lg:[view-transition-name:today-needs]',
       )}
     >

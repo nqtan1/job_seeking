@@ -69,7 +69,7 @@ export function ChatPage() {
           />
           <section
             aria-label={t('coach.conversation')}
-            className="min-h-0 flex-1 space-y-5 pb-4 pane:overflow-y-auto lg:pr-2"
+            className="relative min-h-0 flex-1 space-y-5 pb-4 pane:overflow-y-auto lg:pr-2"
           >
             {history.isError && <ErrorMessage error={history.error} />}
             {empty && <NewChat flowId={flowId} send={send} />}

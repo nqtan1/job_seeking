@@ -24,6 +24,50 @@ import { useAgendaView } from './useAgendaView'
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 const MONTH_CELL_ITEMS = 3 // lines a month cell shows before "+N more"
 
+const HANDS_OFF_MS = 2 * 60_000 // after the person scrolls, the agenda stops following the time this long
+
+/** Brings the red line a third down its block, if it is there (moves the block only: scrollIntoView
+ *  would move the page). */
+function showNow(box: HTMLElement | null) {
+  const line = box?.querySelector('[data-now]')
+  if (!box || !line) return false
+  box.scrollTop +=
+    line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3
+  return true
+}
+
+/** A long day opens at the red line and follows it, unless the person is looking elsewhere.
+ *  `shown` = what the block shows: a change starts over. */
+function useFollowNow(shown: string) {
+  const body = useRef<HTMLDivElement>(null)
+  const touched = useRef(0)
+  const now = useNow()
+  useEffect(() => {
+    touched.current = 0
+    if (!showNow(body.current) && body.current) body.current.scrollTop = 0
+  }, [shown])
+  useEffect(() => {
+    const follow = () => {
+      if (Date.now() - touched.current > HANDS_OFF_MS) showNow(body.current)
+    }
+    follow()
+    // a taller window clamps the scroll; a smaller one must find the line again
+    const size = new ResizeObserver(follow)
+    if (body.current) size.observe(body.current)
+    return () => size.disconnect()
+  }, [now])
+  const onTouch = () => {
+    touched.current = Date.now()
+  }
+  const touch = {
+    onWheel: onTouch,
+    onPointerDown: onTouch,
+    onTouchMove: onTouch,
+    onKeyDown: onTouch,
+  }
+  return { body, touch }
+}
+
 /** The agenda on Today: the person's Google events and planned blocks by day, week or month, changed
  *  in place. The view and the day live in the address (`/?view=week&date=2026-12-21`). */
 export function Agenda({
@@ -43,20 +87,7 @@ export function Agenda({
   const month = rangeOf('month', anchor)
   const q = useCalendar(month.start, month.end)
   const items = q.data?.items ?? []
-  // a long day opens at the red line (moves the block only: scrollIntoView would move the page)
-  const body = useRef<HTMLDivElement>(null)
-  const day = dayKey(anchor)
-  useEffect(() => {
-    const box = body.current
-    if (!box) return
-    const line = box.querySelector('[data-now]')
-    box.scrollTop = line
-      ? line.getBoundingClientRect().top -
-        box.getBoundingClientRect().top +
-        box.scrollTop -
-        box.clientHeight / 3
-      : 0
-  }, [view, day, q.isPending])
+  const { body, touch } = useFollowNow(`${view} ${dayKey(anchor)} ${q.isPending}`)
   const tomorrow = addDays(parseDay(''), 1).getTime()
   const later =
     q.data &&
@@ -95,10 +126,11 @@ export function Agenda({
         role="group"
         aria-labelledby="calendar-h"
         tabIndex={0}
+        {...touch}
         className={cn(
           'relative -mx-1 min-h-0 overflow-y-auto px-1 transition-opacity duration-(--motion-base)',
           FOCUS,
-          view === 'day' ? 'flow:max-h-96' : 'max-h-[70dvh]',
+          view === 'day' ? 'flow:max-h-96' : 'flow:max-h-[70dvh]',
           q.isPlaceholderData && 'opacity-40',
         )}
       >

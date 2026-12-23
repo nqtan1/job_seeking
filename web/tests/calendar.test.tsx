@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { Agenda } from '@/features/calendar/Agenda'
@@ -136,6 +136,34 @@ test('today shows the current time between what has started and what is to come;
     await screen.findByText('Dentist')
     expect(screen.getAllByText('Now')).toHaveLength(1)
   } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('the agenda follows the current time, but not while the person looks elsewhere', async () => {
+  vi.useFakeTimers({
+    toFake: ['Date', 'setInterval', 'clearInterval'],
+    now: new Date('2026-12-23T11:20:00'),
+  })
+  // no layout in jsdom: the red line stands 500 px under the top of its block
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    return new DOMRect(0, this.hasAttribute('data-now') ? 500 : 0)
+  })
+  try {
+    open('')
+    await screen.findByText(/Write report/)
+    const box = screen.getByRole('group', { name: 'Calendar' })
+    expect(box.scrollTop).toBeGreaterThan(0)
+    box.scrollTop = 5
+    fireEvent.wheel(box)
+    act(() => void vi.advanceTimersByTime(60_000))
+    expect(box.scrollTop).toBe(5)
+    act(() => void vi.advanceTimersByTime(90_000))
+    expect(box.scrollTop).toBeGreaterThan(5)
+  } finally {
+    rect.mockRestore()
     vi.useRealTimers()
   }
 })

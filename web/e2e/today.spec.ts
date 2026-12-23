@@ -179,9 +179,27 @@ test('my list: a line taken with + or dragged in, ticked, kept after a reload', 
   await list.getByRole('button', { name: 'Remove: Buy stamps' }).click()
   await expect(list.getByLabel('New task')).toBeFocused()
   await expect(list.getByRole('checkbox')).toHaveCount(lines - 1)
-  // on a desktop the day still fits the window
-  const spare = await page.locator('#daybook-main').evaluate((e) => e.scrollHeight - e.clientHeight)
-  if (test.info().project.name === 'desktop') expect(spare).toBeLessThanOrEqual(1)
+  if (test.info().project.name === 'phone') return
+  // on a desktop the list keeps its height, and no view scrolls the page, even with a long chat
+  await page.setViewportSize({ width: 1366, height: 620 })
+  const height = async () => (await list.boundingBox())!.height
+  const before = await height()
+  for (let i = 0; i < 6; i++) {
+    await list.getByLabel('New task').fill(`Task ${i}`)
+    await page.keyboard.press('Enter')
+    await expect(list.getByRole('checkbox', { name: `Done: Task ${i}` })).toBeAttached()
+  }
+  expect(await height()).toBe(before)
+  const chat = page.getByRole('region', { name: 'Ask the Assistant' })
+  await chat.getByRole('textbox').fill('A long question about my day. '.repeat(40))
+  await page.keyboard.press('Enter')
+  await expect(chat.getByRole('button', { name: 'New chat' })).toBeEnabled({ timeout: 20_000 })
+  for (const view of ['Day', 'Week', 'Month']) {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await expect
+      .poll(() => page.locator('#daybook-main').evaluate((e) => e.scrollHeight - e.clientHeight))
+      .toBeLessThanOrEqual(1)
+  }
 })
 
 test('a failed session is said on the work, and the next question is answered', async ({

@@ -85,7 +85,11 @@ function ChatColumn(p: {
           <Maximize2 />
         </Link>
       </header>
-      <div ref={log} className="min-h-0 flex-1 space-y-5 overflow-y-auto py-3 flow:max-h-[60dvh]">
+      {/* `relative`: the screen-reader line inside must not stretch the page */}
+      <div
+        ref={log}
+        className="relative min-h-0 flex-1 space-y-5 overflow-y-auto py-3 flow:max-h-[60dvh]"
+      >
         {history.isError && <ErrorMessage error={history.error} />}
         {!p.id && !pending && (
           <div className="flow:hidden">

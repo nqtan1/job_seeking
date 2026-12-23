@@ -28,7 +28,8 @@ const ICON = cn(
 )
 
 /** The person's own list, under the agenda: typed lines, and lines taken from "Needs you" and the
- *  job search (their + button, or dragged here). Ticking one changes this list only. */
+ *  job search (their + button, or dragged here). Ticking one changes this list only.
+ *  Its height never depends on how many lines it holds: they scroll inside. */
 export function Checklist({ title }: { title?: string | null }) {
   const t = useTodayText()
   const todos = useTodos()
@@ -47,7 +48,10 @@ export function Checklist({ title }: { title?: string | null }) {
       title={title || t('d.list')}
       count={rows.length}
       note={todos.data && t('d.list_none')}
-      className={cn('transition-colors', over && 'border-vermilion bg-vermilion/5')}
+      className={cn(
+        'transition-colors pane:h-[clamp(13rem,30dvh,18rem)] pane:shrink-0',
+        over && 'border-vermilion bg-vermilion/5',
+      )}
       drop={{
         onDragOver: (e) => {
           if (!carriesLine(e)) return
