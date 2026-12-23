@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { cn } from 'cn'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -8,18 +7,77 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
-import { useClaims, useSources, useWork } from './api'
+import { useClaims, useSources, useWork, type Work } from './api'
 import { Conversation } from './Conversation'
 import { DeleteWork } from './DeleteWork'
 import { wideNow } from './lib'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
-import { Split, Workspace } from '@/components/Workspace'
+import { Splitter } from '@/components/Splitter'
+import { Workspace } from '@/components/Workspace'
 import { SessionReview } from './SessionReview'
 import { ScopeBar } from './ScopeBar'
 import { SidePane } from './SidePane'
 
 const KEYS = ['pane', 'session', 'doc', 'cite', 'page'] as const
+
+/** The work's title and state, and what can be done with it. */
+function Header({
+  work,
+  waiting,
+  side,
+  setSide,
+  onHow,
+}: {
+  work: Work
+  /** A step waits for the person's review. */
+  waiting: boolean
+  side: boolean
+  setSide: (on: boolean) => void
+  onHow: (sessionId: string) => void
+}) {
+  const t = useWorkText()
+  const [copied, setCopied] = useState(false)
+  const copy = async (text: string) => {
+    await navigator.clipboard?.writeText(text)
+    setCopied(true)
+  }
+  const latest = work.sessions[0]
+  const answer = work.messages.findLast((m) => m.role !== 'person')?.text
+  const status = waiting ? 'waiting' : latest?.status
+  return (
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule pb-2">
+      <Link
+        to="/work"
+        className="t-ui text-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
+      >
+        {t('work.back')}
+      </Link>
+      <h1 className="t-display-m min-w-0 flex-1 basis-48 break-words">{work.title}</h1>
+      {status && (
+        <StatusBadge tone={waiting ? 'warning' : 'neutral'}>
+          {t(`work.st.${status === 'done' ? 'ok' : status}`)}
+        </StatusBadge>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {latest && (
+          <Button variant="outline" size="sm" onClick={() => onHow(latest.id)}>
+            {t('work.how')}
+          </Button>
+        )}
+        {answer && (
+          <Button variant="outline" size="sm" onClick={() => void copy(answer)}>
+            {copied ? t('work.copied') : t('work.copy')}
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" aria-expanded={side} onClick={() => setSide(!side)}>
+          {side ? t('work.hide_pane') : t('work.show_pane')}
+        </Button>
+        <DeleteWork id={work.id} />
+      </div>
+    </header>
+  )
+}
 
 /** `/work/:id`: the conversation (answers cite their sources, the live session's steps, its
  *  review) and, beside it, the reader on the sources or "How I got this". `?doc=&cite=` opens a
@@ -36,11 +94,6 @@ export function WorkPage() {
   const live = useRunEvents('session', liveId)
   const qc = useQueryClient()
   const [side, setSide] = useState(wideNow)
-  const [copied, setCopied] = useState(false)
-  const copy = async (text: string) => {
-    await navigator.clipboard?.writeText(text)
-    setCopied(true)
-  }
   const show = (patch: Parameters<typeof set>[0]) => {
     setSide(true)
     set(patch)
@@ -58,69 +111,47 @@ export function WorkPage() {
   if (work.error) return <ErrorMessage error={work.error} />
   if (!work.data) return <ListSkeleton />
   const waiting = liveId ? live.steps.findLast((x) => x.review && x.state === 'waiting') : undefined
-  const answer = work.data.messages.findLast((m) => m.role !== 'person')?.text
-  const status = waiting ? 'waiting' : liveId ? 'running' : latest?.status
   return (
     <Workspace>
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule pb-2">
-        <Link
-          to="/work"
-          className="t-ui text-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
-        >
-          {t('work.back')}
-        </Link>
-        <h1 className="t-display-m min-w-0 flex-1 basis-48 break-words">{work.data.title}</h1>
-        {status && (
-          <StatusBadge tone={waiting ? 'warning' : 'neutral'}>
-            {t(`work.st.${status === 'done' ? 'ok' : status}`)}
-          </StatusBadge>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {latest && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => set({ pane: 'steps', session: latest.id })}
-            >
-              {t('work.how')}
-            </Button>
-          )}
-          {answer && (
-            <Button variant="outline" size="sm" onClick={() => void copy(answer)}>
-              {copied ? t('work.copied') : t('work.copy')}
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" aria-expanded={side} onClick={() => setSide(!side)}>
-            {side ? t('work.hide_pane') : t('work.show_pane')}
-          </Button>
-          <DeleteWork id={id} />
-        </div>
-      </header>
+      <Header
+        work={work.data}
+        waiting={!!waiting}
+        side={side}
+        setSide={setSide}
+        onHow={(session) => set({ pane: 'steps', session })}
+      />
       <ScopeBar work={work.data} onOpen={(doc) => show({ pane: '', doc, cite: '', page: '' })} />
       {waiting && liveId && (
         <SessionReview key={waiting.id} sessionId={liveId} stepId={waiting.id} />
       )}
-      <Split cols={cn(side && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]')}>
-        <Conversation
-          work={work.data}
-          sources={sources.data ?? []}
-          claims={claims.data ?? []}
-          live={liveId ? { id: liveId, view: live } : null}
-          onCite={(src) => show({ pane: '', doc: src.document_id ?? '', cite: src.id, page: '' })}
-          onHow={(session) => show({ pane: 'steps', session })}
-        />
-        {side && (
-          <SidePane
-            workId={id}
-            sources={sources}
-            scope={work.data.scope}
-            view={s}
-            set={set}
-            session={s.session || latest?.id || ''}
-            at={s.session && s.session !== liveId ? '' : `${done}:${live.state}`}
+      <Splitter
+        name="work"
+        label={t('work.resize')}
+        first={60}
+        left={
+          <Conversation
+            work={work.data}
+            sources={sources.data ?? []}
+            claims={claims.data ?? []}
+            live={liveId ? { id: liveId, view: live } : null}
+            onCite={(src) => show({ pane: '', doc: src.document_id ?? '', cite: src.id, page: '' })}
+            onHow={(session) => show({ pane: 'steps', session })}
           />
-        )}
-      </Split>
+        }
+        right={
+          side && (
+            <SidePane
+              workId={id}
+              sources={sources}
+              scope={work.data.scope}
+              view={s}
+              set={set}
+              session={s.session || latest?.id || ''}
+              at={s.session && s.session !== liveId ? '' : `${done}:${live.state}`}
+            />
+          )
+        }
+      />
     </Workspace>
   )
 }

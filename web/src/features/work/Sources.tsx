@@ -75,6 +75,7 @@ export function Sources({
               key={docId}
               docId={docId}
               cite={chosen?.cite ?? (page ? { page, boxes: [] } : undefined)}
+              mode="preview"
               height={readerHeight()}
             />
           </Suspense>

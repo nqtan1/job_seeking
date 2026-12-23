@@ -366,8 +366,12 @@ test('the list puts open works first and filters by status; the session bar copi
   renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
   await user.click(await screen.findByRole('button', { name: 'Copy the answer' }))
   expect(writeText).toHaveBeenCalledWith('The answer.')
+  await user.type(screen.getByLabelText('Message'), 'half a question')
+  expect(screen.getByRole('separator', { name: 'Resize the columns' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Hide sources' }))
   expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Message')).toHaveValue('half a question') // closing keeps the draft
 })
 
 test('right click on a work deletes it after a second click; one still running says to wait', async () => {
