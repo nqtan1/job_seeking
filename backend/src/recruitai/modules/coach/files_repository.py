@@ -1,5 +1,6 @@
 """All SQL for the files of a chat (ADR 0073). Every query filters by org_id and, but for the
-export, the daily count and the sweep, by conversation: no query crosses from one chat to another."""
+export, the daily count and the sweep, by conversation: no query crosses from one chat to another.
+Each binds the org first: the table is under row-level security (ADR 0055)."""
 
 from datetime import datetime
 from uuid import UUID
@@ -7,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.db import bind_org
 from recruitai.modules.coach.models import ChatFile, Conversation
 
 
@@ -25,6 +27,7 @@ async def lock_conversation(
 
 async def count_since(session: AsyncSession, *, org_id: UUID, since: datetime) -> int:
     """After a per-org lock (released at commit): two uploads cannot both take the last slot."""
+    await bind_org(session, org_id)
     await session.execute(
         select(
             func.pg_advisory_xact_lock(func.hashtextextended(f"chatfiles:{org_id}", 0))
@@ -40,6 +43,7 @@ async def count_since(session: AsyncSession, *, org_id: UUID, since: datetime) -
 
 
 async def add(session: AsyncSession, file: ChatFile) -> ChatFile:
+    await bind_org(session, file.org_id)
     session.add(file)
     await session.flush()
     await session.refresh(file)  # server-side created_at
@@ -50,6 +54,7 @@ async def of_conversation(
     session: AsyncSession, *, org_id: UUID, conversation_id: UUID
 ) -> list[ChatFile]:
     """Oldest first, the ones not sent yet included."""
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(ChatFile)
         .where(ChatFile.org_id == org_id, ChatFile.conversation_id == conversation_id)
@@ -62,6 +67,7 @@ async def of_conversation(
 async def get(
     session: AsyncSession, *, org_id: UUID, conversation_id: UUID, file_id: UUID
 ) -> ChatFile | None:
+    await bind_org(session, org_id)
     return await session.scalar(
         select(ChatFile).where(
             ChatFile.org_id == org_id,
@@ -80,6 +86,7 @@ async def attach(
     message_id: UUID,
 ) -> None:
     """The files go with this message. One already sent with another message stays there."""
+    await bind_org(session, org_id)
     await session.execute(
         update(ChatFile)
         .where(
@@ -96,6 +103,7 @@ async def attach(
 async def remove(
     session: AsyncSession, *, org_id: UUID, conversation_id: UUID, file_id: UUID
 ) -> None:
+    await bind_org(session, org_id)
     await session.execute(
         delete(ChatFile).where(
             ChatFile.org_id == org_id,
@@ -106,6 +114,7 @@ async def remove(
 
 
 async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[ChatFile]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(ChatFile)
         .where(ChatFile.org_id == org_id)
@@ -117,7 +126,7 @@ async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[ChatFile]:
 async def unsent_before(
     session: AsyncSession, *, cutoff: datetime, limit: int
 ) -> list[ChatFile]:
-    """Across every org (the sweep only)."""
+    """Across every org (the sweep only, which bypasses row-level security)."""
     rows = await session.execute(
         select(ChatFile)
         .where(ChatFile.message_id.is_(None), ChatFile.created_at < cutoff)
