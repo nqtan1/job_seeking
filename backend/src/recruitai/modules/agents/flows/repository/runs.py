@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core import run_events
 from recruitai.core.db import rows_affected
+from recruitai.core.run_events import RunEvent
 from recruitai.modules.agents.flows.models import (
     Flow,
+    FlowEffect,
     FlowRun,
     FlowRunHandoff,
     FlowRunStep,
@@ -396,6 +398,49 @@ async def delete_runs_older_than(session: AsyncSession, *, cutoff: datetime) -> 
         delete(FlowRun).where(FlowRun.status.not_in(LIVE), FlowRun.created_at < cutoff)
     )
     return rows_affected(result)
+
+
+async def delete_run(session: AsyncSession, *, org_id: UUID, run_id: UUID) -> bool:
+    """An ended run for good, with the runs its for_each started (left behind, they would show up
+    as results of their own). False while any of them, or the run that started it, is live. The
+    effects stay, without a run (as a chat action's): they count in the daily caps."""
+    parent = select(FlowRun.parent_run_id).where(
+        FlowRun.org_id == org_id, FlowRun.id == run_id
+    )
+    family = (
+        await session.execute(
+            select(FlowRun.id, FlowRun.status, FlowRun.parent_run_id)
+            .where(
+                FlowRun.org_id == org_id,
+                or_(
+                    FlowRun.id == run_id,
+                    FlowRun.parent_run_id == run_id,
+                    FlowRun.id == parent.scalar_subquery(),
+                ),
+            )
+            .order_by(FlowRun.id)
+            .with_for_update()  # a resume waits, then finds no run
+        )
+    ).all()
+    if any(status in LIVE for _, status, _ in family):
+        return False
+    ids = [i for i, _, parent_id in family if run_id in (i, parent_id)]
+    await session.execute(
+        update(FlowEffect)
+        .where(FlowEffect.org_id == org_id, FlowEffect.run_id.in_(ids))
+        .values(run_id=None)
+    )
+    await session.execute(  # no foreign key: they do not go by cascade
+        delete(RunEvent).where(
+            RunEvent.org_id == org_id,
+            RunEvent.kind == "flow",
+            RunEvent.run_id.in_(ids),
+        )
+    )
+    await session.execute(
+        delete(FlowRun).where(FlowRun.org_id == org_id, FlowRun.id.in_(ids))
+    )
+    return True
 
 
 # the "all runs" page

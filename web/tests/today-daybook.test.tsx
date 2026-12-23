@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { DaybookShell } from '@/app/DaybookShell'
@@ -6,7 +6,7 @@ import { DaybookToday } from '@/features/today/Daybook'
 import { pathOf, type TodayItem } from '@/features/today/lib'
 import { renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 
 const W = '00000000-0000-4000-8000-00000000000'
@@ -99,6 +99,47 @@ test('the board: needs you first by expiry, lines are links, the agenda turns to
   expect(agenda.getAllByRole('heading', { level: 3 })).toHaveLength(7)
   expect(agenda.getByText('Deep work')).toBeInTheDocument()
   expect(needs).toBeInTheDocument() // still the same page
+})
+
+test('right click on a result opens it, or deletes its run after asking; a refusal is said', async () => {
+  const open = async () => {
+    fireEvent.contextMenu(await screen.findByRole('link', { name: /EU AI Act summary/ }))
+    return within(screen.getByRole('menu'))
+  }
+  renderWithApp(
+    <>
+      <DaybookToday />
+      <WorkPath />
+    </>,
+    { at: '/', path: '*' },
+  )
+  mocks.DELETE.mockResolvedValueOnce({ error: { code: 'run_live', detail: 'Still going.' } })
+  await userEvent.click((await open()).getByRole('menuitem', { name: 'Delete' }))
+  expect(mocks.DELETE).not.toHaveBeenCalled() // the first click only asks
+  await userEvent.click(screen.getByRole('menuitem', { name: /Confirm: delete/ }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Still going.')
+
+  mocks.DELETE.mockResolvedValueOnce({ response: { status: 204 } })
+  await userEvent.click((await open()).getByRole('menuitem', { name: 'Delete' }))
+  today = { data: { ...BRIEF, results: [] } }
+  await userEvent.click(screen.getByRole('menuitem', { name: /Confirm: delete/ }))
+  expect(await screen.findByText('No result came in this week.')).toBeInTheDocument()
+  expect(mocks.DELETE).toHaveBeenLastCalledWith('/api/v1/flow-runs/{run_id}', {
+    params: { path: { run_id: `${W}5` } },
+  })
+})
+
+test('the "..." button of a result has the same menu, and Open goes to the result', async () => {
+  renderWithApp(
+    <>
+      <DaybookToday />
+      <WorkPath />
+    </>,
+    { at: '/', path: '*' },
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'More actions' })) // results only
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
+  expect(await screen.findByText(`at /automations/runs/${W}5`)).toBeInTheDocument()
 })
 
 test('loading, empty and error states', async () => {

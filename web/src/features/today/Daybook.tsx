@@ -15,6 +15,7 @@ import { cn } from 'cn'
 import { useStartWork } from './api'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
+import { Results } from './Results'
 import { RESULT_KEY } from '@/features/landing/lib'
 
 const TITLE_MAX = 200 // a work's title (WorkIn.title)
@@ -89,14 +90,7 @@ export function DaybookToday() {
               wide ? 'lg:col-span-8' : 'lg:col-span-4 xl:col-span-5',
             )}
           >
-            <Section
-              id="results"
-              title={t('d.results')}
-              empty={t('d.results_none')}
-              items={b.results}
-              now={now}
-              action={{ to: '/automate', label: t('d.results_go') }}
-            />
+            <Results items={b.results} now={now} />
           </div>
           <Agenda
             next={b.calendar}

@@ -77,6 +77,12 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
     await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
   await expectNoA11yViolations(page)
 
+  // a result has the right-click menu
+  await page.getByRole('link', { name: /EU AI Act summary/ }).click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Escape')
+
   // the agenda changes view in place, by keyboard; its old address lands on the same view
   const agenda = page.getByRole('region', { name: 'Calendar' })
   await expect(agenda.getByText('Deep work')).toBeVisible()

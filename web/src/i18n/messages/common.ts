@@ -15,6 +15,7 @@ export const common = {
   'err.forbidden': 'You are not allowed to do this.',
   'err.not_found': 'We could not find this item. It may have been deleted.',
   'err.conflict': 'This conflicts with the current state. Reload and try again.',
+  'err.run_live': 'This run, or one it started, is still going. Wait for it to end.',
   'err.validation_failed': 'Some of the information is not valid. Check it and try again.',
   'err.rate_limited': 'Too many requests. Please wait a moment and try again.',
   'err.quota_exceeded': 'You have reached today’s limit for AI actions. Try again tomorrow.',

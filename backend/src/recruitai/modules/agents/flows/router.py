@@ -497,6 +497,17 @@ async def cancel_run(run_id: UUID, ctx: Ctx, db: Db) -> RunSummary:
     )
 
 
+@router.delete(
+    "/flow-runs/{run_id}",
+    status_code=204,
+    responses=problem_responses(Unauthorized, NotFound, Conflict),
+)
+async def delete_run(run_id: UUID, ctx: Ctx, db: Db) -> None:
+    """Delete an ended run for good: its result, steps, and the runs it started. Notes kept from it
+    stay. 409 `run_live` while it, or a run it started, is still going."""
+    await flow_runs.delete_run(db, org_id=ctx.org_id, run_id=run_id)
+
+
 @router.get(
     "/flow-runs",
     response_model=list[RunListItem],
