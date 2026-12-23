@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,16 +75,24 @@ async def listed(
 
 
 async def overlapping(
-    db: AsyncSession, *, org_id: UUID, user_id: UUID, first: date, last: date
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    period: str,
+    first: date,
+    last: date,
 ) -> list[DiaryPage]:
-    """The stored day and week pages that share a day with ``first``..``last``."""
+    """The stored page of this very period; for a month also the day and week pages that share a
+    day with it."""
+    own = and_(DiaryPage.period == period, DiaryPage.starts_on == first)
     await bind_org(db, org_id)
     rows = await db.execute(
         select(DiaryPage)
         .where(
             DiaryPage.org_id == org_id,
             DiaryPage.user_id == user_id,
-            DiaryPage.period != "month",
+            or_(own, DiaryPage.period != "month") if period == "month" else own,
             DiaryPage.starts_on <= last,
             DiaryPage.ends_on >= first,
         )

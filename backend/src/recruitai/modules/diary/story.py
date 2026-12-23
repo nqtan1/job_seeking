@@ -19,6 +19,8 @@ MAX_LINES = 8
 MAX_IDEAS = 5
 _LINK = re.compile(r"(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)\S+", re.IGNORECASE)
 _NUMBER = re.compile(r"\d+")
+# an address or a site, even bare: a title could make the app advise writing to someone
+_CONTACT = re.compile(r"\S+@\S+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.IGNORECASE)
 
 
 class DraftLine(BaseModel):
@@ -106,6 +108,9 @@ def _lines(
         if not cited or not text:
             continue
         backed = counted.union(*(_backed(f, tz) for f in cited))
+        titles = " ".join(f.title for f in cited)
+        if any(c not in titles for c in _CONTACT.findall(text)):
+            continue
         if _numbers(text) <= backed:
             kept.append(s.StoryLine(text=text, facts=[f.ref for f in cited]))
     return kept[:MAX_LINES]
@@ -117,7 +122,7 @@ def check(draft: DiaryDraft, facts: s.Facts, tz: ZoneInfo) -> s.Story | None:
     summary = _lines(draft.summary, ids, counted, tz)
     if not summary:
         return None
-    ideas = [text for text in map(_plain, draft.ideas) if text]
+    ideas = [t for t in map(_plain, draft.ideas) if t and not _CONTACT.search(t)]
     return s.Story(
         summary=summary,
         highlights=_lines(draft.highlights, ids, counted, tz),

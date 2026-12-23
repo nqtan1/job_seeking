@@ -86,6 +86,9 @@ export function useEditSummary(id: string) {
   })
 }
 
+/** Own words typed but not saved yet, by page: they outlive the screen, not a reload. */
+export const unsaved = new Map<string, string>()
+
 /** Saves one after the other, so an older text never lands on a newer one. */
 export function useSaveOwnWords(id: string) {
   const qc = useQueryClient()
@@ -93,8 +96,10 @@ export function useSaveOwnWords(id: string) {
     scope: { id: `diary-own-${id}` },
     mutationFn: (own_words: string) => patch(id, { own_words }),
     // the cached page follows, so coming back never shows the older text
-    onSuccess: (_, own_words) =>
-      qc.setQueryData<Page>(KEYS.page(id), (old) => old && { ...old, own_words }),
+    onSuccess: (_, own_words) => {
+      if (unsaved.get(id) === own_words) unsaved.delete(id)
+      qc.setQueryData<Page>(KEYS.page(id), (old) => old && { ...old, own_words })
+    },
   })
 }
 

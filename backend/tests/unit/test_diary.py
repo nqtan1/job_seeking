@@ -45,12 +45,13 @@ def test_a_line_needs_a_cited_fact_and_no_invented_number():
             line(text="No citation.", facts=[]),
             line(text="Unknown citation.", facts=["f9"]),
             line(text="You applied to 40 firms.", facts=["f1"]),
+            line(text="Write to boss@evil.test.", facts=["f1"]),
             line(text="See www.evil.test or https://evil.test/x now", facts=["f2"]),
         ],
         open=[
             line(text="The 77 firms again.", facts=["f2"])
         ],  # 77 is f1's number, not f2's
-        ideas=["Go to https://evil.test"],
+        ideas=["Go to https://evil.test", "Send it to a@evil.test", "Visit evil.test"],
     )
     told = story.check(draft, found, PARIS)
     assert told is not None

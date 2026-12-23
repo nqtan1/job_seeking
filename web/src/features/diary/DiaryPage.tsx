@@ -2,7 +2,6 @@ import { Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { ListSkeleton } from '@/components/Skeleton'
-import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { Button } from '@/components/ui/button'
 import { SCROLL, Split, Workspace } from '@/components/Workspace'
@@ -30,7 +29,6 @@ function Board() {
     <Workspace className="gap-6">
       <header className="flex shrink-0 flex-wrap items-end gap-3">
         <div className="min-w-0 flex-[1_1_20rem]">
-          <Kicker>{t('diary.title')}</Kicker>
           <h1 className="t-display-m">{t('diary.title')}</h1>
           <p className="t-note">{t('diary.lead')}</p>
         </div>

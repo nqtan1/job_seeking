@@ -315,6 +315,14 @@ async def test_the_month_keeps_what_its_pages_kept(ada_: Person):
     assert [f["title"] for f in page["facts"]] == ["Kept"]
     assert "A good week." in str(llm.calls[-1].parts)
 
+    # writing the week again starts from what it kept: never an empty page in its place
+    await ada_.write()
+    llm.queue(PROMPT_VERSION, _draft("Told anew."))
+    await ada_.run_job(llm, week)
+    page = await ada_.get(f"/{week}")
+    assert page["status"] == "ready" and page["excerpt"] == "Told anew."
+    assert [f["title"] for f in page["facts"]] == ["Kept"]
+
 
 async def test_a_month_never_repeats_what_was_switched_off_since(
     ada_: Person, monkeypatch: pytest.MonkeyPatch

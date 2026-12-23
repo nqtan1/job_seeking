@@ -114,36 +114,36 @@ async def _gather(
     last: date,
     tz: ZoneInfo,
 ) -> tuple[s.Facts, list[str]]:
-    """The period's facts, and for a month also what its stored pages kept (their source may be
-    gone since) with their summaries."""
+    """The period's facts: read live, plus what its stored page kept, since the source may be gone
+    (a live fact wins). A month also reads its day and week pages, with their summaries."""
     app, now = app_settings(), _now()
     prefs = await get_settings(db, org_id=org_id, user_id=user_id)
     start, end = sources.bounds(first, last, tz)
     scope = sources.Scope(db, app, org_id, user_id, start, end, now)
     kept: list[s.DiaryFact] = []
     earlier: list[str] = []
-    if period == "month":
-        off = {
-            "event": not (prefs.include_calendar and app.helpers_enabled),
-            "chat": not prefs.include_chats,
-            "work": not app.helpers_enabled,
-            "flow_run": not app.helpers_enabled,
-            "note": not app.notes_enabled,
-            "cv_review": not app.cv_review_enabled,
-        }
-        for page in await repo.overlapping(
-            db, org_id=org_id, user_id=user_id, first=first, last=last
-        ):
-            stored = _facts(page).facts
-            kept += [
-                f
-                for f in stored
-                if f.state == "done" and start <= f.at < end and not off.get(f.kind)
-            ]
-            # its summary may name what the person has switched off since: left out whole
-            told = None if any(off.get(f.kind) for f in stored) else _story(page)
-            if told and page.starts_on >= first and page.ends_on <= last:
-                earlier.append(" ".join(line.text for line in told.summary))
+    off = {
+        "event": not (prefs.include_calendar and app.helpers_enabled),
+        "chat": not prefs.include_chats,
+        "work": not app.helpers_enabled,
+        "flow_run": not app.helpers_enabled,
+        "note": not app.notes_enabled,
+        "cv_review": not app.cv_review_enabled,
+    }
+    for page in await repo.overlapping(
+        db, org_id=org_id, user_id=user_id, period=period, first=first, last=last
+    ):
+        stored = _facts(page).facts
+        kept += [
+            f
+            for f in stored
+            if f.state == "done" and start <= f.at < end and not off.get(f.kind)
+        ]
+        # its summary may name what the person has switched off since: left out whole
+        told = None if any(off.get(f.kind) for f in stored) else _story(page)
+        inside = page.starts_on >= first and page.ends_on <= last
+        if told and page.period != period and inside:
+            earlier.append(" ".join(line.text for line in told.summary))
     live = await sources.collect(scope, prefs)
     return sources.package([*kept, *live]), earlier
 

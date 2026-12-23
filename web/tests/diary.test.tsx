@@ -163,6 +163,17 @@ test('a page being written is followed until it is failed, with its facts and a 
   const article = screen.getByRole('article')
   expect(within(article).getByRole('link', { name: 'Letter for Acme' })).toBeInTheDocument()
 })
+test('own words typed while offline are still there after leaving the page', async () => {
+  mocks.PATCH.mockResolvedValue({ error: { code: 'internal', status: 500 } })
+  const first = open()
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Your own words' }), 'offline')
+  first.unmount()
+  await waitFor(() => expect(mocks.PATCH).toHaveBeenCalled())
+  mocks.PATCH.mockResolvedValue({ data: { ...written, own_words: 'offline' } })
+  open()
+  expect(await screen.findByRole('textbox', { name: 'Your own words' })).toHaveValue('offline')
+  expect(await screen.findByText('Saved', {}, { timeout: 3_000 })).toBeInTheDocument()
+})
 test('a rewrite that failed keeps the earlier text on the page', async () => {
   page = { ...written, status: 'failed', error_code: 'diary_unverified' }
   open()

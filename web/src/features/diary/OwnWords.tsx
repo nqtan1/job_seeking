@@ -2,31 +2,40 @@ import { useEffect, useRef, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { useSaveOwnWords } from './api'
+import { unsaved, useSaveOwnWords } from './api'
 import { OWN_WORDS_MAX } from './lib'
 import { useDiaryText } from './messages'
 
 const PAUSE_MS = 800
 
 /** The person's own words: saved after a pause, on leaving the field and on leaving the page. What
- *  is typed is never replaced by what the server sends back. */
+ *  is typed is never replaced by what the server sends back, and is still here if a save failed
+ *  while they were on another page. */
 export function OwnWords({ id, initial }: { id: string; initial: string }) {
   const t = useDiaryText()
-  const [text, setText] = useState(initial)
+  const [text, setText] = useState(() => unsaved.get(id) ?? initial)
   const [saved, setSaved] = useState(initial)
+  const [known, setKnown] = useState(initial)
   const save = useSaveOwnWords(id)
   const sent = useRef(initial) // the last text handed to the server
-  const latest = useRef(initial)
   const dirty = text !== saved
+  // written on another device since: shown, unless something is being typed here
+  if (initial !== known) {
+    setKnown(initial)
+    if (!dirty) {
+      setText(initial)
+      setSaved(initial)
+    }
+  }
   const { mutate } = save
   const flush = useRef(() => {})
   useEffect(() => {
+    if (!dirty) sent.current = saved
     flush.current = () => {
-      const now = latest.current
-      if (now === sent.current) return
-      sent.current = now
-      mutate(now, {
-        onSuccess: () => setSaved(now),
+      if (text === sent.current) return
+      sent.current = text
+      mutate(text, {
+        onSuccess: () => setSaved(text),
         onError: () => {
           sent.current = saved // the next pause or blur tries again
         },
@@ -57,7 +66,7 @@ export function OwnWords({ id, initial }: { id: string; initial: string }) {
         rows={5}
         value={text}
         onChange={(e) => {
-          latest.current = e.target.value
+          unsaved.set(id, e.target.value)
           setText(e.target.value)
         }}
         onBlur={() => flush.current()}
