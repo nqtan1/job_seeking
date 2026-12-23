@@ -38,7 +38,7 @@ export function Conversation({
   const end = useStickToEnd(work.messages.length * 1000 + (live?.view.steps.length ?? 0))
   return (
     <section aria-label={t('work.conversation')} className="flex min-h-0 min-w-0 flex-col">
-      <div className="min-h-0 flex-1 space-y-4 pane:overflow-y-auto lg:pr-2">
+      <div className="t-fluid min-h-0 flex-1 space-y-4 pane:overflow-y-auto lg:pr-2">
         {!work.messages.length && !live && <p className="t-note">{t('work.start')}</p>}
         <ol className="divide-y divide-rule">
           {work.messages.map((m) => (
@@ -47,7 +47,7 @@ export function Conversation({
                 <>
                   <p className="t-caps mb-1 text-soft">{t('work.you')}</p>
                   <div className="space-y-2 border-l-2 border-ink pl-3">
-                    {m.text && <p className="font-display text-xl italic">{m.text}</p>}
+                    {m.text && <p className="t-ask font-display text-xl italic">{m.text}</p>}
                     <SentFiles
                       start
                       files={m.files ?? []}
