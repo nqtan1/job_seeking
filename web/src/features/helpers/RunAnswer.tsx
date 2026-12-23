@@ -114,6 +114,47 @@ function Contents({ headings }: { headings: Heading[] }) {
   )
 }
 
+/** What a finished run says: a research report, or the fields of its result. */
+function useAnswer(run: Run, graph?: Graph) {
+  const t = useT()
+  const result = run.result ?? {}
+  const research = researchStep(run)?.output
+  const report = research && typeof result.report === 'string' ? result.report : null
+  const fields = answerFields(result)
+  const labelOf = labelsOf(graph, 'output')
+  const say = { yes: t('helpers.answer.yes'), no: t('helpers.answer.no') }
+  return {
+    research,
+    report,
+    fields,
+    labelOf,
+    say,
+    text: report ?? answerText(fields, labelOf, say),
+  }
+}
+
+/** The answer alone, without its sheet (a block of Today). */
+export function RunAnswerBody({ run, graph }: { run: Run; graph?: Graph }) {
+  const t = useT()
+  const { research, report, fields, labelOf, say } = useAnswer(run, graph)
+  if (report !== null)
+    return (
+      <Report
+        text={report}
+        sources={research?.sources}
+        suggestions={research?.search_suggestions_html}
+      />
+    )
+  if (fields.length > 0) return <AnswerFields fields={fields} labelOf={labelOf} say={say} />
+  // the steps end a moment before the run does: no verdict until it has ended
+  if (!run.finished_at) return null
+  return (
+    <p role="status" className="t-note">
+      {t('helpers.run.no_result')}
+    </p>
+  )
+}
+
 /** The answer of a finished run as a document: what was asked, then the answer on a sheet (a
  *  research report with its numbered sources, or the result's fields). Where there is room, the
  *  run's facts and the contents sit in the margin. A rejection is told by `Rejected`, a failure
@@ -134,15 +175,9 @@ export function RunAnswer({
   children?: ReactNode
 }) {
   const t = useT()
-  const result = run.result ?? {}
-  const research = researchStep(run)?.output
-  const isReport = !!research && typeof result.report === 'string'
-  const fields = answerFields(result)
-  const labelOf = labelsOf(graph, 'output')
-  const say = { yes: t('helpers.answer.yes'), no: t('helpers.answer.no') }
-  const text = isReport ? String(result.report) : answerText(fields, labelOf, say)
+  const { text } = useAnswer(run, graph)
   const { body, headings } = useHeadings(text)
-  if (run.status !== 'done' || result.decision === 'rejected') return null
+  if (run.status !== 'done' || run.result?.decision === 'rejected') return null
   return (
     <section aria-label={t('helpers.node.output')} className="@container min-w-0">
       <div className={cn('grid gap-4 @4xl:gap-8', facts && '@4xl:grid-cols-[minmax(0,1fr)_14rem]')}>
@@ -164,22 +199,7 @@ export function RunAnswer({
                 <Asked run={run} graph={graph} />
               </header>
               <div ref={body} className="run-doc t-body space-y-4 pt-6 break-words">
-                {isReport ? (
-                  <Report
-                    text={text}
-                    sources={research.sources}
-                    suggestions={research.search_suggestions_html}
-                  />
-                ) : fields.length > 0 ? (
-                  <AnswerFields fields={fields} labelOf={labelOf} say={say} />
-                ) : (
-                  // the steps end a moment before the run does: no verdict until it has ended
-                  run.finished_at && (
-                    <p role="status" className="t-note">
-                      {t('helpers.run.no_result')}
-                    </p>
-                  )
-                )}
+                <RunAnswerBody run={run} graph={graph} />
               </div>
             </div>
           </article>

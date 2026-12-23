@@ -19,16 +19,20 @@ export function Block({
   count,
   note,
   alert,
+  more,
   footer,
   className,
   children,
 }: {
   id: string
   title: string
-  count: number
+  /** How many lines it holds, 0 = empty; left out for a text, which has no count. */
+  count?: number
   /** What an empty block says, beside its title. */
   note: ReactNode
   alert?: boolean
+  /** Small buttons at the end of the title's line. */
+  more?: ReactNode
   footer?: ReactNode
   className?: string
   children: ReactNode
@@ -43,17 +47,23 @@ export function Block({
         className,
       )}
     >
-      <div className="flex shrink-0 flex-wrap items-baseline gap-x-3">
+      <div
+        className={cn('flex shrink-0 gap-x-3', more ? 'items-center' : 'flex-wrap items-baseline')}
+      >
         <h2
           id={`${id}-h`}
-          className={cn('t-caps', alert && count > 0 ? 'text-vermilion' : 'text-ink')}
+          className={cn(
+            't-caps min-w-0 break-words',
+            alert && count !== 0 ? 'text-vermilion' : 'text-ink',
+          )}
         >
           {title}
-          {count > 0 && <span className="text-soft"> · {count}</span>}
+          {!!count && <span className="text-soft"> · {count}</span>}
         </h2>
         {count === 0 && <p className="t-note">{note}</p>}
+        {more && <span className="ml-auto flex shrink-0">{more}</span>}
       </div>
-      {count > 0 && (
+      {count !== 0 && (
         // `relative`: a screen-reader label inside must not stretch the page
         <div className="relative -mx-1 min-h-0 overflow-y-auto px-1 py-1 flow:max-h-80">
           {children}

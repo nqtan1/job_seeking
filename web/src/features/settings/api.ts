@@ -61,6 +61,25 @@ export function useSetJobViews() {
   })
 }
 
+type TodayBlock = components['schemas']['TodayBlock']
+
+/** The blocks of Today, kept with the account; null = the standard page. */
+export function useSetTodayBlocks() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (today_blocks: TodayBlock[] | null) =>
+      void unwrap(await api.PATCH('/api/v1/me/preferences', { body: { today_blocks } })),
+    onSuccess: (_, today_blocks) => {
+      // shown at once: the old page must not flash back while the account is read again
+      qc.setQueryData<components['schemas']['MeResponse']>(
+        ['me'],
+        (me) => me && { ...me, today_blocks },
+      )
+      void qc.invalidateQueries({ queryKey: ['me'] })
+    },
+  })
+}
+
 /** What the assistant remembers about the user (Settings › Memory). */
 export const useMemory = () =>
   useQuery({

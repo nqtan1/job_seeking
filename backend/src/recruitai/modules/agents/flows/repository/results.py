@@ -34,9 +34,14 @@ async def result_summaries(
             FlowRun.result["decision"].astext == "rejected",
             func.coalesce(FlowRun.result["note"].astext, ""),
         ),
-        else_=func.coalesce(FlowRun.result["text"].astext, FlowRun.result.cast(String)),
+        else_=func.coalesce(
+            FlowRun.result["text"].astext,
+            FlowRun.result["report"].astext,
+            FlowRun.result.cast(String),
+        ),
     )
-    stmt = select(FlowRun.id, Flow.name, func.left(text, 140), FlowRun.created_at)
+    plain = func.replace(text, "**", "")  # no Markdown bold marks in a one-line summary
+    stmt = select(FlowRun.id, Flow.name, func.left(plain, 140), FlowRun.created_at)
     stmt = stmt.join(Flow, Flow.id == FlowRun.flow_id)
     stmt = stmt.where(FlowRun.org_id == org_id, Flow.org_id == org_id, *_kept())
     if flow_id is not None:

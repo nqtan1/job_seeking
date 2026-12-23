@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -110,8 +111,9 @@ async def _web_search(c: Call) -> dict[str, str]:
     await c.db.commit()  # nothing held open across the model call
     answer = await c.llm.ground(
         query=c.get("query"),
-        system=SEARCH_SYSTEM,
-        feature="flow_web_search@1",
+        # "this week" means nothing to a model that does not know the date
+        system=f"{SEARCH_SYSTEM} Today is {datetime.now(UTC):%Y-%m-%d}.",
+        feature="flow_web_search@2",
         continuation=False,  # a step that starts a search is quota-checked
     )
     out = {

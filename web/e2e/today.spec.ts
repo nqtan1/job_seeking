@@ -169,3 +169,34 @@ test('a failed session is said on the work, and the next question is answered', 
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText(/Scripted answer/)).toBeVisible()
 })
+
+test('follow a topic: a block that fills itself, kept after a reload', async ({ page }) => {
+  await signUp(page, 'follow')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Customize' }).click()
+  const left = page.getByRole('region', { name: 'Left column' })
+  await expect(left.getByRole('textbox')).toHaveCount(1)
+  await expectNoA11yViolations(page)
+  // by hand: a card dragged to the other column
+  if (test.info().project.name === 'desktop') {
+    const right = page.getByRole('region', { name: 'Right column' })
+    await right.getByRole('listitem').last().dragTo(left.getByRole('listitem').first())
+    await expect(left.getByRole('textbox')).toHaveCount(2)
+  }
+  await left.getByRole('button', { name: 'Add a block' }).click()
+  const panel = page.getByRole('dialog', { name: 'Add a block' })
+  await panel.getByRole('textbox', { name: 'Topic' }).fill('small language models')
+  await expectNoA11yViolations(page)
+  await panel.getByRole('button', { name: 'Follow this topic' }).click()
+
+  const block = page.getByRole('region', { name: 'small language models' })
+  await expect(block.getByText('Scripted.')).toBeVisible({ timeout: 60_000 }) // the worker's answer
+  await expect(block.getByRole('link', { name: 'Example research' })).toBeVisible()
+  await expect(block.getByRole('link', { name: /^next: Monday/ })).toBeVisible()
+  await page.reload()
+  await expect(block.getByText('Scripted.')).toBeVisible()
+  await expectNoA11yViolations(page)
+  await block.getByRole('link', { name: /^next: / }).click()
+  await expect(page).toHaveURL(/\/automate\?flow=/)
+  await expect(page.getByText('Search the web').first()).toBeVisible()
+})

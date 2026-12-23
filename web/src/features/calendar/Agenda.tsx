@@ -28,10 +28,12 @@ const MONTH_CELL_ITEMS = 3 // lines a month cell shows before "+N more"
  *  in place. The view and the day live in the address (`/?view=week&date=2026-12-21`). */
 export function Agenda({
   next,
+  title,
   className,
 }: {
   /** What comes next (from the Today brief): said when today is empty. */
   next: { title: string; at: string }[]
+  title?: string | null
   className?: string
 }) {
   const t = useCalendarText()
@@ -75,7 +77,7 @@ export function Agenda({
       )}
     >
       <h2 id="calendar-h" className="t-caps text-ink">
-        {t('c.title')}
+        {title || t('c.title')}
       </h2>
       <Controls />
       {q.data && !q.data.connected && (

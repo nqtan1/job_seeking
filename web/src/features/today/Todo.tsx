@@ -8,7 +8,7 @@ import { useTodayText } from './messages'
 
 /** What the job search asks for: interviews coming, follow-ups due, offers saved but not applied
  *  to. Hidden while the person tracks no application. */
-export function Todo() {
+export function Todo({ title }: { title?: string | null }) {
   const t = useTodayText()
   const apps = useApplications()
   if (apps.error) return <ErrorMessage error={apps.error} />
@@ -18,7 +18,7 @@ export function Todo() {
   return (
     <Block
       id="todo"
-      title={t('d.todo')}
+      title={title || t('d.todo')}
       count={items.length}
       note={t('d.todo_none')}
       footer={

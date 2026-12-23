@@ -1,5 +1,5 @@
 import './lib' // registers the Studio messages
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useId } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
@@ -22,7 +22,7 @@ const LINK = 'text-vermilion underline underline-offset-2'
 /** A link in a report. A citation jumps to its source; any other address is shown in full, so
  *  text taken from a web page can never hide where it leads. */
 function ReportLink({ href, children }: ComponentProps<'a'>) {
-  if (href?.startsWith('#source-'))
+  if (href?.startsWith('#source'))
     return (
       <a
         href={href}
@@ -69,6 +69,7 @@ export function Report({
 }) {
   const t = useT()
   const list = sourcesOf(sources)
+  const id = `source${useId()}` // Today can show several reports
   return (
     <div className="run-doc min-w-0 space-y-4">
       <div className="t-body max-w-[44rem] space-y-3 break-words">
@@ -77,7 +78,7 @@ export function Report({
           components={components}
           disallowedElements={['img']}
         >
-          {linkCitations(text, list.length)}
+          {linkCitations(text, list.length, id)}
         </ReactMarkdown>
       </div>
       {list.length > 0 && (
@@ -86,7 +87,7 @@ export function Report({
           <h3>{t('helpers.report.sources')}</h3>
           <ol className="t-ui m-0 list-none divide-y divide-rule p-0">
             {list.map((s) => (
-              <li key={s.n} id={`source-${s.n}`} className="flex gap-3 py-2.5 target:bg-muted">
+              <li key={s.n} id={`${id}-${s.n}`} className="flex gap-3 py-2.5 target:bg-muted">
                 <span className="w-5 shrink-0 text-right text-soft tabular-nums">{s.n}</span>
                 <span className="min-w-0 break-words">
                   {safeLink(s.url) ? (

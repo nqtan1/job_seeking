@@ -42,6 +42,7 @@ class MeResult:
     weekly_goal: int | None
     language: Language
     job_views: list[dict[str, str]]
+    today_blocks: list[dict[str, Any]] | None
 
 
 async def get_me(db: AsyncSession, ctx: OrgContext) -> MeResult:
@@ -56,6 +57,7 @@ async def get_me(db: AsyncSession, ctx: OrgContext) -> MeResult:
         weekly_goal=user.weekly_goal,
         language=user.language,  # type: ignore[arg-type]
         job_views=user.job_views,
+        today_blocks=user.today_blocks,
     )
 
 
@@ -76,6 +78,7 @@ async def export_data(
             "display_name": user.display_name,
             "created_at": user.created_at.isoformat(),
             "job_views": user.job_views,
+            "today_blocks": user.today_blocks,
         },
         "organization": {"name": org.name, "kind": org.kind},
     }
@@ -350,11 +353,13 @@ async def user_language(db: AsyncSession, user_id: UUID) -> Language:
 async def set_preferences(
     db: AsyncSession, *, user_id: UUID, changes: dict[str, Any]
 ) -> None:
-    """Only the fields the client sent; ``weekly_goal`` None switches the goal off."""
+    """Only the fields the client sent; None switches ``weekly_goal`` off and resets
+    ``today_blocks`` to the standard page."""
     values = {
         k: v
         for k, v in changes.items()
-        if k in ("email_reminders", "weekly_goal", "language", "job_views")
+        if k
+        in ("email_reminders", "weekly_goal", "language", "job_views", "today_blocks")
         and not (k in ("email_reminders", "language", "job_views") and v is None)
     }
     if values:

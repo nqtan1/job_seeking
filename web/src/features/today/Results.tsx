@@ -28,7 +28,17 @@ function useDeleteRun() {
 }
 
 /** The results of the week; right click (or the "..." button) offers Open, Copy title and Delete. */
-export function Results({ items, now }: { items: TodayItem[]; now: number }) {
+export function Results({
+  items,
+  now,
+  title,
+  className,
+}: {
+  items: TodayItem[]
+  now: number
+  title?: string | null
+  className?: string
+}) {
   const t = useTodayText()
   const common = useT()
   const navigate = useNavigate()
@@ -39,13 +49,13 @@ export function Results({ items, now }: { items: TodayItem[]; now: number }) {
     <>
       <Section
         id="results"
-        title={t('d.results')}
+        title={title || t('d.results')}
         empty={t('d.results_none')}
         items={items}
         now={now}
         action={{ to: '/automate', label: t('d.results_go') }}
         menu={menu}
-        className="max-lg:order-last"
+        className={className}
         footer={del.error && <ErrorMessage error={del.error} />}
       />
       <RowMenu

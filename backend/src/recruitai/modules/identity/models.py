@@ -3,6 +3,7 @@ not native enums, so adding a value is an ordinary migration."""
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -76,6 +77,10 @@ class User(Base):
     # Saved filters of the Jobs screen: kept with the account, not in one browser.
     job_views: Mapped[list[dict[str, str]]] = mapped_column(
         JSONB, nullable=False, server_default="[]"
+    )
+    # The blocks of Today, as the person arranged them (ADR 0074); null = the standard page.
+    today_blocks: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True)
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

@@ -6,7 +6,7 @@ import { DaybookToday } from '@/features/today/Daybook'
 import { pathOf, type TodayItem } from '@/features/today/lib'
 import { quietApp, renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn(), PATCH: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 const reply = vi.hoisted(() => ({ stream: vi.fn() }))
 vi.mock('@/features/coach/api', async (original) => ({
@@ -237,5 +237,115 @@ test('the masthead counts every review that needs you, a session one too', async
   expect(await screen.findByRole('link', { name: 'Inbox · 1 need you' })).toHaveAttribute(
     'href',
     '/inbox',
+  )
+})
+
+const FLOW = '00000000-0000-4000-8000-0000000000f1'
+const run = (id: string, status: string, more = {}) => ({
+  id,
+  flow_id: FLOW,
+  status,
+  created_at: new Date(Date.now() - 72e5).toISOString(),
+  finished_at: status === 'done' ? new Date(Date.now() - 72e5).toISOString() : null,
+  wake_at: null,
+  ...more,
+})
+/** The app with one flow, "Small models", whose last good run found one paper. */
+function withFlow(me: { today_blocks: object[] | null }, runs: object[], schedules: object[]) {
+  const board = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/me') return { data: { helpers_enabled: true, ...me } }
+    if (url === '/api/v1/flows') return { data: [{ id: FLOW, name: 'Small models' }] }
+    if (url === '/api/v1/flows/{flow_id}/runs') return { data: runs }
+    if (url === '/api/v1/flows/{flow_id}/schedules') return { data: schedules }
+    if (url === '/api/v1/flow-runs/{run_id}')
+      return {
+        data: {
+          ...run('r1', 'done'),
+          inputs: {},
+          handoffs: [],
+          result: { report: '**Tiny but mighty**, 20 December' },
+          steps: [{ status: 'done', output: { sources: 'Tiny paper: https://example.org/p' } }],
+        },
+      }
+    return board(url)
+  })
+}
+
+test('Customize: move, rename, take away and add a flow; Done saves the page to the account', async () => {
+  const me: { today_blocks: object[] | null } = { today_blocks: null }
+  withFlow(me, [], [])
+  mocks.PATCH.mockImplementation(async (_u: string, o: { body: typeof me }) => {
+    me.today_blocks = o.body.today_blocks
+    return { response: { status: 204 } }
+  })
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  await screen.findByRole('region', { name: /Needs you/ })
+  await userEvent.click(screen.getByRole('button', { name: 'Customize' }))
+  const right = within(await screen.findByRole('region', { name: 'Right column' }))
+  expect(right.queryByRole('button', { name: 'Take away: Needs you' })).not.toBeInTheDocument()
+  await userEvent.click(right.getByRole('button', { name: 'Take away: Job search: to do' }))
+  await userEvent.click(right.getByRole('button', { name: 'Move up: Results' }))
+  await userEvent.click(right.getByRole('button', { name: 'Move to the left column: In progress' }))
+  await userEvent.type(right.getByRole('textbox', { name: 'Name of the block Results' }), 'News')
+  const left = within(screen.getByRole('region', { name: 'Left column' }))
+  await userEvent.click(left.getByRole('button', { name: 'Add a block' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add: Small models' }))
+  expect(mocks.PATCH).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+  expect(await screen.findByRole('region', { name: /^News/ })).toBeInTheDocument()
+  const saved = me.today_blocks as {
+    kind: string
+    column: string
+    title?: string
+    flow_id?: string
+  }[]
+  expect(saved.map((b) => [b.column, b.kind, b.title ?? b.flow_id ?? ''])).toEqual([
+    ['left', 'calendar', ''],
+    ['right', 'needs', ''],
+    ['right', 'results', 'News'],
+    ['left', 'running', ''],
+    ['left', 'flow', FLOW],
+  ])
+
+  await userEvent.click(screen.getByRole('button', { name: 'Customize' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Back to the standard page' }))
+  expect(await screen.findByRole('region', { name: /^Results/ })).toBeInTheDocument()
+  expect(me.today_blocks).toBeNull()
+})
+
+test('a flow block shows the last good answer with its sources, says a failure, and runs again', async () => {
+  const blocks = [
+    { kind: 'needs', column: 'right' },
+    { kind: 'flow', column: 'left', flow_id: FLOW, title: 'Papers' },
+    { kind: 'flow', column: 'left', flow_id: `${W}9` },
+  ]
+  const schedule = {
+    enabled: true,
+    inputs: { topic: 'small models' },
+    job_id: null,
+    next_run_at: new Date(Date.now() + 864e5).toISOString(),
+  }
+  withFlow({ today_blocks: blocks }, [run('r2', 'failed'), run('r1', 'done')], [schedule])
+  mocks.POST.mockResolvedValue({ data: run('r3', 'queued') })
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  const block = within(await screen.findByRole('region', { name: 'Papers' }))
+  expect(await block.findByText('Tiny but mighty')).toBeInTheDocument()
+  expect(block.getByRole('link', { name: 'Tiny paper' })).toHaveAttribute(
+    'href',
+    'https://example.org/p',
+  )
+  expect(block.getByRole('link', { name: /last run failed/ })).toHaveAttribute(
+    'href',
+    '/automations/runs/r2',
+  )
+  expect(block.getByRole('link', { name: /^next: / })).toBeInTheDocument()
+  expect(screen.getByText('This flow is no longer there.')).toBeInTheDocument()
+  expect(mocks.POST).not.toHaveBeenCalled() // opening Today runs nothing
+  await userEvent.click(block.getByRole('button', { name: 'Run now: Papers' }))
+  expect(mocks.POST).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/flows/{flow_id}/runs',
+    expect.objectContaining({ body: { inputs: schedule.inputs, job_id: null } }),
   )
 })

@@ -39,6 +39,7 @@ from recruitai.modules.identity.schemas import (
     OnboardingOut,
     PreferencesIn,
     SessionPolicyOut,
+    TodayBlock,
     UserOut,
 )
 
@@ -68,6 +69,9 @@ async def read_me(
         weekly_goal=result.weekly_goal,
         language=result.language,
         job_views=result.job_views,
+        today_blocks=[TodayBlock.model_validate(b) for b in result.today_blocks]
+        if result.today_blocks is not None
+        else None,
         helpers_enabled=settings.helpers_enabled,
         cv_review_enabled=settings.cv_review_enabled,
         results_enabled=settings.results_enabled,
@@ -95,7 +99,7 @@ async def update_preferences(
     await service.set_preferences(
         db,
         user_id=ctx.user_id,
-        changes=body.model_dump(exclude_unset=True),
+        changes=body.model_dump(mode="json", exclude_unset=True),
     )
     return Response(status_code=204)
 

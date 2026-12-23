@@ -33,6 +33,15 @@ export function useLabels(graph: Graph | undefined, agents: Agent[] | undefined)
   }, [graph, agents, t])
 }
 
+/** The browser's time zone: what a schedule's times are local to. */
+export const detectZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
+}
+
 /** "1.2 s" under a minute, "2 min 5 s" beyond; "< 0.1 s" instead of a misleading "0.0 s". */
 export function seconds(ms: number): string {
   if (ms < 100) return '< 0.1 s'

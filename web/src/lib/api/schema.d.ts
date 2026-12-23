@@ -5946,6 +5946,8 @@ export interface components {
             job_views: {
                 [key: string]: string;
             }[];
+            /** Today Blocks */
+            today_blocks?: components["schemas"]["TodayBlock"][] | null;
             /**
              * Helpers Enabled
              * @default false
@@ -6392,7 +6394,8 @@ export interface components {
         };
         /**
          * PreferencesIn
-         * @description Send only what changes; ``weekly_goal: null`` switches the goal off.
+         * @description Send only what changes; ``weekly_goal: null`` switches the goal off and
+         *     ``today_blocks: null`` brings the standard Today page back.
          */
         PreferencesIn: {
             /** Email Reminders */
@@ -6405,6 +6408,8 @@ export interface components {
             job_views?: {
                 [key: string]: string;
             }[] | null;
+            /** Today Blocks */
+            today_blocks?: components["schemas"]["TodayBlock"][] | null;
         };
         /**
          * PreviewIn
@@ -7925,6 +7930,30 @@ export interface components {
             reason: string;
             first: components["schemas"]["TidyItemOut"];
             second: components["schemas"]["TidyItemOut"];
+        };
+        /**
+         * TodayBlock
+         * @description One block of the Today page (ADR 0074): a built-in one, or the latest result of a flow.
+         *     It only points at a flow; what it shows is read through the flow's own, org-scoped routes.
+         */
+        TodayBlock: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "calendar" | "needs" | "todo" | "running" | "results" | "flow";
+            /**
+             * Column
+             * @enum {string}
+             */
+            column: "left" | "right";
+            /**
+             * Title
+             * @description The person's own name for it.
+             */
+            title?: string | null;
+            /** Flow Id */
+            flow_id?: string | null;
         };
         /** TodayItem */
         TodayItem: {
