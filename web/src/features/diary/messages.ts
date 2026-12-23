@@ -39,6 +39,7 @@ const diary = defineMessages({
       'The text could not be checked against your facts, so it was not kept. Please try again.',
     'err.diary_failed': 'The page could not be written. Please try again.',
     'err.diary_timeout': 'Writing took too long and was stopped. Please try again.',
+    'diary.written': 'Written {at}. What you did since is not in it: write it again to add it.',
     'diary.retry': 'Try again',
     'diary.summary': 'Summary',
     'diary.highlights': 'Highlights',
@@ -128,6 +129,8 @@ const diary = defineMessages({
       "Le texte n'a pas pu être vérifié avec vos faits, il n'a donc pas été gardé. Réessayez.",
     'err.diary_failed': "La page n'a pas pu être écrite. Réessayez.",
     'err.diary_timeout': "L'écriture a pris trop de temps et a été arrêtée. Réessayez.",
+    'diary.written':
+      "Écrite le {at}. Ce que vous avez fait depuis n'y figure pas : réécrivez-la pour l'ajouter.",
     'diary.retry': 'Réessayer',
     'diary.summary': 'Résumé',
     'diary.highlights': 'Temps forts',
@@ -218,6 +221,8 @@ const diary = defineMessages({
       'Không thể kiểm chứng nội dung với các việc của bạn nên nó không được giữ lại. Vui lòng thử lại.',
     'err.diary_failed': 'Không thể viết trang này. Vui lòng thử lại.',
     'err.diary_timeout': 'Việc viết mất quá nhiều thời gian nên đã dừng. Vui lòng thử lại.',
+    'diary.written':
+      'Viết lúc {at}. Những việc bạn làm sau đó chưa có trong trang: hãy viết lại để thêm vào.',
     'diary.retry': 'Thử lại',
     'diary.summary': 'Tóm tắt',
     'diary.highlights': 'Điểm nổi bật',

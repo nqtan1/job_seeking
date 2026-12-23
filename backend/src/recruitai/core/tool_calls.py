@@ -338,7 +338,9 @@ async def _service() -> dict[str, Any]:
 async def _client(url: str, timeout: float) -> Client:
     headers = {}
     if url.startswith("https://"):  # Cloud Run: an ID token of this service's account
-        headers["Authorization"] = f"Bearer {await _token(url.removesuffix('/mcp'))}"
+        headers["Authorization"] = (
+            f"Bearer {await service_token(url.removesuffix('/mcp'))}"
+        )
     http = http_client(headers, timeout)
     # pinned to the modern protocol: one request per call, no discovery round trip
     return Client(
@@ -351,7 +353,8 @@ def http_client(headers: dict[str, str], timeout: float) -> httpx2.AsyncClient:
     return httpx2.AsyncClient(headers=headers, timeout=timeout)
 
 
-async def _token(audience: str) -> str:
+async def service_token(audience: str) -> str:
+    """A Google ID token of this service's account, for a private service of ours (tools, rag)."""
     kept = _tokens.get(audience)
     if kept and time.monotonic() - kept[1] < _TOKEN_TTL_S:
         return kept[0]

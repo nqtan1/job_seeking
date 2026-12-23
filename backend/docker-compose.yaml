@@ -29,5 +29,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # The library's GraphRAG service (ADR 0078), only with `--profile rag`. Models: see ../rag/README.md; `docker compose
+  # exec postgres createdb -U postgres recruitai_rag` once. The app then needs RAG_URL=http://localhost:8020.
+  rag:
+    profiles: [rag]
+    build: ../rag
+    command: ["sh", "-c", "python -m rag.db && exec uvicorn --factory rag.app:create_app --host 0.0.0.0 --port 8000"]
+    environment:
+      ENV: local
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/recruitai_rag
+      EMBED_MODEL: ${RAG_EMBED_MODEL:-openai:bge-m3}
+      EXTRACT_MODEL: ${RAG_EXTRACT_MODEL:-openai:qwen3}
+      RERANK_MODEL: ${RAG_RERANK_MODEL:-}
+      OPENAI_BASE_URL: ${RAG_OPENAI_BASE_URL:-http://host.docker.internal:11434/v1}
+      OPENAI_API_KEY: ${RAG_OPENAI_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["8020:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
 volumes:
   pgdata:

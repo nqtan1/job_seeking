@@ -255,6 +255,8 @@ async def edit_page(
         value = getattr(changes, name)
         if name == "own_words":
             value = value or ""  # a sent null empties it
+        elif value is not None and not value.strip():
+            value = None  # a blank summary: the written one comes back
         # Postgres text cannot hold NUL
         setattr(page, name, value.replace("\x00", "") if value is not None else None)
     await db.commit()

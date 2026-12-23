@@ -174,6 +174,11 @@ test('own words typed while offline are still there after leaving the page', asy
   expect(await screen.findByRole('textbox', { name: 'Your own words' })).toHaveValue('offline')
   expect(await screen.findByText('Saved', {}, { timeout: 3_000 })).toBeInTheDocument()
 })
+test('a page of a period that still goes on says what is not in it', async () => {
+  page = { ...written, ends_on: '2099-01-01' }
+  open()
+  expect(await screen.findByText(/What you did since is not in it/)).toBeInTheDocument()
+})
 test('a rewrite that failed keeps the earlier text on the page', async () => {
   page = { ...written, status: 'failed', error_code: 'diary_unverified' }
   open()

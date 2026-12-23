@@ -34,6 +34,7 @@ from recruitai.modules.coach import files as chat_files
 from recruitai.modules.coach import service as coach
 from recruitai.modules.cvreview import service as cvreview
 from recruitai.modules.diary import service as diary
+from recruitai.modules.documents import rag
 from recruitai.modules.documents import service as documents
 from recruitai.modules.identity import service as identity
 from recruitai.modules.jobs import service as jobs
@@ -45,6 +46,7 @@ from recruitai.modules.todos import service as todos
 from recruitai.modules.work import service as work
 
 logger = logging.getLogger(__name__)
+
 EXPORT_TASK_KIND = "privacy.export_user_data"
 EXPORT_MAX_BYTES = 256 * 1024 * 1024
 _EXTENSIONS = {
@@ -187,8 +189,14 @@ async def delete_account(
     )  # before the sealed tokens go with the rows
     for org_id in org_ids:
         await storage.delete_prefix(f"orgs/{org_id}/")
+        await rag.delete_org(org_id)
     await identity.delete_account_rows(db, user_id=user_id, org_ids=org_ids)
     await db.commit()
+    for org_id in org_ids:  # a paper a running job sent between the two steps above
+        try:
+            await rag.delete_org(org_id)
+        except UpstreamUnavailable:
+            logger.error("late library purge failed", extra={"org_id": str(org_id)})
     await delete_identity()
 
 

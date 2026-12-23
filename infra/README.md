@@ -48,6 +48,17 @@ A new secret needs its value before Cloud Run can start a revision that reads it
 add the value, then the full apply. Radar link key: `openssl rand -base64 32 | gcloud secrets versions add
 recruitai-radar-link-secret --data-file=- --project <project>` (rotating it voids links already sent).
 
+## The library's GraphRAG service (`rag.tf`, ADR 0078)
+Everything is off until `deploy_rag = true`. First time per env, in this order:
+1. `./deploy.sh plan <env>` then apply: makes the account, the database `recruitai_rag`, its login and turns the Ranking API on.
+2. `./create_extensions.sh <project>`: the vector extension there, and the migrate account's right to make tables.
+3. `./deploy.sh build <env>`: pushes the `rag` image.
+4. `deploy_rag = true`, plan, apply: the service, its migrate job, and `RAG_URL` on api, tools and worker.
+5. `gcloud run jobs execute recruitai-rag-migrate --region europe-west9 --project <project> --wait`: its tables. CD and `deploy.sh deploy` do it from then on.
+Libraries now build their index there; agents keep the old search. Compare (`backend/scripts/knowledge_eval.py`), then `rag_search = true`.
+Back: `rag_search = false`. `deploy_rag = false` also stops the indexing (the database stays).
+`rag_model_servers` lets people use their own model there: their papers are sent to it, so list only servers you accept.
+
 ### Connections (Google Calendar, Telegram)
 The Tools screen shows "Server settings missing" until these four secrets have a value (then redeploy the API and worker):
 | Secret | Where the value comes from |

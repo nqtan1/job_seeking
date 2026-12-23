@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { useDeletePage, usePage, useWrite } from './api'
 import { Counts, Everything, LINK } from './Facts'
-import { title, type Page } from './lib'
+import { title, today, type Page } from './lib'
 import { useDiaryText } from './messages'
 import { OwnWords } from './OwnWords'
 import { Story } from './Story'
@@ -44,6 +44,7 @@ function Written({ page }: { page: Page }) {
           {title(page, locale)}
         </h2>
       </header>
+      <Actions page={page} />
       {writing && (
         <div role="status" className="space-y-2">
           <p>{t('diary.writing')}</p>
@@ -62,7 +63,6 @@ function Written({ page }: { page: Page }) {
       <OwnWords key={page.id} id={page.id} initial={page.own_words} />
       {!writing && <Counts counts={page.counts} />}
       <Everything period={page.period} facts={page.facts} leftOut={page.facts_left_out ?? 0} />
-      <Actions page={page} />
       <p className="t-note">{t('diary.copy')}</p>
     </article>
   )
@@ -73,12 +73,21 @@ function Actions({ page }: { page: Page }) {
   const write = useWrite()
   const remove = useDeletePage()
   const go = useNavigate()
+  const { locale } = useI18n()
+  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
   const again = () => write.mutate({ period: page.period, on: page.starts_on })
   const label = t(page.status === 'failed' ? 'diary.retry' : 'diary.again')
   const edited = page.edited_summary != null
   const busy = page.status === 'writing' || write.isPending
+  // the period goes on: what was done after the page was written is not in it
+  const running = page.status !== 'writing' && page.written_at && page.ends_on >= today()
   return (
     <div className="space-y-2">
+      {running && (
+        <p className="t-note">
+          {t('diary.written', { at: dateTime.format(new Date(page.written_at!)) })}
+        </p>
+      )}
       {edited && <p className="t-note">{t('diary.again_note')}</p>}
       <div className="flex flex-wrap gap-2">
         {edited ? (

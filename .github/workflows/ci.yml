@@ -180,6 +180,42 @@ jobs:
       - name: pytest (${{ matrix.group }})
         run: bash tests/ci_group.sh ${{ matrix.group }}
 
+  rag:
+    name: "Library service (rag) · lint, types, audit, tests"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: rag
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: rag/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy --strict src
+      - name: pip-audit (locked runtime dependencies)
+        run: |
+          uv export --frozen --no-dev --no-emit-project -o /tmp/req.txt
+          uvx pip-audit -r /tmp/req.txt --no-deps --disable-pip
+      - run: uv run pytest
+
   tests-web:
     name: Tests · web unit
     runs-on: ubuntu-latest
@@ -259,13 +295,14 @@ jobs:
         include:
           - { image: api, name: api image }
           - { image: worker, name: worker image (offline letters) }
+          - { image: rag, name: rag image, dir: rag, file: Dockerfile }
     defaults:
       run:
-        working-directory: backend
+        working-directory: ${{ matrix.dir || 'backend' }}
     steps:
       - uses: actions/checkout@v7
       - name: Build ${{ matrix.image }} image
-        run: docker build -f Dockerfile.${{ matrix.image }} -t recruitai-${{ matrix.image }}:ci .
+        run: docker build -f ${{ matrix.file || format('Dockerfile.{0}', matrix.image) }} -t recruitai-${{ matrix.image }}:ci .
       - name: ${{ matrix.image }} image runs as non-root
         run: |
           user="$(docker run --rm recruitai-${{ matrix.image }}:ci whoami)"
@@ -345,6 +382,7 @@ jobs:
       - security-backend
       - security-web
       - tests-backend
+      - rag
       - tests-web
       - contract-api-types
       - build-web

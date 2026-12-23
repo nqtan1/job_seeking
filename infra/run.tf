@@ -5,7 +5,7 @@
 locals {
   image = "${var.region}-docker.pkg.dev/${var.project_id}/recruitai"
 
-  plain_env = {
+  plain_env = merge({
     ENV                       = var.env
     FIREBASE_PROJECT_ID       = var.project_id
     STORAGE_BACKEND           = "gcs"
@@ -20,7 +20,11 @@ locals {
     SECRETS_BACKEND           = "kms"                               # people's secrets (ADR 0056); the migrate job does not get it
     SECRETS_KMS_KEY           = google_kms_crypto_key.secrets.id
     AI_HIGH_LIMIT_EMAILS      = jsonencode(var.ai_high_limit_emails)
-  }
+    }, var.deploy_rag ? {
+    RAG_URL           = local.rag_base # ADR 0078: the library's index is built there
+    RAG_SEARCH        = tostring(var.rag_search)
+    RAG_MODEL_SERVERS = jsonencode(var.rag_model_servers)
+  } : {})
   # Deterministic Cloud Run URL (name + project number + region): known before the service exists,
   # unchanged by deploys. Never rename recruitai-tools.
   tools_base = "https://recruitai-tools-${data.google_project.this.number}.${var.region}.run.app"
