@@ -131,3 +131,20 @@ async def summaries(
 async def count(session: AsyncSession, *, org_id: UUID) -> int:
     stmt = select(func.count()).select_from(CvReview).where(CvReview.org_id == org_id)
     return (await session.execute(stmt)).scalar_one()
+
+
+async def created_between(
+    session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str | None, datetime]]:
+    """(id, title, detail, at) of the rows made in [start, end): the diary's facts."""
+    stmt = select(
+        CvReview.id,
+        func.coalesce(CvReview.name, CvReview.track),
+        func.concat(CvReview.score, "/100"),
+        CvReview.created_at,
+    ).where(
+        CvReview.org_id == org_id,
+        CvReview.created_at >= start,
+        CvReview.created_at < end,
+    )
+    return [(i, t, d, a) for i, t, d, a in await session.execute(stmt)]

@@ -14,6 +14,7 @@ def test_the_sweeps_reminders_and_radar_are_scheduled_on_the_worker():
         "privacy:sweep_flow_runs",
         "privacy:fail_stale_sessions",
         "privacy:sweep_stale_tasks",
+        "privacy:diary_tick",
         "identity:send_application_reminders",
         "radar:run_all",
         "radar:retry_interrupted",

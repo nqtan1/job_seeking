@@ -9,7 +9,7 @@ journey is deterministic) and France Travail. ``E2E_LIVE_LLM=1`` skips the fake 
 import os
 
 # The isolated stack has no .env: switch on the features the browser tests cover.
-for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED"):
+for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED", "DIARY_ENABLED"):
     os.environ.setdefault(_flag, "true")
 # The job provider is faked below, but the tool is "Not set up" without credentials (CI has no .env).
 for _key in ("FRANCE_TRAVAIL_CLIENT_ID", "FRANCE_TRAVAIL_CLIENT_SECRET"):
@@ -35,6 +35,7 @@ from recruitai.modules.candidates.schemas import (
     RawSkill,
 )
 from recruitai.modules.coach.team import ASK, Review
+from recruitai.modules.diary.story import DiaryDraft
 from recruitai.modules.jobs.router import get_job_provider
 from recruitai.modules.jobs.schemas import JobPosition
 from recruitai.modules.letters.schemas import (
@@ -44,11 +45,12 @@ from recruitai.modules.letters.schemas import (
 )
 from recruitai.modules.matching.schemas import FitCheck
 from recruitai.modules.radar.router import get_provider as get_radar_provider
-from tests.e2e_canned import LETTER_DRAFT
+from tests.e2e_canned import DIARY_DRAFT, LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider as RadarProvider
 from tests.fixtures.jobs import FakeJobProvider
 
 CANNED: dict[str, Any] = {
+    DiaryDraft.__name__: DIARY_DRAFT,
     "CVInformation": CVInformation(
         personal_info=PersonalInfo(name="Ada Lovelace", email="ada@example.test"),
         formations=[

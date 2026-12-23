@@ -116,7 +116,7 @@ class DiaryPagePatch(BaseModel):
     """Only the fields sent change. ``edited_summary: null`` brings the written one back."""
 
     edited_summary: str | None = Field(None, max_length=SUMMARY_MAX)
-    own_words: str = Field("", max_length=OWN_WORDS_MAX)
+    own_words: str | None = Field(None, max_length=OWN_WORDS_MAX)
 
 
 class DiarySettings(BaseModel):

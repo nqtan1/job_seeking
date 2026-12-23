@@ -32,7 +32,13 @@ MAX_LINES = 5  # listed under the text; the rest is a "+ n"
 MAX_LINE = 160
 # Telegram is for what needs the person or went wrong; "done" lines stay in the inbox (a flow
 # that should message the person says so with its own telegram step).
-PUSHED: frozenset[str] = frozenset({"run_failed", "review_needed", "reminder"})
+PUSHED: frozenset[str] = frozenset(
+    {"run_failed", "review_needed", "reminder", "diary_ready"}
+)
+# codes that have a sentence of their own, instead of their kind's
+_BY_CODE = frozenset(
+    {"review_expired", "children_failed", "diary_day", "diary_week", "diary_month"}
+)
 _TEXT: dict[str, dict[Language, str]] = {
     "run_done": {
         "en": "{name}: done.",
@@ -54,6 +60,22 @@ _TEXT: dict[str, dict[Language, str]] = {
         "en": "{flow_name}: waiting for your review.",
         "fr": "{flow_name} : en attente de votre relecture.",
         "vi": "{flow_name}: đang chờ bạn duyệt.",
+    },
+    # ``diary_ready`` with its period as code: the period only, never content (ADR 0077)
+    "diary_day": {
+        "en": "Your diary page for the day is ready.",
+        "fr": "Votre page de journal du jour est prête.",
+        "vi": "Trang nhật ký trong ngày của bạn đã sẵn sàng.",
+    },
+    "diary_week": {
+        "en": "Your diary page for the week is ready.",
+        "fr": "Votre page de journal de la semaine est prête.",
+        "vi": "Trang nhật ký tuần của bạn đã sẵn sàng.",
+    },
+    "diary_month": {
+        "en": "Your diary page for the month is ready.",
+        "fr": "Votre page de journal du mois est prête.",
+        "vi": "Trang nhật ký tháng của bạn đã sẵn sàng.",
     },
     # ``run_failed`` with one of these as its code: same kind, a sentence instead of the code
     "children_failed": {
@@ -110,7 +132,7 @@ async def _post(
         inbox=InboxMeta(kind=kind, link=link),
     )
     code = params.get("code")
-    text = str(code) if code in ("review_expired", "children_failed") else kind
+    text = str(code) if code in _BY_CODE else kind
     content = _TEXT[text][await identity.user_language(db, user_id)].format_map(
         {k: registry.one_line(str(v))[:80] for k, v in params.items()}
     )[:MAX_TEXT]

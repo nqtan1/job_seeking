@@ -91,3 +91,9 @@ async def summaries(
 
 async def count(db: AsyncSession, *, org_id: UUID) -> int:
     return await repository.count(db, org_id=org_id)
+
+
+async def created_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str | None, datetime]]:
+    return await repository.created_between(db, org_id=org_id, start=start, end=end)

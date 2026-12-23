@@ -5,7 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, text, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
@@ -371,3 +371,36 @@ async def delete_messages(
         delete(Message).where(Message.org_id == org_id, Message.id.in_(message_ids))
     )
     return int(result.rowcount)  # type: ignore[attr-defined]  # CursorResult for a DELETE
+
+
+async def chats_between(
+    session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, datetime]]:
+    """(conversation id, first words of its first message by the person, last one in the period)."""
+    mine = (Message.org_id == org_id, Message.role == "user")
+    last = (
+        select(Message.conversation_id, func.max(Message.created_at).label("at"))
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            *mine,
+            Conversation.org_id == org_id,
+            Conversation.kind == "chat",
+            Message.created_at >= start,
+            Message.created_at < end,
+        )
+        .group_by(Message.conversation_id)
+        .subquery()
+    )
+    first = (
+        select(Message.conversation_id, func.left(Message.content, 80).label("text"))
+        .where(*mine, Message.conversation_id.in_(select(last.c.conversation_id)))
+        .order_by(Message.conversation_id, Message.created_at)
+        .ext(distinct_on(Message.conversation_id))
+        .subquery()
+    )
+    rows = await session.execute(
+        select(last.c.conversation_id, first.c.text, last.c.at).join(
+            first, first.c.conversation_id == last.c.conversation_id
+        )
+    )
+    return [(i, t, a) for i, t, a in rows]

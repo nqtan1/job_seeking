@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import delete as sa_delete
-from sqlalchemy import func, select
+from sqlalchemy import func, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.notes.models import Note
@@ -79,3 +79,13 @@ async def summaries(
 async def count(session: AsyncSession, *, org_id: UUID) -> int:
     stmt = select(func.count()).select_from(Note).where(Note.org_id == org_id)
     return (await session.execute(stmt)).scalar_one()
+
+
+async def created_between(
+    session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str | None, datetime]]:
+    """(id, title, detail, at) of the rows made in [start, end): the diary's facts."""
+    stmt = select(Note.id, Note.title, null(), Note.created_at).where(
+        Note.org_id == org_id, Note.created_at >= start, Note.created_at < end
+    )
+    return [(i, t, d, a) for i, t, d, a in await session.execute(stmt)]

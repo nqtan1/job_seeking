@@ -984,3 +984,9 @@ async def export_data(
             await files_repository.all_for_org(db, org_id=org_id)
         ),
     }
+
+
+async def chats_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, datetime]]:
+    return await repository.chats_between(db, org_id=org_id, start=start, end=end)

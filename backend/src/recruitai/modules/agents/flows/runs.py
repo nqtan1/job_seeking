@@ -574,3 +574,12 @@ async def live_runs(
         (i, f, name, status, at, at + REVIEW_TTL if status == "waiting" else None, node)
         for i, f, name, status, at, node in rows
     ]
+
+
+async def finished_between(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, datetime]]:
+    """For the diary (ADR 0077)."""
+    return await result_rows.finished_between(
+        db, org_id=org_id, user_id=user_id, start=start, end=end
+    )

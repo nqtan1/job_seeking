@@ -3,6 +3,7 @@ rows via ``service.export_data``; the document row is created only after the obj
 
 import io
 import json
+import logging
 import zipfile
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -12,8 +13,9 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai import usage
+from recruitai.config import get_settings
 from recruitai.core import run_events, throttle
-from recruitai.core.db import bind_org, bypass_rls
+from recruitai.core.db import bind_org, bypass_rls, end_bypass_rls
 from recruitai.core.email import EmailSender
 from recruitai.core.errors import UpstreamUnavailable
 from recruitai.core.export import rows_as_dicts
@@ -31,6 +33,7 @@ from recruitai.modules.candidates import service as candidates
 from recruitai.modules.coach import files as chat_files
 from recruitai.modules.coach import service as coach
 from recruitai.modules.cvreview import service as cvreview
+from recruitai.modules.diary import service as diary
 from recruitai.modules.documents import service as documents
 from recruitai.modules.identity import service as identity
 from recruitai.modules.jobs import service as jobs
@@ -41,6 +44,7 @@ from recruitai.modules.radar import service as radar
 from recruitai.modules.todos import service as todos
 from recruitai.modules.work import service as work
 
+logger = logging.getLogger(__name__)
 EXPORT_TASK_KIND = "privacy.export_user_data"
 EXPORT_MAX_BYTES = 256 * 1024 * 1024
 _EXTENSIONS = {
@@ -106,6 +110,7 @@ async def build_export(
         calendar,
         coach,
         cvreview,
+        diary,
         notes,
         documents,
         radar,
@@ -203,6 +208,7 @@ AUTHORITY_EVENTS_KEPT = timedelta(days=90)
 RUN_EVENTS_KEPT = timedelta(days=30)  # live run steps (ADR 0057)
 TOOL_CHECKS_KEPT = timedelta(days=7)  # health of outside tools (MCP servers, Google)
 SWEEP_BATCH = 200
+DIARY_IDLE = timedelta(days=60)  # no automatic page for an account left alone
 
 
 async def sweep_ai_calls(db: AsyncSession, *, now: datetime) -> int:
@@ -226,6 +232,30 @@ async def fail_stale_sessions(db: AsyncSession, *, now: datetime) -> int:
     """Agent sessions whose worker died, across every org (ADR 0055)."""
     await bypass_rls(db)
     return await work.fail_stale(db, now=now)
+
+
+async def diary_tick(db: AsyncSession, *, now: datetime) -> int:
+    """Automatic diary pages (ADR 0077): the list of people is the one cross-org read; each is
+    then ticked under their own org. Blocked or long absent accounts cost nothing."""
+    if not get_settings().diary_enabled:
+        return 0
+    await bypass_rls(db)
+    people = await diary.automatic_people(db)
+    await end_bypass_rls(db)
+    owners = await identity.active_owner_ids(
+        db, org_ids=[org for org, _ in people], active_since=now - DIARY_IDLE
+    )
+    await db.commit()
+    started = 0
+    for org_id, user_id in people:
+        if owners.get(org_id) != user_id:
+            continue
+        try:
+            started += await diary.tick(db, org_id=org_id, user_id=user_id, now=now)
+        except Exception as exc:  # noqa: BLE001  (one person never stops the others)
+            await db.rollback()
+            logger.error("diary tick failed", extra={"error_type": type(exc).__name__})
+    return started
 
 
 async def sweep_radar_runs(db: AsyncSession, *, now: datetime) -> int:

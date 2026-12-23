@@ -409,3 +409,9 @@ async def accept_tidy(
     kept = keep.id
     await _drop(db, storage, drop)
     return kept
+
+
+async def added_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str | None, datetime]]:
+    return await repo.added_between(db, org_id=org_id, start=start, end=end)

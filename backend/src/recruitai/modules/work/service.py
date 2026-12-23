@@ -457,3 +457,12 @@ async def export_data(
         name: rows_as_dicts(await repo.export_rows(db, org_id=org_id, model=model))
         for name, model in tables.items()
     }
+
+
+async def works_between(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str, datetime]]:
+    await bind_org(db, org_id)
+    return await repo.works_between(
+        db, org_id=org_id, user_id=user_id, start=start, end=end
+    )

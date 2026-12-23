@@ -71,3 +71,11 @@ async def export_data(
     db: AsyncSession, *, org_id: UUID
 ) -> dict[str, list[dict[str, Any]]]:
     return {"todos": rows_as_dicts(await repo.all_for_org(db, org_id=org_id))}
+
+
+async def in_period(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> list[Todo]:
+    return await repo.in_period(
+        db, org_id=org_id, user_id=user_id, start=start, end=end
+    )

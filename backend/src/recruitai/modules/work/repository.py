@@ -366,3 +366,18 @@ async def proofs[P: (Evidence, Claim)](
 
 async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:
     return list(await db.scalars(select(model).where(model.org_id == org_id)))
+
+
+async def works_between(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str, datetime]]:
+    """(id, title, status, at) of the person's works started in [start, end)."""
+    rows = await db.execute(
+        select(Work.id, Work.title, Work.status, Work.created_at).where(
+            Work.org_id == org_id,
+            Work.user_id == user_id,
+            Work.created_at >= start,
+            Work.created_at < end,
+        )
+    )
+    return [(i, t, s, a) for i, t, s, a in rows]

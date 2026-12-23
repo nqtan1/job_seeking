@@ -9,7 +9,7 @@ browser tests of the job radar: a scripted model (fit 38 for the Java offer, 74 
 import os
 
 # The isolated stack has no .env: switch on the features the browser tests cover.
-for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED"):
+for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED", "DIARY_ENABLED"):
     os.environ.setdefault(_flag, "true")
 
 import json
@@ -35,12 +35,13 @@ from recruitai.modules.cvreview.schemas import (
     LlmSummary,
     Quote,
 )
+from recruitai.modules.diary.story import DiaryDraft
 from recruitai.modules.jobs.providers import factory
 from recruitai.modules.letters.schemas import LetterDraft
 from recruitai.modules.matching.schemas import FitCheck
 from recruitai.modules.work.loop import Next
 from recruitai.worker import app  # noqa: F401  (the CLI reads ``app``)
-from tests.e2e_canned import LETTER_DRAFT
+from tests.e2e_canned import DIARY_DRAFT, LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider
 
 FAIL_FLAG = Path(".e2e-run/fail-ai")
@@ -127,6 +128,8 @@ class ScriptedFit(FakeLLMGateway):
             return cv_review(parts)
         if schema is LetterDraft:  # POST /letters runs in the worker
             return LETTER_DRAFT
+        if schema is DiaryDraft:  # POST /diary runs in the worker
+            return DIARY_DRAFT
         score = fit_score(parts)
         weak = score < 70
         return FitCheck.model_validate(

@@ -156,3 +156,12 @@ async def sweep_inactive_accounts(timestamp: int) -> None:
             now=datetime.now(UTC),
             delete_identity_for=delete_identity_for,
         )
+
+
+@blueprint.periodic(cron="*/15 * * * *")  # 20:00 local, half-hour zones included
+@blueprint.task(name="diary_tick", priority=BATCH)
+async def diary_tick(timestamp: int) -> None:
+    from recruitai.worker import session_factory
+
+    async with session_factory() as session:
+        await service.diary_tick(session, now=datetime.now(UTC))

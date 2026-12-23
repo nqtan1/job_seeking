@@ -202,3 +202,19 @@ async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> li
     await bind_org(db, org_id)
     rows = await db.execute(select(model).where(model.org_id == org_id))
     return list(rows.scalars())
+
+
+async def added_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str | None, datetime]]:
+    """(id, title, at) of the library items added in [start, end)."""
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(Document.id, Document.title, Document.created_at).where(
+            Document.org_id == org_id,
+            Document.kind.in_(LIBRARY_KINDS),
+            Document.created_at >= start,
+            Document.created_at < end,
+        )
+    )
+    return [(i, t, a) for i, t, a in rows]
