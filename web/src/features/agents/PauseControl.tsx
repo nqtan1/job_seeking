@@ -13,7 +13,7 @@ export function PauseControl() {
   if (!state.data) return <ErrorMessage error={state.error} />
   const paused = !!state.data.paused_at
   return (
-    <div className="flex max-w-[12rem] flex-col items-end gap-2 md:max-w-sm">
+    <div className="flex max-w-60 flex-col items-end gap-2 md:max-w-sm">
       {paused && (
         <p role="status" className="t-ui text-right font-semibold text-vermilion">
           {t('agents.paused')}

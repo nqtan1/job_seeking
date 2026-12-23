@@ -7,6 +7,7 @@ import { Rule } from '@/components/type/Rule'
 import { Toaster } from '@/components/Toaster'
 import { PauseControl } from '@/features/agents/PauseControl'
 import { SessionGuard } from '@/features/auth/SessionGuard'
+import { Season } from '@/features/seasons/Season'
 import { useRadarTitle } from '@/features/radar/useRadarTitle'
 import { useMe } from '@/lib/me'
 import { useAuthUser } from '@/lib/auth'
@@ -62,7 +63,8 @@ export function DaybookShell() {
       <header className="shrink-0 [view-transition-name:masthead] pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className={cn(FRAME, 'flex items-center gap-4')}>
           <Places />
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px]">
+          <Season />
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px] md:shrink-0">
             {me?.helpers_enabled && <PauseControl />}
             <Link
               to="/inbox"
@@ -134,7 +136,7 @@ function Places() {
   const w = useShellWords()
   const { pathname } = useLocation()
   return (
-    <nav aria-label={w('main')} className="min-w-0 flex-1 max-md:hidden">
+    <nav aria-label={w('main')} className="min-w-0 flex-auto max-md:hidden">
       <ul className="t-caps flex gap-5 overflow-x-auto">
         {PLACES.map((p) => {
           const here = p.on(pathname)

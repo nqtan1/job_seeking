@@ -9,7 +9,7 @@ const FOCUS =
   'rounded-(--control-radius) outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 
 /** A row of words to pick one from: the chosen one is ink and underlined. */
-function Choice<V extends string>(props: {
+export function Choice<V extends string>(props: {
   label: string
   value: V
   options: readonly { value: V; name: string }[]

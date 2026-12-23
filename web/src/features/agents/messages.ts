@@ -223,7 +223,7 @@ const agents = defineMessages({
     'agents.look_option': 'Apparence {n}',
     'agents.look_current': 'Apparence actuelle',
     'agents.look_saved': 'Apparence modifiée.',
-    'agents.pause': 'Mettre tous les agents en pause',
+    'agents.pause': 'Suspendre les agents',
     'agents.resume': 'Relancer tous les agents',
     'agents.paused':
       'Tous les agents sont en pause : ils lisent, mais n’écrivent et n’agissent sur rien.',

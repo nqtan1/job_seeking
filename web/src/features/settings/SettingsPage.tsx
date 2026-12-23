@@ -4,6 +4,7 @@ import { Rule } from '@/components/type/Rule'
 import { SignInMethods } from '@/features/auth/SignInMethods'
 import { TwoStepCard } from '@/features/auth/TwoStep'
 import { ConsentSettings } from '@/features/radar/Consent'
+import { SeasonChoice } from '@/features/seasons/SeasonChoice'
 import { SignatureCard } from '@/features/signature/SignatureCard'
 import { useT } from '@/i18n'
 import { useSearchState } from '@/lib/useSearchState'
@@ -122,6 +123,7 @@ function Body({ section }: { section: Section }) {
       return (
         <>
           <ThemeChoice />
+          <SeasonChoice />
           <LanguageChoice />
         </>
       )

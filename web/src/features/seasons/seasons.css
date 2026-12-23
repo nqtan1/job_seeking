@@ -1,0 +1,97 @@
+/* The masthead scenes. Everything moves twice, then rests (WCAG 2.2.2); reduced motion is handled
+   for the whole app in index.css. */
+:root {
+  --season-snow: oklch(0.87 0.022 240);
+  --season-snow-far: oklch(0.92 0.014 240);
+}
+.dark {
+  --season-snow: oklch(0.9 0.012 240);
+  --season-snow-far: oklch(0.42 0.02 245);
+}
+.season-swing,
+.season-glow,
+.season-smoke,
+.season-burst,
+.season-boat,
+.season-glide,
+.season-ears,
+.season-turn {
+  animation: 3.2s ease-in-out 2;
+}
+.season-swing {
+  animation-name: season-swing;
+}
+.season-glow {
+  animation-name: season-glow;
+}
+.season-smoke {
+  animation-name: season-smoke;
+}
+.season-burst {
+  animation-name: season-burst;
+}
+.season-boat {
+  animation-name: season-boat;
+}
+.season-glide {
+  animation-name: season-glide;
+}
+.season-ears {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation-name: season-swing;
+}
+.season-turn {
+  animation-name: season-turn;
+}
+.season-late {
+  animation-delay: 0.7s;
+}
+@keyframes season-swing {
+  25% {
+    transform: rotate(5deg);
+  }
+  75% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes season-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes season-smoke {
+  50% {
+    transform: translate(1.5px, -1.5px);
+    opacity: 0.25;
+  }
+}
+@keyframes season-burst {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  45%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes season-boat {
+  25% {
+    transform: translate(3px, 0.6px);
+  }
+  75% {
+    transform: translate(-3px, -0.6px);
+  }
+}
+@keyframes season-glide {
+  50% {
+    transform: translate(14px, -3px);
+  }
+}
+@keyframes season-turn {
+  50% {
+    transform: rotate(15deg);
+  }
+}
