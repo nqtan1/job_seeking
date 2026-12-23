@@ -36,6 +36,7 @@ from recruitai.ai.gateway import (
     Usage,
     UserTurn,
     provider_errors,
+    qwen_capabilities,
     without_nul,
 )
 from recruitai.ai.metering import Meter, estimate_prompt
@@ -139,7 +140,8 @@ def _messages(system: str, turns: list[Turn]) -> list[dict[str, Any]]:
     ids: list[str] = []
     for turn in turns:
         if isinstance(turn, UserTurn):
-            out.append({"role": "user", "content": turn.text})
+            parts = [_to_openai_content(p) for p in (*turn.parts, TextPart(turn.text))]
+            out.append({"role": "user", "content": parts if turn.parts else turn.text})
         elif isinstance(turn, ToolCallTurn):
             out.append(
                 turn.raw
@@ -348,10 +350,7 @@ class QwenGateway:
                         yield chunk.choices[0].delta.content
 
     def capabilities(self, feature: str | None = None) -> BackendCapabilities:
-        # Tool calling needs the vLLM server started with --enable-auto-tool-choice (QWEN_TOOLS).
-        return BackendCapabilities(
-            function_calling=self._settings.qwen_tools, web_grounding=False
-        )
+        return qwen_capabilities(self._settings)
 
     async def converse(
         self,
@@ -365,7 +364,12 @@ class QwenGateway:
         must_call: bool = False,  # ponytail: not forced here, "required" is unproven on Qwen
         continuation: bool = False,
     ) -> AsyncGenerator[ChatEvent]:
-        model_name = self.model_name(model, feature)
+        client, model_name = self._client, self.model_name(model, feature)
+        if any(isinstance(t, UserTurn) and t.parts for t in turns):
+            # images go to the vision server, as in ``_route``; it is not started with tool calling
+            client = self._vl_client
+            model_name = self._settings.qwen_vl_model_name or model_name
+            tools = []
         timeout = self._settings.ai_call_timeout_s
         extra: dict[str, Any] = {}
         if tools:
@@ -390,7 +394,7 @@ class QwenGateway:
             call.prompt_estimate = estimate_prompt(system, turns, tools)
             with provider_errors(APIError):
                 completion = await wait_for(
-                    self._client.chat.completions.create(  # type: ignore[call-overload]  # plain-dict messages, as in stream()
+                    client.chat.completions.create(  # type: ignore[call-overload]  # plain-dict messages, as in stream()
                         model=model_name,
                         messages=_messages(system, turns),
                         stream=True,

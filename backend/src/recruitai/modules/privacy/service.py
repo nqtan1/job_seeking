@@ -28,6 +28,7 @@ from recruitai.modules.agents.helpers import service as agents
 from recruitai.modules.applications import service as applications
 from recruitai.modules.calendar import service as calendar
 from recruitai.modules.candidates import service as candidates
+from recruitai.modules.coach import files as chat_files
 from recruitai.modules.coach import service as coach
 from recruitai.modules.cvreview import service as cvreview
 from recruitai.modules.documents import service as documents
@@ -46,6 +47,7 @@ _EXTENSIONS = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "text/plain": ".txt",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
 }
 
 
@@ -122,6 +124,12 @@ async def build_export(
                 db, storage, org_id=org_id
             ):
                 path = f"files/{document.kind}/{document.id}{_EXTENSIONS.get(document.mime, '')}"
+                if blob is None:
+                    missing_files.append(path)
+                else:
+                    archive.writestr(path, blob)
+            async for file, blob in chat_files.iter_files(db, storage, org_id=org_id):
+                path = f"files/chat/{file.conversation_id}/{file.id}{_EXTENSIONS.get(file.mime, '')}"
                 if blob is None:
                     missing_files.append(path)
                 else:
@@ -223,6 +231,9 @@ async def sweep_radar_runs(db: AsyncSession, *, now: datetime) -> int:
 
 
 async def sweep_exports(db: AsyncSession, storage: Storage, *, now: datetime) -> int:
+    # chat uploads never sent ride this hourly tick, across every org (ADR 0055, 0073)
+    await bypass_rls(db)
+    await chat_files.sweep_unsent(db, storage, now=now)
     return await documents.sweep_older_than(
         db, storage, kind="export", cutoff=now - EXPORT_KEPT
     )

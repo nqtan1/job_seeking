@@ -17,8 +17,8 @@ export function useWide() {
   return wide
 }
 
-/** The pane's state in the URL: what it shows, for which answer, and which source / job / run. */
-export const PANE_KEYS = ['pane', 'msg', 'cite', 'job', 'run'] as const
+/** The pane's state in the URL: what it shows, for which answer, and which source / job / run / file. */
+export const PANE_KEYS = ['pane', 'msg', 'cite', 'job', 'run', 'file'] as const
 export type PaneState = Record<(typeof PANE_KEYS)[number], string>
 export type PaneSet = (patch: Partial<PaneState>) => void
 

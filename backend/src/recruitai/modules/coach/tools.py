@@ -23,6 +23,7 @@ from recruitai.core.errors import NotFound
 from recruitai.core.language import Language
 from recruitai.modules.agents.flows.team import Team
 from recruitai.modules.coach import context, guard
+from recruitai.modules.coach.files import READ, View
 from recruitai.modules.coach.schemas import ProposalMeta
 from recruitai.modules.coach.team import Asked
 from recruitai.modules.jobs import service as jobs
@@ -183,6 +184,9 @@ class ToolContext:
     team: Team | None = None
     lane: Lane | None = None
     message: str = ""
+    files: View = field(
+        default_factory=View
+    )  # the chat's files, as this turn shows them
 
 
 _LABELS = {
@@ -192,6 +196,7 @@ _LABELS = {
     "ask_agent": "Asking an agent",
     "run_this_flow": "Preparing an action",
     "answer_directly": "No agent needed",
+    READ: "Reading a file",
 }
 
 

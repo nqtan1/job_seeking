@@ -12,6 +12,7 @@ import { isLive, useRun } from '@/lib/flowRun'
 import { safeLink } from '@/lib/links'
 import { cn } from 'cn'
 import type { Citation, useMessages } from './api'
+import { FilesView } from './Files'
 import { useContextMenu } from '@/components/contextMenu'
 import { CiteMenu, type CiteTarget } from './CiteMenu'
 import { sameCite } from './lib'
@@ -184,11 +185,13 @@ function RunView({ id }: { id: string }) {
 /** Beside the conversation: what the answer points to (its sources, a job, a run) and "How I got
  *  this". What is shown lives in the URL, so a reload or a shared link comes back the same. */
 export function ChatPane({
+  chat,
   messages,
   state,
   set,
   onClose,
 }: {
+  chat: string | undefined
   messages: Message[]
   state: PaneState
   set: PaneSet
@@ -197,6 +200,7 @@ export function ChatPane({
   const t = useT()
   const message = paneMessage(messages, state.msg)
   const meta = message?.meta
+  const files = messages.flatMap((m) => m.files ?? [])
   // nothing chosen: the last answer's sources, else its steps
   const view =
     state.pane === 'closed' || !state.pane
@@ -208,7 +212,9 @@ export function ChatPane({
             ? 'sources'
             : meta
               ? 'steps'
-              : 'sources'
+              : files.length
+                ? 'files'
+                : 'sources'
       : state.pane
   const tab = (id: string, label: string) => (
     <button
@@ -228,6 +234,7 @@ export function ChatPane({
       <div className="flex items-center gap-6 border-b border-rule">
         {tab('sources', t('coach.activity.sources_title'))}
         {tab('steps', t('coach.pane.how'))}
+        {(files.length > 0 || view === 'files') && tab('files', t('coach.files.title'))}
         {state.job && tab('job', t('coach.pane.job'))}
         {state.run && tab('run', t('coach.pane.run'))}
         <button
@@ -238,6 +245,9 @@ export function ChatPane({
           <X className="size-4" aria-hidden /> {t('coach.pane.close')}
         </button>
       </div>
+      {view === 'files' && (
+        <FilesView chat={chat ?? ''} files={files} chosen={state.file} set={set} />
+      )}
       {view === 'steps' && <StepsView message={message} />}
       {view === 'job' && state.job && <JobView id={state.job} />}
       {view === 'run' && state.run && <RunView id={state.run} />}

@@ -240,6 +240,7 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "skill_versions",
         "lessons",
         "calendar_blocks",
+        "chat_files",
     }
 
 

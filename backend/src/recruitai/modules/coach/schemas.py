@@ -5,13 +5,14 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from recruitai.core.inbox import Kind
 
 Role = Literal["user", "assistant"]
 ConversationKind = Literal["chat", "assistant"]
 MAX_MESSAGE_CHARS = 4000
+MAX_FILES_PER_MESSAGE = 5
 
 
 class ConversationIn(BaseModel):
@@ -35,7 +36,38 @@ class ConversationPatch(BaseModel):
 
 
 class MessageIn(BaseModel):
-    content: str = Field(..., min_length=1, max_length=MAX_MESSAGE_CHARS)
+    content: str = Field("", max_length=MAX_MESSAGE_CHARS)
+    file_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=MAX_FILES_PER_MESSAGE,
+        description="Files uploaded to this conversation, to send with the message.",
+    )
+
+    @model_validator(mode="after")
+    def _says_something(self) -> "MessageIn":
+        if not self.content and not self.file_ids:
+            raise ValueError("a message needs text or a file")
+        return self
+
+
+class ChatFileOut(BaseModel):
+    """A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said."""
+
+    id: UUID
+    name: str
+    mime: str
+    size: int
+    pages: int = Field(description="Of a PDF; 1 for anything else.")
+    truncated: bool = Field(description="Too long: its end was not kept.")
+    message_id: UUID | None = Field(description="Null until it is sent.")
+    created_at: datetime
+
+
+class ChatFileDetail(ChatFileOut):
+    url: str = Field(description="A signed link that works for a few minutes.")
+    text: str = Field(
+        description="The start of what the agent reads; empty for an image or a scan."
+    )
 
 
 class FocusJob(BaseModel):
@@ -168,7 +200,8 @@ class MessageMeta(BaseModel):
     )
     degraded: list[str] = Field(
         default_factory=list,
-        description="Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed.",
+        description="Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, "
+        "check_failed, file_not_shown.",
     )
     actions: list[ProposalMeta] = Field(
         default_factory=list,
@@ -186,6 +219,7 @@ class MessageOut(BaseModel):
     content: str
     created_at: datetime
     meta: MessageMeta | None = None
+    files: list[ChatFileOut] = Field(default_factory=list)
 
 
 class ConversationSummary(BaseModel):
@@ -196,7 +230,7 @@ class ConversationSummary(BaseModel):
         description="'assistant': the inbox conversation (GET /coach/assistant).",
     )
     title: str | None = Field(
-        description="The first message, clipped; null if none was sent."
+        description="The first message, clipped, or its first file's name; null if none was sent."
     )
     updated_at: datetime
 

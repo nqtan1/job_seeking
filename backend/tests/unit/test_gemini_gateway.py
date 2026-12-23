@@ -475,3 +475,20 @@ async def test_a_follow_up_call_of_the_turn_is_counted_but_not_refused_by_quota(
         continuation=True,
     ):
         pass
+
+
+async def test_converse_hands_the_files_of_a_turn_over_as_they_are(db_session):
+    from recruitai.ai.gateway import FilePart, UserTurn
+
+    org_id, user_id = await _org_user(db_session)
+    gateway, client = _stream_gateway(db_session, org_id, user_id, _converse_chunks([]))
+    files = (TextPart("f1:"), FilePart(b"%PDF-1.4", "application/pdf", 2))
+    async for _ in gateway.converse(
+        system="s", turns=[UserTurn("Read it", files)], tools=[], feature="coach@3"
+    ):
+        pass
+    sent = client.aio.models.generate_content_stream.await_args.kwargs["contents"]
+    first, pdf, last = sent[0].parts
+    assert (first.text, last.text) == ("f1:", "Read it")  # the words come last
+    blob = pdf.inline_data
+    assert (blob.mime_type, blob.data) == ("application/pdf", b"%PDF-1.4")

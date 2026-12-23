@@ -127,10 +127,11 @@ export const streamMessage = (
   content: string,
   onEvent: OnEvent,
   signal?: AbortSignal,
+  fileIds: string[] = [],
 ) =>
   stream(
     `/api/v1/coach/conversations/${conversationId}/messages`,
-    { content },
+    { content, file_ids: fileIds },
     onEvent,
     signal,
   ).then(() => track('chat_sent'))

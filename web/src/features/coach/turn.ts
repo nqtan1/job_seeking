@@ -13,11 +13,14 @@ import {
 import { cardFromEvent, saveLiveActions, type ActionCardData } from './actions'
 import type { Context, Step, Usage } from './activity'
 import type { TeamCheckData } from './FlowTeam'
+import { uploadChatFile, useDraftFiles } from './files'
 import { StreamCut } from './lib'
+import { useT } from '@/i18n'
 
 /** The reply being streamed: everything the events have said so far. */
 export type Pending = {
   user: string
+  files: { name: string; mime: string }[]
   assistant: string
   steps: Step[]
   thought: string
@@ -31,8 +34,9 @@ export type Pending = {
   replacing: boolean // regenerating: the stored last reply is hidden meanwhile
 }
 
-const fresh = (user: string, replacing: boolean): Pending => ({
+const fresh = (user: string, files: File[], replacing: boolean): Pending => ({
   user,
+  files: files.map((f) => ({ name: f.name, mime: f.type })),
   assistant: '',
   steps: [],
   thought: '',
@@ -126,6 +130,41 @@ async function storedReply(
   return undefined
 }
 
+type Start = (id: string, onEvent: OnEvent, signal: AbortSignal) => Promise<void>
+
+/** The files did not arrive, so the message was never sent: no reply to look for. */
+class UploadFailed extends Error {}
+
+/** Upload the message's files, then send it: the chat shows both as one step. */
+const sendWithFiles =
+  (content: string, files: File[], t: ReturnType<typeof useT>): Start =>
+  async (id, onEvent, signal) => {
+    if (!files.length) return streamMessage(id, content, onEvent, signal)
+    const step = { id: 'files', label: t('coach.files.sending') }
+    onEvent('step', { ...step, status: 'running' })
+    const ids = await Promise.all(files.map((f) => uploadChatFile(id, f, signal))).catch((e) => {
+      throw new UploadFailed('', { cause: e })
+    })
+    onEvent('step', { ...step, label: t('coach.files.uploaded'), status: 'done' })
+    return streamMessage(id, content, onEvent, signal, ids)
+  }
+
+/** The chat a new one's first message goes to. A failed first message is tried again in the same
+ *  chat (its files are already there), unless the job, agent or flow changed. */
+function useOpening() {
+  const opened = useRef<{ key: string; id: string }>(undefined)
+  const open = async (about: Parameters<typeof createConversation>[0]) => {
+    const key = JSON.stringify(about)
+    if (opened.current?.key !== key)
+      opened.current = { key, id: (await createConversation(about)).id }
+    return opened.current.id
+  }
+  const forget = () => {
+    opened.current = undefined
+  }
+  return { open, forget }
+}
+
 /** One streamed turn at a time, and what is typed in the box meanwhile. */
 export function useChatTurn(
   conversationId: string | undefined,
@@ -146,6 +185,9 @@ export function useChatTurn(
   const [said, setSaid] = useState(() => (location.state as { said?: string } | null)?.said ?? '')
   const end = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController>(undefined)
+  const t = useT()
+  const draft = useDraftFiles()
+  const opening = useOpening()
   const inFlow = flowId ? { flow_id: flowId } : {}
 
   useEffect(() => () => abort.current?.abort(), [])
@@ -154,15 +196,11 @@ export function useChatTurn(
   }, [messages, pending])
 
   /** Run one streamed turn. `start` posts to the right endpoint; nothing is stored unless the
-   *  reply completes, so on a failure or a stop the user's text goes back in the box. */
-  const run = async (
-    user: string,
-    replacing: boolean,
-    start: (id: string, onEvent: OnEvent, signal: AbortSignal) => Promise<void>,
-  ) => {
+   *  reply completes, so on a failure or a stop the user's text and files go back in the box. */
+  const run = async (user: string, files: File[], replacing: boolean, start: Start) => {
     if (pending) return
     setError(undefined)
-    setPending(fresh(user, replacing))
+    setPending(fresh(user, files, replacing))
     abort.current = new AbortController()
     const cards: ActionCardData[] = []
     let messageId = ''
@@ -170,9 +208,8 @@ export function useChatTurn(
     let cid = conversationId
     const before = qc.getQueryData<Stored[]>(['messages', conversationId])?.at(-1)?.id
     try {
-      const id =
-        conversationId ??
-        (await createConversation({ job_id: draftJob, agent_id: agentId, ...inFlow })).id
+      const about = { job_id: draftJob, agent_id: agentId, ...inFlow }
+      const id = conversationId ?? (await opening.open(about))
       cid = id
       await start(
         id,
@@ -194,9 +231,11 @@ export function useChatTurn(
       if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
+      if (stopped) opening.forget() // the server may still answer there
+      const unsent = e instanceof UploadFailed
       const looks = cut(e) ? LOOKS_AFTER_CUT : 1
       const stored =
-        !stopped && cid
+        !stopped && !unsent && cid
           ? await storedReply(qc, cid, user, before, looks, abort.current?.signal)
           : undefined
       setPending(undefined)
@@ -205,21 +244,26 @@ export function useChatTurn(
           navigate(`/chat/${cid}`, { replace: true, state: { said: stored.content } })
         return
       }
-      if (!replacing) setText(user)
-      if (!stopped) setError(e)
+      if (!replacing) {
+        setText(user)
+        draft.reset(files)
+      }
+      if (!stopped) setError(unsent ? e.cause : e)
     }
   }
 
   const send = async (content: string) => {
-    if (!content.trim()) return
+    const files = draft.files
+    if ((!content.trim() && !files.length) || pending) return
     setText('')
-    await run(content, false, (id, onEvent, signal) => streamMessage(id, content, onEvent, signal))
+    draft.reset()
+    await run(content, files, false, sendWithFiles(content, files, t))
   }
 
   const regenerate = (userText: string) =>
     conversationId &&
-    void run(userText, true, (id, onEvent, signal) => regenerateReply(id, onEvent, signal))
+    void run(userText, [], true, (id, onEvent, signal) => regenerateReply(id, onEvent, signal))
 
   const stop = () => abort.current?.abort()
-  return { text, setText, pending, error, said, end, stop, send, regenerate }
+  return { text, setText, draft, pending, error, said, end, stop, send, regenerate }
 }

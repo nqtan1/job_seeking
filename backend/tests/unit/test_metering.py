@@ -1,6 +1,7 @@
 """The provider-neutral token meter (ADR 0068): pure arithmetic."""
 
-from recruitai.ai.metering import Meter, units
+from recruitai.ai.gateway import FilePart, TextPart, UserTurn
+from recruitai.ai.metering import FILE_TOKENS, Meter, estimate_prompt, units
 from recruitai.config import TokenWeights
 
 
@@ -33,3 +34,8 @@ def test_the_provider_count_wins_and_silence_is_estimated():
     refused = Meter(prompt_estimate=30)  # failed before any reply: free
     assert refused.settle(ok=False) is False
     assert (refused.input_tokens, refused.output_tokens) == (0, 0)
+
+
+def test_files_in_a_turn_are_estimated_by_page():
+    turn = UserTurn("abcd", (TextPart("abcd"), FilePart(b"", "application/pdf", 3)))
+    assert estimate_prompt("", [turn]) == 2 + 3 * FILE_TOKENS

@@ -28,6 +28,14 @@ export const common = {
   'err.link_invalid': 'This link is invalid or has expired.',
   'err.email_not_verified':
     'Confirm your email address first: we sent you a link. You can resend it from Settings.',
+  'err.file_unsupported':
+    'This file type cannot be read. Send an image (PNG, JPEG, WebP), a PDF, a Word file (.docx), Markdown or text.',
+  'err.file_too_large': 'The file is too large (10 MB at most).',
+  'err.file_unreadable': 'The file could not be opened. Is it damaged or protected by a password?',
+  'err.file_empty': 'The file is empty.',
+  'err.file_scan_too_long': 'This scanned PDF is too long: send at most 30 pages at a time.',
+  'err.file_gone': 'A file of this message is no longer here. Attach it again.',
+  'err.chat_files_full': 'This chat holds as many files as it can. Remove one or start a new chat.',
   'err.documents_limit': 'You have reached today’s upload limit. Please try again tomorrow.',
   'err.task_timeout': 'This took too long and was stopped. Please try again.',
   'err.letter_failed': 'The letter could not be written. Please try again.',

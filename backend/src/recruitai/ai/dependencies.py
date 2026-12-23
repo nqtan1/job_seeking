@@ -11,7 +11,12 @@ from uuid import UUID
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import BackendCapabilities, Lane, LLMGateway
+from recruitai.ai.gateway import (
+    BackendCapabilities,
+    Lane,
+    LLMGateway,
+    qwen_capabilities,
+)
 from recruitai.ai.overrides import effective_settings
 from recruitai.config import Provider, Settings, get_settings
 from recruitai.core.db import bind_org, get_db, new_session
@@ -73,9 +78,7 @@ class _RoutingGateway:
         # Provider-level facts: answered without building a client (a missing key or URL
         # must not fail a route that never calls a model).
         if self._settings.provider_for(feature) == "qwen":
-            return BackendCapabilities(
-                function_calling=self._settings.qwen_tools, web_grounding=False
-            )
+            return qwen_capabilities(self._settings)
         return BackendCapabilities()
 
     def converse(self, **kwargs: Any) -> AsyncGenerator[Any]:

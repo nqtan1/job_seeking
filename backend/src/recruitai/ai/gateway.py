@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.config import Settings
 from recruitai.core.errors import AppError, UpstreamUnavailable
 
 T = TypeVar("T", bound=BaseModel)
@@ -40,6 +41,7 @@ class TextPart:
 class FilePart:
     data: bytes
     mime_type: str
+    pages: int = 1  # of a PDF: what it is estimated to weigh (``ai/metering.py``)
 
 
 Part = TextPart | FilePart
@@ -52,6 +54,20 @@ class BackendCapabilities:
 
     function_calling: bool = True
     web_grounding: bool = True
+    # files a ``UserTurn`` may carry (ADR 0073); what a model cannot see is given as text
+    sees_images: bool = True
+    sees_pdfs: bool = True
+
+
+def qwen_capabilities(settings: Settings) -> BackendCapabilities:
+    """Of the OpenAI-compatible servers, from settings alone. Tool calling needs vLLM started with
+    --enable-auto-tool-choice (QWEN_TOOLS); images need the vision server; no PDF."""
+    return BackendCapabilities(
+        function_calling=settings.qwen_tools,
+        web_grounding=False,
+        sees_images=bool(settings.qwen_vl_model_name),
+        sees_pdfs=False,
+    )
 
 
 @dataclass(frozen=True)
@@ -78,6 +94,8 @@ class ToolResult:
 @dataclass(frozen=True)
 class UserTurn:
     text: str
+    # files to look at, each with a line of text naming it; read before ``text``
+    parts: tuple[Part, ...] = ()
 
 
 @dataclass(frozen=True)

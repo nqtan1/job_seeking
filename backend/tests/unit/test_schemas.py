@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -14,7 +15,13 @@ from recruitai.modules.applications.schemas import (
     next_statuses,
 )
 from recruitai.modules.candidates.schemas import CVInformation
-from recruitai.modules.coach.schemas import MAX_MESSAGE_CHARS, ConversationIn, MessageIn
+from recruitai.modules.coach.filetext import MAX_BYTES
+from recruitai.modules.coach.schemas import (
+    MAX_FILES_PER_MESSAGE,
+    MAX_MESSAGE_CHARS,
+    ConversationIn,
+    MessageIn,
+)
 from recruitai.modules.jobs.schemas import (
     FileJobIn,
     JobIn,
@@ -110,7 +117,7 @@ def test_prompt_keeps_its_grounding_and_language_rules_and_is_versioned():
     assert "personal assistant" in p and "career coach" in p
     assert "Do not invent facts" in p  # grounded in the provided data
     assert "same language the user" in p  # answers in the user's language
-    assert coach.PROMPT_VERSION == "coach@9"
+    assert coach.PROMPT_VERSION == "coach@10"
 
 
 def test_message_bounds_and_optional_job():
@@ -306,3 +313,10 @@ def test_a_library_hit_becomes_a_citation_that_opens_the_reader():
     web = Citation(**asdict(Source("a", "https://a.test", "a.test")))
     assert web.document_id is None and web.quote is None
     assert _library_sources("not json") == []
+
+
+def test_the_web_checks_chat_files_against_the_same_limits():
+    """The composer refuses a file before the upload; both sides must agree (ADR 0073)."""
+    web = (Path(__file__).parents[3] / "web/src/features/coach/files.ts").read_text()
+    assert f"MAX_FILES = {MAX_FILES_PER_MESSAGE}\n" in web
+    assert f"MAX_FILE_BYTES = {MAX_BYTES // 1024 // 1024} * 1024 * 1024\n" in web

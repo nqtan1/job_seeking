@@ -29,6 +29,7 @@ from recruitai.core.errors import (
 )
 from recruitai.core.logging import get_context
 from recruitai.core.ratelimit import limit_ai
+from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.coach import actions, service
 from recruitai.modules.coach.models import Conversation
@@ -261,10 +262,11 @@ async def delete_conversation(
     conversation_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> Response:
-    """Permanently deletes the conversation and all its messages."""
+    """Permanently deletes the conversation, all its messages and its files."""
     await service.delete_conversation(
-        db, org_id=ctx.org_id, conversation_id=conversation_id
+        db, storage, org_id=ctx.org_id, conversation_id=conversation_id
     )
     return Response(status_code=204)
 
@@ -315,6 +317,7 @@ async def send_message(
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
     settings: Annotated[Settings, Depends(get_settings)],
     lane: Annotated[Lane, Depends(get_lane)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -324,9 +327,11 @@ async def send_message(
             org_id=ctx.org_id,
             conversation_id=conversation_id,
             content=body.content,
+            file_ids=body.file_ids,
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,
+            storage=storage,
         )
     )
 
@@ -352,6 +357,7 @@ async def regenerate(
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
     settings: Annotated[Settings, Depends(get_settings)],
     lane: Annotated[Lane, Depends(get_lane)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -365,6 +371,7 @@ async def regenerate(
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,
+            storage=storage,
         )
     )
 

@@ -39,10 +39,16 @@ def estimate_prompt(
     for item in items:
         if isinstance(item, str):
             texts.append(item)
-        elif isinstance(item, TextPart | UserTurn):
+        elif isinstance(item, TextPart):
             texts.append(item.text)
+        elif isinstance(item, UserTurn):
+            texts += [
+                item.text,
+                *(p.text for p in item.parts if isinstance(p, TextPart)),
+            ]
+            files += sum(p.pages for p in item.parts if isinstance(p, FilePart))
         elif isinstance(item, FilePart):
-            files += 1
+            files += item.pages
         elif isinstance(item, ToolCallTurn):
             texts += [json.dumps(c.args, default=str) for c in item.calls]
         else:

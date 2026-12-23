@@ -59,9 +59,8 @@ def _contents(turns: list[Turn]) -> list[types.Content]:
     out: list[types.Content] = []
     for turn in turns:
         if isinstance(turn, UserTurn):
-            out.append(
-                types.Content(role="user", parts=[types.Part.from_text(text=turn.text)])
-            )
+            parts = [_to_genai_part(p) for p in (*turn.parts, TextPart(turn.text))]
+            out.append(types.Content(role="user", parts=parts))
         elif isinstance(turn, ToolCallTurn):
             out.append(turn.raw)  # the model's own message, signatures included
         elif isinstance(turn, ToolResultTurn):

@@ -13,6 +13,7 @@ import { ActionCard, ActionCards, InboxRow } from './ActionCard'
 import { stepsFromMeta, type Context } from './activity'
 import { ChatList } from './ChatList'
 import { ChatBar } from './ChatBar'
+import { SentFiles } from './Files'
 import { FlowHome, TeamNote } from './FlowTeam'
 import { AnswerTools, Bubble, ChatHome, Composer } from './ChatParts'
 import { PANE_KEYS, useWide, type PaneSet, type PaneState } from './lib'
@@ -36,7 +37,7 @@ export function ChatPage() {
   const flowId = conversationId ? (conversation.data?.flow_id ?? null) : params.get('flow')
   const focusJob = conversationId ? (conversation.data?.job_id ?? null) : draftJob
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
-  const { text, setText, pending, error, said, end, stop, send, regenerate } = useChatTurn(
+  const { text, setText, draft, pending, error, said, end, stop, send, regenerate } = useChatTurn(
     conversationId,
     draftJob,
     agentId,
@@ -46,12 +47,7 @@ export function ChatPage() {
   )
   useAskOnce(send, !conversationId)
 
-  const wide = useWide()
-  // the pane (what the answer points to) is in the URL; from xl it is open unless closed, below
-  // it opens as a side panel on a click
-  const [pane, setPane] = useSearchState(PANE_KEYS)
-  const paneOpen = wide ? pane.pane !== 'closed' : !!pane.pane && pane.pane !== 'closed'
-  const show: PaneSet = (patch) => setPane({ pane: 'sources', ...patch })
+  const { wide, pane, setPane, paneOpen, show } = usePane()
   // the chats list sits beside the chat only when the pane is not open; else it is the drawer
   const [listOpen, setListOpen] = useState(wide && !paneOpen)
 
@@ -62,14 +58,7 @@ export function ChatPage() {
 
   return (
     <div className="flex gap-8 lg:h-full lg:min-h-0">
-      {wide && listOpen && !paneOpen && (
-        <aside
-          aria-label={t('coach.chats')}
-          className="hidden h-full w-64 shrink-0 overflow-y-auto xl:block"
-        >
-          <ChatList />
-        </aside>
-      )}
+      {wide && listOpen && !paneOpen && <ChatsColumn />}
       {(!wide || paneOpen) && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
       <div className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col">
         <div className="mx-auto flex min-h-0 w-full max-w-[72ch] flex-1 flex-col">
@@ -105,6 +94,7 @@ export function ChatPage() {
           <Composer
             text={text}
             setText={setText}
+            draft={draft}
             pending={!!pending}
             send={send}
             onStop={stop}
@@ -117,9 +107,26 @@ export function ChatPage() {
           />
         </div>
       </div>
-      <PaneColumn wide={wide} open={paneOpen} messages={all} state={pane} set={setPane} />
+      <PaneColumn
+        chat={conversationId}
+        wide={wide}
+        open={paneOpen}
+        messages={all}
+        state={pane}
+        set={setPane}
+      />
     </div>
   )
+}
+
+/** The pane (what the answer points to) is in the URL; from xl it is open unless closed, below it
+ *  opens as a side panel on a click. */
+function usePane() {
+  const wide = useWide()
+  const [pane, setPane] = useSearchState(PANE_KEYS)
+  const paneOpen = wide ? pane.pane !== 'closed' : !!pane.pane && pane.pane !== 'closed'
+  const show: PaneSet = (patch) => setPane({ pane: 'sources', ...patch })
+  return { wide, pane, setPane, paneOpen, show }
 }
 
 /** The visible transcript is not live (streamed tokens and a reload of the history would be read
@@ -196,13 +203,16 @@ function Transcript({
                 usage={m.meta.usage}
               />
             )}
-            <Bubble
-              role={m.role}
-              cites={m.meta?.citations}
-              onCite={(i) => show({ msg: m.id, cite: String(i) })}
-            >
-              {m.content}
-            </Bubble>
+            <SentFiles files={m.files ?? []} onOpen={(id) => show({ pane: 'files', file: id })} />
+            {(m.content || m.role === 'assistant') && (
+              <Bubble
+                role={m.role}
+                cites={m.meta?.citations}
+                onCite={(i) => show({ msg: m.id, cite: String(i) })}
+              >
+                {m.content}
+              </Bubble>
+            )}
             {m.role === 'assistant' && m.meta && (
               <TeamNote
                 steps={m.meta.steps ?? []}
@@ -237,7 +247,7 @@ function Transcript({
               <AnswerTools
                 text={m.content}
                 onRegenerate={
-                  i === shown.length - 1 && !pending && lastUser
+                  i === shown.length - 1 && !pending && lastUser !== undefined
                     ? () => regenerate(lastUser)
                     : undefined
                 }
@@ -255,7 +265,8 @@ function Transcript({
 function Streaming({ pending }: { pending: Pending }) {
   return (
     <>
-      {!pending.replacing && <Bubble role="user">{pending.user}</Bubble>}
+      {!pending.replacing && <SentFiles files={pending.files} />}
+      {!pending.replacing && pending.user && <Bubble role="user">{pending.user}</Bubble>}
       <div className="space-y-2">
         <Activity
           running={!pending.assistant || pending.steps.some((s) => s.status === 'running')}
@@ -274,6 +285,17 @@ function Streaming({ pending }: { pending: Pending }) {
         <Sources citations={pending.citations} suggestionsHtml={pending.suggestions} />
       </div>
     </>
+  )
+}
+
+function ChatsColumn() {
+  return (
+    <aside
+      aria-label={useT()('coach.chats')}
+      className="hidden h-full w-64 shrink-0 overflow-y-auto xl:block"
+    >
+      <ChatList />
+    </aside>
   )
 }
 
@@ -297,12 +319,14 @@ function ChatsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
 
 /** The pane: a sticky half beside the chat from xl, a side panel below it. */
 function PaneColumn({
+  chat,
   wide,
   open,
   messages,
   state,
   set,
 }: {
+  chat: string | undefined
   wide: boolean
   open: boolean
   messages: Message[]
@@ -312,7 +336,13 @@ function PaneColumn({
   const t = useT()
   if (!open) return null
   const pane = (close: string) => (
-    <ChatPane messages={messages} state={state} set={set} onClose={() => set({ pane: close })} />
+    <ChatPane
+      chat={chat}
+      messages={messages}
+      state={state}
+      set={set}
+      onClose={() => set({ pane: close })}
+    />
   )
   return wide ? (
     <div className="hidden h-full min-w-0 flex-1 basis-0 overflow-y-auto border-l border-rule pl-8 xl:block">

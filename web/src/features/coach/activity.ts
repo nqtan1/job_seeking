@@ -17,11 +17,18 @@ export type Context = {
   profile?: Counted | null
   fit?: Counted | null
   saved_jobs?: number | null
+  files?: { total?: number; seen?: number } | null
   history?: { kept?: number; dropped?: number } | null
 }
 
 type T = (key: Key, vars?: Vars) => string
-const TOOLS = ['get_job', 'get_profile', 'get_fit_analysis', 'web_research'] as const
+const TOOLS = [
+  'get_job',
+  'get_profile',
+  'get_fit_analysis',
+  'web_research',
+  'read_chat_file',
+] as const
 
 const TEAM = {
   ask_agent: 'asked',
@@ -59,7 +66,14 @@ export const stepsFromMeta = (
     status: s.status,
   }))
 
-const NOTICES = ['web_unavailable', 'step_limit', 'turn_timeout', 'tool_error', 'check_failed']
+const NOTICES = [
+  'web_unavailable',
+  'step_limit',
+  'turn_timeout',
+  'tool_error',
+  'check_failed',
+  'file_not_shown',
+]
 
 /** The text of a notice code from the server; an unknown code is shown as it is. */
 export const noticeText = (code: string, t: T) =>
@@ -80,6 +94,7 @@ export function contextLines(c: Context, t: T, locale: string): string[] {
   if (c.profile) lines.push(t('coach.ctx.profile', { chars: n(c.profile.chars) }) + cut(c.profile))
   if (c.fit) lines.push(t('coach.ctx.fit', { chars: n(c.fit.chars) }))
   if (c.saved_jobs != null) lines.push(t('coach.ctx.saved_jobs', { n: c.saved_jobs }))
+  if (c.files?.total) lines.push(t('coach.ctx.files', { count: c.files.total }))
   if (c.history && (c.history.kept || c.history.dropped))
     lines.push(
       t('coach.ctx.history', { count: c.history.kept ?? 0 }) +

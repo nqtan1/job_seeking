@@ -33,6 +33,15 @@ export default {
   'err.link_invalid': 'Liên kết này không hợp lệ hoặc đã hết hạn.',
   'err.email_not_verified':
     'Hãy xác nhận địa chỉ email trước: chúng tôi đã gửi cho bạn một liên kết. Bạn có thể gửi lại từ Cài đặt.',
+  'err.file_unsupported':
+    'Không đọc được loại tệp này. Hãy gửi ảnh (PNG, JPEG, WebP), PDF, tệp Word (.docx), Markdown hoặc văn bản.',
+  'err.file_too_large': 'Tệp quá lớn (tối đa 10 MB).',
+  'err.file_unreadable': 'Không mở được tệp. Tệp có bị hỏng hoặc đặt mật khẩu không?',
+  'err.file_empty': 'Tệp trống.',
+  'err.file_scan_too_long': 'PDF quét này quá dài: mỗi lần gửi tối đa 30 trang.',
+  'err.file_gone': 'Một tệp của tin nhắn này không còn nữa. Hãy đính kèm lại.',
+  'err.chat_files_full':
+    'Cuộc trò chuyện này đã đủ số tệp tối đa. Hãy gỡ bớt một tệp hoặc bắt đầu cuộc trò chuyện mới.',
   'err.documents_limit': 'Bạn đã đạt giới hạn tải lên trong ngày. Vui lòng thử lại vào ngày mai.',
   'err.task_timeout': 'Việc này mất quá nhiều thời gian và đã bị dừng. Vui lòng thử lại.',
   'err.letter_failed': 'Không thể viết thư. Vui lòng thử lại.',

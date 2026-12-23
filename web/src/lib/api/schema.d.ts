@@ -1211,7 +1211,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Conversation
-         * @description Permanently deletes the conversation and all its messages.
+         * @description Permanently deletes the conversation, all its messages and its files.
          */
         delete: operations["delete_conversation_api_v1_coach_conversations__conversation_id__delete"];
         options?: never;
@@ -1274,6 +1274,48 @@ export interface paths {
          */
         post: operations["decide_action_api_v1_coach_conversations__conversation_id__actions__action_id__post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/conversations/{conversation_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File
+         * @description Add an image, a PDF, a Word file, Markdown or text to this chat; send it with a message's
+         *     ``file_ids``. One that is never sent is deleted after a day.
+         */
+        post: operations["upload_chat_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/conversations/{conversation_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read File */
+        get: operations["read_file_api_v1_coach_conversations__conversation_id__files__file_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete File
+         * @description Remove a file from this chat for good: the agent no longer sees it. The replies stay.
+         */
+        delete: operations["delete_file_api_v1_coach_conversations__conversation_id__files__file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3856,6 +3898,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_chat_file */
+        Body_upload_chat_file: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_document_api_v1_documents_post */
         Body_upload_document_api_v1_documents_post: {
             /** Kind */
@@ -3935,6 +3982,87 @@ export interface components {
             connected: boolean;
             /** Items */
             items: components["schemas"]["CalendarItem"][];
+        };
+        /** ChatFileDetail */
+        ChatFileDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /**
+             * Pages
+             * @description Of a PDF; 1 for anything else.
+             */
+            pages: number;
+            /**
+             * Truncated
+             * @description Too long: its end was not kept.
+             */
+            truncated: boolean;
+            /**
+             * Message Id
+             * @description Null until it is sent.
+             */
+            message_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Url
+             * @description A signed link that works for a few minutes.
+             */
+            url: string;
+            /**
+             * Text
+             * @description The start of what the agent reads; empty for an image or a scan.
+             */
+            text: string;
+        };
+        /**
+         * ChatFileOut
+         * @description A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said.
+         */
+        ChatFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /**
+             * Pages
+             * @description Of a PDF; 1 for anything else.
+             */
+            pages: number;
+            /**
+             * Truncated
+             * @description Too long: its end was not kept.
+             */
+            truncated: boolean;
+            /**
+             * Message Id
+             * @description Null until it is sent.
+             */
+            message_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** Citation */
         Citation: {
@@ -4289,7 +4417,7 @@ export interface components {
             kind: "chat" | "assistant";
             /**
              * Title
-             * @description The first message, clipped; null if none was sent.
+             * @description The first message, clipped, or its first file's name; null if none was sent.
              */
             title: string | null;
             /**
@@ -5830,8 +5958,16 @@ export interface components {
         };
         /** MessageIn */
         MessageIn: {
-            /** Content */
+            /**
+             * Content
+             * @default
+             */
             content: string;
+            /**
+             * File Ids
+             * @description Files uploaded to this conversation, to send with the message.
+             */
+            file_ids?: string[];
         };
         /**
          * MessageMeta
@@ -5876,7 +6012,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed.
+             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown.
              */
             degraded?: string[];
             /**
@@ -5908,6 +6044,8 @@ export interface components {
              */
             created_at: string;
             meta?: components["schemas"]["MessageMeta"] | null;
+            /** Files */
+            files?: components["schemas"]["ChatFileOut"][];
         };
         /** MissingItem */
         MissingItem: {
@@ -13154,6 +13292,167 @@ export interface operations {
             };
             /** @description This action expired: ask for it again in the chat. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_chat_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_chat_file"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_coach_conversations__conversation_id__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_api_v1_coach_conversations__conversation_id__files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
