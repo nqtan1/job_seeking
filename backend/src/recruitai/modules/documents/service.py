@@ -19,6 +19,7 @@ from recruitai.core.tasks import enqueue
 from recruitai.modules.documents import (
     knowledge_repository,
     library_repository,
+    rag,
     repository,
     signature,
 )
@@ -270,6 +271,7 @@ async def export_data(
             await rows(db, org_id=org_id, model=TidySuggestion)
         ),
         **await knowledge_repository.export(db, org_id=org_id),
+        **await rag.export(org_id),
     }
 
 

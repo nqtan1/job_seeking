@@ -97,6 +97,14 @@ class Settings(BaseSettings):
     tools_audience: str | None = None
     tools_callers: str = ""
 
+    # GraphRAG service over the library (ADR 0078): its base URL (None = off). ``rag_search`` off:
+    # the index is built, agents still read the old one (ADR 0058), so the two can be compared.
+    rag_url: str | None = None
+    rag_search: bool = False
+    # OpenAI-compatible base URLs a person may choose for their own model; the service must allow
+    # the same origins (its MODEL_ORIGINS). Empty = the choice is not offered.
+    rag_model_servers: list[str] = []
+
     database_url: str
     # Cloud SQL IAM database authentication (ADR 0028): the runtime service account's short-lived
     # token replaces the password. ``db_iam_user`` overrides the URL's user (one URL secret is
@@ -301,6 +309,12 @@ class Settings(BaseSettings):
             raise ValueError(
                 "ADMIN_MFA_REQUIRED needs TOTP_ENABLED (admins could not enrol)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _rag_search_needs_its_service(self) -> Self:
+        if self.rag_search and not self.rag_url:
+            raise ValueError("RAG_SEARCH needs RAG_URL")
         return self
 
     @model_validator(mode="after")

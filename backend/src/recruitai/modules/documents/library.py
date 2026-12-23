@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.storage import Storage
-from recruitai.modules.documents import knowledge, knowledge_repository
+from recruitai.modules.documents import knowledge, knowledge_repository, rag
 from recruitai.modules.documents import library_repository as repo
 from recruitai.modules.documents import library_sorting_repository as sorting
 from recruitai.modules.documents import pages as page_tools
@@ -209,6 +209,7 @@ async def _drop(db: AsyncSession, storage: Storage, document: Document) -> None:
     await db.delete(document)
     await db.flush()
     await repo.drop_unused_pages(db, org_id=org_id, sha256=sha)
+    await rag.queue_sync(db, org_id=org_id)
     await db.commit()
     # after the commit: a failure leaves an orphan object, never a row
     await storage.delete(key)
@@ -248,6 +249,7 @@ async def extract_pages(
         await db.refresh(document)
         await sorting.suggest_merges(db, org_id=org_id, doc=document)
         await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
+        await rag.queue_sync(db, org_id=org_id)
     await db.commit()
 
 

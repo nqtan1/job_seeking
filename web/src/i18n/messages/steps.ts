@@ -30,6 +30,11 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'There is no text to send.',
     'helpers.rerr.delivery_unknown':
       'The message may or may not have been delivered. Resume will not send it again.',
+    'tools.rag.model_server': 'Your own model: server',
+    'tools.rag.model_key': 'Its key',
+    'tools.rag.embed_model': 'Model for meaning (embeddings)',
+    'tools.rag.rerank_model': 'Model for ordering results (rerank)',
+    'tools.rag.extract_model': 'Model for building the graph',
     'helpers.tool.knowledge_search.name': 'Search my library',
     'helpers.tool.knowledge_search.short': 'Library',
     'helpers.tool.knowledge_search.about':
@@ -207,6 +212,11 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'Il n’y a aucun texte à envoyer.',
     'helpers.rerr.delivery_unknown':
       'Le message a peut-être été remis, peut-être pas. Reprendre ne le renverra pas.',
+    'tools.rag.model_server': 'Votre propre modèle : serveur',
+    'tools.rag.model_key': 'Sa clé',
+    'tools.rag.embed_model': 'Modèle pour le sens (embeddings)',
+    'tools.rag.rerank_model': 'Modèle pour classer les résultats (rerank)',
+    'tools.rag.extract_model': 'Modèle pour construire le graphe',
     'helpers.tool.knowledge_search.name': 'Chercher dans ma bibliothèque',
     'helpers.tool.knowledge_search.short': 'Bibliothèque',
     'helpers.tool.knowledge_search.about':
@@ -398,6 +408,11 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'Không có nội dung để gửi.',
     'helpers.rerr.delivery_unknown':
       'Tin nhắn có thể đã hoặc chưa được gửi. Tiếp tục sẽ không gửi lại.',
+    'tools.rag.model_server': 'Mô hình của riêng bạn: máy chủ',
+    'tools.rag.model_key': 'Khóa của máy chủ',
+    'tools.rag.embed_model': 'Mô hình hiểu nghĩa (embedding)',
+    'tools.rag.rerank_model': 'Mô hình xếp hạng kết quả (rerank)',
+    'tools.rag.extract_model': 'Mô hình dựng đồ thị',
     'helpers.tool.knowledge_search.name': 'Tìm trong thư viện',
     'helpers.tool.knowledge_search.short': 'Thư viện',
     'helpers.tool.knowledge_search.about':

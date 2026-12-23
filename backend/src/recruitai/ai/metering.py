@@ -66,6 +66,10 @@ class Meter:
     output_tokens: int = 0
     cached_tokens: int = 0
     reported: bool = False
+    # Known only from the answer when another service chose the model (ADR 0078).
+    model: str | None = None
+    # Ran on the person's own model server: recorded, weighs nothing.
+    own: bool = False
     _reply: str = ""
 
     def count(self, *, input: int, output: int, cached: int = 0) -> None:

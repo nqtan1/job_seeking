@@ -45,6 +45,21 @@ async def paper(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | N
     ).scalar_one_or_none()
 
 
+async def readable_papers(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID] | None = None
+) -> list[tuple[UUID, str, UUID | None]]:
+    """(id, file hash, uploader) of the papers that have text (among ``ids``), oldest first."""
+    await bind_org(db, org_id)
+    query = (
+        select(Document.id, Document.sha256, Document.uploaded_by)
+        .where(Document.org_id == org_id, Document.kind == "paper", _TEXT)
+        .order_by(Document.created_at, Document.id)
+    )
+    if ids is not None:
+        query = query.where(Document.id.in_(ids))
+    return [(i, sha, user) for i, sha, user in await db.execute(query)]
+
+
 async def page_texts(
     db: AsyncSession, *, org_id: UUID, sha256: str
 ) -> list[tuple[int, str]]:
