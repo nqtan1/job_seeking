@@ -28,7 +28,7 @@ export function JobSearchFrame() {
   const apps = useApplications().data?.length
   const review = !!useMe().data?.cv_review_enabled
   return (
-    <div className="flex flex-col gap-6 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-6 pane:h-full pane:min-h-0">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-8 border-b border-rule">
         <nav aria-label={t('nav.search')} className="max-w-full min-w-0">
           <ul className="t-caps flex flex-wrap gap-x-6">
@@ -60,7 +60,7 @@ export function JobSearchFrame() {
         </div>
       </div>
       {/* the tabs stay put; the screen under them scrolls (the offers screen fits and scrolls its lists) */}
-      <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
+      <div className="min-h-0 flex-1 pane:overflow-y-auto lg:pr-1">
         <Outlet />
       </div>
     </div>

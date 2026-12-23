@@ -58,7 +58,7 @@ export function ChatPage() {
   const empty = shown.length === 0 && !pending && !history.isLoading
 
   return (
-    <div className="flex gap-8 lg:h-full lg:min-h-0">
+    <div className="flex gap-8 pane:h-full pane:min-h-0">
       {wide && listOpen && !paneOpen && (
         <aside
           aria-label={t('coach.chats')}
@@ -81,7 +81,7 @@ export function ChatPage() {
           />
           <section
             aria-label={t('coach.conversation')}
-            className="min-h-0 flex-1 space-y-5 pb-4 lg:overflow-y-auto lg:pr-2"
+            className="min-h-0 flex-1 space-y-5 pb-4 pane:overflow-y-auto lg:pr-2"
           >
             {history.isError && <ErrorMessage error={history.error} />}
             {empty && <NewChat flowId={flowId} send={send} />}

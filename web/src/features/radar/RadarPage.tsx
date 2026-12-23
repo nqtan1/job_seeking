@@ -39,8 +39,8 @@ function Workspace({
   const current = picked ?? offers.fresh[0] ?? offers.kept[0]
   const edited = pane?.show === 'edit' ? searches.find((s) => s.id === pane.id) : undefined
   return (
-    <div className="grid gap-6 lg:min-h-64 lg:flex-1 lg:grid-cols-[minmax(18rem,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)]">
-      <div className={cn('min-w-0 lg:overflow-y-auto lg:pr-2', pane && 'hidden lg:block')}>
+    <div className="grid gap-6 pane:min-h-64 pane:flex-1 lg:grid-cols-[minmax(18rem,2fr)_3fr] pane:grid-rows-[minmax(0,1fr)]">
+      <div className={cn('min-w-0 pane:overflow-y-auto lg:pr-2', pane && 'hidden lg:block')}>
         <OfferList
           {...offers}
           selected={!pane || pane.show === 'offer' ? current?.id : undefined}
@@ -49,7 +49,7 @@ function Workspace({
       </div>
       <div
         className={cn(
-          'min-w-0 space-y-3 lg:overflow-y-auto lg:border-l lg:border-rule lg:pl-6',
+          'min-w-0 space-y-3 pane:overflow-y-auto lg:border-l lg:border-rule lg:pl-6',
           !pane && 'hidden lg:block',
         )}
       >
@@ -79,7 +79,7 @@ export function RadarPage() {
   const list = searches.data ?? []
   const toggle = (show: 'new' | 'activity') => setPane(pane?.show === show ? undefined : { show })
   return (
-    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-4 pane:h-full pane:min-h-0">
       <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div className="min-w-0 flex-[1_1_20rem]">
           <h1 className="t-display-m text-balance">{t('radar.page.title')}</h1>
