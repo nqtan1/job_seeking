@@ -91,12 +91,16 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   await expect(sheet.locator('canvas')).toBeVisible()
   if (test.info().project.name !== 'phone') {
     const before = await width()
+    const hint = page.getByText('Ask a question to start.', { exact: false })
+    await expect(hint).toHaveCSS('font-size', /^1[45]/)
     const line = (await page.getByRole('separator', { name: 'Resize the columns' }).boundingBox())!
     await page.mouse.move(line.x + line.width / 2, line.y + 200)
     await page.mouse.down()
     await page.mouse.move(line.x - 300, line.y + 200, { steps: 5 })
     await page.mouse.up()
     await expect.poll(width).toBeGreaterThan(before + 250)
+    // the conversation's text follows its column
+    await expect(hint).toHaveCSS('font-size', /^13/)
   }
   await expectNoA11yViolations(page)
   await page.screenshot({ path: test.info().outputPath('work.png') })
