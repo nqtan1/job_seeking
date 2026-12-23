@@ -9,7 +9,7 @@ name: CD
 #   gate ...... after CI: checks the environment's variables; the only job bound to the GitHub
 #               environment, so a production approval is asked once, for a green commit. Its outputs
 #               carry the (non-secret) variables. PROD_DEPLOY must stay a repository variable.
-#   build-image (api, worker) / build-web ... run at the same time
+#   build-image (api, worker, rag) / build-web ... run at the same time
 #   release ... migrate, roll api + worker, Hosting, smoke test
 # Per-environment GitHub variables (outputs of `terraform output github_vars`):
 #   GCP_PROJECT, GCP_REGION, WIF_PROVIDER, DEPLOY_SA
@@ -85,7 +85,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, worker]
+        include:
+          - { image: api, context: backend, file: backend/Dockerfile.api }
+          - { image: worker, context: backend, file: backend/Dockerfile.worker }
+          - { image: rag, context: rag, file: rag/Dockerfile }
     env:
       IMG: ${{ needs.gate.outputs.region }}-docker.pkg.dev/${{ needs.gate.outputs.project }}/recruitai
     steps:
@@ -100,8 +103,8 @@ jobs:
       - name: Build and push ${{ matrix.image }}
         uses: docker/build-push-action@v7
         with:
-          context: backend
-          file: backend/Dockerfile.${{ matrix.image }}
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           push: true
           tags: ${{ env.IMG }}/${{ matrix.image }}:${{ github.sha }}
           build-args: RELEASE=${{ github.sha }}
@@ -172,6 +175,15 @@ jobs:
         run: |
           gcloud run jobs update recruitai-migrate --project "$PROJECT" --region "$REGION" --image "$IMG/api:$GITHUB_SHA"
           gcloud run jobs execute recruitai-migrate --project "$PROJECT" --region "$REGION" --wait
+
+      # The library's service (ADR 0078), schema then code. Skipped until Terraform has created it.
+      - name: Migrate and roll the library service
+        run: |
+          if gcloud run services describe recruitai-rag --project "$PROJECT" --region "$REGION" >/dev/null 2>&1; then
+            gcloud run jobs update recruitai-rag-migrate --project "$PROJECT" --region "$REGION" --image "$IMG/rag:$GITHUB_SHA"
+            gcloud run jobs execute recruitai-rag-migrate --project "$PROJECT" --region "$REGION" --wait
+            gcloud run services update recruitai-rag --project "$PROJECT" --region "$REGION" --image "$IMG/rag:$GITHUB_SHA"
+          fi
 
       - name: Roll tools, api and worker
         run: |

@@ -123,3 +123,21 @@ variable "connection_secrets_ready" {
   type        = bool
   default     = false
 }
+
+variable "deploy_rag" {
+  description = "Create the library's GraphRAG service (rag.tf, ADR 0078) and start building its index. Needs its image pushed and ./create_extensions.sh run; see infra/README.md."
+  type        = bool
+  default     = false
+}
+
+variable "rag_search" {
+  description = "Agents read the library through the GraphRAG service. False: the index is built, agents keep the old search, so both can be compared (backend/scripts/knowledge_eval.py)."
+  type        = bool
+  default     = false
+}
+
+variable "rag_model_servers" {
+  description = "OpenAI-compatible base URLs a person may choose for their own model. Their papers are then sent there: list only servers you accept. Empty = not offered."
+  type        = list(string)
+  default     = []
+}
