@@ -69,7 +69,7 @@ const APPLICATIONS = [
   },
 ]
 
-test('today: every line opens its thing, the ask box starts a work', async ({ page }) => {
+test('today: every line opens its thing, the Assistant answers in its column', async ({ page }) => {
   await signUp(page, 'today')
   await page.goto('/')
   await expect(page.getByText('Nothing waits for you.')).toBeVisible() // the real, empty brief
@@ -122,21 +122,30 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
   await expect(page).toHaveURL(new RegExp(`/automate\\?flow=${ID(7)}&run=${ID(2)}&step=n1$`))
   await page.goBack()
 
-  await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')
-  await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
+  // the Assistant answers in its column; the chat is in the address, so a reload keeps it
+  const chat = page.getByRole('region', { name: 'Ask the Assistant' })
+  await chat.getByLabel('Message', { exact: true }).fill('Plan my week')
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  const answer = chat.getByRole('paragraph').filter({ hasText: 'Votre profil est solide.' })
+  await expect(answer).toBeVisible({ timeout: 60_000 })
+  await expect(page).toHaveURL(/[?&]chat=[0-9a-f-]{36}/)
+  await page.reload()
+  await expect(answer).toBeVisible()
+  await expectNoA11yViolations(page)
 })
 
 test('a failed session is said on the work, and the next question is answered', async ({
   page,
 }) => {
   await signUp(page, 'failask')
-  await page.goto('/')
+  await page.goto('/work')
+  await page.getByRole('main').getByRole('textbox').fill('My week')
+  await page.getByRole('button', { name: 'Start a work' }).click()
+  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
   fs.mkdirSync(path.dirname(AI_OFF), { recursive: true })
   fs.writeFileSync(AI_OFF, '')
-  await page.getByRole('textbox', { name: 'Ask the Assistant' }).fill('Plan my week')
-  await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page).toHaveURL(/\/work\/[0-9a-f-]{36}$/)
+  await page.getByLabel('Message').fill('Plan my week')
+  await page.getByRole('button', { name: 'Send' }).click()
   const note = page.getByText(/The session stopped/)
   await expect(note).toBeVisible()
   await expect(note.getByRole('button', { name: 'How I got this' })).toBeVisible()

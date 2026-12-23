@@ -423,8 +423,8 @@
 }
 ::view-transition-old(today-agenda),
 ::view-transition-new(today-agenda),
-::view-transition-old(today-results),
-::view-transition-new(today-results) {
+::view-transition-old(today-chat),
+::view-transition-new(today-chat) {
   height: 100%;
   overflow: clip;
   object-fit: none;

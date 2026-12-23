@@ -1,25 +1,20 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { lazy, Suspense, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { useToday } from '@/lib/inbox'
-import { useSearchState } from '@/lib/useSearchState'
 import { Agenda } from '@/features/calendar/Agenda'
 import { useAgendaView } from '@/features/calendar/useAgendaView'
 import { cn } from 'cn'
-import { useStartWork } from './api'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
 import { Results } from './Results'
 import { Todo } from './Todo'
 import { RESULT_KEY } from '@/features/landing/lib'
 
-const TITLE_MAX = 200 // a work's title (WorkIn.title)
+const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat })))
 
 // Only a visitor who just signed up after the free try has a result to keep (ADR 0047)
 const SaveDemo = lazy(() =>
@@ -33,8 +28,8 @@ const demoResult = () => {
   }
 }
 
-/** `/` with the Daybook: the date, the ask box, then what needs you and what runs (right), the
- *  results of the week (middle) and the agenda (left; across the page for a week or a month). */
+/** `/` with the Daybook: the date, then the agenda (left; across the page for a week or a month), the
+ *  chat with the Assistant (middle), and what needs you, what runs and, last, the results (right). */
 export function DaybookToday() {
   const t = useTodayText()
   const { locale } = useI18n()
@@ -59,97 +54,60 @@ export function DaybookToday() {
           <SaveDemo />
         </Suspense>
       )}
-      <Ask />
-      {brief.error ? (
-        <ErrorMessage error={brief.error} />
-      ) : !b ? (
-        <ListSkeleton rows={4} />
-      ) : (
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          <div className="flex min-w-0 flex-col gap-6 lg:order-last lg:col-span-4 lg:[view-transition-name:today-needs]">
-            <Section
-              id="needs"
-              alert
-              title={t('d.needs')}
-              empty={t('d.needs_none')}
-              items={b.needs_you}
-              now={now}
-              action={{ to: '/work', label: t('d.needs_go') }}
-            />
-            <Todo />
-            <Section
-              id="running"
-              title={t('d.running')}
-              empty={t('d.running_none')}
-              items={b.running}
-              now={now}
-              action={{ to: '/work', label: t('d.running_go') }}
-            />
-          </div>
-          <div
-            className={cn(
-              'min-w-0 lg:[view-transition-name:today-results]',
-              wide ? 'lg:col-span-8' : 'lg:col-span-4 xl:col-span-5',
-            )}
-          >
-            <Results items={b.results} now={now} />
-          </div>
-          <Agenda
-            next={b.calendar}
-            className={cn(
-              'lg:order-first lg:[view-transition-name:today-agenda]',
-              wide ? 'lg:col-span-12' : 'lg:col-span-4 xl:col-span-3',
-            )}
-          />
+      <div className="grid gap-8 pt-4 lg:grid-cols-12 lg:items-start">
+        <div
+          className={cn(
+            'min-w-0 lg:[view-transition-name:today-chat]',
+            wide ? 'lg:col-span-8' : 'lg:col-span-4 lg:col-start-5 xl:col-span-5 xl:col-start-4',
+          )}
+        >
+          <Suspense fallback={<div className="min-h-40" />}>
+            <Chat />
+          </Suspense>
         </div>
-      )}
-    </div>
-  )
-}
-
-/** The ask box: the question becomes a new work, which opens at once. `?ask=1` (the phone bar's
- *  Ask) puts the cursor in it. */
-function Ask() {
-  const t = useTodayText()
-  const navigate = useNavigate()
-  const start = useStartWork()
-  const [text, setText] = useState('')
-  const id = useId()
-  const box = useRef<HTMLInputElement>(null)
-  const [s, set] = useSearchState(['ask'] as const)
-  useEffect(() => {
-    if (!s.ask) return
-    box.current?.focus()
-    set({ ask: '' })
-  }, [s.ask, set])
-  return (
-    <form
-      aria-label={t('d.ask')}
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const title = text.trim()
-        if (title) start.mutate(title, { onSuccess: (w) => navigate(`/work/${w.id}`) })
-      }}
-    >
-      <label htmlFor={id} className="t-caps block text-soft">
-        {t('d.ask')}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          ref={box}
-          id={id}
-          value={text}
-          maxLength={TITLE_MAX}
-          placeholder={t('d.ask_hint')}
-          onChange={(e) => setText(e.target.value)}
-          className="h-11 min-w-0 flex-[1_1_18rem]"
-        />
-        <Button type="submit" className="h-11" disabled={!text.trim()} loading={start.isPending}>
-          {t('d.ask_send')}
-        </Button>
+        {brief.error ? (
+          <div className="lg:col-span-4">
+            <ErrorMessage error={brief.error} />
+          </div>
+        ) : !b ? (
+          <div className="lg:col-span-4">
+            <ListSkeleton rows={4} />
+          </div>
+        ) : (
+          <>
+            {/* on a phone the blocks join the page's own column, so the results can come last */}
+            <div className="flex min-w-0 flex-col gap-6 max-lg:contents lg:col-span-4 lg:[view-transition-name:today-needs]">
+              <Section
+                id="needs"
+                alert
+                title={t('d.needs')}
+                empty={t('d.needs_none')}
+                items={b.needs_you}
+                now={now}
+              />
+              <Todo />
+              <Section
+                id="running"
+                title={t('d.running')}
+                empty={t('d.running_none')}
+                items={b.running}
+                now={now}
+                action={{ to: '/work', label: t('d.running_go') }}
+              />
+              <div className="min-w-0 max-lg:order-last">
+                <Results items={b.results} now={now} />
+              </div>
+            </div>
+            <Agenda
+              next={b.calendar}
+              className={cn(
+                'lg:order-first lg:[view-transition-name:today-agenda]',
+                wide ? 'lg:col-span-12' : 'lg:col-span-4 xl:col-span-3',
+              )}
+            />
+          </>
+        )}
       </div>
-      <ErrorMessage error={start.error} />
-    </form>
+    </div>
   )
 }

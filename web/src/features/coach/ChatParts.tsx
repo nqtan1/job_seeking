@@ -11,7 +11,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type Ref } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -200,9 +200,10 @@ export function Composer(props: {
   send: (content: string) => Promise<void>
   onStop: () => void
   focus: Focus
+  box?: Ref<HTMLTextAreaElement>
 }) {
   const t = useT()
-  const { text, setText, pending, send, onStop } = props
+  const { text, setText, pending, send, onStop, box } = props
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void send(text)
@@ -220,6 +221,7 @@ export function Composer(props: {
     >
       <div className="rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40">
         <textarea
+          ref={box}
           aria-label={t('coach.message_aria')}
           aria-describedby="coach-hint"
           rows={1}

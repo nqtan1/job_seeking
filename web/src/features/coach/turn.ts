@@ -126,7 +126,8 @@ async function storedReply(
   return undefined
 }
 
-/** One streamed turn at a time, and what is typed in the box meanwhile. */
+/** One streamed turn at a time, and what is typed in the box meanwhile. `opened`: a new chat's first
+ *  reply is stored (by default the page moves to `/chat/:id`). */
 export function useChatTurn(
   conversationId: string | undefined,
   draftJob: string | null,
@@ -134,6 +135,7 @@ export function useChatTurn(
   initialText: string,
   messages: unknown,
   flowId: string | null = null,
+  opened?: (id: string, said: string) => void,
 ) {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -152,6 +154,8 @@ export function useChatTurn(
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' }) // may return a Promise: never return it
   }, [messages, pending])
+
+  const land = opened ?? ((id, said) => navigate(`/chat/${id}`, { replace: true, state: { said } }))
 
   /** Run one streamed turn. `start` posts to the right endpoint; nothing is stored unless the
    *  reply completes, so on a failure or a stop the user's text goes back in the box. */
@@ -191,7 +195,7 @@ export function useChatTurn(
       ])
       setPending(undefined)
       setSaid(answer)
-      if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
+      if (!conversationId) land(id, answer)
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
       const looks = cut(e) ? LOOKS_AFTER_CUT : 1
@@ -201,8 +205,8 @@ export function useChatTurn(
           : undefined
       setPending(undefined)
       if (stored) {
-        if (!conversationId)
-          navigate(`/chat/${cid}`, { replace: true, state: { said: stored.content } })
+        setSaid(stored.content)
+        if (!conversationId) land(cid!, stored.content)
         return
       }
       if (!replacing) setText(user)
