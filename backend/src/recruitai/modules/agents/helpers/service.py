@@ -50,6 +50,8 @@ COACH_TOOLS = [
     "set_up_job_hunter",
     "run_routine",
 ]
+# the Assistant's too, in a chat with no job in focus (ADR 0076)
+CALENDAR_TOOLS = ["calendar_events", "calendar_update_event", "calendar_delete_event"]
 
 
 def default_avatar(agent_id: UUID) -> Avatar:

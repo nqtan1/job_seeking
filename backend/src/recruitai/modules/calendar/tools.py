@@ -38,12 +38,13 @@ async def _plan_week(c: Call) -> dict[str, str]:
 
 async def _events(c: Call) -> dict[str, str]:
     """The person's next Google events as text for an agent to reason about (ADR 0064)."""
-    tz = service.zone(c.get("timezone"))
+    now = datetime.now(UTC)
     found = await service.upcoming_events(
-        c.db, org_id=c.org_id, user_id=_user(c), now=datetime.now(UTC),
-        limit=service.MAX_BLOCKS,
-    )  # fmt: skip
-    lines = [
+        c.db, org_id=c.org_id, user_id=_user(c), now=now, limit=service.MAX_BLOCKS
+    )
+    # their calendar's own zone, unless the caller names one
+    tz = service.zone(c.get("timezone") or (found[0]["tz"] if found else ""))
+    lines = [f"Now: {now.astimezone(tz):%a %d %b %Y %H:%M} ({tz.key})"] + [
         f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']} [id {e['id']}]"
         for e in found
     ]
@@ -55,8 +56,8 @@ async def _events(c: Call) -> dict[str, str]:
 async def _update_event(c: Call) -> dict[str, str]:
     status = await service.change_event(
         c.db, org_id=c.org_id, user_id=_user(c), event_id=c.get("event_id"),
-        calendar_id=c.get("calendar_id"), title=c.get("title"), start=c.get("start"),
-        end=c.get("end"), tz_name=c.get("timezone"),
+        calendar_id=c.get("calendar_id"), title=c.get("title"), start=c.get("new_start"),
+        end=c.get("new_end"), tz_name=c.get("timezone"),
     )  # fmt: skip
     return {"status": status}
 
@@ -123,18 +124,20 @@ register(
             ("event_id", True),
             ("calendar_id", True),
             ("title", False),
-            ("start", False),
-            ("end", False),
+            # not "start": that name only links flow steps, so the chat never offers it
+            ("new_start", False),
+            ("new_end", False),
             ("timezone", False),
         ),
         ("status",),
         effect="outside",
+        own_account=True,
         cap=Cap(20, once=False),  # a repeat sets the same values again: safe to resume
         target="calendar_id",
         needs=google.NEEDS,
         description=(
             "Rename and/or move ONE existing event of the user's Google Calendar. event_id comes "
-            "from calendar_events ([id ...]); start and end are ISO date-times, given together."
+            "from calendar_events ([id ...]); new_start and new_end are ISO date-times, given together."
         ),
     ),
     _update_event,
@@ -146,6 +149,7 @@ register(
         (("event_id", True), ("calendar_id", True)),
         ("status",),
         effect="outside",
+        own_account=True,
         cap=Cap(
             10, once=False
         ),  # deleting twice is the same as once (a gone event is refused)

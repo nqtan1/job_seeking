@@ -109,6 +109,9 @@ class Tool:
     starts_runs: bool = False  # starts other runs: allowed one level deep only
     pauses: bool = False  # parks the run until it is woken (the engine owns this state)
     chat: bool = False  # an agent may call it in chat
+    # an outside effect on the person's own account only, reaching nobody else by itself: the
+    # Assistant may propose it, on a card the person confirms (ADR 0076)
+    own_account: bool = False
     chat_only: bool = False  # acts on flows or memory itself: never a flow step
     flow_only: bool = False  # needs a flow run's effect ledger: not for sessions yet
     page: str | None = None  # web route of its own screen
@@ -125,6 +128,11 @@ class Tool:
     target: str | None = None
     # the person-editable settings of the tool; served by ``/tools/{id}/settings``
     settings: tuple["Field", ...] = ()
+
+
+def in_chat(tool: Tool) -> bool:
+    """May the chat know this tool? What reaches other people (e-mail, messages) never (ADR 0042)."""
+    return tool.own_account or (tool.chat and tool.effect != "outside")
 
 
 _TOOLS: dict[str, Tool] = {}

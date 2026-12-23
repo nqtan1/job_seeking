@@ -192,6 +192,20 @@ def _profile_block(profile: dict[str, Any], counts: dict[str, Any]) -> str:
     return f"\n<user_profile>\n{text}\n</user_profile>\n"
 
 
+def _tool_ids(
+    spec: tuple[str, list[str]] | None, team: Team | None, *, job_attached: bool
+) -> list[str]:
+    """The registry ids offered this turn: the helper's own, else the Assistant's."""
+    ids = helpers.COACH_TOOLS if spec is None else spec[1]
+    if team is not None:
+        # a flow's chat runs its own flow (``run_this_flow``), not one found by name
+        return [t for t in ids if t not in ("run_routine", "set_up_job_hunter")]
+    if spec is None and not job_attached:
+        # in place of the tools that need a job: a turn never offers more than MAX_TOOLS
+        return [*ids, *helpers.CALENDAR_TOOLS]
+    return ids
+
+
 async def build_prompt(
     db: AsyncSession,
     conversation: Conversation,
@@ -279,12 +293,7 @@ async def build_prompt(
         profile=profile,
         job_ref=job_ref,
         counts=counts,
-        # a flow's chat runs its own flow (``run_this_flow``), not one found by name
-        tools=[
-            t
-            for t in (helpers.COACH_TOOLS if spec is None else spec[1])
-            if team is None or t not in ("run_routine", "set_up_job_hunter")
-        ],
+        tools=_tool_ids(spec, team, job_attached=job is not None),
         team=team,
         known=(
             *(profile_block, about_block, job_block, saved_block),
