@@ -1,15 +1,18 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { loadLang, setLang } from '@/i18n'
 import { regionsOf, sceneOn, yearFrom } from '@/features/seasons/calendar'
 import { Season } from '@/features/seasons/Season'
 import { SeasonChoice } from '@/features/seasons/SeasonChoice'
+import { brush, land, type Surface } from '@/features/seasons/surfaces'
 
-const show = vi.hoisted(() => ({ start: vi.fn(), fade: vi.fn() }))
-vi.mock('@/features/seasons/shower', () => ({
-  shower: (_: unknown, scene: string, done: () => void) => {
-    show.start(scene)
-    return { fade: () => (show.fade(), done()), stop: () => {} }
+const sky = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }))
+vi.mock('@/features/seasons/weather', () => ({
+  Weather: class {
+    constructor(_: unknown, scene: string) {
+      sky.start(scene)
+    }
+    stop = sky.stop
   },
 }))
 
@@ -56,10 +59,30 @@ test('automatic follows the language and the time zone', () => {
   expect(regionsOf('asia', 'fr', 'Europe/Paris')).toEqual(['asia'])
 })
 
+test('snow piles up to a limit, and only what the pointer brushes comes off', () => {
+  const s: Surface = {
+    el: document.body,
+    left: 100,
+    top: 50,
+    width: 200,
+    seen: true,
+    pile: new Float32Array(40),
+    deep: 5,
+  }
+  for (let i = 0; i < 400; i++) land(s, 100 + (i % 200), 9)
+  expect(Math.max(...s.pile)).toBe(5)
+  land(s, 90, 9) // beside the card: nothing breaks
+  const far = s.pile[35]
+  const off = brush(s, 150, 20)
+  expect(off.length).toBeGreaterThan(4)
+  expect(off.every((x) => x > 125 && x < 180)).toBe(true)
+  expect(s.pile[10]).toBeLessThan(2)
+  expect(s.pile[35]).toBe(far)
+})
+
 describe('on the masthead', () => {
   const motion = (reduce: boolean) =>
     vi.stubGlobal('matchMedia', () => ({ matches: reduce, addEventListener: () => {} }))
-  const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)))
 
   beforeEach(() => {
     localStorage.clear()
@@ -68,17 +91,22 @@ describe('on the masthead', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  test('the shower opens the day once, typing ends it, and the next load stays still', async () => {
-    const first = render(<Season />)
-    await vi.waitFor(() => expect(show.start).toHaveBeenCalledTimes(1), 3000)
-    fireEvent.keyDown(window, { key: 'a' })
-    expect(show.fade).toHaveBeenCalled()
-    expect(screen.queryByTestId('season-shower')).not.toBeInTheDocument()
-    first.unmount()
-    render(<Season />)
-    await screen.findByRole('button', { name: /^Seasons:/ })
-    await wait(900)
-    expect(show.start).toHaveBeenCalledTimes(1)
+  test('the weather lives until the person chooses Still, and Still is remembered', async () => {
+    render(
+      <>
+        <Season />
+        <SeasonChoice />
+      </>,
+    )
+    expect(await screen.findByTestId('season-sky')).toBeInTheDocument()
+    await vi.waitFor(() => expect(sky.start).toHaveBeenCalledTimes(1)) // an effect, after the canvas
+    await userEvent.click(screen.getByRole('button', { name: 'Still' }))
+    expect(screen.queryByTestId('season-sky')).not.toBeInTheDocument()
+    expect(sky.stop).toHaveBeenCalled()
+    expect(localStorage.getItem('seasons.motion')).toBe('still')
+    expect(screen.getByRole('button', { name: /^Seasons:/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Falling and playful' }))
+    expect(screen.getByTestId('season-sky')).toBeInTheDocument()
   })
 
   test('on Tết morning a Vietnamese page dresses for Tết by itself', async () => {
@@ -90,7 +118,7 @@ describe('on the masthead', () => {
       expect(
         await screen.findByRole('button', { name: 'Mùa và lễ hội: Tết Nguyên Đán' }),
       ).toBeInTheDocument()
-      await vi.waitFor(() => expect(show.start).toHaveBeenCalledWith('tet'), 3000)
+      await vi.waitFor(() => expect(sky.start).toHaveBeenCalledWith('tet'), 3000)
     } finally {
       setLang('en')
       vi.useRealTimers()
@@ -101,8 +129,7 @@ describe('on the masthead', () => {
     motion(true)
     render(<Season />)
     await userEvent.click(await screen.findByRole('button', { name: /^Seasons:/ }))
-    await wait(900)
-    expect(show.start).not.toHaveBeenCalled()
+    expect(sky.start).not.toHaveBeenCalled()
     expect(screen.getByText(/asks for less motion/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Preview/ })).not.toBeInTheDocument()
   })
@@ -119,7 +146,7 @@ describe('on the masthead', () => {
     await user.click(await screen.findByRole('button', { name: /^Seasons:/ }))
     await user.click(screen.getAllByRole('button', { name: 'Both' })[0])
     await user.click(screen.getByRole('button', { name: 'Preview: Tết, Lunar New Year' }))
-    expect(show.start).toHaveBeenLastCalledWith('tet')
+    expect(sky.start).toHaveBeenLastCalledWith('tet')
     expect(screen.getByRole('button', { name: 'Seasons: Tết, Lunar New Year' })).toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: 'None, no decoration' }))

@@ -1,7 +1,7 @@
 /* The masthead scenes. Everything moves twice, then rests (WCAG 2.2.2); reduced motion is handled
    for the whole app in index.css. */
 :root {
-  --season-snow: oklch(0.87 0.022 240);
+  --season-snow: oklch(0.85 0.028 240);
   --season-snow-far: oklch(0.92 0.014 240);
 }
 .dark {

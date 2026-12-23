@@ -97,49 +97,32 @@ export function regionsOf(
   return out
 }
 
-const KEY = 'seasons'
-const SEEN = 'seasons.seen'
-const listeners = new Set<() => void>()
-const load = (): SeasonChoice => {
+/** A choice kept on this device, like the theme. */
+function kept<T extends string>(key: string, all: readonly T[], first: T) {
+  const listeners = new Set<() => void>()
+  let current = first
   try {
-    return CHOICES.find((c) => c === localStorage.getItem(KEY)) ?? 'auto'
+    current = all.find((v) => v === localStorage.getItem(key)) ?? first
   } catch {
-    return 'auto' // storage can be blocked; the choice then lasts for the session only
+    /* storage can be blocked; the choice then lasts for the session only */
   }
-}
-let current = load()
-
-function setSeasons(c: SeasonChoice) {
-  current = c
-  try {
-    localStorage.setItem(KEY, c)
-  } catch {
-    /* see load() */
+  const subscribe = (l: () => void) => {
+    listeners.add(l)
+    return () => void listeners.delete(l)
   }
-  listeners.forEach((l) => l())
-}
-
-/** The person's choice, on this device like the theme. */
-export const useSeasons = () =>
-  [
-    useSyncExternalStore(
-      (l) => {
-        listeners.add(l)
-        return () => void listeners.delete(l)
-      },
-      () => current,
-    ),
-    setSeasons,
-  ] as const
-
-/** True the first time a scene is met on a day: the shower opens once a day, not on every load. */
-export function firstToday(scene: Scene, date: Date) {
-  const mark = `${scene}:${dayOf(date)}`
-  try {
-    if (localStorage.getItem(SEEN) === mark) return false
-    localStorage.setItem(SEEN, mark)
-    return true
-  } catch {
-    return false // we could not remember it, so it would play on every load
+  const set = (v: T) => {
+    current = v
+    try {
+      localStorage.setItem(key, v)
+    } catch {
+      /* see above */
+    }
+    listeners.forEach((l) => l())
   }
+  return () => [useSyncExternalStore(subscribe, () => current), set] as const
 }
+
+export const useSeasons = kept('seasons', CHOICES, 'auto')
+export const MOTIONS = ['live', 'still'] as const
+/** `still`: the scenes stay, nothing falls. The way to stop the motion (WCAG 2.2.2). */
+export const useMotion = kept('seasons.motion', MOTIONS, 'live')

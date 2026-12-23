@@ -1,11 +1,8 @@
 import type { Scene } from './calendar'
 
-/** The opening shower: a few dozen drawn shapes cross the page once, then the canvas is gone. */
-const LENGTH = 9 // seconds, fade included
-const FADE = 1.5
-
-type Draw = (c: CanvasRenderingContext2D, s: number) => void
-const TAU = Math.PI * 2
+/** What flies in each scene: drawings around (0, 0), `s` px from the centre to the edge. */
+export type Draw = (c: CanvasRenderingContext2D, s: number) => void
+export const TAU = Math.PI * 2
 
 const dot: Draw = (c, s) => {
   c.beginPath()
@@ -114,7 +111,7 @@ const SNOW: Mix['colours'] = [
   ['#e9f1f7', '#cfdde8', '#ffffff'],
 ]
 const same = (...c: string[]): Mix['colours'] => [c, c]
-const MIX: Record<Scene, Mix> = {
+export const MIX: Record<Scene, Mix> = {
   winter: { shapes: [dot, dot, dot, flake], size: [5, 11], colours: SNOW },
   christmas: { shapes: [dot, dot, flake, flake], size: [5, 12], colours: SNOW },
   spring: { shapes: [petal], size: [5, 9], colours: same('#eba4b8', '#f3c1cd', '#dd86a0') },
@@ -160,112 +157,10 @@ const MAI = '#e8b62c'
 const between = (a: number, b: number) => a + Math.random() * (b - a)
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
 
-function pieces(scene: Scene, w: number, h: number, dark: boolean) {
-  const { shapes, size, colours, up } = MIX[scene]
-  const count = Math.round(Math.min(56, Math.max(20, w / 24)) * (up ? 0.5 : 1))
-  return Array.from({ length: count }, () => {
-    const s = between(...size)
-    const draw = scene === 'christmas' && Math.random() < 0.12 ? star : pick(shapes)
-    const colour = draw === star ? GOLD : draw === blossom ? MAI : pick(colours[dark ? 1 : 0])
-    return {
-      draw,
-      colour,
-      s,
-      x: between(-0.05, 1.05) * w,
-      // big ones are near: they cross faster
-      v: (h / between(5.2, 7)) * (0.7 + (0.5 * s) / size[1]),
-      sway: between(10, 34),
-      pace: between(0.7, 1.5),
-      phase: between(0, TAU),
-      spin: up ? 0 : between(-1.1, 1.1),
-      delay: between(0, 4),
-      up,
-    }
-  })
-}
-
-/** Slow, soft bursts, never a flash: about one a second (the limit is three, WCAG 2.3.1). */
-function bursts(w: number, h: number) {
-  return Array.from({ length: 6 }, (_, i) => ({
-    at: 0.3 + i * 1.05,
-    x: between(0.12, 0.88) * w,
-    y: between(0.14, 0.42) * h,
-    r: between(70, 130) * Math.min(1, w / 700 + 0.35),
-    colour: MIX.newyear.colours[0][i % 4],
-  }))
-}
-
-/** Plays `scene` on the canvas. `done` runs when it has ended by itself or by `fade`
- *  (a quick end); `stop` only cleans up. */
-export function shower(canvas: HTMLCanvasElement, scene: Scene, done: () => void) {
-  const c = canvas.getContext('2d')
-  if (!c) {
-    done()
-    return { fade: () => {}, stop: () => {} }
-  }
-  let w = 0
-  let h = 0
-  const fit = () => {
-    const ratio = Math.min(2, window.devicePixelRatio || 1)
-    w = window.innerWidth
-    h = window.innerHeight
-    canvas.width = w * ratio
-    canvas.height = h * ratio
-    c.setTransform(ratio, 0, 0, ratio, 0, 0)
-  }
-  fit()
-  window.addEventListener('resize', fit)
-  const all = pieces(scene, w, h, document.documentElement.classList.contains('dark'))
-  const sky = scene === 'newyear' ? bursts(w, h) : []
-  let t = 0
-  let end = LENGTH
-  let before = performance.now()
-  let frame = 0
-  const stop = () => {
-    cancelAnimationFrame(frame)
-    window.removeEventListener('resize', fit)
-  }
-  const tick = (now: number) => {
-    t += Math.min(0.05, (now - before) / 1000) // a hidden tab pauses it, never makes it jump
-    before = now
-    if (t >= end) {
-      stop()
-      return done()
-    }
-    c.clearRect(0, 0, w, h)
-    const alpha = 0.85 * Math.min(1, (end - t) / Math.min(FADE, end))
-    for (const b of sky) {
-      const k = (t - b.at) / 1.9
-      if (k <= 0 || k >= 1) continue
-      const out = 1 - (1 - k) ** 3
-      c.globalAlpha = alpha * (1 - k) * Math.min(1, k * 8)
-      c.fillStyle = b.colour
-      for (let i = 0; i < 40; i++) {
-        const ring = i % 2 ? 1 : 0.62
-        const a = (i * TAU) / 40
-        const x = b.x + Math.cos(a) * b.r * out * ring
-        const y = b.y + Math.sin(a) * b.r * out * ring + 26 * k * k
-        c.beginPath()
-        c.arc(x, y, 2.4 * (1 - k * 0.5), 0, TAU)
-        c.fill()
-      }
-    }
-    for (const p of all) {
-      const age = t - p.delay
-      if (age <= 0) continue
-      const gone = age * p.v - 30
-      if (gone > h + 40) continue
-      c.save()
-      c.globalAlpha = alpha
-      c.translate(p.x + Math.sin(age * p.pace + p.phase) * p.sway, p.up ? h - gone : gone)
-      c.rotate(p.spin * age + Math.sin(age * p.pace + p.phase) * 0.25)
-      c.fillStyle = p.colour
-      c.strokeStyle = p.colour
-      p.draw(c, p.s)
-      c.restore()
-    }
-    frame = requestAnimationFrame(tick)
-  }
-  frame = requestAnimationFrame(tick)
-  return { fade: () => void (end = Math.min(end, t + 0.4)), stop }
+/** One thing of the scene: what to draw, its colour and its size. */
+export function thing(scene: Scene, dark: boolean) {
+  const { shapes, size, colours } = MIX[scene]
+  const draw = scene === 'christmas' && Math.random() < 0.08 ? star : pick(shapes)
+  const colour = draw === star ? GOLD : draw === blossom ? MAI : pick(colours[dark ? 1 : 0])
+  return { draw, colour, s: between(...size) }
 }

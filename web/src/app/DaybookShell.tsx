@@ -50,7 +50,7 @@ export function DaybookShell() {
   }, [me?.language])
 
   return (
-    <div className="flex h-dvh flex-col bg-paper font-serif text-ink">
+    <div className="isolate flex h-dvh flex-col bg-paper font-serif text-ink">
       <SessionGuard />
       <a
         href="#daybook-main"

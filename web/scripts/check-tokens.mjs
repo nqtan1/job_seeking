@@ -18,7 +18,7 @@ const DRAWINGS = [
   'components/agent/AgentAvatar.tsx',
   'components/agent/lib.ts',
   'features/seasons/Vignette.tsx',
-  'features/seasons/shower.ts',
+  'features/seasons/shapes.ts',
 ]
 const SKIP = ['styles/tokens.css', 'lib/api/schema.d.ts', ...LEGACY, ...DRAWINGS]
 
