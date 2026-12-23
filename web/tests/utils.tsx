@@ -37,3 +37,15 @@ export async function preloadRoutes(routes: RouteObject[]): Promise<void> {
   walk(routes)
   await Promise.all(loads)
 }
+
+/** An application sent 8 days ago without a reply: a follow-up is due. */
+export const quietApp = {
+  id: 'a1',
+  job_id: null,
+  company_name: 'Acme',
+  job_title: null,
+  status: 'applied',
+  applied_at: null,
+  updated_at: new Date(Date.now() - 8.5 * 864e5).toISOString(),
+  interview_at: null,
+}

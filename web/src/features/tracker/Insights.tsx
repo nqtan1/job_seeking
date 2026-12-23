@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { PANEL, SUMMARY } from '@/lib/ui'
 import { useChangeStatus, useFunnel, type Application } from './api'
-import { needsAttention } from './attention'
+import { needsAttention, type Attention } from './attention'
 import { sourceLabel } from './constants'
 import { cn } from 'cn'
 
@@ -41,7 +41,6 @@ export function Funnel() {
 /** "Needs attention": a follow-up to send, or an interview coming up. */
 export function AttentionPanel({ apps }: { apps: Application[] }) {
   const t = useT()
-  const change = useChangeStatus()
   const items = needsAttention(apps)
   if (items.length === 0) return null
   return (
@@ -52,6 +51,18 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         {t('tracker.attn.title')} <StatusBadge tone="warning">{items.length}</StatusBadge>
       </h2>
+      <AttentionList items={items} />
+    </section>
+  )
+}
+
+/** Each thing to do with its next step: prepare, draft a follow-up, close. Also on Today and in
+ *  an opened Inbox reminder. */
+export function AttentionList({ items }: { items: Attention[] }) {
+  const t = useT()
+  const change = useChangeStatus()
+  return (
+    <>
       <ul className="space-y-2 text-sm lg:space-y-0 lg:divide-y lg:divide-warning/30">
         {items.map(({ app, kind, days }) => (
           <li
@@ -102,6 +113,6 @@ export function AttentionPanel({ apps }: { apps: Application[] }) {
         ))}
       </ul>
       <ErrorMessage error={change.error} />
-    </section>
+    </>
   )
 }

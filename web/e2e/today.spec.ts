@@ -51,6 +51,23 @@ const EVENTS = [
     ends_at: new Date(Date.now() + 6e4).toISOString(),
   },
 ]
+const application = {
+  job_id: null,
+  job_title: 'Data Engineer',
+  applied_at: null,
+  updated_at: new Date(Date.now() - 8.5 * 864e5).toISOString(),
+  interview_at: null,
+}
+const APPLICATIONS = [
+  { ...application, id: ID(8), company_name: 'Quiet Inc', status: 'applied' },
+  {
+    ...application,
+    id: ID(9),
+    company_name: 'Soon Ltd',
+    status: 'interview',
+    interview_at: new Date(Date.now() + 1.5 * 864e5).toISOString(),
+  },
+]
 
 test('today: every line opens its thing, the ask box starts a work', async ({ page }) => {
   await signUp(page, 'today')
@@ -62,11 +79,15 @@ test('today: every line opens its thing, the ask box starts a work', async ({ pa
   await page.route('**/api/v1/calendar?*', (route) =>
     route.fulfill({ json: { connected: true, items: EVENTS } }),
   )
+  await page.route('**/api/v1/applications', (route) => route.fulfill({ json: APPLICATIONS }))
   await page.goto('/')
   const needs = page.getByRole('region', { name: /Needs you/ })
   await expect(needs.getByRole('link', { name: /Weekly digest/ })).toContainText(
     'expires in 3 days',
   )
+  const todo = page.getByRole('region', { name: /Job search: to do/ })
+  await expect(todo).toContainText('Interview at Soon Ltd in 2 days')
+  await expect(todo.getByRole('link', { name: 'Draft a follow-up' })).toBeVisible()
   const hrefs = {
     'Weekly digest': `/automate?flow=${ID(7)}&run=${ID(2)}&step=n1`,
     'Lease reply': `/work/${ID(1)}?session=${ID(3)}&step=${ID(4)}`,

@@ -16,6 +16,7 @@ import { useStartWork } from './api'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
 import { Results } from './Results'
+import { Todo } from './Todo'
 import { RESULT_KEY } from '@/features/landing/lib'
 
 const TITLE_MAX = 200 // a work's title (WorkIn.title)
@@ -75,6 +76,7 @@ export function DaybookToday() {
               now={now}
               action={{ to: '/work', label: t('d.needs_go') }}
             />
+            <Todo />
             <Section
               id="running"
               title={t('d.running')}

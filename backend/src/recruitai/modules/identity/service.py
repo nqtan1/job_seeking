@@ -388,9 +388,9 @@ def _lang(value: str) -> Language:
 
 
 def _line(r: applications.Reminder, language: Language) -> str:
-    if r.kind == "interview":
-        return _INTERVIEW[language](r.company, r.days)
-    return _NO_REPLY[language](r.company, r.days)
+    name = f"{r.company[:60]} ({r.title[:60]})" if r.title else r.company[:60]
+    say = _INTERVIEW if r.kind == "interview" else _NO_REPLY
+    return say[language](name, r.days)
 
 
 async def active_owner_ids(
@@ -422,9 +422,9 @@ async def send_application_reminders(
 ) -> int:
     """One digest email per user, in their language: follow-ups and interviews due today, plus
     ``extra_lines`` (e.g. the radar's new matches, per org). Skips users who opted out or are
-    blocked. A failed send is logged by type only and does not stop the rest. The count of due
-    reminders also goes, as one line, to each owner's Assistant inbox (ADR 0042), opted out of
-    email or not; the inbox keeps it to one a day."""
+    blocked. A failed send is logged by type only and does not stop the rest. The due reminders
+    also go, as one message, to each owner's Assistant inbox (ADR 0042), opted out of email or
+    not; the inbox keeps it to one a day."""
     due: dict[UUID, list[applications.Reminder]] = {}
     for r in await applications.due_reminders(db, today=now.date()):
         due.setdefault(r.org_id, []).append(r)
@@ -459,19 +459,20 @@ async def send_application_reminders(
     )
     sent = 0
     for org_id, user_id, email, lang, wants_email in owners.all():
+        language = _lang(lang)
+        lines = [_line(r, language) for r in due.get(org_id, [])]
         if org_id in due:
             await inbox.post(
                 db,
                 org_id=org_id,
                 user_id=user_id,
                 kind="reminder",
-                params={"count": len(due[org_id])},
+                params={"count": len(lines)},
                 link="/tracker",
+                lines=lines,
             )
         if not wants_email:
             continue
-        language = _lang(lang)
-        lines = [_line(r, language) for r in due.get(org_id, [])]
         if org_id in extra:
             lines += extra[org_id](language)
         if org_id in goals:

@@ -4,7 +4,7 @@ import { useLocation } from 'react-router'
 import { DaybookShell } from '@/app/DaybookShell'
 import { DaybookToday } from '@/features/today/Daybook'
 import { pathOf, type TodayItem } from '@/features/today/lib'
-import { renderWithApp } from './utils'
+import { quietApp, renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
@@ -63,12 +63,15 @@ const EVENTS = [
 ]
 
 let today: { data?: unknown; error?: unknown }
+let apps: object[]
 beforeEach(() => {
   vi.clearAllMocks()
   today = { data: BRIEF }
-  mocks.GET.mockImplementation(async (url: string) =>
-    url === '/api/v1/calendar' ? { data: { connected: true, items: EVENTS } } : today,
-  )
+  apps = []
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/applications') return { data: apps }
+    return url === '/api/v1/calendar' ? { data: { connected: true, items: EVENTS } } : today
+  })
 })
 
 test('every kind of line opens exactly its thing', () => {
@@ -140,6 +143,28 @@ test('the "..." button of a result has the same menu, and Open goes to the resul
   await userEvent.click(await screen.findByRole('button', { name: 'More actions' })) // results only
   await userEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
   expect(await screen.findByText(`at /automations/runs/${W}5`)).toBeInTheDocument()
+})
+
+test('the job search block: due things with their next step, saved offers, hidden without a tracker', async () => {
+  const soon = new Date(Date.now() + 1.5 * 864e5).toISOString()
+  apps = [
+    quietApp,
+    { ...quietApp, id: 'a2', company_name: 'Soon', status: 'interview', interview_at: soon },
+    { ...quietApp, id: 'a3', status: 'to_apply' },
+  ]
+  const { unmount } = renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  const todo = within(await screen.findByRole('region', { name: /Job search: to do/ }))
+  expect(todo.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Interview at Soon in 2 daysPrepare',
+    'Acme: no reply after 8 daysDraft a follow-up',
+  ])
+  expect(todo.getByText(/Saved, not applied yet: 1/)).toBeInTheDocument()
+  unmount()
+
+  apps = []
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  await screen.findByRole('region', { name: /Needs you/ })
+  expect(screen.queryByRole('region', { name: /Job search/ })).not.toBeInTheDocument()
 })
 
 test('loading, empty and error states', async () => {

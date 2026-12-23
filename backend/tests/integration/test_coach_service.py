@@ -426,8 +426,20 @@ async def test_the_daily_reminder_reaches_the_inbox_once_a_day(
 ):
     ctx = await _owner_with_cv(db_session, "rem")
     now = datetime.now(UTC)
+    for _ in range(5):
+        await _application(
+            db_session,
+            ctx.org_id,
+            "Quiet Inc",
+            applied_at=now.date() - timedelta(days=7),
+        )
     await _application(
-        db_session, ctx.org_id, "Quiet Inc", applied_at=now.date() - timedelta(days=7)
+        db_session,
+        ctx.org_id,
+        "Soon Ltd",
+        job_title="Data\nEngineer",
+        status="interview",
+        interview_at=now + timedelta(days=1),
     )
 
     for _ in range(2):  # the task ran twice today
@@ -437,7 +449,10 @@ async def test_the_daily_reminder_reaches_the_inbox_once_a_day(
 
     assert await _inbox_items(db_session, ctx.org_id) == [
         (
-            "Reminders: 1 follow-up(s) or interview(s) today.",
+            "Your job search today: 6 to do.\n"
+            "- Interview at Soon Ltd (Data Engineer) tomorrow\n"
+            + "- Quiet Inc: no reply after 7 days\n" * 4
+            + "+ 1",
             {"kind": "reminder", "link": "/tracker"},
         )
     ]

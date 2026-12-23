@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { InboxPage } from '@/features/inbox/InboxPage'
-import { renderWithApp } from './utils'
+import { quietApp, renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
@@ -19,19 +19,22 @@ const line = (id: string, kind: string, content: string) => ({
   meta: { inbox: { kind, link: '/automations/runs/r1' } },
 })
 let waiting: boolean
+let apps: object[]
 
 beforeEach(() => {
   vi.clearAllMocks()
   waiting = true
+  apps = []
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/coach/assistant') return { data: { id: 'c1' } }
     if (url === '/api/v1/coach/conversations/{conversation_id}/messages')
       return {
         data: [
           line('m1', 'run_done', 'Job radar: done.'),
-          line('m2', 'reminder', 'Reminders: 1 follow-up(s) or interview(s) today.'),
+          line('m2', 'reminder', 'Your job search today: 1 to do.\n- Acme: no reply after 8 days'),
         ],
       }
+    if (url === '/api/v1/applications') return { data: apps }
     if (url === '/api/v1/today') {
       const review = {
         kind: 'session_review',
@@ -99,11 +102,24 @@ test('the filter lives in the URL: a link opens on it, a click changes it', asyn
   const user = userEvent.setup()
   open('?show=reminder')
   const list = screen.getByRole('region', { name: 'Messages' })
-  expect(await within(list).findByText(/Reminders: 1 follow-up/)).toBeInTheDocument()
+  expect(await within(list).findByText(/Acme: no reply after 8 days/)).toBeInTheDocument()
   expect(within(list).queryByText('Job radar: done.')).not.toBeInTheDocument()
   expect(within(list).queryByText('Lease renewal')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /^Needs you/ }))
   expect(screen.getByLabelText('address')).toHaveValue('?show=review')
   expect(await within(list).findByText('Lease renewal')).toBeInTheDocument()
-  expect(within(list).queryByText(/Reminders: 1 follow-up/)).not.toBeInTheDocument()
+  expect(within(list).queryByText(/Your job search today/)).not.toBeInTheDocument()
+})
+
+test('an opened reminder lists what is still to do with its next step, or says all is done', async () => {
+  apps = [quietApp]
+  const { unmount } = open('?item=m2')
+  const detail = await screen.findByRole('article', { name: 'Your job search today: 1 to do.' })
+  expect(await within(detail).findByText('Acme: no reply after 8 days')).toBeInTheDocument()
+  expect(within(detail).getByRole('link', { name: 'Draft a follow-up' })).toBeInTheDocument()
+  unmount()
+
+  apps = [{ ...quietApp, status: 'in_review' }]
+  open('?item=m2')
+  expect(await screen.findByText(/Nothing left to do/)).toBeInTheDocument()
 })

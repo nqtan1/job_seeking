@@ -378,14 +378,16 @@ class Reminder:
     org_id: UUID
     kind: str  # "followup" | "interview"
     company: str
+    title: str | None
     days: int  # followup: days since sent; interview: days until it
 
 
 async def due_reminders(db: AsyncSession, *, today: date) -> list[Reminder]:
     """Stateless: an item is due on exactly one day (7 and 21 days after sending; 3 and 1 days
-    before an interview), so a daily run mentions each of them once. Dates are UTC days."""
-    out = [
-        Reminder(a.org_id, "followup", a.company_name, n)
+    before an interview), so a daily run mentions each of them once. Dates are UTC days.
+    Interviews come first, the soonest on top."""
+    followups = [
+        Reminder(a.org_id, "followup", a.company_name, a.job_title, n)
         for n in (FOLLOW_UP_AFTER_DAYS, GHOST_AFTER_DAYS)
         for a in await repository.due_for_followup(
             db, sent_on=today - timedelta(days=n)
@@ -394,6 +396,7 @@ async def due_reminders(db: AsyncSession, *, today: date) -> list[Reminder]:
     interviews = await repository.interviews_on(
         db, days=[today + timedelta(days=n) for n in INTERVIEW_LEAD_DAYS]
     )
+    out: list[Reminder] = []
     for a in interviews:
         assert a.interview_at is not None
         out.append(
@@ -401,10 +404,11 @@ async def due_reminders(db: AsyncSession, *, today: date) -> list[Reminder]:
                 a.org_id,
                 "interview",
                 a.company_name,
+                a.job_title,
                 (a.interview_at.date() - today).days,
             )
         )
-    return out
+    return sorted(out, key=lambda r: r.days) + followups
 
 
 async def statuses_for_jobs(
