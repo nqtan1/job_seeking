@@ -75,6 +75,7 @@ async def read_me(
         helpers_enabled=settings.helpers_enabled,
         cv_review_enabled=settings.cv_review_enabled,
         results_enabled=settings.results_enabled,
+        diary_enabled=settings.diary_enabled,
         flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
         totp_enabled=settings.totp_enabled,
         session=SessionPolicyOut(

@@ -1834,6 +1834,87 @@ export interface paths {
         patch: operations["tick_todo_api_v1_todos__todo_id__patch"];
         trace?: never;
     };
+    "/api/v1/diary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Diary Pages
+         * @description Your pages, newest first.
+         */
+        get: operations["list_diary_pages_api_v1_diary_get"];
+        put?: never;
+        /**
+         * Write Diary Page
+         * @description Write a page, or write it again. Poll the page while its status is ``writing``.
+         */
+        post: operations["write_diary_page_api_v1_diary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diary/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Diary
+         * @description What the current day, week or month holds so far. No AI, nothing stored.
+         */
+        get: operations["preview_diary_api_v1_diary_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diary/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Diary Settings */
+        get: operations["read_diary_settings_api_v1_diary_settings_get"];
+        /** Save Diary Settings */
+        put: operations["save_diary_settings_api_v1_diary_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diary/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Diary Page */
+        get: operations["get_diary_page_api_v1_diary__page_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Diary Page */
+        delete: operations["delete_diary_page_api_v1_diary__page_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Diary Page */
+        patch: operations["edit_diary_page_api_v1_diary__page_id__patch"];
+        trace?: never;
+    };
     "/api/v1/works": {
         parameters: {
             query?: never;
@@ -4592,6 +4673,210 @@ export interface components {
             /** Results */
             results: boolean;
         };
+        /** DiaryAccepted */
+        DiaryAccepted: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+        };
+        /** DiaryPageItem */
+        DiaryPageItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "writing" | "ready" | "quiet" | "failed";
+            /**
+             * Excerpt
+             * @description The first words of its summary.
+             */
+            excerpt?: string | null;
+        };
+        /** DiaryPageList */
+        DiaryPageList: {
+            /** Items */
+            items: components["schemas"]["DiaryPageItem"][];
+            /**
+             * Next Before
+             * @description Pass as `before` for more.
+             */
+            next_before?: string | null;
+        };
+        /** DiaryPageOut */
+        DiaryPageOut: {
+            /** Facts */
+            facts: components["schemas"]["recruitai__modules__diary__schemas__Fact"][];
+            /**
+             * Counts
+             * @description Done facts, all of them.
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Facts Left Out
+             * @default 0
+             */
+            facts_left_out: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "writing" | "ready" | "quiet" | "failed";
+            /**
+             * Excerpt
+             * @description The first words of its summary.
+             */
+            excerpt?: string | null;
+            story: components["schemas"]["Story"] | null;
+            /** Edited Summary */
+            edited_summary: string | null;
+            /** Own Words */
+            own_words: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Written At */
+            written_at: string | null;
+        };
+        /**
+         * DiaryPagePatch
+         * @description Only the fields sent change. ``edited_summary: null`` brings the written one back.
+         */
+        DiaryPagePatch: {
+            /** Edited Summary */
+            edited_summary?: string | null;
+            /**
+             * Own Words
+             * @default
+             */
+            own_words: string;
+        };
+        /**
+         * DiaryPreview
+         * @description What the current period holds so far: read live, no AI, nothing stored.
+         */
+        DiaryPreview: {
+            /** Facts */
+            facts: components["schemas"]["recruitai__modules__diary__schemas__Fact"][];
+            /**
+             * Counts
+             * @description Done facts, all of them.
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Facts Left Out
+             * @default 0
+             */
+            facts_left_out: number;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Page Id
+             * @description Its page, when one is written.
+             */
+            page_id?: string | null;
+        };
+        /** DiarySettings */
+        DiarySettings: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Full Days
+             * @default true
+             */
+            full_days: boolean;
+            /**
+             * Include Calendar
+             * @default false
+             */
+            include_calendar: boolean;
+            /**
+             * Include Chats
+             * @default false
+             */
+            include_chats: boolean;
+            /**
+             * Timezone
+             * @default Europe/Paris
+             */
+            timezone: string;
+        };
+        /** DiaryWrite */
+        DiaryWrite: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * On
+             * Format: date
+             * @description Any day of the period; not in the future.
+             */
+            on: string;
+            /** Timezone */
+            timezone: string;
+        };
         /** Dimension */
         Dimension: {
             /** Score */
@@ -4784,21 +5069,6 @@ export interface components {
              * Format: uuid
              */
             document_id: string;
-        };
-        /** Fact */
-        Fact: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Text */
-            text: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /**
          * FactIn
@@ -6003,6 +6273,11 @@ export interface components {
              */
             results_enabled: boolean;
             /**
+             * Diary Enabled
+             * @default false
+             */
+            diary_enabled: boolean;
+            /**
              * Flow Draft Enabled
              * @default false
              */
@@ -6025,7 +6300,7 @@ export interface components {
         /** MemoryOut */
         MemoryOut: {
             /** Facts */
-            facts: components["schemas"]["Fact"][];
+            facts: components["schemas"]["recruitai__modules__candidates__schemas__Fact"][];
         };
         /** MergedOut */
         MergedOut: {
@@ -7868,6 +8143,27 @@ export interface components {
             /** Events */
             events: components["schemas"]["StepEvent"][];
         };
+        /** Story */
+        Story: {
+            /** Summary */
+            summary: components["schemas"]["StoryLine"][];
+            /** Highlights */
+            highlights: components["schemas"]["StoryLine"][];
+            /** Open */
+            open: components["schemas"]["StoryLine"][];
+            /** Ideas */
+            ideas: string[];
+        };
+        /** StoryLine */
+        StoryLine: {
+            /** Text */
+            text: string;
+            /**
+             * Facts
+             * @description The `ref`s this line rests on, never empty.
+             */
+            facts: string[];
+        };
         /** Strength */
         Strength: {
             /** Text */
@@ -7980,7 +8276,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "calendar" | "checklist" | "needs" | "todo" | "running" | "results" | "flow";
+            kind: "calendar" | "checklist" | "needs" | "todo" | "running" | "results" | "flow" | "diary";
             /**
              * Column
              * @enum {string}
@@ -8745,6 +9041,56 @@ export interface components {
              * @description Cursor for the next page, or null at the end.
              */
             next: string | null;
+        };
+        /** Fact */
+        recruitai__modules__candidates__schemas__Fact: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** Fact */
+        recruitai__modules__diary__schemas__Fact: {
+            /**
+             * Ref
+             * @description `<kind>:<source id>`; what a story line cites.
+             */
+            ref: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "todo" | "application" | "interview" | "job" | "letter" | "cv_review" | "fit" | "note" | "paper" | "work" | "flow_run" | "chat" | "event";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "open";
+            /** Title */
+            title: string;
+            /**
+             * Detail
+             * @description A code or a short value, e.g. the new application status.
+             */
+            detail?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Link
+             * @description A path of this app.
+             */
+            link?: string | null;
         };
     };
     responses: never;
@@ -15693,6 +16039,429 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_diary_pages_api_v1_diary_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPageList"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_diary_page_api_v1_diary_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiaryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryAccepted"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    preview_diary_api_v1_diary_now_get: {
+        parameters: {
+            query: {
+                timezone: string;
+                period?: "day" | "week" | "month";
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPreview"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_diary_settings_api_v1_diary_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiarySettings"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_diary_settings_api_v1_diary_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiarySettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiarySettings"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_diary_page_api_v1_diary__page_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPageOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_diary_page_api_v1_diary__page_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_diary_page_api_v1_diary__page_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiaryPagePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPageOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

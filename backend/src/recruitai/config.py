@@ -238,6 +238,8 @@ class Settings(BaseSettings):
     notes_enabled: bool = False
     # Results library (ADR 0046): off = every /results route answers 404 and the page is hidden.
     results_enabled: bool = False
+    # Diary (ADR 0077): off = every /diary route answers 404, nothing is written, the page is hidden.
+    diary_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
     coach_max_steps: int = Field(5, ge=1, le=8)

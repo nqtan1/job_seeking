@@ -42,7 +42,14 @@ class TodayBlock(BaseModel):
     It only points at a flow; what it shows is read through the flow's own, org-scoped routes."""
 
     kind: Literal[
-        "calendar", "checklist", "needs", "todo", "running", "results", "flow"
+        "calendar",
+        "checklist",
+        "needs",
+        "todo",
+        "running",
+        "results",
+        "flow",
+        "diary",
     ]
     column: Literal["left", "right"]
     title: str | None = Field(
@@ -86,6 +93,7 @@ class MeResponse(BaseModel):
     helpers_enabled: bool = False
     cv_review_enabled: bool = False
     results_enabled: bool = False
+    diary_enabled: bool = False
     flow_draft_enabled: bool = False
     totp_enabled: bool = False
     session: SessionPolicyOut
