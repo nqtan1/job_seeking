@@ -1,5 +1,5 @@
 import { Check, Plus, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { startTransition, useOptimistic, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ProgressBar } from '@/components/ProgressBar'
@@ -104,7 +104,7 @@ export function Checklist({ title }: { title?: string | null }) {
           <Row
             key={r.id}
             todo={r}
-            onTick={(on) => tick.mutate({ id: r.id, done: on })}
+            onTick={(on) => tick.mutateAsync({ id: r.id, done: on })}
             onRemove={() => remove.mutate(r.id, { onSuccess: () => input.current?.focus() })}
           />
         ))}
@@ -120,21 +120,28 @@ function Row({
   onRemove,
 }: {
   todo: Todo
-  onTick: (done: boolean) => void
+  onTick: (done: boolean) => Promise<unknown>
   onRemove: () => void
 }) {
   const t = useTodayText()
+  // the list hears of the tick a moment after the click: without this the box is drawn unticked first
+  const [done, setDone] = useOptimistic(!!todo.done_at)
+  const onToggle = (on: boolean) =>
+    startTransition(async () => {
+      setDone(on)
+      await onTick(on).catch(() => {}) // said by the list's own message
+    })
   const words = cn(
     'bg-[linear-gradient(currentColor,currentColor)] bg-[position:0_55%] bg-no-repeat transition-[background-size,color] duration-(--motion-base)',
-    todo.done_at ? 'bg-[length:100%_1px] text-soft' : 'bg-[length:0%_1px] text-ink',
+    done ? 'bg-[length:100%_1px] text-soft' : 'bg-[length:0%_1px] text-ink',
   )
   return (
     <li className="flex items-center gap-2 border-b border-rule last:border-b-0">
       <input
         type="checkbox"
-        checked={!!todo.done_at}
+        checked={done}
         aria-label={t('d.list_tick', { what: todo.title })}
-        onChange={(e) => onTick(e.target.checked)}
+        onChange={(e) => onToggle(e.target.checked)}
         className={cn(
           'size-5 shrink-0 cursor-pointer accent-vermilion pointer-coarse:size-6',
           FOCUS,

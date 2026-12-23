@@ -227,13 +227,14 @@ test('the checklist: taken with + or dragged, once; a tick shows at once and a r
   mocks.PATCH.mockResolvedValueOnce({ error: { code: 'x', detail: 'Not saved.' } })
   await userEvent.click(box)
   expect(await screen.findByRole('alert')).toHaveTextContent('Not saved.') // over the page, not in the block
-  expect(box).not.toBeChecked()
+  await waitFor(() => expect(box).not.toBeChecked())
 
   mocks.PATCH.mockImplementation(async () => {
     todos = todos.map((r) => ({ ...r, done_at: new Date().toISOString() }))
     return { response: { status: 204 } }
   })
-  await userEvent.click(box)
+  fireEvent.click(box)
+  expect(box).toBeChecked() // in the same moment: never drawn unticked in between
   await waitFor(() => expect(list.getByRole('status')).toHaveTextContent('All done. Well done!'))
 })
 
