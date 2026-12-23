@@ -121,6 +121,9 @@ class WorkSession(Base):
     )
     reason: Mapped[str | None] = mapped_column(String(64))
     stopped_by: Mapped[str | None] = mapped_column(String(16))  # the limit reached
+    model: Mapped[str | None] = mapped_column(
+        String(64)
+    )  # the person's pick (ADR 0079)
     ai_uses: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = _created()
     # the time limit counts from here: the start, or the person's last approval (their wait is not

@@ -80,6 +80,12 @@ TodayLayout = Annotated[
 ]
 
 
+class ChatModelOut(BaseModel):
+    id: str = Field(description="Sent back as ``model`` with a message.")
+    name: str
+    kind: Literal["fast", "careful"]
+
+
 class MeResponse(BaseModel):
     user: UserOut
     active_org_id: UUID
@@ -97,6 +103,9 @@ class MeResponse(BaseModel):
     diary_enabled: bool = False
     flow_draft_enabled: bool = False
     totp_enabled: bool = False
+    chat_models: list[ChatModelOut] = Field(
+        default=[], description="Models the person may pick in a chat or a work."
+    )
     session: SessionPolicyOut
 
 

@@ -40,6 +40,16 @@ class AgentLLM(BaseModel):
     model: str | None = None
 
 
+class ChatModel(BaseModel):
+    """A model a person may pick for a chat or a work (ADR 0079). Only ones checked to answer where
+    the app runs; a new one is one line in config.yaml (and its ``token_weights``)."""
+
+    provider: Provider
+    model: str
+    name: str  # what the person reads
+    kind: Literal["fast", "careful"]
+
+
 class TokenWeights(BaseModel):
     """What one token of a model counts for against the token limits (ADR 0068). 1 = a token;
     put prices or ratios here to make an expensive model weigh more."""
@@ -182,6 +192,8 @@ class Settings(BaseSettings):
     ai_max_retries: int = 3
     # config.yaml `agents:`; every name in AGENTS must be present.
     agents: dict[str, AgentLLM] = {}
+    # config.yaml `chat_models:`; empty = no choice is offered, every feature keeps its own model.
+    chat_models: list[ChatModel] = []
     qwen_base_url: str | None = None
     qwen_api_key: str | None = None
     qwen_model_name: str | None = None
@@ -359,7 +371,11 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _forbid_qwen_in_prod(self) -> Self:
         if self.env == "prod" and any(
-            a.provider == "qwen" for a in self.agents.values()
+            provider == "qwen"
+            for provider in (
+                *(a.provider for a in self.agents.values()),
+                *(m.provider for m in self.chat_models),
+            )
         ):
             raise ValueError(
                 "provider 'qwen' is dev/self-hosted only; ENV=prod requires 'gemini' (Vertex)"

@@ -33,14 +33,8 @@ export function ChatPage() {
   const flowId = conversationId ? (conversation.data?.flow_id ?? null) : params.get('flow')
   const focusJob = conversationId ? (conversation.data?.job_id ?? null) : draftJob
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
-  const { text, setText, draft, pending, error, said, end, stop, send, regenerate } = useChatTurn(
-    conversationId,
-    draftJob,
-    agentId,
-    params.get('draft') ?? '',
-    history.data,
-    flowId,
-  )
+  const { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate } =
+    useChatTurn(conversationId, draftJob, agentId, params.get('draft') ?? '', history.data, flowId)
   useAskOnce(send, !conversationId)
 
   const { wide, pane, setPane, paneOpen, show } = usePane()
@@ -94,6 +88,7 @@ export function ChatPage() {
             text={text}
             setText={setText}
             draft={draft}
+            choice={choice}
             pending={!!pending}
             send={send}
             onStop={stop}

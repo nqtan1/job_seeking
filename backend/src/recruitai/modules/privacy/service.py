@@ -138,7 +138,7 @@ async def build_export(
                 else:
                     archive.writestr(path, blob)
             async for file, blob in chat_files.iter_files(db, storage, org_id=org_id):
-                path = f"files/chat/{file.conversation_id}/{file.id}{_EXTENSIONS.get(file.mime, '')}"
+                path = f"files/chat/{file.conversation_id or file.work_id}/{file.id}{_EXTENSIONS.get(file.mime, '')}"
                 if blob is None:
                     missing_files.append(path)
                 else:

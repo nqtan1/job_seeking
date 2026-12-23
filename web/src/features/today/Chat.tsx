@@ -118,6 +118,7 @@ function ChatColumn(p: {
         text={chat.text}
         setText={chat.setText}
         draft={chat.draft}
+        choice={chat.choice}
         pending={!!pending}
         send={chat.send}
         onStop={chat.stop}

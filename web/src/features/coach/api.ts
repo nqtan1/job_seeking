@@ -128,17 +128,22 @@ export const streamMessage = (
   onEvent: OnEvent,
   signal?: AbortSignal,
   fileIds: string[] = [],
+  model?: string,
 ) =>
   stream(
     `/api/v1/coach/conversations/${conversationId}/messages`,
-    { content, file_ids: fileIds },
+    { content, file_ids: fileIds, model },
     onEvent,
     signal,
   ).then(() => track('chat_sent'))
 
 /** Re-answer the last message; the new reply replaces the old one. */
-export const regenerateReply = (conversationId: string, onEvent: OnEvent, signal?: AbortSignal) =>
-  stream(`/api/v1/coach/conversations/${conversationId}/regenerate`, undefined, onEvent, signal)
+export const regenerateReply = (
+  conversationId: string,
+  onEvent: OnEvent,
+  signal?: AbortSignal,
+  model?: string,
+) => stream(`/api/v1/coach/conversations/${conversationId}/regenerate`, { model }, onEvent, signal)
 
 /** Where a proposed action stands, as its card shows it (a UI state, not an API type). */
 export type ActionStatus = 'pending' | 'done' | 'cancelled' | 'failed' | 'expired'

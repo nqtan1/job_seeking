@@ -60,12 +60,13 @@ def _scoped(fn: ast.FunctionDef | ast.AsyncFunctionDef, args: set[str]) -> bool 
     nodes = [n for s in fn.body for n in ast.walk(s)]
     if args & ORG:
         return bool(args & ORG & {n.id for n in nodes if isinstance(n, ast.Name)})
-    if "ctx" in args:
+    # what carries the org: the request's context, or a file's chat or work (``Home``)
+    if holder := next((h for h in ("ctx", "home") if h in args), None):
         return any(
             isinstance(n, ast.Attribute)
             and n.attr == "org_id"
             and isinstance(n.value, ast.Name)
-            and n.value.id == "ctx"
+            and n.value.id == holder
             for n in nodes
         )
     return None

@@ -14,6 +14,7 @@ import {
   useRemoveChatFile,
   type ChatFile,
   type DraftFiles,
+  type Home,
 } from './files'
 import type { PaneSet } from './lib'
 
@@ -30,14 +31,19 @@ function Icon({ name, mime }: { name: string; mime: string }) {
 export function SentFiles({
   files,
   onOpen,
+  start,
 }: {
+  start?: boolean // on the left, under words that are
   files: { id?: string; name: string; mime: string }[]
   onOpen?: (id: string) => void
 }) {
   const t = useT()
   if (!files.length) return null
   return (
-    <ul aria-label={t('coach.files.sent')} className="flex flex-wrap justify-end gap-1.5">
+    <ul
+      aria-label={t('coach.files.sent')}
+      className={cn('flex flex-wrap gap-1.5', !start && 'justify-end')}
+    >
       {files.map((f, i) => (
         <li key={f.id ?? i} className="min-w-0">
           {onOpen && f.id ? (
@@ -180,16 +186,17 @@ export function FilesView({
           </li>
         ))}
       </ul>
-      <FileDetail key={file.id} chat={chat} file={file} onGone={() => set({ file: '' })} />
+      <FileDetail key={file.id} home={{ chat }} file={file} onGone={() => set({ file: '' })} />
     </div>
   )
 }
 
-function FileDetail(p: { chat: string; file: ChatFile; onGone: () => void }) {
+/** One file as the agent sees it, with its original and "Remove". */
+export function FileDetail(p: { home: Home; file: ChatFile; onGone: () => void }) {
   const t = useT()
   const { file } = p
-  const detail = useChatFile(p.chat, file.id)
-  const remove = useRemoveChatFile(p.chat)
+  const detail = useChatFile(p.home, file.id)
+  const remove = useRemoveChatFile(p.home)
   const link = detail.data?.url // signed by the API
   const pdf = file.mime === 'application/pdf'
   return (

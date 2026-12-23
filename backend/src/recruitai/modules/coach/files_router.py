@@ -24,7 +24,6 @@ from recruitai.modules.coach.schemas import ChatFileDetail, ChatFileOut
 router = APIRouter(
     prefix="/api/v1/coach/conversations/{conversation_id}/files", tags=["coach"]
 )
-PREVIEW_CHARS = 20_000
 
 
 @router.post(
@@ -51,8 +50,7 @@ async def upload_file(
     kept = await files.save(
         db,
         storage,
-        org_id=ctx.org_id,
-        conversation_id=conversation_id,
+        files.Home(ctx.org_id, conversation_id),
         # at most one byte over the limit: a huge upload is refused without being read into memory
         data=await file.read(MAX_BYTES + 1),
         filename=file.filename,
@@ -72,15 +70,8 @@ async def read_file(
     db: Annotated[AsyncSession, Depends(get_db)],
     storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> ChatFileDetail:
-    file = await files.get(
-        db, org_id=ctx.org_id, conversation_id=conversation_id, file_id=file_id
-    )
-    out = ChatFileOut.model_validate(file, from_attributes=True)
-    return ChatFileDetail(
-        **out.model_dump(),
-        url=await files.url(storage, file),
-        text=file.text[:PREVIEW_CHARS],
-    )
+    file = await files.get(db, files.Home(ctx.org_id, conversation_id), file_id)
+    return await files.detail(storage, file)
 
 
 @router.delete(
@@ -96,11 +87,5 @@ async def delete_file(
     storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> Response:
     """Remove a file from this chat for good: the agent no longer sees it. The replies stay."""
-    await files.remove(
-        db,
-        storage,
-        org_id=ctx.org_id,
-        conversation_id=conversation_id,
-        file_id=file_id,
-    )
+    await files.remove(db, storage, files.Home(ctx.org_id, conversation_id), file_id)
     return Response(status_code=204)

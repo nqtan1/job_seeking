@@ -1363,6 +1363,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/works/{work_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File
+         * @description Add an image, a PDF, a Word file, Markdown or text to this work; send it with a message's
+         *     ``file_ids``. One that is never sent is deleted after a day.
+         */
+        post: operations["upload_work_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read File
+         * @description One file with a signed link and the start of its text.
+         */
+        get: operations["read_file_api_v1_works__work_id__files__file_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete File
+         * @description Remove a file from this work for good: the agent no longer sees it. The answers stay.
+         */
+        delete: operations["delete_file_api_v1_works__work_id__files__file_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications": {
         parameters: {
             query?: never;
@@ -1977,7 +2022,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Work
-         * @description Delete a work for good: its conversation, its sessions, their steps and quotes. 409
+         * @description Delete a work for good: its conversation, its files, its sessions, their steps and quotes. 409
          *     `session_running` while the agent still works on it.
          */
         delete: operations["delete_work_api_v1_works__work_id__delete"];
@@ -4072,6 +4117,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_work_file */
+        Body_upload_work_file: {
+            /** File */
+            file: string;
+        };
         /**
          * BoxOut
          * @description One printed line, as fractions (0-1) of the page, origin top-left.
@@ -4191,7 +4241,7 @@ export interface components {
         };
         /**
          * ChatFileOut
-         * @description A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said.
+         * @description A file of one chat (ADR 0073) or one work (ADR 0079). ``mime`` is what we found in it, not what the browser said.
          */
         ChatFileOut: {
             /**
@@ -4225,6 +4275,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ChatModelOut */
+        ChatModelOut: {
+            /**
+             * Id
+             * @description Sent back as ``model`` with a message.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fast" | "careful";
         };
         /** Citation */
         Citation: {
@@ -6390,6 +6455,12 @@ export interface components {
              * @default false
              */
             totp_enabled: boolean;
+            /**
+             * Chat Models
+             * @description Models the person may pick in a chat or a work.
+             * @default []
+             */
+            chat_models: components["schemas"]["ChatModelOut"][];
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**
@@ -6426,6 +6497,11 @@ export interface components {
              * @description Files uploaded to this conversation, to send with the message.
              */
             file_ids?: string[];
+            /**
+             * Model
+             * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
+             */
+            model?: string | null;
         };
         /**
          * MessageMeta
@@ -7380,6 +7456,14 @@ export interface components {
              */
             relationship?: string | null;
         };
+        /** RegenerateIn */
+        RegenerateIn: {
+            /**
+             * Model
+             * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
+             */
+            model?: string | null;
+        };
         /** RenderAccepted */
         RenderAccepted: {
             /**
@@ -7781,8 +7865,21 @@ export interface components {
         };
         /** SessionIn */
         SessionIn: {
-            /** Message */
+            /**
+             * Message
+             * @default
+             */
             message: string;
+            /**
+             * File Ids
+             * @description Files uploaded to this work, to send with the message.
+             */
+            file_ids?: string[];
+            /**
+             * Model
+             * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
+             */
+            model?: string | null;
             /**
              * Agent Id
              * @description The agent that works on it; none = you, at level 3.
@@ -9106,6 +9203,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Files
+             * @description Sent with the message (yours only).
+             * @default []
+             */
+            files: components["schemas"]["ChatFileOut"][];
         };
         /** WorkOut */
         WorkOut: {
@@ -13834,7 +13937,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegenerateIn"] | null;
+            };
+        };
         responses: {
             /** @description Server-Sent Events, as for a new message; replaces the last reply. */
             200: {
@@ -14078,6 +14185,167 @@ export interface operations {
             };
             path: {
                 conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_work_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_work_file"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_works__work_id__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_api_v1_works__work_id__files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
                 file_id: string;
             };
             cookie?: never;
@@ -16951,13 +17219,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request could not be processed because some values are invalid. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

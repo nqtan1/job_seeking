@@ -2,10 +2,10 @@
 stored history to the model explicitly (the gateway itself keeps no memory)."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 from recruitai.core.inbox import Kind
 
@@ -35,6 +35,19 @@ class ConversationPatch(BaseModel):
     )
 
 
+ModelChoice = Annotated[
+    str | None,
+    Field(
+        max_length=64,
+        description="One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).",
+    ),
+]
+
+
+class RegenerateIn(BaseModel):
+    model: ModelChoice = None
+
+
 class MessageIn(BaseModel):
     content: str = Field("", max_length=MAX_MESSAGE_CHARS)
     file_ids: list[UUID] = Field(
@@ -42,6 +55,7 @@ class MessageIn(BaseModel):
         max_length=MAX_FILES_PER_MESSAGE,
         description="Files uploaded to this conversation, to send with the message.",
     )
+    model: ModelChoice = None
 
     @model_validator(mode="after")
     def _says_something(self) -> "MessageIn":
@@ -51,7 +65,7 @@ class MessageIn(BaseModel):
 
 
 class ChatFileOut(BaseModel):
-    """A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said."""
+    """A file of one chat (ADR 0073) or one work (ADR 0079). ``mime`` is what we found in it, not what the browser said."""
 
     id: UUID
     name: str
@@ -59,7 +73,10 @@ class ChatFileOut(BaseModel):
     size: int
     pages: int = Field(description="Of a PDF; 1 for anything else.")
     truncated: bool = Field(description="Too long: its end was not kept.")
-    message_id: UUID | None = Field(description="Null until it is sent.")
+    message_id: UUID | None = Field(
+        validation_alias=AliasChoices("sent_with", "message_id"),
+        description="Null until it is sent.",
+    )
     created_at: datetime
 
 

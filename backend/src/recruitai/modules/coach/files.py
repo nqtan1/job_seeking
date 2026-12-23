@@ -1,6 +1,7 @@
-"""The files of a chat (ADR 0073): kept, listed, removed, and what the model gets of them each turn.
+"""The files of a chat (ADR 0073) or a work (ADR 0079): kept, listed, removed, and what the model gets
+of them each turn.
 
-A file belongs to one conversation and nothing else reads it. ``view`` is the only place that decides
+A file belongs to one ``Home`` (a chat or a work) and nothing else reads it. ``view`` is the only place that decides
 what a turn shows: the newest files as they are (images, PDFs) within a budget, else their text within
 a budget, else a line that says it is not shown. ``read_chat_file`` gives the rest of a long text."""
 
@@ -24,11 +25,18 @@ from recruitai.core.tools import one_line
 from recruitai.modules.coach import files_repository as repository
 from recruitai.modules.coach import filetext
 from recruitai.modules.coach.models import ChatFile
-from recruitai.modules.coach.schemas import MAX_FILES_PER_MESSAGE
+from recruitai.modules.coach.schemas import (
+    MAX_FILES_PER_MESSAGE,
+    ChatFileDetail,
+    ChatFileOut,
+)
 
+Home = repository.Home  # the chat or the work a file belongs to
+attach = repository.attach
 MAX_FILES_PER_CHAT = 40
 UNSENT_KEPT = timedelta(hours=24)
 SWEEP_BATCH = 200
+PREVIEW_CHARS = 20_000
 
 # What one turn shows. A file in view is paid again on every model call of the turn.
 LOOK_FILES = 8
@@ -44,8 +52,8 @@ _MAX_MATCHES = 5
 _DOWNLOADED = ("image/", "application/pdf")  # shown in the browser; the rest is saved
 
 
-def _folder(conversation_id: UUID) -> str:
-    return f"chat/{conversation_id}"
+def _folder(home: Home) -> str:
+    return f"{home.kind}/{home.id}"
 
 
 # --- keeping them ----------------------------------------------------------------------------
@@ -54,34 +62,31 @@ def _folder(conversation_id: UUID) -> str:
 async def save(
     db: AsyncSession,
     storage: Storage,
+    home: Home,
     *,
-    org_id: UUID,
-    conversation_id: UUID,
     data: bytes,
     filename: str | None,
 ) -> ChatFile:
-    """Read the file and keep it in this chat, ready to be sent. The same file again, not sent yet
+    """Read the file and keep it in this chat or work, ready to be sent. The same file again, not sent yet
     (a message that failed and is tried again), is the same row."""
     reading = await asyncio.to_thread(filetext.read, data)
     digest = hashlib.sha256(data).hexdigest()
     cap = get_settings().documents_max_per_day
     today = await repository.count_since(
-        db, org_id=org_id, since=datetime.now(UTC) - timedelta(days=1)
+        db, org_id=home.org_id, since=datetime.now(UTC) - timedelta(days=1)
     )
-    if not await repository.lock_conversation(
-        db, org_id=org_id, conversation_id=conversation_id
-    ):
-        raise NotFound("Conversation not found.")
-    kept = await repository.of_conversation(
-        db, org_id=org_id, conversation_id=conversation_id
-    )
+    if not await repository.lock_home(db, home):
+        raise NotFound(
+            "Conversation not found." if home.kind == "chat" else "Work not found."
+        )
+    kept = await repository.of_home(db, home)
     for f in kept:
-        if f.sha256 == digest and f.message_id is None:
+        if f.sha256 == digest and f.sent_with is None:
             await db.commit()  # frees the locks
             return f
     if len(kept) >= MAX_FILES_PER_CHAT:
         raise ValidationFailed(
-            f"A chat holds at most {MAX_FILES_PER_CHAT} files: remove one or start a new chat.",
+            f"At most {MAX_FILES_PER_CHAT} files here: remove one or start again.",
             code="chat_files_full",
         )
     if today >= cap:
@@ -89,13 +94,14 @@ async def save(
             f"You can upload at most {cap} files a day: try again tomorrow.",
             code="documents_limit",
         )
-    key = object_key(org_id, _folder(conversation_id))
+    key = object_key(home.org_id, _folder(home))
     await storage.put(key, reading.data, content_type=reading.mime)
     file = await repository.add(
         db,
         ChatFile(
-            org_id=org_id,
-            conversation_id=conversation_id,
+            org_id=home.org_id,
+            conversation_id=home.id if home.kind == "chat" else None,
+            work_id=home.id if home.kind == "work" else None,
             name=uploaded_name(filename) or "File",
             mime=reading.mime,
             size=len(reading.data),
@@ -110,54 +116,38 @@ async def save(
     return file
 
 
-async def get(
-    db: AsyncSession, *, org_id: UUID, conversation_id: UUID, file_id: UUID
-) -> ChatFile:
-    file = await repository.get(
-        db, org_id=org_id, conversation_id=conversation_id, file_id=file_id
-    )
+async def get(db: AsyncSession, home: Home, file_id: UUID) -> ChatFile:
+    file = await repository.get(db, home, file_id)
     if file is None:
         raise NotFound("File not found.")
     return file
 
 
-async def url(storage: Storage, file: ChatFile) -> str:
-    return await storage.signed_url(
+async def detail(storage: Storage, file: ChatFile) -> ChatFileDetail:
+    """What a person sees of one file: a signed link and the start of its text."""
+    link = await storage.signed_url(
         file.storage_key,
         filename=file.name,
         attachment=not file.mime.startswith(_DOWNLOADED),
     )
+    out = ChatFileOut.model_validate(file, from_attributes=True)
+    return ChatFileDetail(**out.model_dump(), url=link, text=file.text[:PREVIEW_CHARS])
 
 
-async def remove(
-    db: AsyncSession,
-    storage: Storage,
-    *,
-    org_id: UUID,
-    conversation_id: UUID,
-    file_id: UUID,
-) -> None:
+async def remove(db: AsyncSession, storage: Storage, home: Home, file_id: UUID) -> None:
     """The object first, then the row: a failure in between can simply be tried again."""
-    file = await get(
-        db, org_id=org_id, conversation_id=conversation_id, file_id=file_id
-    )
+    file = await get(db, home, file_id)
     await storage.delete(file.storage_key)
-    await repository.remove(
-        db, org_id=org_id, conversation_id=conversation_id, file_id=file_id
-    )
+    await repository.remove(db, home, file_id)
     await db.commit()
 
 
-async def drop_folder(
-    db: AsyncSession, storage: Storage, *, org_id: UUID, conversation_id: UUID
-) -> None:
-    """Every object of a chat about to be deleted. The caller deletes the chat and commits: until
+async def drop_folder(db: AsyncSession, storage: Storage, home: Home) -> None:
+    """Every object of a chat or work about to be deleted. The caller deletes the chat and commits: until
     then an upload waits, so none can slip in between."""
-    await repository.lock_conversation(
-        db, org_id=org_id, conversation_id=conversation_id
-    )
+    await repository.lock_home(db, home)
     await storage.delete_prefix(
-        object_key(org_id, _folder(conversation_id)).rpartition("/")[0] + "/"
+        object_key(home.org_id, _folder(home)).rpartition("/")[0] + "/"
     )
 
 
@@ -184,22 +174,38 @@ async def iter_files(
             yield file, None
 
 
+def by_message(kept: list[ChatFile]) -> dict[UUID, list[ChatFile]]:
+    out: dict[UUID, list[ChatFile]] = {}
+    for f in kept:
+        if f.sent_with is not None:
+            out.setdefault(f.sent_with, []).append(f)
+    return out
+
+
+async def sent(db: AsyncSession, home: Home) -> dict[UUID, list[ChatFile]]:
+    """The files of each message, by its id."""
+    return by_message(await repository.of_home(db, home))
+
+
+def with_names(text: str, sent: list[ChatFile]) -> str:
+    """A message as the model reads it later: its words, and the names of the files it came with."""
+    names = ", ".join(one_line(f.name) for f in sent)
+    return f"{text}\n[sent files: {names}]".strip() if names else text
+
+
 # --- a turn ----------------------------------------------------------------------------------
 
 
 async def for_turn(
     db: AsyncSession,
+    home: Home,
     *,
-    org_id: UUID,
-    conversation_id: UUID,
     file_ids: list[UUID],
-    resent: UUID | None,
+    resent: UUID | None = None,
 ) -> tuple[list[ChatFile], list[ChatFile]]:
-    """(every file the chat has shown, the message's own among them). ``resent``: the message being
+    """(every file the chat (or work) has shown, the message's own among them). ``resent``: the message being
     answered again, whose files come with it."""
-    every = await repository.of_conversation(
-        db, org_id=org_id, conversation_id=conversation_id
-    )
+    every = await repository.of_home(db, home)
     for f in every:
         db.expunge(f)  # read all along the turn, whatever a failed tool rolls back
     if len(file_ids) > MAX_FILES_PER_MESSAGE:
@@ -210,8 +216,8 @@ async def for_turn(
     own = [
         f
         for f in every
-        if (f.message_id is None and f.id in wanted)
-        or (resent is not None and f.message_id == resent)
+        if (f.sent_with is None and f.id in wanted)
+        or (resent is not None and f.sent_with == resent)
     ]
     if not wanted <= {f.id for f in own}:
         raise ValidationFailed(
@@ -219,7 +225,7 @@ async def for_turn(
             code="file_gone",
         )
     mine = {f.id for f in own}
-    return [f for f in every if f.message_id is not None or f.id in mine], own
+    return [f for f in every if f.sent_with is not None or f.id in mine], own
 
 
 @dataclass

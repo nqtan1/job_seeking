@@ -16,18 +16,25 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.compress import fit
-from recruitai.ai.gateway import LLMGateway, generate_retrying_invalid
+from recruitai.ai.gateway import (
+    BackendCapabilities,
+    LLMGateway,
+    generate_retrying_invalid,
+)
 from recruitai.ai.prompts.language import with_language
 from recruitai.ai.prompts.session import FEATURE
-from recruitai.ai.text import locate
+from recruitai.ai.routing import with_model
+from recruitai.ai.text import compact_json, locate
 from recruitai.config import Settings, get_settings
 from recruitai.core import inbox, run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
+from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.coach import files
 from recruitai.modules.documents import library
 from recruitai.modules.identity import service as identity
 from recruitai.modules.work import evidence, exfil
@@ -54,6 +61,16 @@ Limit = Literal["steps", "ai_uses", "minutes", "eur"]
 APPROVED_BY = (
     "approved_by"  # in a step's stored plan: the person who approved it (review.py)
 )
+
+
+# the rest of a long file of the work: offered when some text is not in view, run here (not a tool of
+# the registry: it reads this work's own files only)
+READ_FILE = registry.Tool(
+    id=files.READ, pack="core", inputs=(("file", True), ("part", False), ("find", False)),
+    outputs=("text",),
+    description="Read more of the text of a file the person sent (file: its key, like f1): one part "
+    "of it (a number from 1), or the passages around some words (find).",
+)  # fmt: skip
 
 
 class Arg(BaseModel):
@@ -201,9 +218,15 @@ async def stop(
 
 
 async def step(
-    db: AsyncSession, llm: LLMGateway, *, org_id: UUID, session_id: UUID
+    db: AsyncSession,
+    llm: LLMGateway,
+    *,
+    org_id: UUID,
+    session_id: UUID,
+    storage: Storage | None = None,
 ) -> bool:
-    """Run the session's current step (the task's body). True when the next step is queued."""
+    """Run the session's current step (the task's body). True when the next step is queued.
+    ``storage``: where the work's images and PDFs are looked at (none: only their text is read)."""
     await bind_org(db, org_id)
     session = await repo.get_session(db, org_id=org_id, session_id=session_id)
     current = await repo.last_step(db, org_id=org_id, session_id=session_id)
@@ -229,7 +252,7 @@ async def step(
         return False
     await _emit(db, session, "step", _event(current, "running", title="plan"))
     await db.commit()
-    plan = await _plan(db, llm, session, current, settings)
+    plan = await _plan(db, llm, session, current, settings, storage)
     if plan is None:
         return False
     if plan.done:
@@ -244,8 +267,10 @@ async def _plan(
     session: WorkSession,
     current: SessionStep,
     settings: Settings,
+    storage: Storage | None,
 ) -> Next | None:
-    """One model call. Its answer is stored (state ``planned``) before the tool runs."""
+    """One model call, by the model the person picked. Its answer is stored (state ``planned``)
+    before the tool runs."""
     org = session.org_id
     work = await repo.get_work(db, org_id=org, work_id=session.work_id)
     said = await repo.messages(db, org_id=org, work_id=session.work_id)
@@ -265,12 +290,23 @@ async def _plan(
     chosen = await library.titles(
         db, org_id=org, ids=[UUID(i) for i in (work.scope if work else None) or ()]
     )
+    llm = with_model(llm, settings, FEATURE, session.model)
+    mine = next((m.id for m in said if m.session_id == session.id), None)
+    every, own = await files.for_turn(
+        db, files.Home(org, session.work_id, "work"), file_ids=[], resent=mine
+    )
+    seen = await files.view(storage, every, own, llm.capabilities(FEATURE))
+    names = files.by_message(every)
+    tools = list((await offered(db, org, settings)).values())
     system, parts = build_context(
         title=work.title if work else "",
-        messages=[(m.role, m.text) for m in said],
+        messages=[
+            (m.role, files.with_names(m.text, names.get(m.id, []))) for m in said
+        ],
         steps=recent,
         digest=digest,
-        tools=list((await offered(db, org, settings)).values()),
+        tools=[*tools, READ_FILE] if seen.more else tools,
+        files=seen,
         skills=skills,
         lessons=lessons,
         papers=[t or "(untitled)" for t in chosen.values()],
@@ -387,7 +423,8 @@ async def _run_tool(
     """The step's one tool call through the gate (claimed ``acting`` by the caller). A tool's own
     failure is shown to the model at the next step; a refusal or an outage ends the session."""
     org = session.org_id
-    tool = (await offered(db, org, get_settings())).get(plan.tool)
+    tools = await offered(db, org, get_settings())
+    tool = READ_FILE if plan.tool == READ_FILE.id else tools.get(plan.tool)
     if tool is None:  # not a tool it was offered
         await repo.set_step(
             db, org_id=org, step_id=current.id, state="failed", reason="not_configured"
@@ -443,7 +480,10 @@ async def _run_tool(
         scope=tuple(work.scope or ()) if work else (), session_id=session.id,
     )  # fmt: skip
     try:
-        out = await tool_calls.invoke(tool, call, actor=actor)
+        if tool is READ_FILE:
+            out = await _read_file(db, session, values)
+        else:
+            out = await tool_calls.invoke(tool, call, actor=actor)
     except AppError as exc:
         return await _outcome(db, session, current, tool, exc)
     out.pop(
@@ -461,6 +501,15 @@ async def _run_tool(
     )
     await repo.set_session(db, org_id=org, session_id=session.id, ai_uses=tool.ai_uses)
     return await next_step(db, session, current, "ok", tool.id, "ok")
+
+
+async def _read_file(
+    db: AsyncSession, session: WorkSession, values: dict[str, str]
+) -> dict[str, str]:
+    home = files.Home(session.org_id, session.work_id, "work")
+    every, _ = await files.for_turn(db, home, file_ids=[])
+    seen = await files.view(None, every, [], BackendCapabilities())
+    return {"text": compact_json(files.read_more(seen, values))}
 
 
 async def _outcome(

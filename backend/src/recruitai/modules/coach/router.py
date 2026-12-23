@@ -44,6 +44,7 @@ from recruitai.modules.coach.schemas import (
     FocusJob,
     MessageIn,
     MessageOut,
+    RegenerateIn,
 )
 
 logger = logging.getLogger(__name__)
@@ -328,6 +329,7 @@ async def send_message(
             conversation_id=conversation_id,
             content=body.content,
             file_ids=body.file_ids,
+            model=body.model,
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,
@@ -358,6 +360,7 @@ async def regenerate(
     settings: Annotated[Settings, Depends(get_settings)],
     lane: Annotated[Lane, Depends(get_lane)],
     storage: Annotated[Storage, Depends(get_storage_dependency)],
+    body: RegenerateIn | None = None,
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -368,6 +371,7 @@ async def regenerate(
             conversation_id=conversation_id,
             content=None,
             replace_last=True,
+            model=body.model if body else None,
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,

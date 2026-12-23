@@ -16,6 +16,7 @@ import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { ModelPicker } from '@/components/ModelPicker'
 import { Kicker } from '@/components/type/Kicker'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -23,9 +24,10 @@ import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
 import { useT, type Key } from '@/i18n'
 import { sendsMessage } from '@/lib/keys'
+import type { ModelChoice } from '@/lib/useModelChoice'
 import { useDeleteConversation, type Citation } from './api'
 import { AttachButton, DraftList } from './Files'
-import type { DraftFiles } from './files'
+import { useFileDrop, type DraftFiles } from './files'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
 
@@ -197,7 +199,8 @@ function JobFocus({ jobId, focus, onChange, disabled }: Focus) {
 }
 
 /** The message box: files and text, the job in focus underneath, send (or stop while a reply
- *  streams). Files are picked, dropped on the box or pasted. */
+ *  streams). Files are picked, dropped on the box or pasted;
+ *  the person may pick the model that answers. */
 export function Composer(props: {
   text: string
   setText: (text: string) => void
@@ -206,15 +209,11 @@ export function Composer(props: {
   send: (content: string) => Promise<void>
   onStop: () => void
   focus: Focus
+  choice: ModelChoice
 }) {
   const t = useT()
   const { text, setText, draft, pending, send, onStop } = props
-  const [over, setOver] = useState(false)
-  const take = (e: { preventDefault: () => void }, list: FileList) => {
-    if (!list.length) return // text dropped or pasted: the browser's own way
-    e.preventDefault()
-    if (!pending) draft.add([...list])
-  }
+  const drop = useFileDrop(draft, pending)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void send(text)
@@ -228,19 +227,10 @@ export function Composer(props: {
   return (
     <form onSubmit={submit} className="shrink-0 bg-paper pt-2 pb-1">
       <div
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes('Files')) return
-          e.preventDefault() // also while a reply streams: a drop must never leave the page
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          setOver(false)
-          take(e, e.dataTransfer.files)
-        }}
+        {...drop.box}
         className={cn(
           'rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
-          over && 'border-vermilion bg-sheet',
+          drop.over && 'border-vermilion bg-sheet',
         )}
       >
         <DraftList draft={draft} disabled={pending} />
@@ -253,34 +243,38 @@ export function Composer(props: {
           placeholder={t('coach.placeholder')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
-          onPaste={(e) => take(e, e.clipboardData.files)}
+          onPaste={drop.onPaste}
           className="max-h-40 min-h-10 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm [field-sizing:content]"
         />
-        <div className="flex items-center gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-2 px-1">
           <AttachButton draft={draft} disabled={pending} />
-          <div className="min-w-0 flex-1">
+          {/* words or a job need room: in a narrow column the model and Send go on the next line */}
+          <div className="min-w-0 flex-1 has-[button,select]:basis-36 sm:basis-36">
             <JobFocus {...props.focus} disabled={props.focus.disabled || pending} />
           </div>
-          {pending ? (
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label={t('coach.stop')}
-              onClick={onStop}
-            >
-              <Square />
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="icon"
-              aria-label={t('coach.send')}
-              disabled={!text.trim() && !draft.files.length}
-            >
-              <SendHorizontal />
-            </Button>
-          )}
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            <ModelPicker choice={props.choice} disabled={pending} />
+            {pending ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                aria-label={t('coach.stop')}
+                onClick={onStop}
+              >
+                <Square />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                size="icon"
+                aria-label={t('coach.send')}
+                disabled={!text.trim() && !draft.files.length}
+              >
+                <SendHorizontal />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
       <p

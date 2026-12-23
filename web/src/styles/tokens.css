@@ -112,3 +112,33 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* Reading text that follows its column, not the window (`t-fluid` on a column the person resizes, from
+   lg): the standard sizes at about 720 px wide, smaller in a narrow column, larger in a wide one. */
+@media (min-width: 64rem) {
+  .t-fluid {
+    container-type: inline-size;
+  }
+  .t-fluid .t-ask {
+    font-size: clamp(16px, 13.5px + 0.9cqi, 23px);
+    line-height: 1.4;
+  }
+  .t-fluid .t-lead {
+    font-size: clamp(15px, 13px + 0.7cqi, 20px);
+    line-height: 1.6;
+  }
+  .t-fluid .t-lead :is(h3, h4) {
+    font-size: 1em;
+  }
+  .t-fluid .t-lead table {
+    font-size: max(12px, 0.75em);
+  }
+  .t-fluid .t-body {
+    font-size: clamp(14px, 11.7px + 0.6cqi, 18px);
+    line-height: 1.55;
+  }
+  .t-fluid .t-note {
+    font-size: clamp(13px, 11.4px + 0.5cqi, 16px);
+    line-height: 1.45;
+  }
+}

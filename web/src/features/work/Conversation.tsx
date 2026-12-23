@@ -1,4 +1,8 @@
-import { useI18n } from '@/i18n'
+import { useState } from 'react'
+import { Modal } from '@/components/Modal'
+import { FileDetail, SentFiles } from '@/features/coach/Files'
+import type { ChatFile } from '@/features/coach/files'
+import { useI18n, useT } from '@/i18n'
 import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
 import type { Claim, Source, Work } from './api'
@@ -27,12 +31,14 @@ export function Conversation({
 }) {
   const t = useWorkText()
   const { lang } = useI18n()
+  const tt = useT()
+  const [open, setOpen] = useState<ChatFile>()
   const last = work.sessions[0]
   const byId = new Map(sources.map((s) => [s.id, s]))
   const end = useStickToEnd(work.messages.length * 1000 + (live?.view.steps.length ?? 0))
   return (
     <section aria-label={t('work.conversation')} className="flex min-h-0 min-w-0 flex-col">
-      <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain lg:pr-2">
+      <div className="t-fluid relative min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain lg:pr-2">
         {!work.messages.length && !live && <p className="t-note">{t('work.start')}</p>}
         <ol className="divide-y divide-rule">
           {work.messages.map((m) => (
@@ -40,7 +46,14 @@ export function Conversation({
               {m.role === 'person' ? (
                 <>
                   <p className="t-caps mb-1 text-soft">{t('work.you')}</p>
-                  <p className="border-l-2 border-ink pl-3 font-display text-xl italic">{m.text}</p>
+                  <div className="space-y-2 border-l-2 border-ink pl-3">
+                    {m.text && <p className="t-ask font-display text-xl italic">{m.text}</p>}
+                    <SentFiles
+                      start
+                      files={m.files ?? []}
+                      onOpen={(id) => setOpen(m.files?.find((f) => f.id === id))}
+                    />
+                  </div>
                 </>
               ) : (
                 <Answer
@@ -73,6 +86,23 @@ export function Conversation({
         <div ref={end} />
       </div>
       <MessageBox workId={work.id} />
+      <Modal side open={!!open} label={open?.name ?? ''} onClose={() => setOpen(undefined)}>
+        <div className="space-y-3 p-5">
+          <button
+            type="button"
+            className="t-ui ml-auto block hover:text-vermilion"
+            onClick={() => setOpen(undefined)}
+          >
+            {tt('coach.pane.close')}
+          </button>
+          {open && (
+            <>
+              <h2 className="t-display-m break-words">{open.name}</h2>
+              <FileDetail home={{ work: work.id }} file={open} onGone={() => setOpen(undefined)} />
+            </>
+          )}
+        </div>
+      </Modal>
     </section>
   )
 }

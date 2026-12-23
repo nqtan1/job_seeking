@@ -13,9 +13,10 @@ import {
 import { cardFromEvent, saveLiveActions, type ActionCardData } from './actions'
 import type { Context, Step, Usage } from './activity'
 import type { TeamCheckData } from './FlowTeam'
-import { uploadChatFile, useDraftFiles } from './files'
+import { uploadFile, useDraftFiles } from './files'
 import { StreamCut } from './lib'
 import { useT } from '@/i18n'
+import { useModelChoice } from '@/lib/useModelChoice'
 
 /** The reply being streamed: everything the events have said so far. */
 export type Pending = {
@@ -137,20 +138,20 @@ class UploadFailed extends Error {}
 
 /** Upload the message's files, then send it: the chat shows both as one step. */
 const sendWithFiles =
-  (content: string, files: File[], t: ReturnType<typeof useT>): Start =>
+  (content: string, files: File[], model: string | undefined, t: ReturnType<typeof useT>): Start =>
   async (id, onEvent, signal) => {
-    if (!files.length) return streamMessage(id, content, onEvent, signal)
+    if (!files.length) return streamMessage(id, content, onEvent, signal, [], model)
     const step = { id: 'files', label: t('coach.files.sending') }
     onEvent('step', { ...step, status: 'running' })
     const ids: string[] = []
     try {
       // one after the other: the chat numbers its files in the order they arrive
-      for (const f of files) ids.push(await uploadChatFile(id, f, signal))
+      for (const f of files) ids.push(await uploadFile({ chat: id }, f, signal))
     } catch (e) {
       throw new UploadFailed('', { cause: e })
     }
     onEvent('step', { ...step, label: t('coach.files.uploaded'), status: 'done' })
-    return streamMessage(id, content, onEvent, signal, ids)
+    return streamMessage(id, content, onEvent, signal, ids, model)
   }
 
 /** The chat a new one's first message goes to. A failed first message is tried again in the same
@@ -176,6 +177,15 @@ function useSaid() {
   return useState(() => (location.state as { said?: string } | null)?.said ?? '')
 }
 
+/** The end of the transcript, kept in view as it grows. */
+function useEndInView(messages: unknown, pending: unknown) {
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end' }) // may return a Promise: never return it
+  }, [messages, pending])
+  return end
+}
+
 /** One streamed turn at a time, and what is typed in the box meanwhile. `opened`: a new chat's first
  *  reply is stored (by default the page moves to `/chat/:id`). */
 export function useChatTurn(
@@ -193,17 +203,15 @@ export function useChatTurn(
   const [pending, setPending] = useState<Pending>()
   const [error, setError] = useState<unknown>()
   const [said, setSaid] = useSaid()
-  const end = useRef<HTMLDivElement>(null)
+  const end = useEndInView(messages, pending)
   const abort = useRef<AbortController>(undefined)
   const t = useT()
   const draft = useDraftFiles()
+  const choice = useModelChoice()
   const opening = useOpening()
   const inFlow = flowId ? { flow_id: flowId } : {}
 
   useEffect(() => () => abort.current?.abort(), [])
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' }) // may return a Promise: never return it
-  }, [messages, pending])
 
   const land = opened ?? ((id, said) => navigate(`/chat/${id}`, { replace: true, state: { said } }))
 
@@ -268,13 +276,15 @@ export function useChatTurn(
     if ((!content.trim() && !files.length) || pending) return
     setText('')
     draft.reset()
-    await run(content, files, false, sendWithFiles(content, files, t))
+    await run(content, files, false, sendWithFiles(content, files, choice.model, t))
   }
 
   const regenerate = (userText: string) =>
     conversationId &&
-    void run(userText, [], true, (id, onEvent, signal) => regenerateReply(id, onEvent, signal))
+    void run(userText, [], true, (id, onEvent, signal) =>
+      regenerateReply(id, onEvent, signal, choice.model),
+    )
 
   const stop = () => abort.current?.abort()
-  return { text, setText, draft, pending, error, said, end, stop, send, regenerate }
+  return { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate }
 }

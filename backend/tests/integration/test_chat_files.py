@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select, text, update
 
+from recruitai.ai.dependencies import get_llm_gateway
 from recruitai.ai.gateway import (
     BackendCapabilities,
     FakeLLMGateway,
@@ -19,7 +20,9 @@ from recruitai.ai.gateway import (
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.ai.prompts.flow_team import CHECK_FEATURE
-from recruitai.config import get_settings
+from recruitai.ai.prompts.session import FEATURE as STEP
+from recruitai.ai.routing import RoutingGateway
+from recruitai.config import ChatModel, get_settings
 from recruitai.modules.agents.helpers.runner import TextResult
 from recruitai.modules.coach import files
 from recruitai.modules.coach.models import ChatFile
@@ -27,8 +30,11 @@ from recruitai.modules.coach.schemas import MAX_FILES_PER_MESSAGE
 from recruitai.modules.coach.team import Review
 from recruitai.modules.documents import service as documents
 from recruitai.modules.privacy import service as privacy
+from recruitai.modules.work import loop
 from tests.integration.coach_replies import with_tools
 from tests.integration.test_flow_chat import _agent, _flow
+from tests.integration.test_flows import org_of
+from tests.integration.test_work_sessions import answer, pick
 from tests.unit.test_chat_filetext import pdf, picture
 
 CHAT = "/api/v1/coach/conversations"
@@ -309,3 +315,132 @@ async def test_the_data_export_has_the_files(client, db_session, fake_storage, a
     )
     archive = zipfile.ZipFile(io.BytesIO(data))
     assert archive.read(f"files/chat/{chat}/{note['id']}.txt") == b"mine"
+
+
+# --- a work's files and the picked model (ADR 0079) ------------------------------------------
+
+WORKS = "/api/v1/works"
+LITE = ChatModel(provider="gemini", model="lite-1", name="Lite", kind="fast")
+
+
+async def _work(client, who) -> str:
+    r = await client.post(WORKS, headers=who, json={"title": "Lease"})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def _to_work(client, who, work: str, name: str, data: bytes) -> str:
+    r = await client.post(
+        f"{WORKS}/{work}/files", headers=who, files={"file": (name, data)}
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def _ask(client, who, work: str, expect: int = 202, **body):
+    r = await client.post(f"{WORKS}/{work}/messages", headers=who, json=body)
+    assert r.status_code == expect, r.text
+    return r.json()
+
+
+async def test_a_works_files_are_seen_at_every_step_read_on_and_deleted_with_it(
+    client, db_session, fake_llm, fake_storage, task_app, ada, bob
+):
+    org, work = await org_of(client, ada), await _work(client, ada)
+    photo = await _to_work(client, ada, work, "desk.png", picture())
+    book = "a" * files.TEXT_CHARS + " The secret word is marmalade."
+    long = await _to_work(client, ada, work, "book.txt", book.encode())
+    sid = UUID((await _ask(client, ada, work, file_ids=[photo, long]))["session_id"])
+
+    fake_llm.queue(STEP, pick(files.READ, file="f2", find="secret word"))
+    fake_llm.queue(STEP, answer("Marmalade."))
+    step = {"org_id": org, "session_id": sid, "storage": fake_storage}
+    assert await loop.step(db_session, fake_llm, **step)
+    assert not await loop.step(db_session, fake_llm, **step)
+    for call in fake_llm.calls:  # the picture is there at each step, not only the first
+        assert [p.mime_type for p in call.parts if isinstance(p, FilePart)] == [
+            "image/png"
+        ]
+    first, second = (
+        "\n".join(p.text for p in c.parts if isinstance(p, TextPart))
+        for c in fake_llm.calls
+    )
+    assert "[sent files: desk.png, book.txt]" in first and files.READ in first
+    assert "marmalade" not in first and "marmalade" in second
+
+    shown = (await client.get(f"{WORKS}/{work}", headers=ada)).json()["messages"]
+    assert [[f["name"] for f in m["files"]] for m in shown] == [
+        ["desk.png", "book.txt"],
+        [],
+    ]
+    # only through its own work, by its own org; a sent file is not sent twice
+    at = f"{WORKS}/{work}/files/{long}"
+    assert "aaa" in (await client.get(at, headers=ada)).json()["text"]
+    other = await _work(client, ada)
+    for path, who in ((at, bob), (f"{WORKS}/{other}/files/{long}", ada)):
+        assert (await client.get(path, headers=who)).status_code == 404
+        assert (await client.delete(path, headers=who)).status_code == 404
+    denied = await client.post(
+        f"{WORKS}/{work}/files", headers=bob, files={"file": ("a.txt", b"a")}
+    )
+    assert denied.status_code == 404
+    gone = await _ask(client, ada, other, 422, message="Look", file_ids=[photo])
+    assert gone["code"] == "file_gone"
+    await _ask(client, ada, other, 422)  # neither a word nor a file
+
+    unsent = await _to_work(client, ada, other, "later.txt", b"later")
+    await db_session.execute(
+        update(ChatFile)
+        .where(ChatFile.work_id.is_not(None))
+        .values(created_at=datetime.now(UTC) - timedelta(days=3))
+    )
+    await db_session.execute(text("SELECT set_config('app.bypass', 'on', true)"))
+    assert (
+        await files.sweep_unsent(db_session, fake_storage, now=datetime.now(UTC)) == 1
+    )
+    await db_session.execute(text("SELECT set_config('app.bypass', '', true)"))
+    left = await client.get(f"{WORKS}/{other}/files/{unsent}", headers=ada)
+    assert left.status_code == 404 and len(_objects(fake_storage)) == 2
+    assert (await client.delete(f"{WORKS}/{work}", headers=ada)).status_code == 204
+    assert _objects(fake_storage) == []
+
+
+async def test_the_picked_model_talks_and_the_rest_keeps_its_own(
+    client, app, db_session, fake_llm, task_app, ada, monkeypatch
+):
+    monkeypatch.setattr(get_settings(), "chat_models", [LITE])
+    used: list[dict[str, str | None]] = []
+
+    def build(settings, provider):
+        used.append({k: a.model for k, a in settings.agents.items()})
+        return fake_llm
+
+    llm = RoutingGateway(get_settings(), build)
+    app.dependency_overrides[get_llm_gateway] = lambda: llm
+    me = (await client.get("/api/v1/me", headers=ada)).json()
+    assert me["chat_models"] == [{"id": "lite-1", "name": "Lite", "kind": "fast"}]
+
+    chat = await _chat(client, ada)
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hi.")])
+    say = {"content": "Hello", "model": "lite-1"}
+    r = await client.post(f"{CHAT}/{chat}/messages", headers=ada, json=say)
+    assert "event: done" in r.text, r.text
+    assert used[-1]["coach"] == "lite-1" and used[-1]["fit"] != "lite-1"
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hi again.")])
+    r = await client.post(f"{CHAT}/{chat}/regenerate", headers=ada)  # no pick
+    assert "event: done" in r.text and used[-1]["coach"] != "lite-1"
+
+    org, work = await org_of(client, ada), await _work(client, ada)
+    sid = UUID(
+        (await _ask(client, ada, work, message="Go", model="lite-1"))["session_id"]
+    )
+    fake_llm.queue(STEP, answer("Done."))
+    await loop.step(db_session, llm, org_id=org, session_id=sid)
+    assert used[-1]["helper"] == "lite-1" and used[-1]["coach"] != "lite-1"
+
+    for path, body in (
+        (f"{CHAT}/{chat}/messages", {"content": "Hi", "model": "gone-1"}),
+        (f"{WORKS}/{work}/messages", {"message": "Hi", "model": "gone-1"}),
+    ):
+        r = await client.post(path, headers=ada, json=body)
+        assert (r.status_code, r.json()["code"]) == (422, "model_unavailable")

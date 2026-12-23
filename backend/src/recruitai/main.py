@@ -51,6 +51,7 @@ from recruitai.modules.radar.router import router as radar_router
 from recruitai.modules.results.router import router as results_router
 from recruitai.modules.today.router import router as today_router
 from recruitai.modules.todos.router import router as todos_router
+from recruitai.modules.work.files_router import router as work_files_router
 from recruitai.modules.work.router import router as work_router
 
 
@@ -102,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(calendar_router)
     app.include_router(coach_router)
     app.include_router(chat_files_router)
+    app.include_router(work_files_router)
     app.include_router(applications_router)
     app.include_router(privacy_router)
     app.include_router(helpers_router)
