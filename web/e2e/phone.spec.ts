@@ -8,11 +8,14 @@ const rect = async (page: Page, name: string) =>
 
 /** The message box is docked: all of it on screen, right above the bottom bar (or the keyboard). */
 async function expectDocked(page: Page, floor: number) {
-  const box = await rect(page, 'Message')
-  const send = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!
-  const end = Math.max(box.y + box.height, send.y + send.height)
-  expect(end).toBeLessThanOrEqual(floor)
-  expect(end).toBeGreaterThan(floor - 70)
+  // the layout follows a resize a moment later: it must settle there, not be there at once
+  await expect(async () => {
+    const box = await rect(page, 'Message')
+    const send = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!
+    const end = Math.max(box.y + box.height, send.y + send.height)
+    expect(end).toBeLessThanOrEqual(floor)
+    expect(end).toBeGreaterThan(floor - 70)
+  }).toPass({ timeout: 5000 })
 }
 
 test('a foldable phone: one screen to chat, the box stays, the chats stand beside it when open', async ({
