@@ -142,9 +142,13 @@ const sendWithFiles =
     if (!files.length) return streamMessage(id, content, onEvent, signal)
     const step = { id: 'files', label: t('coach.files.sending') }
     onEvent('step', { ...step, status: 'running' })
-    const ids = await Promise.all(files.map((f) => uploadChatFile(id, f, signal))).catch((e) => {
+    const ids: string[] = []
+    try {
+      // one after the other: the chat numbers its files in the order they arrive
+      for (const f of files) ids.push(await uploadChatFile(id, f, signal))
+    } catch (e) {
       throw new UploadFailed('', { cause: e })
-    })
+    }
     onEvent('step', { ...step, label: t('coach.files.uploaded'), status: 'done' })
     return streamMessage(id, content, onEvent, signal, ids)
   }
