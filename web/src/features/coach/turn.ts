@@ -169,7 +169,15 @@ function useOpening() {
   return { open, forget }
 }
 
-/** One streamed turn at a time, and what is typed in the box meanwhile. */
+/** The last finished answer, for a screen reader: said once, not token by token. A new chat's
+ *  first answer arrives through the /chat -> /chat/:id navigation (a remount) as router state. */
+function useSaid() {
+  const location = useLocation()
+  return useState(() => (location.state as { said?: string } | null)?.said ?? '')
+}
+
+/** One streamed turn at a time, and what is typed in the box meanwhile. `opened`: a new chat's first
+ *  reply is stored (by default the page moves to `/chat/:id`). */
 export function useChatTurn(
   conversationId: string | undefined,
   draftJob: string | null,
@@ -177,16 +185,14 @@ export function useChatTurn(
   initialText: string,
   messages: unknown,
   flowId: string | null = null,
+  opened?: (id: string, said: string) => void,
 ) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [text, setText] = useState(initialText)
   const [pending, setPending] = useState<Pending>()
   const [error, setError] = useState<unknown>()
-  // The last finished answer, for a screen reader: said once, not token by token. A new chat's
-  // first answer arrives through the /chat -> /chat/:id navigation (a remount) as router state.
-  const location = useLocation()
-  const [said, setSaid] = useState(() => (location.state as { said?: string } | null)?.said ?? '')
+  const [said, setSaid] = useSaid()
   const end = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController>(undefined)
   const t = useT()
@@ -198,6 +204,8 @@ export function useChatTurn(
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' }) // may return a Promise: never return it
   }, [messages, pending])
+
+  const land = opened ?? ((id, said) => navigate(`/chat/${id}`, { replace: true, state: { said } }))
 
   /** Run one streamed turn. `start` posts to the right endpoint; nothing is stored unless the
    *  reply completes, so on a failure or a stop the user's text and files go back in the box. */
@@ -232,7 +240,7 @@ export function useChatTurn(
       ])
       setPending(undefined)
       setSaid(answer)
-      if (!conversationId) navigate(`/chat/${id}`, { replace: true, state: { said: answer } })
+      if (!conversationId) land(id, answer)
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
       if (stopped) opening.forget() // the server may still answer there
@@ -243,8 +251,8 @@ export function useChatTurn(
           : undefined
       setPending(undefined)
       if (stored) {
-        if (!conversationId)
-          navigate(`/chat/${cid}`, { replace: true, state: { said: stored.content } })
+        setSaid(stored.content)
+        if (!conversationId) land(cid!, stored.content)
         return
       }
       if (!replacing) {

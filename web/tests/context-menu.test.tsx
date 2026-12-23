@@ -52,6 +52,15 @@ test('opens at the pointer, moves with arrows, activates, closes with Esc and re
   expect(screen.queryByRole('menu')).toBeNull()
   expect(row).toHaveFocus()
 
+  fireEvent.contextMenu(row, { clientX: 30, clientY: 40 })
+  const other = screen.getByLabelText('Note')
+  other.getBoundingClientRect = () => new DOMRect(200, 0, 100, 100)
+  fireEvent.scroll(other) // a list beside it scrolls: the menu stays
+  expect(screen.getByRole('menu')).toBeInTheDocument()
+  other.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
+  fireEvent.scroll(other) // what is under it scrolls
+  expect(screen.queryByRole('menu')).toBeNull()
+
   fireEvent.contextMenu(row)
   await screen.findByRole('menu')
   await user.click(document.body) // click outside

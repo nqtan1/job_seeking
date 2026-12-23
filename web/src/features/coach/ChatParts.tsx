@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from 'cn'
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type Ref } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -205,9 +205,10 @@ export function Composer(props: {
   send: (content: string) => Promise<void>
   onStop: () => void
   focus: Focus
+  box?: Ref<HTMLTextAreaElement>
 }) {
   const t = useT()
-  const { text, setText, draft, pending, send, onStop } = props
+  const { text, setText, draft, pending, send, onStop, box } = props
   const [over, setOver] = useState(false)
   const take = (e: { preventDefault: () => void }, list: FileList) => {
     if (!list.length) return // text dropped or pasted: the browser's own way
@@ -247,6 +248,7 @@ export function Composer(props: {
       >
         <DraftList draft={draft} disabled={pending} />
         <textarea
+          ref={box}
           aria-label={t('coach.message_aria')}
           aria-describedby="coach-hint"
           rows={1}

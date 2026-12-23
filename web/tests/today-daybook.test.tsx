@@ -8,6 +8,11 @@ import { quietApp, renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
+const reply = vi.hoisted(() => ({ stream: vi.fn() }))
+vi.mock('@/features/coach/api', async (original) => ({
+  ...(await original<object>()),
+  streamMessage: reply.stream,
+}))
 
 const W = '00000000-0000-4000-8000-00000000000'
 const item = (kind: TodayItem['kind'], title: string, link: TodayItem['link'], more = {}) => ({
@@ -70,6 +75,7 @@ beforeEach(() => {
   apps = []
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/applications') return { data: apps }
+    if (url === '/api/v1/jobs') return { data: [] }
     return url === '/api/v1/calendar' ? { data: { connected: true, items: EVENTS } } : today
   })
 })
@@ -181,8 +187,22 @@ test('loading, empty and error states', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/Server down|went wrong/i)
 })
 
-test('the ask box takes the cursor from ?ask=1, creates a work with the question as its first message in one request and opens it', async () => {
-  mocks.POST.mockResolvedValue({ data: { id: 'w9', title: 'Plan my week' } })
+test('the chat column takes the cursor from ?ask=1, answers in place, and "New chat" empties it', async () => {
+  const board = mocks.GET.getMockImplementation()!
+  const stored = [
+    { id: 'm1', role: 'user', content: 'Plan my week', meta: null },
+    { id: 'm2', role: 'assistant', content: 'Start with Acme.', meta: null },
+  ]
+  mocks.GET.mockImplementation(async (url: string) => {
+    if (url.endsWith('/messages')) return { data: stored }
+    if (url.endsWith('/{conversation_id}')) return { data: { id: 'c1', job_id: null } }
+    return board(url)
+  })
+  mocks.POST.mockResolvedValue({ data: { id: 'c1' } })
+  reply.stream.mockImplementation(async (_id, _text, onEvent) => {
+    onEvent('token', { text: 'Start with Acme.' })
+    onEvent('done', { message_id: 'm2' })
+  })
   renderWithApp(
     <>
       <DaybookToday />
@@ -190,17 +210,19 @@ test('the ask box takes the cursor from ?ask=1, creates a work with the question
     </>,
     { at: '/?ask=1', path: '*' },
   )
-  expect(screen.getByRole('textbox', { name: 'Ask the Assistant' })).toHaveFocus()
-  await userEvent.type(
-    screen.getByRole('textbox', { name: 'Ask the Assistant' }),
-    '  Plan my week ',
+  const chat = within(await screen.findByRole('region', { name: 'Ask the Assistant' }))
+  const box = chat.getByRole('textbox')
+  expect(box).toHaveFocus()
+  await userEvent.type(box, 'Plan my week{Enter}')
+  expect(await chat.findByText('Start with Acme.', { selector: 'p:not([role])' })).toBeVisible()
+  expect(reply.stream.mock.lastCall?.slice(0, 2)).toEqual(['c1', 'Plan my week'])
+  expect(screen.getByText('at /')).toBeInTheDocument() // still on Today
+  expect(await chat.findByRole('link', { name: 'Open the full chat' })).toHaveAttribute(
+    'href',
+    '/chat/c1',
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Start' }))
-  expect(mocks.POST).toHaveBeenCalledTimes(1) // one request makes the work and starts its session
-  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/works', {
-    body: { title: 'Plan my week', message: 'Plan my week' },
-  })
-  expect(await screen.findByText('at /work/w9')).toBeInTheDocument()
+  await userEvent.click(chat.getByRole('button', { name: 'New chat' }))
+  expect(chat.queryByText('Plan my week')).not.toBeInTheDocument()
 })
 
 function WorkPath() {

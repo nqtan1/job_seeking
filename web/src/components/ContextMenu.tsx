@@ -16,37 +16,44 @@ const ITEM =
   't-ui flex min-h-9 w-full items-center justify-between gap-3 px-3 text-left outline-none focus-visible:bg-ink/10 hover:bg-ink/5 aria-disabled:cursor-not-allowed aria-disabled:text-soft'
 
 /** The right-click menu (role=menu): arrows, Home/End, Enter/Space, Esc (focus back on the row),
- *  click outside, and scroll or resize close it. Opens at the pointer, kept inside the viewport. */
+ *  click outside, resize, and a scroll of what is under it close it. Opens at the pointer, kept inside the viewport. */
 export function ContextMenu<T>({ menu, items }: { menu: ContextMenuApi<T>; items: MenuItem[] }) {
   const { state, close } = menu
   const ref = useRef<HTMLDivElement>(null)
   const [asking, setAsking] = useState('')
   const pos = state?.pos
-  const open = !!pos
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !pos) return
     const { width, height } = el.getBoundingClientRect()
     el.style.left = `${Math.max(4, Math.min(pos.x, window.innerWidth - width - 4))}px`
-    el.style.top = `${Math.max(4, Math.min(pos.y, window.innerHeight - height - 4))}px`
+    // above the phone's bottom bar (hidden on a desktop: its top is then 0)
+    const bar = document.querySelector('[data-phone-bar]')?.getBoundingClientRect().top
+    el.style.top = `${Math.max(4, Math.min(pos.y, (bar || window.innerHeight) - height - 4))}px`
     el.querySelector<HTMLElement>('[role=menuitem]:not([aria-disabled])')?.focus({
       preventScroll: true,
     })
   }, [pos])
   useEffect(() => {
-    if (!open) return
+    if (!pos) return
     const out = (e: Event) => !ref.current?.contains(e.target as Node) && close()
     const away = () => close()
+    // a list that scrolls elsewhere (the chat follows its reply) leaves the menu alone
+    const scrolled = (e: Event) => {
+      const r = e.target instanceof Element && e.target.getBoundingClientRect()
+      if (r && (pos.x < r.left || pos.x > r.right || pos.y < r.top || pos.y > r.bottom)) return
+      close()
+    }
     document.addEventListener('pointerdown', out, true)
     window.addEventListener('resize', away)
-    window.addEventListener('scroll', away, true)
+    window.addEventListener('scroll', scrolled, true)
     return () => {
       document.removeEventListener('pointerdown', out, true)
       window.removeEventListener('resize', away)
-      window.removeEventListener('scroll', away, true)
+      window.removeEventListener('scroll', scrolled, true)
       setAsking('')
     }
-  }, [open, close])
+  }, [pos, close])
   if (!pos) return null
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')]
