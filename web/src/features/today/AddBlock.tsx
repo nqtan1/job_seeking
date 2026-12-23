@@ -15,12 +15,14 @@ export function AddBlock({
   blocks,
   column,
   flowsOn,
+  diaryOn,
   onAdd,
   onClose,
 }: {
   blocks: TodayBlock[]
   column: Column
   flowsOn: boolean
+  diaryOn: boolean
   /** `made`: the flow was just created for it, so the page is saved at once. */
   onAdd: (block: TodayBlock, made?: boolean) => void
   onClose: () => void
@@ -28,7 +30,8 @@ export function AddBlock({
   const t = useTodayText()
   const nameOf = useBlockName()
   const there = new Set(blocks.map(keyOf))
-  const missing = STANDARD.filter((b) => !there.has(b.kind))
+  const optional: TodayBlock[] = diaryOn ? [{ kind: 'diary', column }] : []
+  const missing = [...STANDARD, ...optional].filter((b) => !there.has(b.kind))
   const flow = (flow_id: string): TodayBlock => ({ kind: 'flow', column, flow_id })
   return (
     <Modal open side label={t('w.add')} onClose={onClose}>

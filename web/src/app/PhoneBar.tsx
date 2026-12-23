@@ -73,8 +73,11 @@ export function PhoneBar({
 export function MenuSheet({ open, onClose: close }: { open: boolean; onClose: () => void }) {
   const w = useShellWords()
   const { pathname } = useLocation()
-  const admin = useMe().data?.is_admin
-  const items = admin ? [...MENU, { to: '/admin', key: 'admin' as const, on: () => false }] : MENU
+  const me = useMe().data
+  const places = MENU.filter((m) => m.key !== 'diary' || me?.diary_enabled)
+  const items = me?.is_admin
+    ? [...places, { to: '/admin', key: 'admin' as const, on: () => false }]
+    : places
   return (
     <Modal open={open} label={w('menu')} onClose={close} side>
       <div className="min-h-full bg-paper px-(--gutter) pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] font-serif text-ink">

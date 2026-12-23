@@ -155,6 +155,10 @@ const shellPages: RouteObject[] = [
       import('@/features/library/LibraryPage').then((m) => ({ Component: m.LibraryPage })),
   },
   {
+    path: '/diary/:id?',
+    lazy: () => import('@/features/diary/DiaryPage').then((m) => ({ Component: m.DiaryPage })),
+  },
+  {
     path: '/inbox', // reviews, run results and reminders
     lazy: () => import('@/features/inbox/InboxPage').then((m) => ({ Component: m.InboxPage })),
   },
