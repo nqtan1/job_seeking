@@ -137,7 +137,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
       />
       <Rule />
       <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <RunPane flowId={flow.id} runId={runId} name={flow.name} onPick={(run) => set({ run })} />
+        <RunPane flowId={flow.id} runId={runId} onPick={(run) => set({ run })} />
         <div className="min-w-0 space-y-6">
           <StepList
             line={line}

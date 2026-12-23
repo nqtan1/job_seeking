@@ -65,8 +65,8 @@ function serve(run: () => object) {
 const open = () => renderWithApp(<RunPage />, { at: '/runs/r1', path: '/runs/:runId' })
 
 test('report text: citations link to their source; only http(s) sources are links', () => {
-  expect(linkCitations('a [1] b [1, 3] c [2025]', 2)).toBe(
-    'a \\[[1](#source-1)\\] b \\[[1](#source-1), 3\\] c \\[2025\\]',
+  expect(linkCitations('a [1] b [1, 3] c [2025]\n- [2, 1] d', 2)).toBe(
+    'a[1](#source-1) b \\[[1](#source-1), 3\\] c \\[2025\\]\n- [2](#source-2) [1](#source-1) d',
   )
   expect(sourcesOf('1. A: title: https://a.test\nbad: javascript:alert(1)')).toEqual([
     { n: 1, title: 'A: title', url: 'https://a.test' },

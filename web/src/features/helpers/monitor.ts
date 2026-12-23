@@ -14,6 +14,14 @@ export function durationMs(run: Run): number | null {
   return sum > 0 ? sum : null
 }
 
+/** "Started 14:02:11" for a run being watched; its date and time once it is a record. */
+export const startedText = (run: Run, t: T, locale: string, live = false) => {
+  const at = new Date(run.started_at ?? run.created_at)
+  return live
+    ? t('helpers.monitor.started', { time: at.toLocaleTimeString(locale) })
+    : at.toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' })
+}
+
 /** One short line for a step (Live view): what a running step is doing now, from its last event
  *  (ADR 0045), a tick and its time when done, the reason when it failed, else its status. */
 export function nowDoing(

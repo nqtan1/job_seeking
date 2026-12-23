@@ -1,39 +1,21 @@
 import './lib' // registers the Studio messages
 import { Check, Copy } from 'lucide-react'
-import { useState } from 'react'
-import { Kicker } from '@/components/type/Kicker'
-import { Rule } from '@/components/type/Rule'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
-import { Markdown } from '@/features/coach/Markdown'
-import { useI18n } from '@/i18n'
+import { useI18n, useT } from '@/i18n'
 import type { Run } from './api'
+import { AnswerFields } from './AnswerFields'
+import { answerFields, answerText, inWords, labelsOf } from './answer'
+import type { Graph } from './graph'
 import { seconds } from './lib'
-import { durationMs } from './monitor'
+import { durationMs, startedText } from './monitor'
 import { Report } from './Report'
 import { researchStep } from './report'
-
-const HIDDEN = new Set(['branch', 'decision', 'note', 'search_suggestions_html'])
-
-/** `job_title` → "Job title": a field name read as a label. */
-const label = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)).replaceAll('_', ' ')
-
-/** The written fields of a result, empty ones and bookkeeping left out. */
-function sections(result: Record<string, unknown>): [string, string][] {
-  return Object.entries(result).flatMap(([k, v]): [string, string][] => {
-    if (k.startsWith('_') || HIDDEN.has(k) || v == null) return []
-    const text = Array.isArray(v)
-      ? v.map((x) => `- ${typeof x === 'string' ? x : JSON.stringify(x)}`).join('\n')
-      : typeof v === 'object'
-        ? Object.entries(v)
-            .map(([a, b]) => `- **${label(a)}**: ${String(b)}`)
-            .join('\n')
-        : String(v)
-    return text.trim() ? [[k, text]] : []
-  })
-}
+import { RunStatusBadge } from './ui'
 
 function CopyAnswer({ text }: { text: string }) {
-  const { t } = useI18n()
+  const t = useT()
   const [done, setDone] = useState(false)
   return (
     <Button
@@ -52,78 +34,158 @@ function CopyAnswer({ text }: { text: string }) {
   )
 }
 
-/** Status, when it started, how long it took and how many steps, as one ruled row. */
+/** Status, when it started, how long it took, how many steps: a line, or a ruled column in the margin. */
 function Facts({ run }: { run: Run }) {
   const { t, locale } = useI18n()
   const took = durationMs(run)
   const done = run.steps.filter((s) => s.status === 'done').length
-  const facts = [
-    t(`helpers.run.status.${run.status}`),
-    t('helpers.monitor.started', {
-      time: new Date(run.started_at ?? run.created_at).toLocaleTimeString(locale),
-    }),
-    took !== null && t('helpers.ui.took', { time: seconds(Math.max(took, 0)) }),
-    t('helpers.ui.steps_done', { count: done }),
-  ].filter((f): f is string => !!f)
   return (
-    <ul className="t-ui m-0 flex list-none flex-wrap gap-x-5 gap-y-1 border-y border-rule p-0 py-2 text-soft tabular-nums">
-      {facts.map((f) => (
-        <li key={f}>{f}</li>
-      ))}
+    <ul className="t-ui m-0 flex list-none flex-wrap items-center gap-x-5 gap-y-1 p-0 text-soft tabular-nums @4xl:flex-col @4xl:items-stretch @4xl:gap-0 @4xl:divide-y @4xl:divide-rule @4xl:border-y @4xl:border-rule @4xl:*:py-2">
+      <li>
+        <RunStatusBadge status={run.status} />
+      </li>
+      <li>{startedText(run, t, locale)}</li>
+      {took !== null && <li>{t('helpers.ui.took', { time: seconds(Math.max(took, 0)) })}</li>}
+      <li>{t('helpers.ui.steps_done', { count: done })}</li>
     </ul>
   )
 }
 
-/** The answer of a finished run, the way the Daybook prints one: kicker and title, one ruled row of
- *  facts, the result as prose (a research report with its numbered sources), a Copy button. A
- *  rejection is told by `RunOutcome`; a failure by the run header. */
+/** What the person (or the schedule) asked for, under the labels of the flow's Start step. */
+function Asked({ run, graph }: { run: Run; graph: Graph | undefined }) {
+  const t = useT()
+  const labelOf = labelsOf(graph, 'input')
+  const say = { yes: t('helpers.answer.yes'), no: t('helpers.answer.no') }
+  const asked = answerFields(run.inputs)
+  if (!asked.length) return null
+  return (
+    <dl aria-label={t('helpers.answer.asked')} className="m-0 space-y-2">
+      {asked.map(([k, v]) => (
+        <div key={k}>
+          <dt className="t-ui text-soft">{labelOf(k)}</dt>
+          <dd className="t-lead m-0 line-clamp-3 break-words text-ink">{inWords(v, say)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+const MIN_CONTENTS = 3 // fewer headings than this need no table of contents
+
+type Heading = { id: string; title: string }
+
+/** The headings of the printed answer, each given an address. Read from the page, so a report, an
+ *  agent's Markdown and titled fields all count the same way. */
+function useHeadings(text: string) {
+  const body = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const [headings, setHeadings] = useState<Heading[]>([])
+  useEffect(() => {
+    const found = [...(body.current?.querySelectorAll('h3') ?? [])]
+    setHeadings(
+      found.map((h, i) => {
+        h.id = `${id}-${i}`
+        return { id: h.id, title: h.textContent ?? '' }
+      }),
+    )
+  }, [text, id])
+  return { body, headings }
+}
+
+function Contents({ headings }: { headings: Heading[] }) {
+  const t = useT()
+  if (headings.length < MIN_CONTENTS) return null
+  return (
+    <nav aria-label={t('helpers.answer.contents')} className="hidden space-y-2 @4xl:block">
+      <p className="t-caps text-soft">{t('helpers.answer.contents')}</p>
+      <ol className="t-ui m-0 list-none space-y-1 p-0">
+        {headings.map((h) => (
+          <li key={h.id}>
+            <a
+              href={`#${h.id}`}
+              className="block py-1 text-ink underline-offset-4 hover:text-vermilion hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
+            >
+              {h.title}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
+/** The answer of a finished run as a document: what was asked, then the answer on a sheet (a
+ *  research report with its numbered sources, or the result's fields). Where there is room, the
+ *  run's facts and the contents sit in the margin. A rejection is told by `Rejected`, a failure
+ *  by the run header. */
 export function RunAnswer({
   run,
+  graph,
   name,
   facts = true,
+  children,
 }: {
   run: Run
+  graph?: Graph
+  /** Titles the sheet where the page around it does not already say which flow this is. */
   name?: string
   facts?: boolean
+  /** Under the sheet (the rating). */
+  children?: ReactNode
 }) {
-  const { t } = useI18n()
-  if (run.status !== 'done' || run.result?.decision === 'rejected') return null
+  const t = useT()
   const result = run.result ?? {}
   const research = researchStep(run)?.output
   const isReport = !!research && typeof result.report === 'string'
-  const parts = sections(result)
-  const text = isReport ? String(result.report) : parts.map(([, v]) => v).join('\n\n')
+  const fields = answerFields(result)
+  const labelOf = labelsOf(graph, 'output')
+  const say = { yes: t('helpers.answer.yes'), no: t('helpers.answer.no') }
+  const text = isReport ? String(result.report) : answerText(fields, labelOf, say)
+  const { body, headings } = useHeadings(text)
+  if (run.status !== 'done' || result.decision === 'rejected') return null
   return (
-    <section aria-label={t('helpers.node.output')} className="min-w-0 space-y-3">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <Kicker>{t('helpers.node.output')}</Kicker>
-          <h2 className="t-display-m">{name ?? t('helpers.run')}</h2>
-        </div>
-        {text && <CopyAnswer text={text} />}
-      </header>
-      <Rule kind="ink" />
-      {facts && <Facts run={run} />}
-      {isReport ? (
-        <Report
-          text={String(result.report)}
-          sources={research.sources}
-          suggestions={research.search_suggestions_html}
-        />
-      ) : parts.length === 0 ? (
-        <p role="status" className="t-note">
-          {t('helpers.run.no_result')}
-        </p>
-      ) : (
-        <div className="t-body max-w-prose space-y-4 pt-1 break-words">
-          {parts.map(([k, v]) => (
-            <div key={k}>
-              {parts.length > 1 && <p className="t-caps mb-1 text-soft">{label(k)}</p>}
-              <Markdown>{v}</Markdown>
+    <section aria-label={t('helpers.node.output')} className="@container min-w-0">
+      <div className={cn('grid gap-4 @4xl:gap-8', facts && '@4xl:grid-cols-[minmax(0,1fr)_14rem]')}>
+        {facts && (
+          <aside className="flex flex-col gap-6 @4xl:sticky @4xl:top-20 @4xl:order-last @4xl:self-start">
+            <Facts run={run} />
+            <Contents headings={headings} />
+          </aside>
+        )}
+        <div className="min-w-0 space-y-4">
+          <article className="border border-rule bg-sheet px-4 py-5 shadow-panel @2xl:px-10 @2xl:py-9">
+            <div className="mx-auto max-w-[44rem]">
+              <header className="space-y-4 border-b-2 border-ink pb-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="t-caps text-soft">{t('helpers.node.output')}</h2>
+                  {text && <CopyAnswer text={text} />}
+                </div>
+                {name && <p className="t-display-m text-balance">{name}</p>}
+                <Asked run={run} graph={graph} />
+              </header>
+              <div ref={body} className="run-doc t-body space-y-4 pt-6 break-words">
+                {isReport ? (
+                  <Report
+                    text={text}
+                    sources={research.sources}
+                    suggestions={research.search_suggestions_html}
+                  />
+                ) : fields.length > 0 ? (
+                  <AnswerFields fields={fields} labelOf={labelOf} say={say} />
+                ) : (
+                  // the steps end a moment before the run does: no verdict until it has ended
+                  run.finished_at && (
+                    <p role="status" className="t-note">
+                      {t('helpers.run.no_result')}
+                    </p>
+                  )
+                )}
+              </div>
             </div>
-          ))}
+          </article>
+          {children}
         </div>
-      )}
+      </div>
     </section>
   )
 }

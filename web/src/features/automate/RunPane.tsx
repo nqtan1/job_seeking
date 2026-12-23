@@ -36,7 +36,7 @@ function Facts({ run }: { run: Run }) {
 }
 
 /** The chosen run in full: its facts, the answer with its sources and the step timeline. */
-function RunView({ run, name }: { run: Run; name: string }) {
+function RunView({ run }: { run: Run }) {
   const versions = useFlowVersions(run.flow_id)
   const agents = useAgents()
   const resume = useResumeRun()
@@ -51,7 +51,6 @@ function RunView({ run, name }: { run: Run; name: string }) {
       {graph ? (
         <Trace
           run={run}
-          name={name}
           order={orderOf(graph).filter((id) => steps.has(id))}
           steps={steps}
           graph={graph}
@@ -118,7 +117,7 @@ type PaneProps = { flowId: string; runId: string; onPick: (id: string) => void }
 
 /** The run column of a flow's page: the latest run (or the one picked in the history) in full,
  *  then the history. `runId` is the shown run; its own page is a secondary link. */
-export function RunPane({ flowId, runId, name, onPick }: PaneProps & { name: string }) {
+export function RunPane({ flowId, runId, onPick }: PaneProps) {
   const t = useAutomateText()
   const run = useRun(runId || undefined)
   return (
@@ -126,7 +125,7 @@ export function RunPane({ flowId, runId, name, onPick }: PaneProps & { name: str
       <div className="space-y-3">
         {run.data ? (
           <>
-            <RunView key={run.data.id} run={run.data} name={name} />
+            <RunView key={run.data.id} run={run.data} />
             <Link
               to={`/automations/runs/${run.data.id}`}
               className="t-ui block text-vermilion underline"

@@ -16,17 +16,19 @@ const MAX_BODY = 20000 // the notes API limit
 /** "Keep" a finished run's result as a note (ADR 0046): runs are swept after 30 days, notes stay. */
 export function KeepButton({
   result,
+  text = typeof result.text === 'string' ? result.text : JSON.stringify(result, null, 2),
   at,
   name,
 }: {
   result: Record<string, unknown>
+  /** The result as the page words it; without it, its `text` field or the raw fields. */
+  text?: string
   at: string
   name?: string // the flow's name: the note is found by it
 }) {
   const { t, locale } = useI18n()
   const keep = useKeepAsNote()
   const me = useMe()
-  const text = typeof result.text === 'string' ? result.text : JSON.stringify(result, null, 2)
   const save = () =>
     keep.mutate(
       {
