@@ -108,7 +108,7 @@ export default {
   'coach.action.arg.min_fit': 'Mức phù hợp tối thiểu',
   'coach.action.arg.hour': 'Giờ',
   'coach.action.arg.text': 'Mục',
-  'coach.action.arg.title': 'Chức danh',
+  'coach.action.arg.title': 'Tiêu đề',
   'coach.action.arg.company': 'Công ty',
   'coach.action.arg.status': 'Trạng thái',
   'coach.action.arg.url': 'Liên kết',

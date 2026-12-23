@@ -95,6 +95,11 @@ _SUMMARY: dict[str, dict[Language, str]] = {
         "fr": "Lancer {name} maintenant",
         "vi": "Chạy {name} ngay",
     },
+    "calendar_create_event": {
+        "en": "Add “{title}” to your calendar: {span}",
+        "fr": "Ajouter « {title} » à votre agenda : {span}",
+        "vi": "Thêm “{title}” vào lịch của bạn: {span}",
+    },
     "calendar_update_event": {
         "en": "Change “{event}” ({when}) to: {change}",
         "fr": "Modifier « {event} » ({when}) en : {change}",
@@ -154,15 +159,11 @@ def summary(
     fields["what"] = " @ ".join(x for x in (fields["title"], fields["company"]) if x)
     fields["job"] = registry.one_line(job_title)[:SHOWN_CHARS] or _THIS_JOB[language]
     fields["tool"] = tool_id
-    if tool_id == "calendar_update_event":
-        moved = (
-            calendar.span_text(
-                *map(datetime.fromisoformat, (args["new_start"], args["new_end"]))
-            )
-            if "new_start" in args
-            else ""
+    if "new_start" in args:  # a calendar event's times
+        fields["span"] = calendar.span_text(
+            *map(datetime.fromisoformat, (args["new_start"], args["new_end"]))
         )
-        fields["change"] = ", ".join(x for x in (fields["title"], moved) if x)
+    fields["change"] = ", ".join(x for x in (fields["title"], fields["span"]) if x)
     return _SUMMARY.get(tool_id, _ANY)[language].format_map(fields)[:300]
 
 
@@ -195,6 +196,17 @@ async def _tracker(ctx: ToolContext, args: dict[str, str]) -> Prepared:
     return tracker_args(args)
 
 
+async def _new_event(ctx: ToolContext, args: dict[str, str]) -> Prepared:
+    if ctx.user_id is None:
+        return "not_connected"
+    try:
+        return await calendar.new_event_args(
+            ctx.db, org_id=ctx.org_id, user_id=ctx.user_id, args=args
+        )
+    except AppError as exc:  # not connected, times that make no sense
+        return exc.code
+
+
 async def _event(ctx: ToolContext, args: dict[str, str]) -> Prepared:
     """The event as Google has it now (``event``, ``when``: what the card says, never the model's
     words) and the new times with their offset, so the person confirms exactly what is sent."""
@@ -214,6 +226,7 @@ _PREPARE: dict[str, Callable[[ToolContext, dict[str, str]], Awaitable[Prepared]]
     "add_to_tracker": _tracker,
     "set_up_job_hunter": _hunter,
     "run_routine": _routine,
+    "calendar_create_event": _new_event,
     "calendar_update_event": _event,
     "calendar_delete_event": _event,
 }

@@ -264,6 +264,30 @@ def _when(text: str, tz: tzinfo | None) -> datetime:
     return at if at.tzinfo else at.replace(tzinfo=tz)
 
 
+async def calendar_zone(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> str:
+    """The name of the connected calendar's own zone (Google sends it with any list of events)."""
+    data = await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
+        params={"maxResults": "1"},
+    )  # fmt: skip
+    return str((data or {}).get("timeZone") or "UTC")
+
+
+async def _span(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: str, end: str, tz_name: str
+) -> Span:
+    """Both ends of an event; one without an offset is in the zone given, else the calendar's."""
+    first, last = _when(start, None), _when(end, None)
+    if first.tzinfo is None or last.tzinfo is None:
+        tz = zone(
+            tz_name.strip() or await calendar_zone(db, org_id=org_id, user_id=user_id)
+        )
+        first, last = _when(start, tz), _when(end, tz)
+    if last <= first:
+        raise CalendarInvalid()
+    return first, last
+
+
 def span_text(first: datetime, last: datetime) -> str:
     """``2026-12-23 17:00–18:00``: the same in every language."""
     end = f"{last:%H:%M}" if last.date() == first.date() else f"{last:%Y-%m-%d %H:%M}"
@@ -327,6 +351,61 @@ async def change_args(
     return out
 
 
+async def new_event_args(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, args: dict[str, str]
+) -> dict[str, str]:
+    """What a card asks the person to confirm before one event is added: its title and its times
+    with their offset, in the calendar they connected. Writes nothing."""
+    await bind_org(db, org_id)  # the sealed Google token is under row-level security
+    calendar = await _calendar(db, org_id, user_id)
+    title = one_line(args["title"])[:200]
+    if not title:
+        raise CalendarInvalid()
+    first, last = await _span(
+        db, org_id=org_id, user_id=user_id, start=args["new_start"], end=args["new_end"],
+        tz_name=args.get("timezone", ""),
+    )  # fmt: skip
+    return {
+        "calendar_id": calendar,
+        "title": title,
+        "new_start": first.isoformat(),
+        "new_end": last.isoformat(),
+    }
+
+
+async def create_event(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    calendar_id: str,
+    title: str,
+    start: str,
+    end: str,
+    tz_name: str,
+) -> str:
+    """Add one event at the time asked for, also over another one (the person chose the time).
+    No guests, so nobody else hears of it."""
+    if calendar_id.strip() != await _calendar(db, org_id, user_id):
+        raise CalendarInvalid()  # only the calendar the person connected
+    summary = one_line(title)[:200]
+    if not summary:
+        raise CalendarInvalid()
+    first, last = await _span(
+        db, org_id=org_id, user_id=user_id, start=start, end=end, tz_name=tz_name
+    )
+    await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
+        body={
+            "summary": summary,
+            "start": {"dateTime": first.isoformat()},
+            "end": {"dateTime": last.isoformat()},
+        },
+    )  # fmt: skip
+    _forget(user_id)
+    return "created"
+
+
 async def change_event(
     db: AsyncSession,
     *,
@@ -349,10 +428,9 @@ async def change_event(
     if bool(start.strip()) != bool(end.strip()):
         raise CalendarInvalid()  # a move gives both ends
     if start.strip():
-        tz = zone(tz_name)
-        first, last = _when(start, tz), _when(end, tz)
-        if last <= first:
-            raise CalendarInvalid()
+        first, last = await _span(
+            db, org_id=org_id, user_id=user_id, start=start, end=end, tz_name=tz_name
+        )
         body["start"], body["end"] = (
             {"dateTime": first.isoformat()},
             {"dateTime": last.isoformat()},

@@ -43,14 +43,30 @@ async def _events(c: Call) -> dict[str, str]:
         c.db, org_id=c.org_id, user_id=_user(c), now=now, limit=service.MAX_BLOCKS
     )
     # their calendar's own zone, unless the caller names one
-    tz = service.zone(c.get("timezone") or (found[0]["tz"] if found else ""))
+    tz = service.zone(
+        c.get("timezone")
+        or (
+            found[0]["tz"]
+            if found
+            else await service.calendar_zone(c.db, org_id=c.org_id, user_id=_user(c))
+        )
+    )
     lines = [f"Now: {now.astimezone(tz):%a %d %b %Y %H:%M} ({tz.key})"] + [
         f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']} [id {e['id']}]"
         for e in found
     ]
     calendar = await google.calendar_id(c.db, org_id=c.org_id, user_id=_user(c)) or ""
-    lines.append(f"(calendar_id: {calendar})")  # what update/delete ask for
+    lines.append(f"(calendar_id: {calendar})")  # what create/update/delete ask for
     return {"text": "\n".join(lines), "calendar_id": calendar}
+
+
+async def _create_event(c: Call) -> dict[str, str]:
+    status = await service.create_event(
+        c.db, org_id=c.org_id, user_id=_user(c), calendar_id=c.get("calendar_id"),
+        title=c.get("title"), start=c.get("new_start"), end=c.get("new_end"),
+        tz_name=c.get("timezone"),
+    )  # fmt: skip
+    return {"status": status}
 
 
 async def _update_event(c: Call) -> dict[str, str]:
@@ -116,6 +132,31 @@ register(
     _add_blocks,
 )
 
+register(
+    Tool(
+        "calendar_create_event",
+        "calendar",
+        (
+            ("title", True),
+            ("new_start", True),  # not "start": see calendar_update_event
+            ("new_end", True),
+            ("calendar_id", True),
+            ("timezone", False),
+        ),
+        ("status",),
+        effect="outside",
+        own_account=True,
+        cap=Cap(20),  # once: a resumed step would add the event a second time
+        target="calendar_id",
+        needs=google.NEEDS,
+        description=(
+            "Add ONE event to the user's Google Calendar at an exact time they asked for. Read "
+            "calendar_events first: it says what day it is now and the calendar_id. new_start and "
+            "new_end are ISO date-times."
+        ),
+    ),
+    _create_event,
+)
 register(
     Tool(
         "calendar_update_event",

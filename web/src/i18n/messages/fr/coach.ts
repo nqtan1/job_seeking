@@ -108,7 +108,7 @@ export default {
   'coach.action.arg.min_fit': 'Adéquation minimale',
   'coach.action.arg.hour': 'Heure',
   'coach.action.arg.text': 'Élément',
-  'coach.action.arg.title': 'Intitulé',
+  'coach.action.arg.title': 'Titre',
   'coach.action.arg.company': 'Entreprise',
   'coach.action.arg.status': 'Statut',
   'coach.action.arg.url': 'Lien',
