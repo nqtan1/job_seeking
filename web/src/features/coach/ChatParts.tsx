@@ -227,17 +227,17 @@ export function Composer(props: {
     }
   }
   return (
-    <form onSubmit={submit} className="shrink-0 bg-paper pt-2 pb-1">
-      {/* above the box: under it, it would push the box away from the thumb and the keyboard */}
+    <form onSubmit={submit} className="flex min-h-0 flex-col bg-paper pt-2 pb-1">
+      {/* above the box, and it scrolls when room is short: the box and Send never leave the window */}
       {props.scope && (
-        <div className="px-1 pb-1">
+        <div className="relative min-h-0 overflow-y-auto px-1 pb-1">
           <ScopeBar {...props.scope} disabled={pending} />
         </div>
       )}
       <div
         {...drop.box}
         className={cn(
-          'rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
+          'shrink-0 rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
           drop.over && 'border-vermilion bg-sheet',
         )}
       >
@@ -287,7 +287,7 @@ export function Composer(props: {
       </div>
       <p
         id="coach-hint"
-        className="mt-1.5 px-1 text-xs text-soft max-md:sr-only pointer-coarse:hidden"
+        className="mt-1.5 shrink-0 px-1 text-xs text-soft max-md:sr-only pointer-coarse:hidden"
       >
         {t('coach.composer_hint')}
       </p>

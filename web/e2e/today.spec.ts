@@ -200,6 +200,10 @@ test('my list: a line taken with + or dragged in, ticked, kept after a reload', 
   await chat.getByRole('textbox').fill('A long question about my day. '.repeat(40))
   await page.keyboard.press('Enter')
   await expect(chat.getByRole('button', { name: 'New chat' })).toBeEnabled({ timeout: 20_000 })
+  // choosing where agents search opens above the box, which stays in the window
+  await chat.getByRole('button', { name: 'Choose where' }).click()
+  await expect(chat.getByRole('searchbox')).toBeAttached()
+  await expect(chat.getByRole('textbox', { name: 'Message' })).toBeInViewport({ ratio: 1 })
   for (const view of ['Day', 'Week', 'Month']) {
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect

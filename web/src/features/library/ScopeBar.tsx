@@ -93,7 +93,7 @@ export function ScopeBar({
   const name = (p: ScopeItem) =>
     p.title || t(p.kind === 'gone' ? 'library.scope.gone' : 'library.untitled')
   return (
-    <section aria-label={t('library.scope.title')} className="space-y-2">
+    <section aria-label={t('library.scope.title')} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="t-ui inline-flex items-center gap-1.5 text-soft">
           <Library className="size-3.5 shrink-0" aria-hidden />
@@ -138,7 +138,7 @@ export function ScopeBar({
           {t(open ? 'library.scope.done' : 'library.scope.choose')}
         </Button>
       </div>
-      <div id={picker}>
+      <div id={picker} hidden={!open}>
         {open && <Picker scope={scope} onChange={onChange} disabled={disabled} />}
       </div>
       {note && (open || scope.length > 0) && <p className="t-note">{note}</p>}
