@@ -10,13 +10,14 @@ import re
 import time as clock
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.db import bind_org
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.tools import ToolFailed, one_line
 from recruitai.modules.agents.connections import google
@@ -255,12 +256,75 @@ def _event_path(event_id: str) -> str:
     return f"/calendars/{{calendar}}/events/{event_id.strip()}"
 
 
-def _when(text: str, tz: ZoneInfo) -> datetime:
+def _when(text: str, tz: tzinfo | None) -> datetime:
     try:
         at = datetime.fromisoformat(text.strip())
     except ValueError:
         raise CalendarInvalid() from None
     return at if at.tzinfo else at.replace(tzinfo=tz)
+
+
+def span_text(first: datetime, last: datetime) -> str:
+    """``2026-12-23 17:00–18:00``: the same in every language."""
+    end = f"{last:%H:%M}" if last.date() == first.date() else f"{last:%Y-%m-%d %H:%M}"
+    return f"{first:%Y-%m-%d %H:%M}–{end}"
+
+
+async def _event_now(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, event_id: str
+) -> tuple[str, datetime, datetime]:
+    """One timed event as Google has it now: its title, start and end in the calendar's zone."""
+    data = await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path=_event_path(event_id), method="GET"
+    )
+    if (
+        not data or data.get("status") == "cancelled"
+    ):  # Google still answers a deleted one
+        raise google.EventGone()
+    a, b = (data.get("start") or {}), (data.get("end") or {})
+    if "dateTime" not in a or "dateTime" not in b:
+        raise CalendarInvalid()  # an all-day event: the calendar tool never lists one
+    first, last = (
+        datetime.fromisoformat(a["dateTime"]),
+        datetime.fromisoformat(b["dateTime"]),
+    )
+    # Google writes the calendar's offset; the zone's name, when it agrees, also knows summer time
+    named = first.astimezone(zone(str(a.get("timeZone") or "")))
+    if named.utcoffset() == first.utcoffset():
+        first = named
+    title = one_line(str(data.get("summary") or ""))[:200] or "(no title)"
+    return title, first, last.astimezone(first.tzinfo)
+
+
+async def change_args(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, args: dict[str, str]
+) -> dict[str, str]:
+    """What a card asks the person to confirm (ADR 0076): the event named as it is now (``event``,
+    ``when``), in the calendar they connected, and new times with their offset (a time without
+    one is in the event's own zone). Reads only."""
+    await bind_org(db, org_id)  # the sealed Google token is under row-level security
+    calendar = await _calendar(db, org_id, user_id)
+    title, first, last = await _event_now(
+        db, org_id=org_id, user_id=user_id, event_id=args["event_id"]
+    )
+    out = {
+        "event_id": args["event_id"],
+        "calendar_id": calendar,
+        "event": title,
+        "when": span_text(first, last),
+    }
+    if new := one_line(args.get("title", ""))[:200]:
+        out["title"] = new
+    if ("new_start" in args) != ("new_end" in args):
+        raise CalendarInvalid()  # a move gives both ends
+    if "new_start" in args:
+        given = args.get("timezone")
+        tz = zone(given) if given else first.tzinfo
+        start, end = _when(args["new_start"], tz), _when(args["new_end"], tz)
+        if end <= start:
+            raise CalendarInvalid()
+        out["new_start"], out["new_end"] = start.isoformat(), end.isoformat()
+    return out
 
 
 async def change_event(
@@ -377,6 +441,7 @@ async def events_between(
                 "title": one_line(str(e.get("summary") or ""))[:200] or "(no title)",
                 "starts_at": _instant(a["dateTime"]),
                 "ends_at": _instant(b["dateTime"]),
+                "tz": str((data or {}).get("timeZone") or "UTC"),  # the calendar's own
             }
         )
     _events[key] = (clock.monotonic(), found)

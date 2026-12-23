@@ -235,7 +235,8 @@ function NowLine({ now }: { now: Date }) {
 }
 
 /** A day's lines: the hours small above the title, so the title has the whole width of the column.
- *  Today, the red line stands between what has started and what is still to come. */
+ *  Today, the red line stands inside the event going on, else between what is over and what is to
+ *  come: never under an event that has not ended. */
 function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
   const t = useCalendarText()
   const time = useTime()
@@ -251,15 +252,18 @@ function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
     )
   const upcoming = items.findIndex((i) => new Date(i.starts_at) > now)
   const at = upcoming < 0 ? items.length : upcoming
+  // the last one to start, if it is still going on
+  const during = at > 0 && new Date(items[at - 1]!.ends_at) > now ? at - 1 : -1
   return (
     <ul>
       {items.map((i, n) => (
         <Fragment key={`${i.source}:${i.id}:${i.starts_at}`}>
-          {n === at && line && <li>{line}</li>}
+          {n === at && during < 0 && line && <li>{line}</li>}
           <li className="border-b border-rule py-1.5 last:border-b-0">
             <span className="block font-ui text-xs text-soft tabular-nums">
               {time(i.starts_at)}–{time(i.ends_at)}
             </span>
+            {n === during && line}
             <span className="block break-words text-[15px] leading-snug text-ink">
               {i.title}
               {i.status === 'proposed' && (
@@ -269,7 +273,7 @@ function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
           </li>
         </Fragment>
       ))}
-      {at === items.length && line && <li>{line}</li>}
+      {at === items.length && during < 0 && line && <li>{line}</li>}
     </ul>
   )
 }

@@ -19,6 +19,7 @@ from recruitai.ai.gateway import Lane, LLMGateway, Source, ToolSpec
 from recruitai.config import Settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
+from recruitai.core.authority import Denied
 from recruitai.core.errors import NotFound
 from recruitai.core.language import Language
 from recruitai.modules.agents.flows.team import Team
@@ -91,11 +92,10 @@ _IDS = {spec.name: id for id, spec in _CHAT.items()}
 
 
 def tool_of(name: str) -> registry.Tool | None:
-    """The registry tool the model called by ``name``, if it is a chat tool. Nothing that leaves
-    the app (e-mail, messages) is ever one (ADR 0042)."""
+    """The registry tool the model called by ``name``, if it is a chat tool. Nothing that reaches
+    other people (e-mail, messages) is ever one (ADR 0042, 0076)."""
     tool = registry.all().get(_IDS.get(name, name))
-    ok = tool is not None and tool.chat and tool.effect != "outside"
-    return tool if ok else None
+    return tool if tool is not None and registry.in_chat(tool) else None
 
 
 def proposed(tool: registry.Tool) -> bool:
@@ -193,6 +193,7 @@ _LABELS = {
     "get_job": "Reading the job",
     "get_profile": "Reading your profile",
     "get_fit_analysis": "Checking the fit analysis",
+    "calendar_events": "Reading your calendar",
     "ask_agent": "Asking an agent",
     "run_this_flow": "Preparing an action",
     "answer_directly": "No agent needed",
@@ -266,18 +267,24 @@ async def run(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolRun:
     tool = tool_of(name)
     if tool is None:
         return ToolRun({"error": "unknown_tool"}, label, ok=False)
-    out = await tool_calls.invoke(
-        tool,
-        registry.Call(
-            ctx.db,
-            ctx.llm,
-            ctx.org_id,
-            ctx.user_id,
-            ctx.job_id,
-            {k: str(v) for k, v in args.items()},
-        ),
-        actor=tool_calls.person_actor(ctx.org_id, ctx.user_id, "chat"),
-    )
+    try:
+        out = await tool_calls.invoke(
+            tool,
+            registry.Call(
+                ctx.db,
+                ctx.llm,
+                ctx.org_id,
+                ctx.user_id,
+                ctx.job_id,
+                {k: str(v) for k, v in args.items()},
+            ),
+            actor=tool_calls.person_actor(ctx.org_id, ctx.user_id, "chat"),
+        )
+    except (
+        Denied
+    ) as exc:  # a fixed reason (not connected, paused): the model says which
+        hint = "Tell the user why; a missing connection is made on the Tools page."
+        return ToolRun({"error": exc.reason, "hint": hint}, label, ok=False)
     # fenced like every other text the model is handed; the cap keeps one tool from flooding it
     result: dict[str, Any] = {
         k: context.clip(context.fence(v), context.TOOL_RESULT_CHARS)[0]

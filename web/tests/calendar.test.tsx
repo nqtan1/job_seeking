@@ -116,6 +116,22 @@ test('today shows the current time between what has started and what is to come;
     expect(lines[2]).toMatch(/Write report/)
     unmount()
 
+    // an event going on holds the line: it is not over (14:02 in 14:00–15:30)
+    vi.setSystemTime(new Date('2026-12-23T14:02:00'))
+    const during = open('')
+    await screen.findByText('Dentist')
+    const now = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(now).toHaveLength(2)
+    expect(now[1]).toMatch(/Now.*02.*Write report/)
+    during.unmount()
+
+    // over: the line stands under it
+    vi.setSystemTime(new Date('2026-12-23T15:30:00'))
+    const after = open('')
+    await screen.findByText('Dentist')
+    expect(screen.getAllByRole('listitem').at(-1)!.textContent).toMatch(/^Now/)
+    after.unmount()
+
     open('?view=week&date=2026-12-23') // seven days, one line
     await screen.findByText('Dentist')
     expect(screen.getAllByText('Now')).toHaveLength(1)

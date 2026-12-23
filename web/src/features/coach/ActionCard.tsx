@@ -68,6 +68,10 @@ function reason(t: T, card: ActionCardData) {
 /** One argument as people read it: a time, a score, a tracker status, else the text itself. */
 function argValue(t: T, locale: string, name: string, value: string) {
   if (name === 'hour') return atHour(value, locale)
+  if (name === 'new_start' || name === 'new_end')
+    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+      new Date(value),
+    )
   if (name === 'min_fit') return `${value}/100`
   if (name === 'status' && has(`tracker.status.${value}`))
     return t(`tracker.status.${value}` as Key)
@@ -166,6 +170,10 @@ export function ActionCard({
       if (messageId) saveLiveActions(qc, conversationId!, messageId, [{ ...card, ...next }])
       // a confirmed action adds a short "Done: …" reply on the server
       await qc.invalidateQueries({ queryKey: ['messages', conversationId] })
+      if (card.tool.startsWith('calendar_')) {
+        void qc.invalidateQueries({ queryKey: ['calendar'] }) // the agenda beside the chat
+        void qc.invalidateQueries({ queryKey: ['today'] })
+      }
     },
     onError: () =>
       messageId &&
