@@ -39,7 +39,7 @@ def _timezone(value: str) -> str:
 Timezone = Annotated[str, Field(max_length=64), AfterValidator(_timezone)]
 
 
-class Fact(BaseModel):
+class DiaryFact(BaseModel):
     ref: str = Field(description="`<kind>:<source id>`; what a story line cites.")
     kind: FactKind
     state: Literal["done", "open"]
@@ -52,7 +52,7 @@ class Fact(BaseModel):
 
 
 class Facts(BaseModel):
-    facts: list[Fact]
+    facts: list[DiaryFact]
     counts: dict[FactKind, int] = Field(description="Done facts, all of them.")
     facts_left_out: int = 0
 

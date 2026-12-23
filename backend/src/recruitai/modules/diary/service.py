@@ -2,7 +2,7 @@
 FastAPI imports. Titles, texts and facts are never logged or put in an error."""
 
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -38,7 +38,7 @@ def _status(page: DiaryPage, now: datetime) -> tuple[s.Status, str | None]:
     since = page.writing_since
     if page.status == "writing" and since and now - since > STALE_AFTER:
         return "failed", "diary_timeout"
-    return page.status, page.error_code  # type: ignore[return-value]
+    return cast(s.Status, page.status), page.error_code
 
 
 def _facts(page: DiaryPage) -> s.Facts:
@@ -62,7 +62,7 @@ def _summary(page: DiaryPage) -> str:
 def _item(page: DiaryPage) -> s.DiaryPageItem:
     return s.DiaryPageItem(
         id=page.id,
-        period=page.period,  # type: ignore[arg-type]
+        period=cast(s.Period, page.period),
         starts_on=page.starts_on,
         ends_on=page.ends_on,
         status=_status(page, _now())[0],
@@ -120,7 +120,7 @@ async def _gather(
     prefs = await get_settings(db, org_id=org_id, user_id=user_id)
     start, end = sources.bounds(first, last, tz)
     scope = sources.Scope(db, app, org_id, user_id, start, end, now)
-    kept: list[s.Fact] = []
+    kept: list[s.DiaryFact] = []
     earlier: list[str] = []
     if period == "month":
         off = {
@@ -134,12 +134,14 @@ async def _gather(
         for page in await repo.overlapping(
             db, org_id=org_id, user_id=user_id, first=first, last=last
         ):
+            stored = _facts(page).facts
             kept += [
                 f
-                for f in _facts(page).facts
+                for f in stored
                 if f.state == "done" and start <= f.at < end and not off.get(f.kind)
             ]
-            told = _story(page)
+            # its summary may name what the person has switched off since: left out whole
+            told = None if any(off.get(f.kind) for f in stored) else _story(page)
             if told and page.starts_on >= first and page.ends_on <= last:
                 earlier.append(" ".join(line.text for line in told.summary))
     live = await sources.collect(scope, prefs)
@@ -335,7 +337,7 @@ async def write_page(
     if page is None or page.status != "writing" or page.task_run_id != task_run_id:
         return None  # deleted or asked again: no paid call
     tz = ZoneInfo(page.timezone)
-    period: s.Period = page.period  # type: ignore[assignment]
+    period = cast(s.Period, page.period)
     days = (page.starts_on, page.ends_on)
     found, earlier = await _gather(
         db, org_id=org_id, user_id=user_id, period=period,

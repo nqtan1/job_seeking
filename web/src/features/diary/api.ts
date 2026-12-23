@@ -66,12 +66,11 @@ export async function findPage(period: Period, on: string): Promise<string | und
 
 type Patch = components['schemas']['DiaryPagePatch']
 
-const patch = async (id: string, body: Partial<Patch>) =>
+const patch = async (id: string, body: Patch) =>
   unwrap(
     await api.PATCH('/api/v1/diary/{page_id}', {
       params: { path: { page_id: id } },
-      // the server changes only the fields sent; the generated type wrongly requires own_words
-      body: body as Patch,
+      body, // only the fields sent change
     }),
   )
 

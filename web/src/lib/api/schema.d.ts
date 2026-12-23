@@ -4681,6 +4681,41 @@ export interface components {
              */
             page_id: string;
         };
+        /** DiaryFact */
+        DiaryFact: {
+            /**
+             * Ref
+             * @description `<kind>:<source id>`; what a story line cites.
+             */
+            ref: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "todo" | "application" | "interview" | "job" | "letter" | "cv_review" | "fit" | "note" | "paper" | "work" | "flow_run" | "chat" | "event";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "open";
+            /** Title */
+            title: string;
+            /**
+             * Detail
+             * @description A code or a short value, e.g. the new application status.
+             */
+            detail?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Link
+             * @description A path of this app.
+             */
+            link?: string | null;
+        };
         /** DiaryPageItem */
         DiaryPageItem: {
             /**
@@ -4727,7 +4762,7 @@ export interface components {
         /** DiaryPageOut */
         DiaryPageOut: {
             /** Facts */
-            facts: components["schemas"]["recruitai__modules__diary__schemas__Fact"][];
+            facts: components["schemas"]["DiaryFact"][];
             /**
              * Counts
              * @description Done facts, all of them.
@@ -4787,11 +4822,8 @@ export interface components {
         DiaryPagePatch: {
             /** Edited Summary */
             edited_summary?: string | null;
-            /**
-             * Own Words
-             * @default
-             */
-            own_words: string;
+            /** Own Words */
+            own_words?: string | null;
         };
         /**
          * DiaryPreview
@@ -4799,7 +4831,7 @@ export interface components {
          */
         DiaryPreview: {
             /** Facts */
-            facts: components["schemas"]["recruitai__modules__diary__schemas__Fact"][];
+            facts: components["schemas"]["DiaryFact"][];
             /**
              * Counts
              * @description Done facts, all of them.
@@ -5069,6 +5101,21 @@ export interface components {
              * Format: uuid
              */
             document_id: string;
+        };
+        /** Fact */
+        Fact: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * FactIn
@@ -5615,7 +5662,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "run_done" | "run_failed" | "reminder" | "review_needed";
+            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready";
             /**
              * Link
              * @description An app path, e.g. /automations/runs/{id}.
@@ -6300,7 +6347,7 @@ export interface components {
         /** MemoryOut */
         MemoryOut: {
             /** Facts */
-            facts: components["schemas"]["recruitai__modules__candidates__schemas__Fact"][];
+            facts: components["schemas"]["Fact"][];
         };
         /** MergedOut */
         MergedOut: {
@@ -9041,56 +9088,6 @@ export interface components {
              * @description Cursor for the next page, or null at the end.
              */
             next: string | null;
-        };
-        /** Fact */
-        recruitai__modules__candidates__schemas__Fact: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Text */
-            text: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** Fact */
-        recruitai__modules__diary__schemas__Fact: {
-            /**
-             * Ref
-             * @description `<kind>:<source id>`; what a story line cites.
-             */
-            ref: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "todo" | "application" | "interview" | "job" | "letter" | "cv_review" | "fit" | "note" | "paper" | "work" | "flow_run" | "chat" | "event";
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "done" | "open";
-            /** Title */
-            title: string;
-            /**
-             * Detail
-             * @description A code or a short value, e.g. the new application status.
-             */
-            detail?: string | null;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /**
-             * Link
-             * @description A path of this app.
-             */
-            link?: string | null;
         };
     };
     responses: never;

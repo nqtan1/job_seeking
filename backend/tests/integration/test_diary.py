@@ -316,6 +316,34 @@ async def test_the_month_keeps_what_its_pages_kept(ada_: Person):
     assert "A good week." in str(llm.calls[-1].parts)
 
 
+async def test_a_month_never_repeats_what_was_switched_off_since(
+    ada_: Person, monkeypatch: pytest.MonkeyPatch
+):
+    at = datetime(2026, 3, 24, 9, tzinfo=UTC)
+
+    async def events(*_: Any, **__: Any) -> list[dict[str, Any]]:
+        return [{"id": "e1", "title": "Dentist", "starts_at": at, "ends_at": at}]
+
+    monkeypatch.setattr("recruitai.modules.calendar.service.events_between", events)
+    monkeypatch.setattr(get_settings(), "helpers_enabled", True)
+    await ada_.ticked("Kept", "2026-03-24T10:00:00+00:00")
+    on = {"include_calendar": True, "timezone": ZONE}
+    await ada_.client.put(f"{URL}/settings", json=on, headers=ada_.headers)
+    llm = FakeLLMGateway()
+    week = await ada_.write()
+    llm.queue(PROMPT_VERSION, _draft("You saw the Dentist."))
+    await ada_.run_job(llm, week)
+    assert "Dentist" in str((await ada_.get(f"/{week}"))["story"])
+
+    off = {**on, "include_calendar": False}
+    await ada_.client.put(f"{URL}/settings", json=off, headers=ada_.headers)
+    month = await ada_.write(period="month")
+    llm.queue(PROMPT_VERSION, _draft())
+    await ada_.run_job(llm, month)
+    assert "Dentist" not in str(llm.calls[-1].parts)
+    assert [f["title"] for f in (await ada_.get(f"/{month}"))["facts"]] == ["Kept"]
+
+
 async def test_the_tick_writes_each_page_once_and_tells_only_the_period(
     ada_: Person, db_session: AsyncSession
 ):

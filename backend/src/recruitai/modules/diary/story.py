@@ -33,7 +33,7 @@ class DiaryDraft(BaseModel):
     ideas: list[str] = Field(default_factory=list)
 
 
-def short_ids(facts: Sequence[s.Fact]) -> dict[str, s.Fact]:
+def short_ids(facts: Sequence[s.DiaryFact]) -> dict[str, s.DiaryFact]:
     return {f"f{n}": fact for n, fact in enumerate(facts, 1)}
 
 
@@ -82,7 +82,7 @@ def _numbers(text: str) -> set[int]:
     return {int(n) for n in _NUMBER.findall(text)}
 
 
-def _backed(fact: s.Fact, tz: ZoneInfo) -> set[int]:
+def _backed(fact: s.DiaryFact, tz: ZoneInfo) -> set[int]:
     at = fact.at.astimezone(tz)
     return _numbers(f"{fact.title} {fact.detail or ''}") | {
         at.year,
@@ -95,7 +95,7 @@ def _backed(fact: s.Fact, tz: ZoneInfo) -> set[int]:
 
 def _lines(
     drafts: list[DraftLine],
-    ids: dict[str, s.Fact],
+    ids: dict[str, s.DiaryFact],
     counted: set[int],
     tz: ZoneInfo,
 ) -> list[s.StoryLine]:

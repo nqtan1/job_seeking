@@ -53,11 +53,12 @@ function Written({ page }: { page: Page }) {
       {page.status === 'quiet' && <p className="t-note">{t('diary.quiet')}</p>}
       {page.status === 'failed' && (
         <>
-          <p>{t('diary.failed')}</p>
+          <p>{t(page.story ? 'diary.failed_again' : 'diary.failed')}</p>
           <ErrorMessage error={{ code: page.error_code }} />
         </>
       )}
-      {page.status === 'ready' && <Story page={page} />}
+      {/* a rewrite that failed leaves the page as it was told */}
+      {!writing && page.story && <Story page={page} />}
       <OwnWords key={page.id} id={page.id} initial={page.own_words} />
       {!writing && <Counts counts={page.counts} />}
       <Everything period={page.period} facts={page.facts} leftOut={page.facts_left_out ?? 0} />

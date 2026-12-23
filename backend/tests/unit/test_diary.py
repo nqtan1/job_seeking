@@ -24,8 +24,8 @@ def test_periods_follow_the_person_s_zone_across_clock_changes():
     assert sources.period_of("month", date(2026, 12, 31))[0] == date(2026, 12, 1)
 
 
-def _fact(n: int, title: str) -> s.Fact:
-    return s.Fact(
+def _fact(n: int, title: str) -> s.DiaryFact:
+    return s.DiaryFact(
         ref=f"todo:{n}",
         kind="todo",
         state="done",

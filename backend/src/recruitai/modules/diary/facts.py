@@ -73,8 +73,8 @@ def _fact(
     detail: str | None = None,
     link: str | None = None,
     done: bool = True,
-) -> s.Fact:
-    return s.Fact(
+) -> s.DiaryFact:
+    return s.DiaryFact(
         ref=f"{kind}:{source_id}",
         kind=kind,
         state="done" if done else "open",
@@ -85,7 +85,7 @@ def _fact(
     )
 
 
-async def _todos(c: Scope) -> list[s.Fact]:
+async def _todos(c: Scope) -> list[s.DiaryFact]:
     rows = await todos.in_period(
         c.db, org_id=c.org_id, user_id=c.user_id, start=c.start, end=c.end
     )
@@ -102,7 +102,7 @@ async def _todos(c: Scope) -> list[s.Fact]:
     ]
 
 
-async def _applications(c: Scope) -> list[s.Fact]:
+async def _applications(c: Scope) -> list[s.DiaryFact]:
     out = [
         _fact("application", i, title, at, detail=status, link="/tracker")
         for i, title, status, at in await applications.changes_between(
@@ -133,7 +133,7 @@ async def _applications(c: Scope) -> list[s.Fact]:
     return out
 
 
-async def _made(c: Scope) -> list[s.Fact]:
+async def _made(c: Scope) -> list[s.DiaryFact]:
     """Saved offers, letters, CV reviews, fits, notes and library papers."""
     out = [
         _fact("job", i, t, a, link="/jobs")
@@ -187,7 +187,7 @@ async def _made(c: Scope) -> list[s.Fact]:
     return out
 
 
-async def _agents(c: Scope) -> list[s.Fact]:
+async def _agents(c: Scope) -> list[s.DiaryFact]:
     if not c.app.helpers_enabled:
         return []
     out = [
@@ -205,12 +205,12 @@ async def _agents(c: Scope) -> list[s.Fact]:
     return out
 
 
-async def _chats(c: Scope) -> list[s.Fact]:
+async def _chats(c: Scope) -> list[s.DiaryFact]:
     rows = await coach.chats_between(c.db, org_id=c.org_id, start=c.start, end=c.end)
     return [_fact("chat", i, text, at, link=f"/chat/{i}") for i, text, at in rows]
 
 
-async def _events(c: Scope) -> list[s.Fact]:
+async def _events(c: Scope) -> list[s.DiaryFact]:
     """Google's events, read live. Down or not connected: none, never an error."""
     if not c.app.helpers_enabled:  # connections are part of agents
         return []
@@ -231,10 +231,10 @@ async def _events(c: Scope) -> list[s.Fact]:
     ]
 
 
-Source = Callable[[Scope], Awaitable[list[s.Fact]]]
+Source = Callable[[Scope], Awaitable[list[s.DiaryFact]]]
 
 
-async def collect(c: Scope, prefs: s.DiarySettings) -> list[s.Fact]:
+async def collect(c: Scope, prefs: s.DiarySettings) -> list[s.DiaryFact]:
     await bind_org(c.db, c.org_id)
     sources: list[Source] = [_todos, _applications, _made, _agents]
     if prefs.include_calendar:
@@ -244,7 +244,7 @@ async def collect(c: Scope, prefs: s.DiarySettings) -> list[s.Fact]:
     return [fact for source in sources for fact in await source(c)]
 
 
-def package(found: Iterable[s.Fact]) -> s.Facts:
+def package(found: Iterable[s.DiaryFact]) -> s.Facts:
     """One fact per ``ref`` (a later one wins), counted, the newest ``MAX_FACTS`` kept."""
     facts = sorted({f.ref: f for f in found}.values(), key=lambda f: (f.at, f.ref))
     counts: dict[s.FactKind, int] = {}

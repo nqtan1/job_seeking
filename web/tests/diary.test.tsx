@@ -163,6 +163,12 @@ test('a page being written is followed until it is failed, with its facts and a 
   const article = screen.getByRole('article')
   expect(within(article).getByRole('link', { name: 'Letter for Acme' })).toBeInTheDocument()
 })
+test('a rewrite that failed keeps the earlier text on the page', async () => {
+  page = { ...written, status: 'failed', error_code: 'diary_unverified' }
+  open()
+  expect(await screen.findByText(/earlier version is still here/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Summary' })).toBeInTheDocument()
+})
 
 test('settings are saved as they are ticked, with the browser time zone', async () => {
   open('/diary')
