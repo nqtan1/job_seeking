@@ -332,11 +332,16 @@ test('the flow page opens on its latest run and a history row swaps the run in p
   )
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new ReadableStream())))
   renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
-  const history = await screen.findByRole('navigation', { name: 'Run history' })
-  const [latest, older] = within(history).getAllByRole('button')
+  // one view at a time: the history is a view of its own, a pick goes back to the run
+  const rowsOf = async () => {
+    await user.click(await screen.findByRole('button', { name: 'Run history' }))
+    return within(screen.getByRole('navigation', { name: 'Run history' })).getAllByRole('button')
+  }
+  const [latest, older] = await rowsOf()
   expect(latest).toHaveAttribute('aria-current', 'true')
   await user.click(older)
-  expect(older).toHaveAttribute('aria-current', 'true')
+  expect(screen.queryByRole('navigation', { name: 'Run history' })).not.toBeInTheDocument()
+  expect((await rowsOf())[1]).toHaveAttribute('aria-current', 'true')
   expect(mocks.GET).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}', {
     params: { path: { run_id: 'r1' } },
   })

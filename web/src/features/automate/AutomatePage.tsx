@@ -1,7 +1,7 @@
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
-import { Kicker } from '@/components/type/Kicker'
-import { Rule } from '@/components/type/Rule'
+import { SCROLL, Split, Workspace } from '@/components/Workspace'
+import { cn } from 'cn'
 import { useSearchState } from '@/lib/useSearchState'
 import { useTools } from '@/lib/tools'
 import { toolMap, useFlow } from './api'
@@ -16,15 +16,13 @@ export function AutomatePage() {
   const flow = useFlow(s.flow)
   const tools = useTools()
   return (
-    <div className="space-y-6">
-      <header>
-        <Kicker>{t('a.flows')}</Kicker>
-        <p className="t-display-l">{t('a.title')}</p>
-      </header>
-      <Rule kind="double" />
-      <div className="grid gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <FlowList chosen={s.flow} onPick={(id) => set({ flow: id, step: '', run: '' })} />
-        <div className="min-w-0">
+    <Workspace>
+      <Split cols="lg:grid-cols-[14rem_minmax(0,1fr)]">
+        <div className={cn(SCROLL, 'relative space-y-4')}>
+          <p className="t-display-m">{t('a.title')}</p>
+          <FlowList chosen={s.flow} onPick={(id) => set({ flow: id, step: '', run: '' })} />
+        </div>
+        <div className={cn(SCROLL, 'relative')}>
           {!s.flow ? (
             <p className="t-note">{t('a.pick')}</p>
           ) : flow.error || tools.error ? (
@@ -40,7 +38,7 @@ export function AutomatePage() {
             />
           )}
         </div>
-      </div>
-    </div>
+      </Split>
+    </Workspace>
   )
 }

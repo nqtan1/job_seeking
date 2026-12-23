@@ -225,9 +225,10 @@ test('a finished run leads with its summary and the result, then the steps', asy
   expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(
     'A canned helper answer.',
   )
-  // the steps are folded under the answer; picking one shows what it did
+  // one view at a time: the answer, or how it was made; picking a step shows what it did
   expect(screen.queryByRole('region', { name: 'Steps' })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByText('How it was made'))
+  await userEvent.click(screen.getByRole('button', { name: 'How it was made' }))
+  expect(screen.queryByRole('region', { name: 'Result' })).not.toBeInTheDocument()
   await userEvent.click(
     within(screen.getByRole('region', { name: 'Steps' })).getByRole('button', { name: /Mira/ }),
   )

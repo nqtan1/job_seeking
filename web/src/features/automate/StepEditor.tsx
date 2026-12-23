@@ -123,7 +123,7 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
       },
     )
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4 pane:h-full">
       <EditorHead flow={flow} dirty={dirty} saving={save.isPending} onSave={submit} />
       <SaveProblem error={save.error} fields={bad.length > 0} flowId={flow.id} />
       <ScheduleLine cadence={cadence} />
@@ -135,10 +135,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
         state={s.run ? live.state : null}
         onStarted={(run) => set({ run })}
       />
-      <Rule />
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {/* wide windows: the run | the steps, each scrolling by itself; narrower, both scroll as one */}
+      <div className="grid gap-8 border-t border-rule pt-4 pane:min-h-80 pane:flex-1 pane:overflow-y-auto xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:pane:grid-rows-[minmax(0,1fr)] xl:pane:overflow-visible">
         <RunPane flowId={flow.id} runId={runId} onPick={(run) => set({ run })} />
-        <div className="min-w-0 space-y-6">
+        <div className="relative min-w-0 space-y-6 xl:pane:overflow-y-auto xl:pr-2">
           <StepList
             line={line}
             placed={placed}
@@ -175,10 +175,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
               }
             />
           )}
+          <Rule />
+          <ArchiveFlow id={flow.id} />
         </div>
       </div>
-      <Rule />
-      <ArchiveFlow id={flow.id} />
     </div>
   )
 }

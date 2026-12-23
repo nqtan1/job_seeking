@@ -469,3 +469,32 @@ export function Details({
     </details>
   )
 }
+
+/** Which part of a run is shown, one at a time: the answer and how it was made never pile up. */
+export function ViewSwitch<V extends string>({
+  label,
+  views,
+  view,
+  onView,
+}: {
+  label: string
+  views: [V, string][]
+  view: V
+  onView: (v: V) => void
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+      {views.map(([v, text]) => (
+        <Button
+          key={v}
+          size="sm"
+          variant={view === v ? 'default' : 'outline'}
+          aria-pressed={view === v}
+          onClick={() => onView(v)}
+        >
+          {text}
+        </Button>
+      ))}
+    </div>
+  )
+}
