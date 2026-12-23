@@ -2,7 +2,10 @@ import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { useApplications } from '@/features/tracker/api'
 import { needsAttention } from '@/features/tracker/attention'
+import type { Attention } from '@/features/tracker/attention'
 import { AttentionList } from '@/features/tracker/Insights'
+import { TakeButton } from './Checklist'
+import { dragLine } from './todos'
 import { Block } from './Lines'
 import { useTodayText } from './messages'
 
@@ -11,6 +14,13 @@ import { useTodayText } from './messages'
 export function Todo() {
   const t = useTodayText()
   const apps = useApplications()
+  const line = ({ app, kind }: Attention) => ({
+    title: t(kind === 'interview' ? 'd.list_prepare' : 'd.list_follow', {
+      company: app.company_name,
+    }),
+    link: kind === 'interview' ? `/tracker/${app.id}/prep` : '/tracker',
+    source: `${kind === 'interview' ? kind : 'followup'}:${app.id}`,
+  })
   if (apps.error) return <ErrorMessage error={apps.error} />
   if (!apps.data?.length) return null
   const items = needsAttention(apps.data)
@@ -33,7 +43,12 @@ export function Todo() {
         </>
       }
     >
-      <AttentionList items={items} compact />
+      <AttentionList
+        items={items}
+        compact
+        rowProps={(a) => dragLine(line(a))}
+        extra={(a) => <TakeButton line={line(a)} />}
+      />
     </Block>
   )
 }

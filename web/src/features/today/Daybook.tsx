@@ -6,6 +6,7 @@ import { useToday } from '@/lib/inbox'
 import { Agenda } from '@/features/calendar/Agenda'
 import { useAgendaView } from '@/features/calendar/useAgendaView'
 import { cn } from 'cn'
+import { Checklist } from './Checklist'
 import { Section } from './Lines'
 import { useTodayText } from './messages'
 import { Results } from './Results'
@@ -29,7 +30,7 @@ const demoResult = () => {
 /** Under a week or a month the page scrolls: the chat and the blocks take most of a window then. */
 const UNDER = 'pane:h-[calc(100dvh-10rem)]'
 
-/** `/` with the Daybook: the date, then the agenda (left; across the page for a week or a month), the
+/** `/` with the Daybook: the date, then the agenda and the person's checklist (left; across the page for a week or a month), the
  *  chat with the Assistant (middle), and what needs you, what runs and, last, the results (right).
  *  In a `pane` window the day fits the window: each block scrolls inside, the page does not. */
 export function DaybookToday() {
@@ -94,6 +95,7 @@ export function DaybookToday() {
                 empty={t('d.needs_none')}
                 items={b.needs_you}
                 now={now}
+                take={(i) => t('d.review_step', { step: i.title })}
               />
               <Todo />
               <Section
@@ -106,13 +108,15 @@ export function DaybookToday() {
               />
               <Results items={b.results} now={now} />
             </div>
-            <Agenda
-              next={b.calendar}
+            <div
               className={cn(
-                'lg:order-first lg:[view-transition-name:today-agenda]',
+                'relative flex min-h-0 min-w-0 flex-col gap-3 lg:order-first lg:[view-transition-name:today-agenda]',
                 wide ? 'lg:col-span-12' : 'lg:col-span-4 xl:col-span-3',
               )}
-            />
+            >
+              <Agenda next={b.calendar} className={cn(!wide && 'pane:min-h-48 pane:grow')} />
+              <Checklist />
+            </div>
           </>
         )}
       </div>

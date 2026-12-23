@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { DaybookShell } from '@/app/DaybookShell'
@@ -6,7 +6,7 @@ import { DaybookToday } from '@/features/today/Daybook'
 import { pathOf, type TodayItem } from '@/features/today/lib'
 import { quietApp, renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
+const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 const reply = vi.hoisted(() => ({ stream: vi.fn() }))
 vi.mock('@/features/coach/api', async (original) => ({
@@ -69,13 +69,16 @@ const EVENTS = [
 
 let today: { data?: unknown; error?: unknown }
 let apps: object[]
+let todos: object[]
 beforeEach(() => {
   vi.clearAllMocks()
   today = { data: BRIEF }
   apps = []
+  todos = []
   mocks.GET.mockImplementation(async (url: string) => {
     if (url === '/api/v1/applications') return { data: apps }
     if (url === '/api/v1/jobs') return { data: [] }
+    if (url === '/api/v1/todos') return { data: todos }
     return url === '/api/v1/calendar' ? { data: { connected: true, items: EVENTS } } : today
   })
 })
@@ -171,6 +174,67 @@ test('the job search block: due things with their next step, saved offers, hidde
   renderWithApp(<DaybookToday />, { at: '/', path: '/' })
   await screen.findByRole('region', { name: /Needs you/ })
   expect(screen.queryByRole('region', { name: /Job search/ })).not.toBeInTheDocument()
+})
+
+test('the checklist: taken with + or dragged, once; a tick shows at once and a refusal undoes it', async () => {
+  apps = [quietApp]
+  const row = (id: string, more = {}) => ({
+    id,
+    title: id,
+    link: null,
+    source: null,
+    done_at: null,
+    ...more,
+  })
+  const yesterday = new Date(Date.now() - 30 * 36e5).toISOString()
+  todos = [row('Buy stamps'), row('Old', { done_at: yesterday })]
+  mocks.POST.mockImplementation(async (_url: string, { body }: { body: { title: string } }) => {
+    todos = [...todos, row(body.title, body)]
+    return { data: todos.at(-1) }
+  })
+  renderWithApp(<DaybookToday />, { at: '/', path: '/' })
+  const list = within(await screen.findByRole('region', { name: /My list/ }))
+  await list.findByText('Buy stamps')
+  expect(list.queryByText('Old')).not.toBeInTheDocument() // done on another day
+
+  // the + of a review, then a follow-up dropped on the list
+  await userEvent.click(screen.getByRole('button', { name: 'Add to my list: Review: Lease reply' }))
+  expect(await list.findByRole('link', { name: 'Review: Lease reply' })).toHaveAttribute(
+    'href',
+    `/work/${W}1?session=${W}3&step=${W}4`,
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Add to my list: Review: Lease reply' }),
+  ).not.toBeInTheDocument()
+  const data: Record<string, string> = {}
+  const dataTransfer = {
+    setData: (k: string, v: string) => (data[k] = v),
+    getData: (k: string) => data[k] ?? '',
+    get types() {
+      return Object.keys(data)
+    },
+  }
+  const target = screen.getByRole('region', { name: /My list/ })
+  const strange = createEvent.dragOver(target, { dataTransfer })
+  fireEvent(target, strange)
+  expect(strange.defaultPrevented).toBe(false) // only our own lines may be dropped
+  fireEvent.dragStart(screen.getByText(/Acme: no reply/).closest('li')!, { dataTransfer })
+  fireEvent.dragOver(target, { dataTransfer })
+  fireEvent.drop(target, { dataTransfer })
+  expect(await list.findByRole('link', { name: 'Follow up with Acme' })).toBeInTheDocument()
+
+  const box = list.getByRole('checkbox', { name: 'Done: Buy stamps' })
+  mocks.PATCH.mockResolvedValueOnce({ error: { code: 'x', detail: 'Not saved.' } })
+  await userEvent.click(box)
+  expect(await list.findByRole('alert')).toHaveTextContent('Not saved.')
+  expect(box).not.toBeChecked()
+
+  mocks.PATCH.mockImplementation(async () => {
+    todos = todos.map((r) => ({ ...r, done_at: new Date().toISOString() }))
+    return { response: { status: 204 } }
+  })
+  await userEvent.click(box)
+  await waitFor(() => expect(list.getByRole('status')).toHaveTextContent('All done. Well done!'))
 })
 
 test('loading, empty and error states', async () => {

@@ -19,6 +19,7 @@ from recruitai.modules.letters import models as _letters
 from recruitai.modules.matching import models as _matching
 from recruitai.modules.notes import models as _notes
 from recruitai.modules.radar import models as _radar
+from recruitai.modules.todos import models as _todos
 from recruitai.modules.work import models as _work
 
 __all__ = [
@@ -39,6 +40,7 @@ __all__ = [
     "_run_events",
     "_tasks",
     "_throttle",
+    "_todos",
     "_usage",
     "_work",
 ]
