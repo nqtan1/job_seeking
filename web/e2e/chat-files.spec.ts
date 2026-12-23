@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expectNoA11yViolations, FIXTURES, narrow, signUp } from './support.ts'
 
@@ -7,7 +8,11 @@ test('files in a chat: attach, send, open beside the chat, remove', async ({ pag
   await page.goto('/chat')
   const picker = page.getByLabel('Files to send', { exact: true })
   await picker.setInputFiles([
-    path.join(FIXTURES, 'cv_sample.pdf'),
+    {
+      name: 'cv_sample.pdf',
+      mimeType: 'application/pdf',
+      buffer: readFileSync(path.join(FIXTURES, 'cv_sample.pdf')),
+    },
     { name: 'todo.md', mimeType: 'text/markdown', buffer: Buffer.from('# To do\n- buy milk') },
     { name: 'sheet.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK') },
   ])

@@ -39,7 +39,7 @@ export function ToolsPage() {
   return (
     <Workspace className="gap-6">
       <header className="flex shrink-0 flex-wrap items-end gap-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <Kicker>{t('tools.title')}</Kicker>
           <h1 className="t-display-m">{t('tools.title')}</h1>
           <p className="t-note">{t('tools.lead')}</p>

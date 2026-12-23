@@ -208,7 +208,8 @@ function EditorHead(p: { flow: FlowDetail; dirty: boolean; saving: boolean; onSa
   const t = useAutomateText()
   return (
     <header className="flex flex-wrap items-end gap-3">
-      <div className="min-w-0 flex-1">
+      {/* the title keeps a readable width: the buttons go under it when both do not fit */}
+      <div className="min-w-0 flex-[1_1_20rem] break-words">
         <Kicker>{t('a.version', p.flow.current_version)}</Kicker>
         <h1 className="t-display-m">{p.flow.name}</h1>
       </div>

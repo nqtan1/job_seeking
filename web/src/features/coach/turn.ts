@@ -232,10 +232,9 @@ export function useChatTurn(
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
       if (stopped) opening.forget() // the server may still answer there
-      const unsent = e instanceof UploadFailed
       const looks = cut(e) ? LOOKS_AFTER_CUT : 1
       const stored =
-        !stopped && !unsent && cid
+        !stopped && cid && !(e instanceof UploadFailed)
           ? await storedReply(qc, cid, user, before, looks, abort.current?.signal)
           : undefined
       setPending(undefined)
@@ -248,7 +247,7 @@ export function useChatTurn(
         setText(user)
         draft.reset(files)
       }
-      if (!stopped) setError(unsent ? e.cause : e)
+      if (!stopped) setError(e instanceof UploadFailed ? e.cause : e)
     }
   }
 

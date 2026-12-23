@@ -26,7 +26,8 @@ const FOCUS =
 /** The one page frame: masthead and content share it (wide: up to 1440 px, margins 32-40, 24 on a phone). */
 const FRAME = 'mx-auto w-full max-w-[1440px] px-(--gutter) md:px-8 xl:px-10'
 
-/** Screens laid out as a workspace (columns that scroll on their own): the page itself does not scroll. */
+/** Screens laid out as a workspace (`pane`: columns that scroll on their own). The page scrolls only
+ *  when the window has no room for them, so nothing is ever out of reach. */
 const FILL =
   /^\/(work\/[^/]+|chat|library|agents|tools|inbox|jobs|radar|tracker|profile|cv-review|letters)\/?(\/.*)?$/
 
@@ -61,7 +62,8 @@ export function DaybookShell() {
         {w('skip')}
       </a>
       <header className="shrink-0 [view-transition-name:masthead] pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className={cn(FRAME, 'flex items-center gap-4')}>
+        {/* the places take a row of their own, under the buttons, when both do not fit (long words) */}
+        <div className={cn(FRAME, 'flex flex-wrap-reverse items-center gap-x-4')}>
           <Places />
           <Season />
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-ui text-[13px] md:shrink-0">
@@ -86,7 +88,7 @@ export function DaybookShell() {
             </button>
             <kbd
               title={w('search')}
-              className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft md:inline"
+              className="hidden rounded-(--control-radius) border border-rule px-1.5 py-0.5 text-[11px] text-soft lg:inline"
             >
               ⌘K
             </kbd>
@@ -114,12 +116,11 @@ export function DaybookShell() {
         id="daybook-main"
         className={cn(
           'relative min-h-0 flex-1 overflow-y-auto max-md:pb-[calc(3rem+env(safe-area-inset-bottom))]',
-          fill && 'lg:overflow-hidden',
         )}
       >
-        <div className={cn(FRAME, 'py-4 md:py-5', fill && 'lg:h-full')}>
+        <div className={cn(FRAME, 'py-4 md:py-5', fill && 'pane:h-full')}>
           {/* cards built before the Daybook wear its tokens */}
-          <div className={cn(DAYBOOK_SKIN, fill && 'lg:h-full')}>
+          <div className={cn(DAYBOOK_SKIN, fill && 'pane:h-full')}>
             <Outlet />
           </div>
         </div>
@@ -137,7 +138,7 @@ function Places() {
   const { pathname } = useLocation()
   return (
     <nav aria-label={w('main')} className="min-w-0 flex-auto max-md:hidden">
-      <ul className="t-caps flex gap-5 overflow-x-auto">
+      <ul className="t-caps flex gap-3 overflow-x-auto lg:gap-5">
         {PLACES.map((p) => {
           const here = p.on(pathname)
           return (

@@ -37,7 +37,7 @@ export function WorksPage() {
           if (text) create.mutate(text, { onSuccess: (w) => navigate(`/work/${w.id}`) })
         }}
       >
-        <div className="min-w-48 flex-1">
+        <div className="min-w-48 flex-1 space-y-1.5">
           <Label htmlFor={id}>{t('work.new_label')}</Label>
           <Input id={id} value={title} required onChange={(e) => setTitle(e.target.value)} />
         </div>

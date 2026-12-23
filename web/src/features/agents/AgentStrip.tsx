@@ -17,6 +17,7 @@ function useWheelSideways(ref: React.RefObject<HTMLDivElement | null>) {
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       const room = e.deltaY > 0 ? el.scrollWidth - el.clientWidth - el.scrollLeft : el.scrollLeft
+      if (el.scrollHeight > el.clientHeight + 1) return // it scrolls down: the wheel does that
       if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || room < 1) return
       e.preventDefault()
       el.scrollLeft += e.deltaY
@@ -47,15 +48,10 @@ export function AgentStrip({
       ref={ref}
       role="list"
       aria-label={t('agents.index')}
-      className="grid min-h-0 flex-1 auto-cols-[calc(50%-0.375rem)] grid-flow-col grid-rows-2 gap-3 overflow-x-auto overflow-y-hidden pb-2 max-lg:min-h-80"
+      className="grid min-h-0 flex-1 auto-cols-[calc(50%-0.375rem)] grid-flow-col grid-rows-[repeat(2,minmax(min-content,1fr))] gap-3 overflow-auto pb-2"
     >
       {agents.map((a) => (
-        <div
-          key={a.id}
-          role="listitem"
-          {...menu.rowProps(a)}
-          className="group relative min-h-0 min-w-0"
-        >
+        <div key={a.id} role="listitem" {...menu.rowProps(a)} className="group relative min-w-0">
           <AgentCard agent={a} here={a.id === chosen} onOpen={onOpen} />
           <span className="absolute top-1 right-1">
             <MenuButton menu={menu} target={a} />
@@ -91,7 +87,7 @@ function AgentCard({
         type="button"
         aria-current={here || undefined}
         onClick={() => onOpen(agent.id)}
-        className="flex min-h-0 flex-1 flex-col items-start gap-2 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
+        className="flex flex-1 flex-col items-start gap-2 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
       >
         <AgentAvatar spec={agent.avatar} size={44} />
         <span className="t-body block w-full font-semibold break-words">{agent.name}</span>
