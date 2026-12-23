@@ -6,8 +6,8 @@ import { renderWithApp } from './utils'
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/components/reader/Reader', () => ({
-  Reader: (p: { docId: string; height: number; kind: string }) => (
-    <p>{`reader ${p.docId} ${p.kind} ${p.height}`}</p>
+  Reader: (p: { docId: string; height: number; mode: string }) => (
+    <p>{`reader ${p.docId} ${p.mode} ${p.height}`}</p>
   ),
 }))
 
@@ -96,11 +96,29 @@ test('empty, filtered-empty, error and loading states', async () => {
   expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
 })
 
-test('a link with ?doc= opens that document at a fixed height; a row click sets it', async () => {
+test('a link with ?doc= opens that document, as wide as its column; a row click sets it', async () => {
   open('/library?group=research&doc=d9')
-  expect(await screen.findByText('reader d9 pdf 520')).toBeInTheDocument()
+  expect(await screen.findByText('reader d9 preview 576')).toBeInTheDocument()
   await userEvent.click(await screen.findByRole('button', { name: /A saved article/ }))
-  expect(await screen.findByText('reader d2 pdf 520')).toBeInTheDocument()
+  expect(await screen.findByText('reader d2 preview 576')).toBeInTheDocument()
+})
+
+test('the line between the columns moves with the keys, within limits, and is remembered', async () => {
+  localStorage.clear()
+  const first = open()
+  const line = () => screen.getByRole('separator', { name: 'Resize the columns' })
+  expect(line()).toHaveAttribute('aria-valuenow', '46')
+  line().focus()
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(line()).toHaveAttribute('aria-valuenow', '41')
+  await userEvent.keyboard('{Home}{ArrowLeft}')
+  expect(line()).toHaveAttribute('aria-valuenow', '25')
+  first.unmount()
+  open()
+  expect(line()).toHaveAttribute('aria-valuenow', '25')
+  fireEvent.doubleClick(line())
+  expect(line()).toHaveAttribute('aria-valuenow', '46')
+  localStorage.clear()
 })
 
 test('a paper the agents cannot search says so and can be retried; a scan has no retry', async () => {
@@ -141,7 +159,7 @@ test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', a
   )
 })
 
-test('after an upload the drop zone is fresh and the file shows as added; the Added column hides on a phone', async () => {
+test('after an upload the drop zone is fresh and the file shows as added; the Added column hides in a narrow list', async () => {
   open()
   const input = await screen.findByLabelText('Add a paper')
   await userEvent.upload(input, new File(['%PDF'], 'multi.pdf', { type: 'application/pdf' }))
@@ -152,7 +170,10 @@ test('after an upload the drop zone is fresh and the file shows as added; the Ad
   expect(screen.getByRole('list', { name: 'Upload progress' })).toHaveTextContent(
     /multi\.pdf\s*Added/,
   )
-  expect(screen.getByRole('columnheader', { name: 'Added' })).toHaveClass('hidden', 'sm:table-cell')
+  expect(screen.getByRole('columnheader', { name: 'Added' })).toHaveClass(
+    'hidden',
+    '@md:table-cell',
+  )
 })
 
 test('several PDFs upload one after another; one failure shows its reason and the rest go on', async () => {

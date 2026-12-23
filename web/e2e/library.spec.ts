@@ -47,4 +47,36 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   await page.goto(link) // a shared link lands on the same document
   await expect(page.getByRole('region', { name: 'Document viewer' })).toBeVisible()
   await expectNoA11yViolations(page)
+
+  // desktop: dragging the line between the columns gives the paper more room, and it is remembered
+  const sheet = page.locator('[data-page="1"]')
+  const width = () => sheet.evaluate((e) => e.getBoundingClientRect().width)
+  if (test.info().project.name !== 'phone') {
+    const before = await width()
+    const handle = page.getByRole('separator', { name: 'Resize the columns' })
+    const line = (await handle.boundingBox())!
+    await page.mouse.move(line.x + line.width / 2, line.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(line.x - 200, line.y + 200, { steps: 5 })
+    await page.mouse.up()
+    await expect(handle).toHaveAttribute('aria-valuenow', '28') // 46% less 216 of 1200 px
+    await expect.poll(width).toBeGreaterThan(before + 150)
+    await page.reload()
+    await expect(handle).toHaveAttribute('aria-valuenow', '28')
+    await expect(sheet.locator('canvas')).toBeVisible()
+  }
+  await page.screenshot({ path: test.info().outputPath('library.png') })
+
+  // a work on that paper shows it under Sources by itself, before the agent kept any quote
+  await page.goto('/work')
+  await page.getByLabel('What is this work about?').fill('Read the paper')
+  await page.getByRole('button', { name: 'Start a work' }).click()
+  await page.getByRole('button', { name: '+ Add papers' }).click()
+  await page.getByRole('checkbox').first().click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  if (test.info().project.name === 'phone')
+    await page.getByRole('button', { name: 'Show sources' }).click()
+  await expect(sheet.locator('canvas')).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.screenshot({ path: test.info().outputPath('work.png') })
 })

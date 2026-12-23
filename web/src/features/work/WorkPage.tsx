@@ -113,6 +113,7 @@ export function WorkPage() {
           <SidePane
             workId={id}
             sources={sources}
+            scope={work.data.scope}
             view={s}
             set={set}
             session={s.session || latest?.id || ''}

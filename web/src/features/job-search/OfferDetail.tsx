@@ -9,6 +9,7 @@ import { useI18n, useT } from '@/i18n'
 import { relTime } from '@/lib/time'
 import { PANEL, SUMMARY } from '@/lib/ui'
 import { cn } from 'cn'
+import { AdText } from './AdText'
 import { JobDetailsFix } from './JobDetailsFix'
 import { isStale, postingAgeDays } from './age'
 import type { useAddJob } from './api'
@@ -166,9 +167,10 @@ export function OfferDetail({
       </header>
       {offer.job && <JobDetailsFix job={offer.job} />}
       <FitParts offer={offer} />
-      {offer.summary && (
+      {offer.adText && (
         <Fold title={t('jobs.ad_text')} open={!offer.fit}>
-          <p className="text-sm leading-relaxed whitespace-pre-line">{offer.summary}</p>
+          {/* the key puts the next offer back at its top */}
+          <AdText key={offer.key} text={offer.adText} />
         </Fold>
       )}
     </article>

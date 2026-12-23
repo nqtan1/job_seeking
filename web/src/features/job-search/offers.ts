@@ -15,7 +15,8 @@ export type Offer = {
   pay: string
   posted: string | null
   remote: boolean
-  summary: string
+  /** The whole ad, never cut: the screen scrolls it in a box. */
+  adText: string
   job?: Job
   hit?: Hit
   fit?: Fit
@@ -25,7 +26,6 @@ export type Offer = {
 }
 
 const REMOTE = /remote|t[ée]l[ée]travail|hybrid|hybride|distance|từ xa/i
-const clip = (s: string, n = 420) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s)
 
 export function fromJob(job: Job, fit?: Fit, letters = 0, status?: string): Offer {
   const d = job.data
@@ -38,9 +38,7 @@ export function fromJob(job: Job, fit?: Fit, letters = 0, status?: string): Offe
     pay: d.badges.salary?.trim() ?? '',
     posted: d.source_meta.posted_on ?? null,
     remote: REMOTE.test(d.badges.remote_policy ?? ''),
-    summary: clip(
-      d.missions?.length ? d.missions.slice(0, 4).join(' ') : (d.job_description_text ?? ''),
-    ),
+    adText: d.job_description_text?.trim() || (d.missions ?? []).join('\n'),
     job,
     fit,
     letters,
@@ -58,7 +56,7 @@ export function fromHit(hit: Hit): Offer {
     pay: hit.salary_label?.trim() ?? '',
     posted: hit.date ?? null,
     remote: REMOTE.test(hit.work_mode ?? ''),
-    summary: clip(hit.description ?? ''),
+    adText: hit.description?.trim() ?? '',
     hit,
   }
 }

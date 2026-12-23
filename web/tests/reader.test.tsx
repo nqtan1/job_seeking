@@ -129,7 +129,7 @@ describe('Reader', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <Reader docId="w1" height={588} kind="web" />
+        <Reader docId="w1" height={588} />
       </QueryClientProvider>,
     )
     const frame = await screen.findByTitle('Saved web page')

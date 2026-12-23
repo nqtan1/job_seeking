@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { cn } from 'cn'
-import type { Source } from './api'
+import type { ScopeItem, Source } from './api'
 import { HowIGotThis } from './HowIGotThis'
 import { ReadTrace } from './ReadTrace'
 import { useWorkText } from './messages'
@@ -15,6 +15,7 @@ const TAB =
 export function SidePane({
   workId,
   sources,
+  scope,
   view,
   set,
   session,
@@ -22,6 +23,7 @@ export function SidePane({
 }: {
   workId: string
   sources: UseQueryResult<Source[]>
+  scope: ScopeItem[]
   view: View
   set: (patch: Partial<View & { session: string }>) => void
   session: string
@@ -70,6 +72,8 @@ export function SidePane({
       ) : (
         <Sources
           query={sources}
+          trace={{ workId, session, at }}
+          scope={scope}
           cite={view.cite}
           doc={view.doc}
           page={Number(view.page) || 0}

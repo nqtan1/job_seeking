@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { useCollections, useItem, useToggleMember } from './api'
 import { SearchState } from './ItemMenu'
-import { isGroup, PREVIEW_HEIGHT } from './lib'
+import { isGroup, previewHeight } from './lib'
 import { ResearchThis } from './PaperSelect'
 import { useLibraryText } from './messages'
 
@@ -12,12 +12,12 @@ import { useLibraryText } from './messages'
 const Reader = lazy(() => import('@/components/reader/Reader').then((m) => ({ default: m.Reader })))
 
 const Frame = () => (
-  <div style={{ height: PREVIEW_HEIGHT }}>
+  <div style={{ height: previewHeight() }}>
     <Skeleton className="size-full" />
   </div>
 )
 
-/** The chosen item: its title, the Reader in a fixed-height frame (whole page), and its collections. */
+/** The chosen item: its title, the Reader in a frame (page as wide as the column), and its collections. */
 export function Preview({ docId, page }: { docId: string; page: number }) {
   const t = useLibraryText()
   const item = useItem(docId)
@@ -41,9 +41,8 @@ export function Preview({ docId, page }: { docId: string; page: number }) {
         <Reader
           docId={d.id}
           cite={page ? { page, boxes: [] } : undefined}
-          mode="fit"
-          height={PREVIEW_HEIGHT}
-          kind={d.kind === 'web' ? 'web' : 'pdf'}
+          mode="preview"
+          height={previewHeight()}
         />
       </Suspense>
       {cols.data && cols.data.length > 0 && (
