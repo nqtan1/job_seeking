@@ -3,6 +3,7 @@ import type { ErrorEvent } from '@sentry/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ErrorScreen } from '@/components/ErrorScreen'
 import { scrub } from '@/lib/sentry'
+import { refreshFiles } from '@/lib/stale'
 
 const sentry = vi.hoisted(() => ({ captureException: vi.fn() }))
 vi.mock('@sentry/react', () => sentry)
@@ -36,6 +37,21 @@ test('an API error shows its request id and tags the report', async () => {
       tags: { request_id: 'abc123' },
     }),
   )
+})
+
+test('a page file that does not load is fetched afresh, once, before the reload', async () => {
+  const asked = vi.fn().mockResolvedValue(new Response())
+  vi.stubGlobal('fetch', asked)
+  const reload = vi.fn()
+  vi.stubGlobal('location', { origin: 'https://app', reload })
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue(
+    ['https://app/assets/Today-1.js', 'https://app/api/v1/me'].map((name) => ({ name })) as never,
+  )
+  await refreshFiles()
+  await refreshFiles() // still broken after the reload: the error screen stays, no loop
+  expect(asked.mock.calls).toEqual([['https://app/assets/Today-1.js', { cache: 'reload' }]])
+  expect(reload).toHaveBeenCalledOnce()
+  vi.unstubAllGlobals()
 })
 
 test('beforeSend keeps type and stack, drops anything personal', () => {
