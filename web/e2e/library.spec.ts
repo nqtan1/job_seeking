@@ -117,6 +117,8 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   await page.goto('/library')
   await page.getByLabel('New collection').fill('Robots')
   await page.getByRole('button', { name: 'Create' }).click()
+  // saved before leaving: a page load would cancel the request
+  await expect(page.getByRole('listitem').filter({ hasText: 'Robots' })).toBeVisible()
   await page.goto('/chat')
   await page.getByRole('button', { name: /^Search in/ }).click()
   await page.getByRole('checkbox', { name: /Robots/ }).click()
