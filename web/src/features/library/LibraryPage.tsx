@@ -1,11 +1,15 @@
 import { Splitter } from '@/components/Splitter'
 import { SCROLL, Workspace } from '@/components/Workspace'
 import { cn } from 'cn'
+import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
+import { askLibraryUrl } from '@/features/coach/link'
 import { useSearchState } from '@/lib/useSearchState'
 import { IndexTable } from './IndexTable'
 import { ResearchBar } from './PaperSelect'
@@ -30,10 +34,15 @@ export function LibraryPage() {
   }, [text, s.q, set])
   return (
     <Workspace className="gap-6">
-      <header className="shrink-0">
-        <Kicker>{t('library.title')}</Kicker>
-        <h1 className="t-display-m">{t('library.title')}</h1>
-        <p className="t-note">{t('library.lead')}</p>
+      <header className="flex shrink-0 flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-[1_1_20rem]">
+          <Kicker>{t('library.title')}</Kicker>
+          <h1 className="t-display-m">{t('library.title')}</h1>
+          <p className="t-note">{t('library.lead')}</p>
+        </div>
+        <Link to={askLibraryUrl()} className={buttonVariants()}>
+          <MessageCircle /> {t('library.ask')}
+        </Link>
       </header>
       <Rule kind="double" className="shrink-0" />
       <Splitter

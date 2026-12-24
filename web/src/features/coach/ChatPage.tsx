@@ -31,7 +31,9 @@ export function ChatPage() {
   const agentId = conversationId ? (conversation.data?.agent_id ?? null) : params.get('agent')
   // `/chat?flow=<id>` (Automate): chat with that flow, whose agents answer as a team
   const flowId = conversationId ? (conversation.data?.flow_id ?? null) : params.get('flow')
-  const scope = useChatScope(conversationId, { agentId, flowId })
+  // `/chat?scope=<ids>` (askLibraryUrl, from the Library): the papers a new chat searches
+  const first = params.get('scope')?.split(',')
+  const scope = useChatScope(conversationId, { agentId, flowId, first })
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
   const { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate } =
     useChatTurn(

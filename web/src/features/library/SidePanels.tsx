@@ -1,12 +1,14 @@
-import { Trash2 } from 'lucide-react'
+import { MessageCircle, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FileDrop } from '@/components/FileDrop'
+import { askLibraryUrl } from '@/features/coach/link'
 import { useMe } from '@/lib/me'
 import { describeError } from '@/lib/problem'
 import { toast } from '@/lib/toast'
@@ -163,6 +165,16 @@ export function Collections() {
                     {t('library.agents.count', { n: c.for_agents, all: c.papers })}
                   </span>
                 </label>
+              )}
+              {c.for_agents > 0 && (
+                <Link
+                  to={askLibraryUrl([c.id])}
+                  aria-label={t('library.ask_folder', { name: c.name })}
+                  title={t('library.ask_folder', { name: c.name })}
+                  className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                >
+                  <MessageCircle />
+                </Link>
               )}
               <Button
                 variant="ghost"

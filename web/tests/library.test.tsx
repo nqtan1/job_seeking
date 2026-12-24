@@ -159,6 +159,7 @@ test('the person decides what agents read: one paper, ticked papers, a collectio
   const one = await screen.findByRole('checkbox', { name: 'Agents can read this paper' })
   expect(one).toBeChecked()
   expect(screen.getByRole('button', { name: 'Research with this paper' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Ask about this paper' })).toBeInTheDocument()
   state.open = 'off'
   await userEvent.click(one)
   await sent({ document_ids: ['d1'], on: false })
@@ -171,6 +172,10 @@ test('the person decides what agents read: one paper, ticked papers, a collectio
 
   await userEvent.click(screen.getByRole('checkbox', { name: /^Select Attention/ }))
   await userEvent.click(screen.getByRole('checkbox', { name: 'Select Private' }))
+  const goes = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
+  expect(goes('Ask your library')).toBe('/chat')
+  expect(goes('Ask about these 2 papers')).toBe('/chat?scope=d1,d5')
+  expect(goes('Ask about Reading')).toBe('/chat?scope=c1')
   await userEvent.click(screen.getByRole('button', { name: 'Stop agents reading' }))
   await sent({ document_ids: ['d1', 'd5'], on: false })
 

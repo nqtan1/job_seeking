@@ -25,10 +25,10 @@ export function useJobFocus(id: string | undefined, first: string | null = null)
 }
 
 /** Where a chat searches the library (ADR 0081): kept on the chat once it exists, until then sent
- *  with it. A new chat with a flow starts where the flow searches. */
+ *  with it. A new chat starts at `first` (the Library's "Ask"), else where its flow searches. */
 export function useChatScope(
   id: string | undefined,
-  about: { agentId?: string | null; flowId?: string | null } = {},
+  about: { agentId?: string | null; flowId?: string | null; first?: string[] } = {},
 ) {
   const qc = useQueryClient()
   const key = ['conversation', id]
@@ -36,7 +36,8 @@ export function useChatScope(
   const [draft, setDraft] = useState<ScopeItem[]>()
   const agent = useAgent(about.agentId ?? undefined).data
   const flow = useFlow(id ? undefined : (about.flowId ?? undefined)).data
-  const { items } = useScopeNames(flow?.graph.scope ?? [])
+  const first = id ? undefined : about.first
+  const { items } = useScopeNames(first ?? flow?.graph.scope ?? [])
   const save = useMutation({
     mutationFn: async (scope: ScopeItem[]) =>
       unwrap(
@@ -56,7 +57,7 @@ export function useChatScope(
   })
   return {
     /** What a new chat is created with; undefined = nothing chosen. */
-    draft: draft?.map((s) => s.id),
+    draft: draft?.map((s) => s.id) ?? first,
     /** An agent that cannot search the library has nothing to limit. */
     bar:
       about.agentId && !agent?.spec.tools?.includes('knowledge_search')

@@ -60,6 +60,14 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
     timeout: 45_000,
   })
 
+  // "Ask" opens a chat that searches this paper only
+  await page.getByRole('link', { name: 'Ask about this paper' }).click()
+  await expect(page).toHaveURL(/\/chat\?scope=/)
+  await expect(page.getByRole('button', { name: /^Remove / })).toBeVisible()
+  await expect(page.getByText('Agents search in')).toBeVisible()
+  await page.goto(link)
+  await expect(page.getByRole('region', { name: 'Document viewer' })).toBeVisible()
+
   // desktop: dragging the line between the columns gives the paper more room, and it is remembered
   const sheet = page.locator('[data-page="1"]')
   const width = () => sheet.evaluate((e) => e.getBoundingClientRect().width)

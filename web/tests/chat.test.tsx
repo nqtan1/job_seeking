@@ -11,7 +11,7 @@ import {
   streamMessage,
 } from '@/features/coach/api'
 import { MAX_FILES, MAX_FILE_BYTES } from '@/features/coach/files'
-import { askCoachUrl } from '@/features/coach/link'
+import { askCoachUrl, askLibraryUrl } from '@/features/coach/link'
 import { renderWithApp } from './utils'
 
 const files = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
@@ -142,6 +142,17 @@ test('"Discuss this job" opens a chat focused on that job, the draft in the box'
   expect(screen.getByRole('textbox', { name: /message/i })).toHaveValue('Help me prepare')
   await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
   expect(createConversation).toHaveBeenCalledWith({ job_id: 'j1', agent_id: null })
+  mocks.finish()
+})
+
+test('"Ask" in the Library opens a chat that searches only what was chosen', async () => {
+  renderWithApp(<ChatPage />, { at: askLibraryUrl(['c1', 'd5']), path: '/chat' })
+  await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
+  expect(createConversation).toHaveBeenCalledWith({
+    job_id: null,
+    agent_id: null,
+    scope: ['c1', 'd5'],
+  })
   mocks.finish()
 })
 
