@@ -45,6 +45,9 @@ export class Weather {
   private frame = 0
   private awake = OPENING
   private hush = false
+  /** The person resizes two columns or the window: the sky is empty until they have finished. */
+  private held = false
+  private sizing = 0
   private alpha = 1
   private owed = 0
   private looked = -1
@@ -69,11 +72,13 @@ export class Weather {
     if (!this.c) return
     this.fit()
     const on = { signal: this.off.signal, passive: true, capture: true }
-    window.addEventListener('resize', this.fit, on)
+    window.addEventListener('resize', this.resized, on)
     window.addEventListener('scroll', this.scrolled, on)
     window.addEventListener('pointermove', this.move, on)
     window.addEventListener('pointerdown', this.press, on)
     window.addEventListener('keydown', this.type, on)
+    window.addEventListener('pointerup', this.letGo, on)
+    window.addEventListener('pointercancel', this.letGo, on)
     // half of the sky is already on its way, so something happens at once
     for (let i = 0; i < this.most * 0.6; i++)
       this.add(this.up ? this.h + this.h * Math.random() : this.h * (0.75 * Math.random() - 0.5))
@@ -82,6 +87,7 @@ export class Weather {
 
   stop() {
     this.off.abort()
+    clearTimeout(this.sizing)
     cancelAnimationFrame(this.frame)
     this.frame = 0
   }
@@ -103,12 +109,28 @@ export class Weather {
     this.scrolled()
   }
 
+  /** A window sends no "finished": it is when nothing has come for a moment. */
+  private resized = () => {
+    this.hold()
+    clearTimeout(this.sizing)
+    this.sizing = window.setTimeout(() => {
+      this.held = false
+      this.fit()
+    }, 150)
+  }
+
+  private hold() {
+    this.held = true
+    this.c?.clearRect(0, 0, this.w, this.h)
+  }
+
   private scrolled = () => {
     this.moved = true
     this.wake()
   }
 
   private move = (e: PointerEvent) => {
+    if (this.held) return
     const p = this.hand
     const dt = Math.max(8, e.timeStamp - p.at) / 1000
     if (dt < 0.2) {
@@ -131,7 +153,15 @@ export class Weather {
     this.wake()
   }
 
+  private letGo = () => {
+    if (!this.held) return
+    this.held = false
+    this.scrolled()
+  }
+
   private press = (e: PointerEvent) => {
+    // asking where the edges are while the columns change makes the browser lay the page out each time
+    if (e.target instanceof Element && e.target.closest('[role=separator]')) return this.hold()
     if (e.target instanceof Element && e.target.closest(CONTROL)) return
     this.hush = false
     this.awake = Math.max(this.awake, this.t + PLAY)
@@ -204,12 +234,14 @@ export class Weather {
   }
 
   private wake() {
-    if (this.frame || !this.c) return
+    if (this.frame || !this.c || this.held) return
     this.last = performance.now()
     this.frame = requestAnimationFrame(this.tick)
   }
 
   private tick = (now: number) => {
+    this.frame = 0
+    if (this.held) return
     const dt = Math.min(0.05, (now - this.last) / 1000) // a hidden tab pauses it, never makes it jump
     this.last = now
     this.t += dt

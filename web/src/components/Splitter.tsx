@@ -1,9 +1,9 @@
 import { cn } from 'cn'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 const MIN = 25
 const MAX = 75
-const clamp = (n: number) => Math.min(MAX, Math.max(MIN, Math.round(n)))
+const clamp = (n: number) => Math.min(MAX, Math.max(MIN, n))
 
 function saved(key: string, first: number) {
   try {
@@ -29,6 +29,12 @@ export function Splitter(p: {
 }) {
   const key = `split:${p.name}`
   const [share, setShare] = useState(() => saved(key, p.first))
+  // the drag writes the width straight to the page: nothing renders and nothing is saved until the end
+  const dragged = useRef<number | null>(null)
+  const show = (grid: HTMLElement, n: number) => {
+    dragged.current = clamp(n)
+    grid.style.setProperty('--left', `${dragged.current}%`)
+  }
   const move = (n: number) => {
     const next = clamp(n)
     setShare(next)
@@ -58,15 +64,20 @@ export function Splitter(p: {
           title={p.label}
           aria-valuemin={MIN}
           aria-valuemax={MAX}
-          aria-valuenow={share}
+          aria-valuenow={Math.round(share)}
           className="group hidden cursor-col-resize touch-none justify-center outline-offset-[-2px] select-none focus-visible:outline-2 focus-visible:outline-vermilion lg:flex"
           // captured: the drag goes on over the document (an iframe would swallow the pointer)
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={(e) => {
             if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-            const grid = e.currentTarget.parentElement!.getBoundingClientRect()
+            const grid = e.currentTarget.parentElement!
+            const box = grid.getBoundingClientRect()
             const half = e.currentTarget.offsetWidth / 2
-            move(((e.clientX - half - grid.left) / grid.width) * 100)
+            show(grid, ((e.clientX - half - box.left) / box.width) * 100)
+          }}
+          onLostPointerCapture={() => {
+            if (dragged.current !== null) move(dragged.current)
+            dragged.current = null
           }}
           onDoubleClick={() => move(p.first)}
           onKeyDown={(e) => {

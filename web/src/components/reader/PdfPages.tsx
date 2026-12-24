@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { HighlightLayer } from './HighlightLayer'
@@ -36,6 +36,57 @@ function Canvas({ pdf, n, scale }: { pdf: PDFDocumentProxy; n: number; scale: nu
     }
   }, [el, pdf, n, scale])
   return <canvas ref={setEl} aria-hidden className="absolute inset-0 size-full" />
+}
+
+/** True while the page is on screen or within one screen of it: only those are drawn, so a long
+ *  paper costs no more than a short one. */
+function useNear(el: HTMLElement | null) {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    if (!el) return
+    const eye = new IntersectionObserver((seen) => setNear(seen.at(-1)!.isIntersecting), {
+      root: el.parentElement, // the reader's scroll area
+      rootMargin: '100% 0px',
+    })
+    eye.observe(el)
+    return () => eye.disconnect()
+  }, [el])
+  return near
+}
+
+/** One page: its picture, its text and the cited quote. Off screen the browser skips it whole
+ *  (`content-visibility`); its shape is fixed, so the scroll never jumps. */
+function Page(p: {
+  page: PageData
+  pdf: PDFDocumentProxy | null
+  width: string
+  zoom: number
+  cite?: CitePoint
+  onMount: (n: number, el: HTMLElement | null) => void
+}) {
+  const { page, onMount } = p
+  const [el, setEl] = useState<HTMLElement | null>(null)
+  const near = useNear(el)
+  // told at once, not from an effect: the reader scrolls to a cited page as soon as the pages exist
+  const mount = useCallback(
+    (node: HTMLElement | null) => {
+      setEl(node)
+      onMount(page.n, node)
+    },
+    [page.n, onMount],
+  )
+  return (
+    <div
+      ref={mount}
+      data-page={page.n}
+      className="relative mx-auto mb-3.5 shrink-0 bg-sheet shadow-sm [container-type:inline-size] [content-visibility:auto]"
+      style={{ width: p.width, aspectRatio: `${page.width} / ${page.height}` }}
+    >
+      {p.pdf && near && <Canvas pdf={p.pdf} n={page.n} scale={1.5 * p.zoom} />}
+      <TextLayer page={page} />
+      {p.cite?.page === page.n && <HighlightLayer boxes={p.cite.boxes} />}
+    </div>
+  )
 }
 
 /** Invisible text over the page, one span per box: this is what the reader can select and quote. */
@@ -92,17 +143,15 @@ export function PdfPages(p: {
     <>
       <ErrorMessage error={error} />
       {p.pages.map((page) => (
-        <div
+        <Page
           key={page.n}
-          ref={(el) => p.onMount(page.n, el)}
-          data-page={page.n}
-          className="relative mx-auto mb-3.5 shrink-0 bg-sheet shadow-sm [container-type:inline-size]"
-          style={{ width: p.width, aspectRatio: `${page.width} / ${page.height}` }}
-        >
-          {pdf && <Canvas pdf={pdf} n={page.n} scale={1.5 * p.zoom} />}
-          <TextLayer page={page} />
-          {p.cite?.page === page.n && <HighlightLayer boxes={p.cite.boxes} />}
-        </div>
+          page={page}
+          pdf={pdf}
+          width={p.width}
+          zoom={p.zoom}
+          cite={p.cite}
+          onMount={p.onMount}
+        />
       ))}
     </>
   )

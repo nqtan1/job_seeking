@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { loadLang, setLang } from '@/i18n'
 import { regionsOf, sceneOn, yearFrom } from '@/features/seasons/calendar'
 import { Season } from '@/features/seasons/Season'
 import { SeasonChoice } from '@/features/seasons/SeasonChoice'
 import { brush, land, type Surface } from '@/features/seasons/surfaces'
+import type * as WeatherModule from '@/features/seasons/weather'
 
 const sky = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }))
 vi.mock('@/features/seasons/weather', () => ({
@@ -156,4 +157,34 @@ describe('on the masthead', () => {
     await user.click(screen.getByRole('button', { name: 'Automatic' }))
     expect(await screen.findByRole('button', { name: /^Seasons:/ })).toBeInTheDocument()
   })
+})
+
+test('while the person resizes columns or the window the weather asks nothing of the page', async () => {
+  const { Weather } = await vi.importActual<typeof WeatherModule>('@/features/seasons/weather')
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f))
+  const pen = new Proxy({}, { get: () => () => undefined, set: () => true })
+  const canvas = document.createElement('canvas')
+  canvas.getContext = (() => pen) as never
+  document.body.innerHTML = '<main><input /><div role="separator"></div></main>'
+  const line = document.querySelector('[role=separator]')!
+  const asked = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+  const weather = new Weather(canvas, 'winter')
+  const play = () => {
+    asked.mockClear()
+    frames.splice(0).forEach((f) => f(performance.now()))
+    return asked.mock.calls.length
+  }
+  expect(play()).toBeGreaterThan(0)
+  fireEvent.pointerDown(line)
+  fireEvent.pointerMove(line)
+  expect([play(), frames.length]).toEqual([0, 0])
+  fireEvent.pointerUp(line)
+  expect(frames).toHaveLength(1) // and it comes back
+  fireEvent(window, new Event('resize'))
+  expect([play(), frames.length]).toEqual([0, 0])
+  await waitFor(() => expect(frames).toHaveLength(1))
+  weather.stop()
+  asked.mockRestore()
+  vi.unstubAllGlobals()
 })

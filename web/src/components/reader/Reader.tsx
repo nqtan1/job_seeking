@@ -48,6 +48,10 @@ export function Reader({
   const [zoom, setZoom] = useState(1)
   const [page, setPage] = useState(1)
   const els = useRef(new Map<number, HTMLElement>())
+  const mount = useCallback((n: number, el: HTMLElement | null) => {
+    if (el) els.current.set(n, el)
+    else els.current.delete(n)
+  }, [])
   const go = useCallback((n: number) => {
     setPage(n)
     els.current.get(n)?.scrollIntoView?.({ block: 'start' })
@@ -85,7 +89,7 @@ export function Reader({
         width={pageWidthCss(fit, height, zoom)}
         zoom={zoom}
         cite={cite}
-        onMount={(n, el) => (el ? els.current.set(n, el) : els.current.delete(n))}
+        onMount={mount}
       />
     )
   return (
