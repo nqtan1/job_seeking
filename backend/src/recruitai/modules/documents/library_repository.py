@@ -11,10 +11,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
+from recruitai.modules.documents.knowledge_repository import STATE
 from recruitai.modules.documents.models import (
     DocLink,
     Document,
     DocumentPage,
+    SearchState,
 )
 
 LIBRARY_KINDS = ("paper", "web")
@@ -30,6 +32,7 @@ async def list_items(
     org_id: UUID,
     group: str | None,
     kind: str | None,
+    state: SearchState | None = None,
     q: str | None,
     after: tuple[datetime, UUID] | None,
     limit: int,
@@ -43,6 +46,8 @@ async def list_items(
         stmt = stmt.where(Document.group_name == group)
     if kind is not None:
         stmt = stmt.where(Document.kind == kind)
+    if state is not None:
+        stmt = stmt.where(Document.kind == "paper", STATE == state)
     if q:
         needle = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(Document.title.ilike(f"%{needle}%", escape="\\"))

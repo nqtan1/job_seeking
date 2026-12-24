@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { renderWithApp } from './utils'
 
-const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn(), PATCH: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  GET: vi.fn(),
+  POST: vi.fn(),
+  DELETE: vi.fn(),
+  PATCH: vi.fn(),
+  index: vi.fn(),
+}))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/components/reader/Reader', () => ({
   Reader: (p: { docId: string; height: number; mode: string }) => (
@@ -36,11 +42,12 @@ const tidy = {
   first: { id: 'd1', title: 'Dup A', kind: 'paper' },
   second: { id: 'd2', title: 'Dup B', kind: 'paper' },
 }
-let state: { open?: string; items: unknown[]; error?: boolean; tidy: unknown[] }
+let state: { open?: string; items: unknown[]; error?: boolean; tidy: unknown[]; graph: object }
+const counts = { ready: 1, pending: 1, failed: 1, no_text: 1, off: 0 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  state = { items: [paper, web], tidy: [tidy] }
+  state = { items: [paper, web], tidy: [tidy], graph: { status: 'off', papers: 0, done: [] } }
   mocks.GET.mockImplementation(
     async (path: string, init?: { params?: { path?: { doc_id: string } } }) => {
       if (path === '/api/v1/library')
@@ -50,6 +57,8 @@ beforeEach(() => {
       if (path === '/api/v1/library/collections')
         return { data: [{ id: 'c1', name: 'Reading', count: 3, papers: 2, for_agents: 1 }] }
       if (path === '/api/v1/me') return { data: { index_new_papers: true } }
+      if (path === '/api/v1/library/index') return { data: mocks.index() }
+      if (path === '/api/v1/library/graph') return { data: state.graph }
       if (path === '/api/v1/library/tidy') return { data: state.tidy }
       if (path === '/api/v1/library/{doc_id}')
         return {
@@ -67,6 +76,7 @@ beforeEach(() => {
       return { data: null }
     },
   )
+  mocks.index.mockReturnValue(counts)
   mocks.POST.mockResolvedValue({ data: {} })
   mocks.PATCH.mockResolvedValue({ data: {} })
 })
@@ -124,26 +134,39 @@ test('the line between the columns moves with the keys, within limits, and is re
   localStorage.clear()
 })
 
-test('a paper the agents cannot search says so and can be retried; a scan has no retry', async () => {
+test('each paper shows its state; a failed one says why and can be retried; the counts filter', async () => {
   state.items = [
     paper,
-    { ...paper, id: 'd3', title: 'Lost', search_state: 'pending' },
+    { ...paper, id: 'd3', title: 'Lost', search_state: 'failed', search_error: 'quota_exceeded' },
     { ...paper, id: 'd4', title: 'Scan', search_state: 'no_text' },
+    { ...paper, id: 'd6', title: 'Next', search_state: 'pending' },
     web,
   ]
+  state.graph = { status: 'idle', papers: 2, done: ['d1'] }
   open()
-  expect(await screen.findAllByText('Not searchable by your agents yet')).toHaveLength(1)
-  expect(screen.getAllByText(/No readable text/)).toHaveLength(1)
-  const retry = screen.getAllByRole('button', { name: 'Retry: make Lost searchable' })
-  expect(retry).toHaveLength(1)
-  state.items = [{ ...paper, id: 'd3', title: 'Lost' }] // the list is read again after the retry
-  await userEvent.click(retry[0])
+  const row = async (name: RegExp) => within(await screen.findByRole('row', { name }))
+  expect((await row(/Attention/)).getByText('Indexed')).toBeInTheDocument()
+  expect(await (await row(/Attention/)).findByText('In the graph')).toBeInTheDocument()
+  expect((await row(/Next/)).getByText('Waiting')).toBeInTheDocument()
+  expect((await row(/Scan/)).getByText(/No readable text/)).toBeInTheDocument()
+  expect((await row(/A saved article/)).queryByRole('switch')).toBeNull()
+  const lost = await row(/Lost/)
+  expect(lost.getByText(/today’s limit for AI/)).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: /^Retry/ })).toHaveLength(1)
+  await userEvent.click(lost.getByRole('button', { name: 'Retry: make Lost searchable' }))
   expect(mocks.POST).toHaveBeenCalledWith('/api/v1/library/{doc_id}/index', {
     params: { path: { doc_id: 'd3' } },
   })
-  await waitFor(() =>
-    expect(screen.queryByText('Not searchable by your agents yet')).not.toBeInTheDocument(),
-  )
+
+  const summary = within(screen.getByRole('region', { name: 'What your agents can search' }))
+  expect(summary.getByText('Indexed for your agents: 1 of 4')).toBeInTheDocument()
+  expect(summary.queryByRole('button', { name: /^Off/ })).toBeNull() // nothing there to show
+  await userEvent.click(summary.getByRole('button', { name: 'Build now' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/library/graph')
+  await userEvent.click(summary.getByRole('button', { name: 'Failed 1' }))
+  await waitFor(() => expect(lastList()).toMatchObject({ state: 'failed' }))
+  await userEvent.click(summary.getByRole('button', { name: 'Failed 1' }))
+  await waitFor(() => expect(lastList().state).toBeUndefined())
 })
 
 test('the person decides what agents read: one paper, ticked papers, a collection, new papers', async () => {
@@ -153,7 +176,8 @@ test('the person decides what agents read: one paper, ticked papers, a collectio
     waitFor(() =>
       expect(mocks.POST).toHaveBeenLastCalledWith('/api/v1/library/for-agents', { body }),
     )
-  expect(await screen.findByText('Off for your agents')).toBeInTheDocument()
+  const own = await screen.findByRole('switch', { name: 'Agents can read Private' })
+  expect(own).not.toBeChecked()
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
 
   const one = await screen.findByRole('checkbox', { name: 'Agents can read this paper' })
@@ -169,6 +193,8 @@ test('the person decides what agents read: one paper, ticked papers, a collectio
   fireEvent.contextMenu(screen.getByRole('button', { name: /Private/ }))
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Let agents read' }))
   await sent({ document_ids: ['d5'], on: true })
+  await userEvent.click(screen.getByRole('switch', { name: /read Attention/ }))
+  await sent({ document_ids: ['d1'], on: false })
 
   await userEvent.click(screen.getByRole('checkbox', { name: /^Select Attention/ }))
   await userEvent.click(screen.getByRole('checkbox', { name: 'Select Private' }))
@@ -189,6 +215,18 @@ test('the person decides what agents read: one paper, ticked papers, a collectio
     body: { index_new_papers: false },
   })
 })
+
+test('a filtered list and the graph follow when a paper changes state', async () => {
+  state.items = []
+  open('/library?state=failed')
+  await screen.findByText('No item matches these filters')
+  state.items = [{ ...paper, id: 'd3', title: 'Lost', search_state: 'failed' }]
+  const graphs = () => mocks.GET.mock.calls.filter((c) => c[0] === '/api/v1/library/graph').length
+  const before = graphs()
+  mocks.index.mockReturnValue({ ...counts, pending: 0, failed: 2 })
+  expect(await screen.findByText('Lost', {}, { timeout: 8_000 })).toBeInTheDocument()
+  expect(graphs()).toBeGreaterThan(before)
+}, 12_000)
 
 test('tidy: Merge calls accept, Dismiss calls dismiss; both refresh the list', async () => {
   open()
@@ -219,7 +257,7 @@ test('after an upload the drop zone is fresh and the file shows as added; the Ad
   )
   expect(screen.getByRole('columnheader', { name: 'Added' })).toHaveClass(
     'hidden',
-    '@md:table-cell',
+    '@xl:table-cell',
   )
 })
 

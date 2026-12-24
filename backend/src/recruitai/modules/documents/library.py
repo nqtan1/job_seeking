@@ -4,14 +4,21 @@
 import asyncio
 import base64
 import binascii
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Literal
 from urllib.parse import urlparse
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.core.errors import Conflict, NotFound, ValidationFailed
+from recruitai.core.errors import (
+    Conflict,
+    NotFound,
+    UpstreamUnavailable,
+    ValidationFailed,
+)
 from recruitai.core.storage import Storage
 from recruitai.modules.documents import knowledge, knowledge_repository, rag
 from recruitai.modules.documents import library_repository as repo
@@ -21,6 +28,8 @@ from recruitai.modules.documents.library_schemas import (
     CollectionOut,
     ForAgentsIn,
     ForAgentsOut,
+    GraphOut,
+    IndexOut,
     ItemDetailOut,
     ItemOut,
     ItemsOut,
@@ -33,6 +42,7 @@ from recruitai.modules.documents.library_schemas import (
 from recruitai.modules.documents.models import (
     Document,
     DocumentPage,
+    SearchState,
     TidySuggestion,
 )
 from recruitai.modules.documents.service import (
@@ -57,14 +67,21 @@ async def _items_out(
     states = await knowledge_repository.search_states(
         db, org_id=org_id, ids=[d.id for d in documents]
     )
-    return [_item_out(d, states.get(d.id)) for d in documents]
+    failed = [i for i, s in states.items() if s == "failed"]
+    errors = (
+        await knowledge_repository.index_errors(db, org_id=org_id, ids=failed)
+        if failed
+        else {}
+    )
+    return [_item_out(d, states.get(d.id), errors.get(d.id)) for d in documents]
 
 
 def _item_out(
-    d: Document, search_state: knowledge_repository.SearchState | None
+    d: Document, search_state: SearchState | None, search_error: str | None
 ) -> ItemOut:
     return ItemOut(
         search_state=search_state,
+        search_error=search_error,
         id=d.id,
         kind=d.kind,
         title=d.title,
@@ -95,6 +112,7 @@ async def list_items(
     org_id: UUID,
     group: str | None,
     kind: str | None,
+    state: SearchState | None = None,
     q: str | None,
     cursor: str | None,
     limit: int,
@@ -105,6 +123,7 @@ async def list_items(
         org_id=org_id,
         group=group,
         kind=kind,
+        state=state,
         q=q,
         after=_decode(cursor) if cursor else None,
         limit=limit + 1,  # one more tells whether there is a next page
@@ -252,6 +271,36 @@ async def retry_index(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> UUID:
     task_id = await queue_pages(db, org_id=org_id, document_id=doc_id)
     await db.commit()
     return task_id
+
+
+async def index_status(db: AsyncSession, *, org_id: UUID) -> IndexOut:
+    states = await knowledge_repository.search_states(db, org_id=org_id)
+    return IndexOut(**Counter[str](states.values()))
+
+
+async def graph_status(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> GraphOut:
+    """The graph's own progress: it is built by another service, after the index."""
+    if not rag.on():
+        return GraphOut(status="off", papers=0, done=[])
+    try:
+        papers, done = await rag.progress(db, org_id=org_id)
+    except UpstreamUnavailable:
+        return GraphOut(status="unavailable", papers=0, done=[])
+    status: Literal["done", "building", "tomorrow", "idle"]
+    if len(done) == papers:
+        status = "done"
+    elif not await rag.graph_may_go_on(db, user_id):
+        status = "tomorrow"
+    else:
+        status = "building" if await rag.queued(db, org_id=org_id) else "idle"
+    return GraphOut(status=status, papers=papers, done=done)
+
+
+async def build_graph(db: AsyncSession, *, org_id: UUID) -> None:
+    """Start it again when nothing is working on it."""
+    if not await rag.queued(db, org_id=org_id):
+        await rag.queue_sync(db, org_id=org_id)
+        await db.commit()
 
 
 async def set_for_agents(

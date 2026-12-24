@@ -7,7 +7,8 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { type Filters, useLibrary } from './api'
+import { type Filters, useGraph, useLibrary } from './api'
+import { RowState } from './IndexStatus'
 import { ItemMenu, type ItemTarget, SearchState } from './ItemMenu'
 import { DOT, isGroup } from './lib'
 import { PaperCheck } from './PaperSelect'
@@ -30,6 +31,7 @@ const target = (i: Omit<ItemTarget, 'title'> & { title: string | null }): ItemTa
   id: i.id,
   title: i.title ?? '',
   search_state: i.search_state,
+  search_error: i.search_error,
 })
 
 /** The title (it opens the item), its menu, and what is wrong with it for the agents. */
@@ -53,12 +55,18 @@ function TitleCell({
           onClick={() => onOpen(item.id)}
           className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-(--control-radius) text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion"
         >
-          <GroupDot group={group} />
-          <span className="t-body min-w-0 truncate">{item.title || t('library.untitled')}</span>
+          <span className="hidden @sm:inline-flex">
+            <GroupDot group={group} />
+          </span>
+          <span className="t-body min-w-0 line-clamp-2 break-words">
+            {item.title || t('library.untitled')}
+          </span>
         </button>
         <MenuButton menu={menu} target={item} />
       </div>
-      <SearchState item={item} />
+      {(item.search_state === 'failed' || item.search_state === 'no_text') && (
+        <SearchState item={item} />
+      )}
     </td>
   )
 }
@@ -82,11 +90,12 @@ export function IndexTable({
   const t = useLibraryText()
   const { lang } = useI18n()
   const q = useLibrary(filters)
+  const graph = useGraph().data // once: each user of it keeps its own timer
   const menu = useContextMenu<ItemTarget>((a, b) => a.id === b.id)
   if (q.error) return <ErrorMessage error={q.error} />
   if (!q.data) return <ListSkeleton rows={5} />
   const items = q.data.pages.flatMap((p) => p.items)
-  const filtered = filters.group || filters.kind || filters.q
+  const filtered = filters.group || filters.kind || filters.state || filters.q
   if (!items.length)
     return (
       <EmptyState
@@ -109,10 +118,13 @@ export function IndexTable({
             <th scope="col" className="py-2 pr-2 font-semibold">
               {t('library.col.title')}
             </th>
-            <th scope="col" className="hidden w-24 px-2 py-2 font-semibold @xs:table-cell">
+            <th scope="col" className="w-26 py-2 font-semibold @sm:w-34">
+              {t('library.col.agents')}
+            </th>
+            <th scope="col" className="hidden w-24 px-2 py-2 font-semibold @lg:table-cell">
               {t('library.col.kind')}
             </th>
-            <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold @md:table-cell">
+            <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold @xl:table-cell">
               {t('library.col.added')}
             </th>
           </tr>
@@ -133,10 +145,13 @@ export function IndexTable({
                 />
               </td>
               <TitleCell item={target(i)} group={i.group} menu={menu} onOpen={onOpen} />
-              <td className="hidden px-2 py-1 whitespace-nowrap text-soft @xs:table-cell">
+              <td className="py-1">
+                <RowState item={target(i)} graph={graph} />
+              </td>
+              <td className="hidden px-2 py-1 whitespace-nowrap text-soft @lg:table-cell">
                 {t(`library.kind.${i.kind as 'paper' | 'web'}`)}
               </td>
-              <td className="hidden py-1 pl-2 whitespace-nowrap text-soft @md:table-cell">
+              <td className="hidden py-1 pl-2 whitespace-nowrap text-soft @xl:table-cell">
                 {new Date(i.created_at).toLocaleDateString(lang)}
               </td>
             </tr>

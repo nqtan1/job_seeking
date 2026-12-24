@@ -5,21 +5,33 @@ import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { useDeleteItem, useForAgents, useRetryIndex } from './api'
+import type { State } from './lib'
 import { useLibraryText } from './messages'
 
-export type ItemTarget = { id: string; title: string; search_state: string | null }
+export type ItemTarget = {
+  id: string
+  title: string
+  search_state: State | null
+  search_error?: string | null
+}
 
 /** Why the agents cannot search this paper, and the way out. Nothing for one they can. */
 export function SearchState({ item }: { item: ItemTarget }) {
   const t = useLibraryText()
+  const common = useT()
   const retry = useRetryIndex()
+  if (item.search_state === 'pending')
+    return <p className="t-note">{t('library.search.pending')}</p>
   if (item.search_state === 'no_text')
     return <p className="t-note">{t('library.search.no_text')}</p>
-  if (item.search_state === 'off') return <p className="t-note">{t('library.agents.off')}</p>
-  if (item.search_state !== 'pending') return null
+  if (item.search_state !== 'failed') return null
   return (
     <div className="flex flex-wrap items-center gap-x-2">
-      <p className="t-note">{t('library.search.pending')}</p>
+      <p className="t-note">
+        {item.search_error === 'quota_exceeded'
+          ? common('err.quota_exceeded')
+          : t('library.search.failed')}
+      </p>
       <Button
         variant="link"
         size="sm"
@@ -69,7 +81,7 @@ export function ItemMenu({
           del.mutate(x.id, { onSuccess: () => toast(l('library.deleted')) })
         }}
         extra={only([
-          i?.search_state === 'pending' && {
+          i?.search_state === 'failed' && {
             id: 'retry',
             label: l('library.search.retry'),
             onSelect: () =>

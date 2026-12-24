@@ -65,7 +65,7 @@ async def index_document(task_run_id: str, org_id: str, document_id: str) -> Non
     async with session_factory() as session:
         user = await knowledge.uploader(session, org_id=org, document_id=doc)
         if user is None:
-            await mark_done(session, UUID(task_run_id))
+            await mark_done(session, UUID(task_run_id), result_ref=document_id)
             return
         try:
             llm = build_llm_gateway(

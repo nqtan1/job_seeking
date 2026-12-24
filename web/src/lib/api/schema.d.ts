@@ -223,7 +223,8 @@ export interface paths {
         };
         /**
          * List Library
-         * @description Papers and saved web pages, newest first. Filter by group, kind and a word of the title;
+         * @description Papers and saved web pages, newest first. Filter by group, kind, `search_state` (papers) and a
+         *     word of the title;
          *     pass the previous answer's `next` as `cursor` for the next page.
          */
         get: operations["list_library_api_v1_library_get"];
@@ -393,6 +394,50 @@ export interface paths {
          * @description Hide a suggestion. It does not come back for the same two items.
          */
         post: operations["dismiss_tidy_api_v1_library_tidy__suggestion_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Index Status
+         * @description How many of your papers agents can search, and how many they cannot, by reason.
+         */
+        get: operations["index_status_api_v1_library_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Graph Status
+         * @description How far the graph across your papers is built.
+         */
+        get: operations["graph_status_api_v1_library_graph_get"];
+        put?: never;
+        /**
+         * Build Graph
+         * @description Go on building the graph now. Nothing already done is done or paid again.
+         */
+        post: operations["build_graph_api_v1_library_graph_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5746,6 +5791,28 @@ export interface components {
              */
             scope: string[];
         };
+        /**
+         * GraphOut
+         * @description The graph: people, topics and ideas linked across your papers (built after the index).
+         */
+        GraphOut: {
+            /**
+             * Status
+             * @description `off` = not used here, `unavailable` = no answer from its service now, `tomorrow` = it goes on when your daily AI use starts again, `idle` = unfinished and nothing is working on it (POST starts it).
+             * @enum {string}
+             */
+            status: "off" | "unavailable" | "done" | "building" | "tomorrow" | "idle";
+            /**
+             * Papers
+             * @description Papers that can be in it.
+             */
+            papers: number;
+            /**
+             * Done
+             * @description Papers that are completely in it.
+             */
+            done: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -5837,6 +5904,37 @@ export interface components {
              * Format: uuid
              */
             task_id: string;
+        };
+        /**
+         * IndexOut
+         * @description How many of your papers are in each `search_state`.
+         */
+        IndexOut: {
+            /**
+             * Ready
+             * @default 0
+             */
+            ready: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * No Text
+             * @default 0
+             */
+            no_text: number;
+            /**
+             * Off
+             * @default 0
+             */
+            off: number;
         };
         /** InputField */
         InputField: {
@@ -5958,9 +6056,14 @@ export interface components {
             created_at: string;
             /**
              * Search State
-             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
+             * @description Whether agents can search this paper: `ready` = indexed, `pending` = waiting for its job, `failed` = not indexed and nothing is working on it (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
              */
-            search_state: ("ready" | "pending" | "no_text" | "off") | null;
+            search_state: ("ready" | "pending" | "failed" | "no_text" | "off") | null;
+            /**
+             * Search Error
+             * @description Why it `failed`: the code of its last job, if known.
+             */
+            search_error?: string | null;
             /** Links */
             links: string[];
             /** Collection Ids */
@@ -5992,9 +6095,14 @@ export interface components {
             created_at: string;
             /**
              * Search State
-             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
+             * @description Whether agents can search this paper: `ready` = indexed, `pending` = waiting for its job, `failed` = not indexed and nothing is working on it (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
              */
-            search_state: ("ready" | "pending" | "no_text" | "off") | null;
+            search_state: ("ready" | "pending" | "failed" | "no_text" | "off") | null;
+            /**
+             * Search Error
+             * @description Why it `failed`: the code of its last job, if known.
+             */
+            search_error?: string | null;
         };
         /** ItemPatch */
         ItemPatch: {
@@ -10031,6 +10139,7 @@ export interface operations {
             query?: {
                 group?: string | null;
                 kind?: ("paper" | "web") | null;
+                state?: ("ready" | "pending" | "failed" | "no_text" | "off") | null;
                 q?: string | null;
                 cursor?: string | null;
                 limit?: number;
@@ -10491,6 +10600,130 @@ export interface operations {
             };
             /** @description The requested resource was not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_status_api_v1_library_index_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graph_status_api_v1_library_graph_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    build_graph_api_v1_library_graph_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from recruitai.modules.documents.models import SearchState
+
 
 class ItemOut(BaseModel):
     id: UUID
@@ -14,11 +16,39 @@ class ItemOut(BaseModel):
     mime: str
     size: int
     created_at: datetime
-    search_state: Literal["ready", "pending", "no_text", "off"] | None = Field(
-        description="Whether agents can search this paper: `pending` = not yet (POST /index tries "
+    search_state: SearchState | None = Field(
+        description="Whether agents can search this paper: `ready` = indexed, `pending` = waiting "
+        "for its job, `failed` = not indexed and nothing is working on it (POST /index tries "
         "again), `no_text` = a scan without readable text, `off` = you switched it off "
         "(POST /library/for-agents). Null for a saved web page."
     )
+    search_error: str | None = Field(
+        default=None, description="Why it `failed`: the code of its last job, if known."
+    )
+
+
+class IndexOut(BaseModel):
+    """How many of your papers are in each `search_state`."""
+
+    ready: int = 0
+    pending: int = 0
+    failed: int = 0
+    no_text: int = 0
+    off: int = 0
+
+
+class GraphOut(BaseModel):
+    """The graph: people, topics and ideas linked across your papers (built after the index)."""
+
+    status: Literal["off", "unavailable", "done", "building", "tomorrow", "idle"] = (
+        Field(
+            description="`off` = not used here, `unavailable` = no answer from its service now, "
+            "`tomorrow` = it goes on when your daily AI use starts again, `idle` = unfinished and "
+            "nothing is working on it (POST starts it)."
+        )
+    )
+    papers: int = Field(description="Papers that can be in it.")
+    done: list[UUID] = Field(description="Papers that are completely in it.")
 
 
 class ForAgentsIn(BaseModel):

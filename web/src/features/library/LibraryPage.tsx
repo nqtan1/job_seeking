@@ -11,6 +11,7 @@ import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { askLibraryUrl } from '@/features/coach/link'
 import { useSearchState } from '@/lib/useSearchState'
+import { IndexSummary } from './IndexStatus'
 import { IndexTable } from './IndexTable'
 import { ResearchBar } from './PaperSelect'
 import { Preview } from './Preview'
@@ -19,7 +20,7 @@ import { Collections, TidySuggestions, UploadPaper } from './SidePanels'
 import { GROUPS, KINDS } from './lib'
 import { useLibraryText } from './messages'
 
-const KEYS = ['group', 'kind', 'q', 'doc', 'page'] as const
+const KEYS = ['group', 'kind', 'state', 'q', 'doc', 'page'] as const
 
 /** `/library`: the index on the left (filters kept in the URL), the chosen item on the right.
  *  `?doc=<id>&page=<n>` opens that item (at that page) straight away. */
@@ -51,6 +52,10 @@ export function LibraryPage() {
         first={46}
         left={
           <div className={cn(SCROLL, 'space-y-4 lg:pr-2')}>
+            <IndexSummary
+              state={s.state}
+              onState={(state) => set(state ? { state, kind: '' } : { state })}
+            />
             <search aria-label={t('library.filters')} className="flex flex-wrap gap-2">
               <Input
                 type="search"

@@ -2,25 +2,38 @@
 org first; every query also filters ``org_id``. An index = (embedding model, chunker version)."""
 
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, case, delete, exists, func, select, tuple_, update
+from sqlalchemy import (
+    String,
+    and_,
+    case,
+    cast,
+    delete,
+    exists,
+    func,
+    select,
+    tuple_,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
 from recruitai.core.export import rows_as_dicts
+from recruitai.core.tasks import TaskRun
 from recruitai.modules.documents.models import (
     Chunk,
     CollectionItem,
     Document,
     DocumentPage,
     KnowledgeSource,
+    SearchState,
 )
 
 Key = tuple[str, int]  # (embed_model, chunker_version)
-SearchState = Literal["ready", "pending", "no_text", "off"]
+INDEX_KINDS = ("documents.extract_pages", "documents.index_document")
 
 # of the ``Document`` in the outer query
 _INDEXED = exists().where(
@@ -31,6 +44,22 @@ _PAGES = exists().where(
     DocumentPage.org_id == Document.org_id, DocumentPage.sha256 == Document.sha256
 )
 _TEXT = _PAGES.where(DocumentPage.text.regexp_match(r"\S"))
+_QUEUED = exists().where(
+    TaskRun.org_id == Document.org_id,
+    TaskRun.result_ref == cast(Document.id, String),
+    TaskRun.kind.in_(INDEX_KINDS),
+    TaskRun.status == "queued",
+)
+# Where a paper stands for the agents: ``off`` = the person switched it off; ``no_text`` = its pages
+# were read and hold none (a scan); ``pending`` = a job is on it; ``failed`` = none is, and it is on
+# no index.
+STATE = case(
+    (~Document.for_agents, "off"),
+    (_INDEXED, "ready"),
+    (and_(_PAGES, ~_TEXT), "no_text"),
+    (_QUEUED, "pending"),
+    else_="failed",
+)
 
 
 async def paper(
@@ -240,22 +269,31 @@ async def missing_item(db: AsyncSession, *, org_id: UUID) -> UUID | None:
 async def search_states(
     db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID] | None = None
 ) -> dict[UUID, SearchState]:
-    """Whether agents can search each of the org's papers (among ``ids`` when given): ``off`` = the
-    person switched it off; ``no_text`` = its pages were read and hold none (a scan); ``pending`` =
-    not yet, or its job failed."""
+    """The ``STATE`` of each of the org's papers (among ``ids`` when given)."""
     await bind_org(db, org_id)
-    query = select(
-        Document.id,
-        case(
-            (~Document.for_agents, "off"),
-            (_INDEXED, "ready"),
-            (and_(_PAGES, ~_TEXT), "no_text"),
-            else_="pending",
-        ),
-    ).where(Document.org_id == org_id, Document.kind == "paper")
+    query = select(Document.id, STATE).where(
+        Document.org_id == org_id, Document.kind == "paper"
+    )
     if ids is not None:
         query = query.where(Document.id.in_(ids))
     return {i: state for i, state in await db.execute(query)}
+
+
+async def index_errors(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """The error code of the last job of each of these papers, for those whose job failed."""
+    rows = await db.execute(
+        select(TaskRun.result_ref, TaskRun.error_code)
+        .where(
+            TaskRun.org_id == org_id,
+            TaskRun.result_ref.in_([str(i) for i in ids]),
+            TaskRun.kind.in_(INDEX_KINDS),
+        )
+        .order_by(TaskRun.created_at, TaskRun.id)
+    )
+    last = {UUID(ref): code for ref, code in rows if ref}
+    return {i: code for i, code in last.items() if code}
 
 
 async def drop_other_keys(db: AsyncSession, *, org_id: UUID, key: Key) -> None:

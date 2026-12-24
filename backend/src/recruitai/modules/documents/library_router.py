@@ -26,7 +26,9 @@ from recruitai.modules.documents.library_schemas import (
     CollectionOut,
     ForAgentsIn,
     ForAgentsOut,
+    GraphOut,
     IndexAccepted,
+    IndexOut,
     ItemDetailOut,
     ItemOut,
     ItemPatch,
@@ -36,6 +38,7 @@ from recruitai.modules.documents.library_schemas import (
     ScopeItem,
     TidyOut,
 )
+from recruitai.modules.documents.models import SearchState
 
 router = APIRouter(prefix="/api/v1/library", tags=["library"])
 
@@ -56,17 +59,20 @@ async def list_library(
     db: Db,
     group: Annotated[str | None, Query(max_length=64)] = None,
     kind: Literal["paper", "web"] | None = None,
+    state: SearchState | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = library.DEFAULT_LIMIT,
 ) -> ItemsOut:
-    """Papers and saved web pages, newest first. Filter by group, kind and a word of the title;
+    """Papers and saved web pages, newest first. Filter by group, kind, `search_state` (papers) and a
+    word of the title;
     pass the previous answer's `next` as `cursor` for the next page."""
     return await library.list_items(
         db,
         org_id=ctx.org_id,
         group=group,
         kind=kind,
+        state=state,
         q=q,
         cursor=cursor,
         limit=limit,
@@ -157,6 +163,30 @@ async def dismiss_tidy(suggestion_id: UUID, ctx: Ctx, db: Db) -> Response:
     """Hide a suggestion. It does not come back for the same two items."""
     await library.dismiss_tidy(db, org_id=ctx.org_id, suggestion_id=suggestion_id)
     return Response(status_code=204)
+
+
+@router.get("/index", response_model=IndexOut, responses=_401)
+async def index_status(ctx: Ctx, db: Db) -> IndexOut:
+    """How many of your papers agents can search, and how many they cannot, by reason."""
+    return await library.index_status(db, org_id=ctx.org_id)
+
+
+@router.get("/graph", response_model=GraphOut, responses=_401)
+async def graph_status(ctx: Ctx, db: Db) -> GraphOut:
+    """How far the graph across your papers is built."""
+    return await library.graph_status(db, org_id=ctx.org_id, user_id=ctx.user_id)
+
+
+@router.post(
+    "/graph",
+    status_code=202,
+    # Building costs model calls: App Check applies (core/app_check.py).
+    dependencies=[Depends(verify_app_check), Depends(limit_ai)],
+    responses=_401,
+)
+async def build_graph(ctx: Ctx, db: Db) -> None:
+    """Go on building the graph now. Nothing already done is done or paid again."""
+    await library.build_graph(db, org_id=ctx.org_id)
 
 
 @router.post(

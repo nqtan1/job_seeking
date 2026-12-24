@@ -3,6 +3,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -28,6 +29,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from recruitai.ai.gateway import EMBED_DIM
 from recruitai.core.db import Base
 from recruitai.core.ids import new_id
+
+# where a paper stands for the agents (``knowledge_repository.STATE``)
+SearchState = Literal["ready", "pending", "failed", "no_text", "off"]
 
 
 class Document(Base):

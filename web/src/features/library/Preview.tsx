@@ -61,7 +61,7 @@ export function Preview({ docId, page }: { docId: string; page: number }) {
       {d.search_state && <AgentsSwitch id={d.id} state={d.search_state} />}
       {d.search_state !== 'off' && (
         <>
-          <SearchState item={{ id: d.id, title: d.title ?? '', search_state: d.search_state }} />
+          <SearchState item={{ ...d, title: d.title ?? '' }} />
           <ResearchThis paper={{ id: d.id, title: d.title ?? '' }} />
         </>
       )}

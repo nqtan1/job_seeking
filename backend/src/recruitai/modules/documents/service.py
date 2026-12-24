@@ -174,6 +174,7 @@ async def queue_pages(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> U
         task=EXTRACT_PAGES_TASK,
         org_id=org_id,
         kind="documents.extract_pages",
+        about=str(document_id),
         task_kwargs={"org_id": str(org_id), "document_id": str(document_id)},
     )
 

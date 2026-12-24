@@ -21,7 +21,7 @@ type Props = {
 export function ScopePicker({ scope, onChange, disabled }: Props) {
   const t = useLibraryText()
   const [q, setQ] = useState('')
-  const lib = useLibrary({ group: '', kind: 'paper', q })
+  const lib = useLibrary({ group: '', kind: 'paper', state: '', q })
   const folders = useCollections()
   const papers = lib.data?.pages.flatMap((p) => p.items) ?? []
   const shown = (folders.data ?? []).filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))

@@ -78,6 +78,7 @@ async def queue_index(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> N
         task=INDEX_TASK,
         org_id=org_id,
         kind="documents.index_document",
+        about=str(document_id),
         task_kwargs={"org_id": str(org_id), "document_id": str(document_id)},
         lock=f"knowledge:{org_id}",
     )

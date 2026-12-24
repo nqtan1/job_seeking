@@ -134,6 +134,33 @@ async def queue_sync(
         )
 
 
+async def queued(db: AsyncSession, *, org_id: UUID) -> bool:
+    return await find_queued(db, org_id=org_id, kind=SYNC_KIND) is not None
+
+
+async def _held(
+    db: AsyncSession, org_id: UUID, own: dict[str, str] | None, *, timeout: float = 30
+) -> dict[UUID, dict[str, Any]]:
+    """What the service holds of each paper, under these models."""
+    await db.commit()  # nothing held open across the network
+    path, body = f"/orgs/{org_id}/status", {"models": own}
+    return {UUID(s["id"]): s for s in await _call("POST", path, body, timeout=timeout)}
+
+
+async def progress(db: AsyncSession, *, org_id: UUID) -> tuple[int, list[UUID]]:
+    """(papers that can be in the graph, those completely in it). An upload whose AI nobody is left
+    to pay for never gets there: it is not counted."""
+    papers = await repo.readable_papers(db, org_id=org_id)
+    held = await _held(db, org_id, await _own_models(db, org_id), timeout=15)
+    done = [
+        doc
+        for doc, sha, _ in papers
+        if (state := held.get(doc)) and state["version"] == sha and state["done"]
+    ]
+    payable = {doc for doc, _, user in papers if user is not None}
+    return len(payable | set(done)), done
+
+
 Next = Literal["done", "again", "tomorrow"]
 
 
@@ -152,11 +179,8 @@ async def sync(db: AsyncSession, *, org_id: UUID, tries: int = 0) -> Next:
         return "done"
     own = await _own_models(db, org_id)
     papers = await repo.readable_papers(db, org_id=org_id)
-    await db.commit()  # nothing held open across the network
+    held = await _held(db, org_id, own)
     root = f"/orgs/{org_id}"
-    held = {
-        UUID(s["id"]): s for s in await _call("POST", f"{root}/status", {"models": own})
-    }
     for gone in held.keys() - {i for i, _, _ in papers}:
         await _call("DELETE", f"{root}/documents/{gone}")
 
@@ -172,7 +196,7 @@ async def sync(db: AsyncSession, *, org_id: UUID, tries: int = 0) -> Next:
     todo.sort(key=lambda t: t[0])
     first = [t for t in todo if t[0] == todo[0][0]]
     ready, same, doc, sha, user = first[tries % len(first)]
-    if ready and not await _graph_may_go_on(db, user):
+    if ready and not await graph_may_go_on(db, user):
         return "tomorrow"
     if not same:
         await _send(db, org_id, doc, sha)
@@ -200,7 +224,7 @@ async def _send(db: AsyncSession, org_id: UUID, doc: UUID, sha: str) -> None:
     await db.commit()
 
 
-async def _graph_may_go_on(db: AsyncSession, user_id: UUID) -> bool:
+async def graph_may_go_on(db: AsyncSession, user_id: UUID) -> bool:
     """The graph is a bonus: it leaves half of the person's day for what they ask themselves."""
     calls, spent = await usage.used_today(db, user_id=user_id)
     quota = await usage.effective_quota(
@@ -249,7 +273,7 @@ async def search(
     except UpstreamUnavailable:
         return None
     missing = [UUID(i) for i in got["missing"]]
-    if missing and await find_queued(db, org_id=org_id, kind=SYNC_KIND) is None:
+    if missing and not await queued(db, org_id=org_id):
         await queue_sync(db, org_id=org_id)
         await db.commit()
     hits = [Passage(UUID(h["document_id"]), h["page"], h["text"]) for h in got["hits"]]

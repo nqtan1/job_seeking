@@ -155,6 +155,15 @@ async def test_an_old_library_moves_over_by_itself_and_answers_across_papers(
             db_session, fake_llm, org_id=org, document_id=doc
         )
 
+    async def graph(who: UUID = org, by: UUID = user) -> tuple[str, int, set[UUID]]:
+        g = await library.graph_status(db_session, org_id=who, user_id=by)
+        return g.status, g.papers, set(g.done)
+
+    assert await graph() == ("idle", 2, set())
+    await library.build_graph(db_session, org_id=org)
+    assert (await graph())[0] == "building"
+    await db_session.execute(text("DELETE FROM procrastinate_jobs"))
+    await db_session.execute(text("DELETE FROM task_runs"))
     # the first question is answered by the old index, and starts the move
     out = await _ask(db_session, fake_llm, org, user, "Marie Curie")
     assert _ids(out) == {str(lab), str(method)} and "connections" not in out
@@ -165,6 +174,8 @@ async def test_an_old_library_moves_over_by_itself_and_answers_across_papers(
     await rag.queue_sync(db_session, org_id=other)
     await _work(db_session, other)
 
+    assert await graph() == ("done", 2, {lab, method})
+    assert await graph(other, them) == ("done", 1, {theirs})
     before = len(fake_llm.embed_calls)
     out = await _ask(db_session, fake_llm, org, user, "Who is Marie Curie?")
     assert _ids(out) == {str(lab), str(method)}
@@ -238,6 +249,8 @@ async def test_the_graph_leaves_half_the_day_and_an_outage_changes_nothing_for_a
         [(args, at, _)] = await _work(db_session, org)  # searchable; the graph waits
         assert at.date() == rag.tomorrow().date() and args["tries"] == 0
         assert [c[0] for c in await _calls(db_session, org)] == ["rag_index"]
+        g = await library.graph_status(db_session, org_id=org, user_id=user)
+        assert (g.status, g.papers, g.done) == ("tomorrow", 1, [])
         small.setattr(settings, "ai_daily_quota_per_user", 1)
         await _paper(db_session, org, user, METHOD)
         await documents_tasks.rag_sync(**args)  # refused by the meter: tomorrow too
@@ -245,6 +258,8 @@ async def test_the_graph_leaves_half_the_day_and_an_outage_changes_nothing_for_a
         assert len(await _calls(db_session, org)) == 1
 
     monkeypatch.setattr(settings, "rag_url", "http://127.0.0.1:9")  # nobody there
+    g = await library.graph_status(db_session, org_id=org, user_id=user)
+    assert g.status == "unavailable"
     out = await _ask(db_session, fake_llm, org, user, "Marie Curie")
     assert _ids(out) == {str(doc)} and "connections" not in out
     await documents_tasks.rag_sync(str(uuid4()), str(org), tries=3)

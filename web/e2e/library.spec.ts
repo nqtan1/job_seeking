@@ -25,9 +25,11 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   const row = page.getByRole('table', { name: 'Library items' }).getByRole('button').first()
   await expect(row).toBeVisible()
   // the worker reads and indexes it; the screen follows by itself until the agents can search it
-  await expect(page.getByText('Not searchable by your agents yet')).toHaveCount(0, {
-    timeout: 30_000,
-  })
+  await expect(page.getByText('Indexed for your agents: 1 of 1')).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Indexed 1' }).click() // each count shows only its papers
+  await expect(page).toHaveURL(/state=ready/)
+  await expect(row).toBeVisible()
+  await page.getByRole('button', { name: 'Indexed 1' }).click()
   await expect(page.getByText('Drop a PDF here, or choose a file')).toBeVisible() // the old name is gone
 
   await page.getByLabel('Group').selectOption('research')
