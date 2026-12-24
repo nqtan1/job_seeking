@@ -25,11 +25,12 @@ from recruitai.ai.routing import RoutingGateway
 from recruitai.config import ChatModel, get_settings
 from recruitai.modules.agents.helpers.runner import TextResult
 from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
-from recruitai.modules.coach import files
+from recruitai.modules.coach import files, made_files
 from recruitai.modules.coach.models import ChatFile
 from recruitai.modules.coach.schemas import MAX_FILES_PER_MESSAGE
 from recruitai.modules.coach.team import Review
 from recruitai.modules.documents import service as documents
+from recruitai.modules.letters.tasks import RenderError
 from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import loop
 from tests.integration.coach_replies import with_tools
@@ -448,7 +449,7 @@ async def test_the_picked_model_talks_and_the_rest_keeps_its_own(
 
 
 async def test_a_file_the_agent_makes_goes_with_its_reply_and_can_be_worked_on_again(
-    client, fake_llm, fake_storage, ada, bob
+    client, fake_llm, fake_storage, task_app, ada, bob
 ):
     chat = await _chat(client, ada)
     doc = {"title": "Kế hoạch: học Rust", "content": "# Kế hoạch\n\n- Tuần 1: đọc sách"}
@@ -514,3 +515,40 @@ async def test_a_work_ends_with_the_file_it_was_asked_for(
     at = f"{WORKS}/{work}/files/{said[1]['files'][0]['id']}"
     got = (await client.get(at, headers=ada)).json()
     assert (await client.get(got["url"])).content.startswith(b"PK")
+
+
+async def test_the_worker_typesets_a_made_pdf_in_its_place(
+    client, db_session, fake_storage, task_app, ada
+):
+    org, chat = await org_of(client, ada), await _chat(client, ada)
+    home = files.Home(org, UUID(chat))
+    plan = "# Plan\n\n$x^2$"
+    made = await made_files.keep(
+        db_session, fake_storage, home, plan, "pdf", title="Plan"
+    )
+    queued = (
+        "SELECT count(*) FROM procrastinate_jobs WHERE task_name = 'chatfile:typeset'"
+    )
+    assert await db_session.scalar(text(queued)) == 1
+    key, seen = made.storage_key, []
+    better = pdf("Typeset.")
+
+    async def latex(tex: str) -> bytes:
+        seen.append(tex)
+        if r"\(x^2\)" in tex:  # one formula fails: the second try prints it as typed
+            raise RenderError("render_failed", retryable=True)
+        return better
+
+    ids = {"org_id": org, "file_id": made.id}
+    await made_files.typeset_file(db_session, fake_storage, **ids, compile_pdf=latex)
+    assert len(seen) == 2 and await fake_storage.get(key) == better
+    shown = await files.get(db_session, home, made.id)
+    await db_session.refresh(shown)
+    assert (shown.size, shown.text) == (len(better), plan)
+
+    async def slow(tex: str) -> bytes:  # removed while the compiler runs
+        await files.remove(db_session, fake_storage, home, made.id)
+        return better
+
+    await made_files.typeset_file(db_session, fake_storage, **ids, compile_pdf=slow)
+    assert not _objects(fake_storage)

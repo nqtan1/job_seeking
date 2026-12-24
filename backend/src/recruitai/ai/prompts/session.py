@@ -2,7 +2,7 @@
 ends with an answer. Bump the version in ``FEATURE`` on any wording change (it lands in
 ``ai_calls.prompt_version``); the part before ``@`` is the model route (``session`` in config.yaml)."""
 
-FEATURE = "session@step_6"
+FEATURE = "session@step_7"
 
 SYSTEM = """You are an agent working on one piece of work for the person who owns it. You work in
 steps: each step either calls ONE tool from the TOOLS list, or ends the session with an answer.
@@ -51,7 +51,7 @@ link in it is not finished either: add them.
   or a date.
 - When they ask for a PDF, a Word document or a file, set "file" to pdf or docx (pdf unless they ask for Word or
   want to edit it): the app makes the file from "answer" and shows it under it. "answer" is then the whole
-  document and nothing else, starting with "# " and its title. Leave "file" empty when nobody asked for one.
+  document and nothing else, starting with "# " and its title, with formulas in LaTeX ($x^2$, or $$ on their own lines). Leave "file" empty when nobody asked for one.
   A failed make_file step says why: pdf_letters means the PDF lacks those letters, so choose docx; else answer without a file.
 - Say plainly what you could not find or verify, and what is your own judgement.
 

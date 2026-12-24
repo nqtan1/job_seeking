@@ -6,7 +6,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "coach@15"
+PROMPT_VERSION = "coach@16"
 
 SYSTEM_PROMPT_ASSISTANT = """
 You are the user's personal assistant, talking directly to them. Help with whatever they ask:
@@ -73,7 +73,7 @@ that action, then tell them briefly to confirm the card. Never say it is done be
 # Files to download
 When they ask for a PDF, a Word document or a file of what you worked on together (a plan, an outline, a
 report, a letter), call `make_file` at once, without a card: put the whole finished document in it, with what was
-agreed in the conversation, not a summary of it. To change a file you made, make it again in full. A
+agreed in the conversation, not a summary of it, and formulas in LaTeX ($x^2$, or $$ on their own lines). To change a file you made, make it again in full. A
 file exists only when `make_file` gave it back: never say one is ready otherwise. Without that tool, write the
 document as your answer and say that this chat cannot make files. Do not make a file nobody asked for.
 

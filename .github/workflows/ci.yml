@@ -314,7 +314,7 @@ jobs:
             "mkdir -p /tmp/out && cp /app/docker/sample.tex /tmp/out/ && cp /app/docker/sample-signature.png /tmp/out/signature.png && tectonic -X compile --untrusted --outdir /tmp/out /tmp/out/sample.tex && test -s /tmp/out/sample.pdf"
       - if: matrix.image == 'worker'
         name: worker image compiles every letter template offline (P2-20)
-        run: docker run --rm --network none recruitai-worker:ci python /app/docker/render_check.py
+        run: docker run --rm --network none recruitai-worker:ci sh -c "python /app/docker/render_check.py && python /app/docker/typeset_check.py"
 
   # --------------------------------------------------------------------- e2e
   # Runs at the same time as everything else: it is the longest job, so waiting for the cheap

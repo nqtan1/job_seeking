@@ -2,6 +2,7 @@
 but for the export, the daily count and the sweep, by ``Home``: no query crosses from one chat to
 another. Each binds the org first: the table is under row-level security (ADR 0055)."""
 
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -148,3 +149,28 @@ async def unsent_before(
         .with_for_update(skip_locked=True)
     )
     return list(rows.scalars())
+
+
+async def by_id(
+    session: AsyncSession, *, org_id: UUID, file_id: UUID
+) -> ChatFile | None:
+    """For the worker, which was given the id of a file the agent made."""
+    await bind_org(session, org_id)
+    return await session.scalar(
+        select(ChatFile).where(ChatFile.org_id == org_id, ChatFile.id == file_id)
+    )
+
+
+async def replace_content(
+    session: AsyncSession, *, org_id: UUID, file_id: UUID, data: bytes, pages: int
+) -> bool:
+    """The same file with other bytes; False when it is gone."""
+    await bind_org(session, org_id)
+    changed = await session.execute(
+        update(ChatFile)
+        .where(ChatFile.org_id == org_id, ChatFile.id == file_id)
+        .values(size=len(data), sha256=hashlib.sha256(data).hexdigest(), pages=pages)
+        .returning(ChatFile.id)
+        .execution_options(synchronize_session=False)
+    )
+    return changed.scalar_one_or_none() is not None

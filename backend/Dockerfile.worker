@@ -29,7 +29,7 @@ COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app src /app/src
 ENV PYTHONPATH=/app/src
 COPY --chown=app:app config.prod.yaml /app/config.yaml
-COPY --chown=app:app docker/sample.tex docker/sample-signature.png docker/render_check.py /app/docker/
+COPY --chown=app:app docker/sample.tex docker/sample-signature.png docker/render_check.py docker/typeset_check.py /app/docker/
 ENV PATH="/app/.venv/bin:${PATH}"
 RUN python -m compileall -q /app/src
 ENV TECTONIC_CACHE_DIR=/home/app/.cache/Tectonic
@@ -44,7 +44,8 @@ RUN mkdir -p /tmp/tectonic-warmup \
     && cp /app/docker/sample.tex /tmp/tectonic-warmup/sample.tex \
     && cp /app/docker/sample-signature.png /tmp/tectonic-warmup/signature.png \
     && tectonic -X compile --untrusted --outdir /tmp/tectonic-warmup /tmp/tectonic-warmup/sample.tex \
-    && rm -rf /tmp/tectonic-warmup
+    && rm -rf /tmp/tectonic-warmup \
+    && python /app/docker/typeset_check.py
 
 # the git sha, set by CD; last so a new sha rebuilds only this layer (Sentry release, ADR 0040)
 ARG RELEASE=""

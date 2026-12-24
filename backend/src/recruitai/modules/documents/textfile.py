@@ -1,6 +1,7 @@
 """A text in Markdown as a PDF or a Word file (ADR 0084): what a person downloads from an answer, and what
 the chat's ``make_file`` keeps. Pure and offline: no picture or address of the text is ever fetched, raw
-HTML stays plain text. ``blocks`` reads the Markdown once; ``_Pdf`` and ``_word`` only draw it.
+HTML stays plain text. ``blocks`` reads the Markdown once; ``_Pdf`` and ``_word`` only draw it, and
+``typeset`` turns it into LaTeX, for the worker.
 
 CPU work (up to a second or two): call ``render`` off the event loop."""
 
@@ -14,7 +15,7 @@ from typing import Any, Literal
 
 from docx import Document
 from docx.document import Document as WordDocument
-from docx.enum.text import WD_BREAK
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -26,8 +27,10 @@ from fpdf import FPDF
 from fpdf.fonts import FontFace
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
+from mdit_py_plugins.dollarmath import dollarmath_plugin
 
 from recruitai.core.errors import ValidationFailed
+from recruitai.modules.documents.formulas import equation
 
 Format = Literal["pdf", "docx"]
 MIME: dict[Format, str] = {
@@ -35,6 +38,8 @@ MIME: dict[Format, str] = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 MAX_CHARS = 100_000
+_MAX_COLUMNS, _MAX_CELL_LINES = 8, 30  # a bigger table is written as lines
+_LINE_CHARS = 85  # of a table, across the page
 
 
 @dataclass(frozen=True)
@@ -44,12 +49,13 @@ class Span:
     italic: bool = False
     strike: bool = False
     code: bool = False
+    math: bool = False  # LaTeX, without its dollars
     link: str = ""
 
 
 @dataclass
 class Block:
-    kind: Literal["heading", "text", "code", "table", "rule"]
+    kind: Literal["heading", "text", "code", "table", "rule", "math"]
     spans: list[Span] = field(default_factory=list)
     level: int = 0  # of a heading (1 to 6), or how deep in lists
     marker: str = ""  # "•" or "3." on the first paragraph of a list item
@@ -64,6 +70,8 @@ class Block:
 _MARKDOWN = MarkdownIt("commonmark", {"html": False, "maxNesting": 200}).enable(
     ["table", "strikethrough"]
 )
+# $x$ and $$x$$; "$5 and $10" stays money
+dollarmath_plugin(_MARKDOWN, allow_space=False, allow_digits=False, double_inline=True)
 # what XML and fonts cannot carry
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 _BR = re.compile(r"<br\s*/?>", re.IGNORECASE)
@@ -89,6 +97,8 @@ def _spans(inline: Token) -> list[Span]:
                 now = replace(now, link="")
             case "softbreak" | "hardbreak":  # a line break shows, as in the app
                 out.append(replace(now, text="\n"))
+            case "math_inline" | "math_inline_double":
+                out.append(replace(now, text=t.content.strip(), math=True))
             case "code_inline":
                 out.append(replace(now, text=t.content, code=True))
             case _:  # text; a picture leaves only its description
@@ -122,6 +132,8 @@ def blocks(markdown: str) -> list[Block]:
             case "fence" | "code_block":
                 text = [Span(t.content.rstrip("\n"), code=True)]
                 out.append(Block("code", text, level=len(lists)))
+            case "math_block":
+                out.append(Block("math", [Span(t.content.strip(), math=True)]))
             case "table_open":
                 out.append(Block("table"))
             case "tr_open":
@@ -145,14 +157,34 @@ def blocks(markdown: str) -> list[Block]:
     return out
 
 
+def clean(markdown: str) -> str:
+    return unicodedata.normalize("NFC", _CONTROL.sub("", markdown))
+
+
+def plain(spans: list[Span]) -> str:
+    return "".join(s.text for s in spans)
+
+
+def column_widths(rows: list[list[list[Span]]]) -> list[int] | None:
+    """Each column by its longest cell, so a short one leaves room to the others; None for a table that no
+    page holds (many columns, or a cell of half a page)."""
+    lengths = [[len(plain(cell)) for cell in row] for row in rows]
+    widths = [min(max(*column, 8), 45) for column in zip(*lengths)]
+    lines = max(
+        n * sum(widths) / (w * _LINE_CHARS)
+        for row in lengths
+        for n, w in zip(row, widths)
+    )
+    return None if len(widths) > _MAX_COLUMNS or lines > _MAX_CELL_LINES else widths
+
+
 def render(markdown: str, fmt: Format, *, title: str) -> bytes:
     """``title`` only names the document in its properties: the text carries its own heading."""
     if len(markdown) > MAX_CHARS:
         raise ValidationFailed(
             f"A file takes at most {MAX_CHARS} characters.", code="file_too_large"
         )
-    text = unicodedata.normalize("NFC", _CONTROL.sub("", markdown))
-    parsed = blocks(text)
+    parsed = blocks(clean(markdown))
     if not parsed:
         raise ValidationFailed("There is no text to put in a file.", code="file_empty")
     title = _CONTROL.sub("", title)
@@ -161,7 +193,7 @@ def render(markdown: str, fmt: Format, *, title: str) -> bytes:
 
 # --- PDF ---------------------------------------------------------------------------------------
 
-_FONTS = Path(__file__).parent / "fonts"
+FONTS = Path(__file__).parent / "fonts"
 _TEXT, _MONO = "NotoSans", "DejaVuSansMono"
 _STYLES = {"": "Regular", "B": "Bold", "I": "Italic", "BI": "BoldItalic"}
 _INK, _SOFT, _RULE, _BLUE = (
@@ -178,7 +210,6 @@ _HEADINGS = {
 _SIZE, _LINE = 10.5, 5.6  # points, millimetres
 _INDENT = 6.5  # one list level, millimetres
 _MAX_DEPTH = 8  # deeper lists stop moving to the right
-_MAX_COLUMNS, _MAX_CELL_LINES = 8, 30  # a bigger table is written as lines
 _SAME = str.maketrans({"✅": "✔", "❌": "✘"})  # emoji that have a plain sign
 
 
@@ -186,7 +217,7 @@ _SAME = str.maketrans({"✅": "✔", "❌": "✘"})  # emoji that have a plain s
 def _known() -> frozenset[int]:
     """The characters the fonts can print."""
     files = (f"{_TEXT}-Regular", _MONO)
-    maps = [TTFont(_FONTS / f"{f}.ttf", lazy=True).getBestCmap() for f in files]
+    maps = [TTFont(FONTS / f"{f}.ttf", lazy=True).getBestCmap() for f in files]
     return frozenset().union(*maps) | {10}
 
 
@@ -206,8 +237,8 @@ class _Pdf(FPDF):
     def __init__(self, title: str) -> None:
         super().__init__(format="A4")
         for style, name in _STYLES.items():
-            self.add_font(_TEXT, style, _FONTS / f"{_TEXT}-{name}.ttf")
-        self.add_font(_MONO, "", _FONTS / f"{_MONO}.ttf")
+            self.add_font(_TEXT, style, FONTS / f"{_TEXT}-{name}.ttf")
+        self.add_font(_MONO, "", FONTS / f"{_MONO}.ttf")
         self.set_fallback_fonts([_MONO, _TEXT], exact_match=False)
         self.set_title(title)
         self.set_margin(22)
@@ -242,7 +273,8 @@ class _Pdf(FPDF):
                     size * 0.92 if s.code else size,
                 )
                 self.set_text_color(*(_BLUE if s.link else _INK))
-                p.write(_printable(s.text), link=s.link or None)
+                text = f"${s.text}$" if s.math else s.text
+                p.write(_printable(text), link=s.link or None)
 
     def paragraph(self, b: Block) -> None:
         left = _INDENT * min(b.level, _MAX_DEPTH) + (4 if b.quote else 0)
@@ -288,19 +320,11 @@ class _Pdf(FPDF):
         self.ln(5)
 
     def grid(self, b: Block) -> None:
-        rows = [[_printable(_plain(c)) for c in row] for row in b.rows]
+        rows = [[_printable(plain(c)) for c in row] for row in b.rows]
         self.set_font(_TEXT, "", 9)
         self.set_text_color(*_INK)
-        # each column by its longest cell, so a short one leaves room to the others
-        longest = [max(map(len, column)) for column in zip(*rows)]
-        widths = [min(max(n, 8), 45) for n in longest]
-        room = [self.epw * w / sum(widths) - 4 for w in widths]
-        lines = max(
-            sum(1 + self.get_string_width(part) / w for part in cell.split("\n"))
-            for row in rows
-            for cell, w in zip(row, room)
-        )
-        if len(widths) > _MAX_COLUMNS or lines > _MAX_CELL_LINES:
+        widths = column_widths(b.rows)
+        if widths is None:
             self.as_lines(b)
             return
         self.ln(1.5)
@@ -324,13 +348,9 @@ class _Pdf(FPDF):
         head, *rows = b.rows
         for row in rows:
             for name, cell in zip(head, row):
-                label = Span(f"{_plain(name)}: ", bold=True)
+                label = Span(f"{plain(name)}: ", bold=True)
                 self.paragraph(Block("text", [label, *cell], level=1))
             self.ln(2)
-
-
-def _plain(spans: list[Span]) -> str:
-    return "".join(s.text for s in spans)
 
 
 def _pdf(parsed: list[Block], title: str) -> bytes:
@@ -339,7 +359,7 @@ def _pdf(parsed: list[Block], title: str) -> bytes:
         match b.kind:
             case "heading":
                 pdf.heading(b)
-            case "text":
+            case "text" | "math":
                 pdf.paragraph(b)
             case "code":
                 pdf.code(b)
@@ -354,6 +374,11 @@ def _pdf(parsed: list[Block], title: str) -> bytes:
 
 
 def _run(p: Paragraph, s: Span) -> None:
+    if s.math:
+        if (omath := equation(s.text)) is not None:
+            p._p.append(omath)
+            return
+        s = replace(s, text=f"${s.text}$", code=True)
     run = p.add_run()
     for n, part in enumerate(s.text.split("\n")):
         if n:
@@ -440,6 +465,10 @@ def _word(parsed: list[Block], title: str) -> bytes:
                 _word_text(doc, b, numbers)
             case "table":
                 _word_table(doc, b)
+            case "math":
+                p = doc.add_paragraph()
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                _run(p, b.spans[0])
             case "code":
                 _run(doc.add_paragraph(), b.spans[0])
             case "rule":

@@ -1,4 +1,4 @@
-"""A Markdown text as a PDF or a Word file (ADR 0084)."""
+"""A Markdown text as a PDF or a Word file, and as the LaTeX the worker compiles (ADR 0084)."""
 
 import io
 
@@ -7,7 +7,9 @@ import pytest
 from docx import Document
 
 from recruitai.core.errors import ValidationFailed
+from recruitai.modules.documents.formulas import formula
 from recruitai.modules.documents.textfile import MAX_CHARS, render
+from recruitai.modules.documents.typeset import document
 
 PLAN = """# Kế hoạch học tập
 
@@ -84,6 +86,7 @@ def test_a_word_file_has_real_headings_lists_tables_and_links():
     ),
 )
 def test_odd_texts_still_make_both_files(text):
+    assert document(text).endswith("\\end{document}\n")
     assert render(text, "pdf", title="t\x00").startswith(b"%PDF-")
     assert render(text, "docx", title="t\x00").startswith(b"PK")
 
@@ -96,3 +99,60 @@ def test_what_cannot_be_a_file_says_why():
     assert render("中文", "docx", title="t")
     long = "\n\n".join(["Một đoạn văn dài. " * 20] * 250)[:MAX_CHARS]
     assert _pdf_text(render(long, "pdf", title="t"))[1] > 20
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        r"\input{/proc/self/environ}",
+        r"\csname input\endcsname",
+        r"\makeatletter\@@input x",
+        r"\catcode`\@=11",
+        r"\def\x{\x}\x",
+        r"\begin{filecontents}{x}\end{filecontents}",
+        r"\begin {document}",
+        r"\begin\end",
+        r"^^5cinput x",
+        r"a} b {c",
+        r"\frac{1",
+        r"x \) \write18{ls}",
+        "x $ y",
+        "x % y",
+        "",
+        "x" * 2_001,
+    ],
+)
+def test_a_formula_with_anything_but_maths_is_never_run(bad):
+    assert formula(bad) is None
+    tex = document(f"a $${bad}$$ b").split("\\begin{document}")[1]
+    for command in (r"\input", r"\csname", r"\catcode", r"\def", r"\write", "^^"):
+        assert command not in tex
+
+
+def test_formulas_are_typeset_and_the_text_around_them_is_escaped():
+    text = r"""# T_1
+
+Pay $5 and $10: $x_i^2$, 100% \\input{x} [l](https://a.b/c_d?e=1&f#g).
+
+$$\begin{align*}
+a &= b \\
+
+c &= d
+\end{align*}$$
+"""
+    tex = document(text)
+    assert r"\(x_i^2\)" in tex and r"\$5 and \$10" in tex and r"100\%" in tex
+    assert r"\textbackslash{}input\{x\}" in tex
+    assert r"\href{https://a.b/c\_d?e=1\&f\#g}{l}" in tex
+    assert r"\begin{aligned}" in tex and "align*" not in tex
+    typed = document(text, maths=False)
+    assert r"\(" not in typed and r"\begin{aligned}" not in typed
+
+
+def test_a_word_file_has_equations_that_can_be_edited():
+    text = r"$\hat{x}$ $\sqrt{x}$ $\input{x}$" + "\n\n" + r"$$\begin{aligned}a&=b\\c&=d\end{aligned}$$"  # fmt: skip
+    doc = Document(io.BytesIO(render(text, "docx", title="t")))
+    tags = [e.tag.rpartition("}")[2] for e in doc.element.body.iter()]
+    assert tags.count("oMath") == 3 and "acc" in tags and "mr" in tags
+    assert tags[tags.index("rad") + 1 :][:3] == ["radPr", "degHide", "deg"]
+    assert r"$\input{x}$" in doc.paragraphs[0].text

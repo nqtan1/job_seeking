@@ -140,6 +140,7 @@ async def detail(storage: Storage, file: ChatFile) -> ChatFileDetail:
 
 async def remove(db: AsyncSession, storage: Storage, home: Home, file_id: UUID) -> None:
     """The object first, then the row: a failure in between can simply be tried again."""
+    await repository.lock_home(db, home)  # not while the worker writes it again
     file = await get(db, home, file_id)
     await storage.delete(file.storage_key)
     await repository.remove(db, home, file_id)
