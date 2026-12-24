@@ -144,6 +144,18 @@ export const useDeleteItem = () =>
     [[...K.all], ['works']],
   )
 
+export const useRenameItem = (id: string) =>
+  useInvalidating(
+    async (title: string) =>
+      unwrap(
+        await api.PATCH('/api/v1/library/{doc_id}', {
+          params: { path: { doc_id: id } },
+          body: { title },
+        }),
+      ),
+    [[...K.all], ['works']],
+  )
+
 /** Try again to make a paper searchable by the agents. */
 export const useRetryIndex = () =>
   useInvalidating(

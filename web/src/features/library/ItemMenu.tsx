@@ -51,15 +51,17 @@ export function SearchState({ item }: { item: ItemTarget }) {
   )
 }
 
-/** Right-click on a library row: open it in the preview, let the agents read it or not, copy its
- *  title, delete it. */
+/** Right-click on a library row: open it in the preview, rename it, let the agents read it or
+ *  not, copy its title, delete it. */
 export function ItemMenu({
   menu,
   onOpen,
+  onRename,
   onDeleted,
 }: {
   menu: ContextMenuApi<ItemTarget>
   onOpen: (id: string) => void
+  onRename: (id: string) => void
   onDeleted: (id: string) => void
 }) {
   const t = useT()
@@ -81,6 +83,7 @@ export function ItemMenu({
           del.mutate(x.id, { onSuccess: () => toast(l('library.deleted')) })
         }}
         extra={only([
+          i && { id: 'rename', label: l('library.rename'), onSelect: () => onRename(i.id) },
           i?.search_state === 'failed' && {
             id: 'retry',
             label: l('library.search.retry'),

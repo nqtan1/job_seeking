@@ -294,3 +294,31 @@ test('right click deletes an item after a second click and closes its preview', 
   })
   await waitFor(() => expect(screen.queryByText(/^reader d1/)).not.toBeInTheDocument())
 })
+
+test('a title is changed beside the preview and in its row', async () => {
+  const user = userEvent.setup()
+  open('/library?doc=d1')
+  await user.click(await screen.findByRole('button', { name: 'Rename' }))
+  await user.type(screen.getByRole('textbox', { name: 'Title' }), '{Escape}')
+  expect(mocks.PATCH).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Rename' }))
+  const field = screen.getByRole('textbox', { name: 'Title' })
+  expect(field).toHaveValue('Attention is all you need')
+  await user.clear(field)
+  await user.type(field, ' Transformers {Enter}')
+  const sent = (doc_id: string, title: string) =>
+    expect(mocks.PATCH).toHaveBeenLastCalledWith('/api/v1/library/{doc_id}', {
+      params: { path: { doc_id } },
+      body: { title },
+    })
+  sent('d1', 'Transformers')
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull())
+
+  const table = screen.getByRole('table', { name: 'Library items' })
+  fireEvent.contextMenu(within(table).getByText('A saved article'))
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  const row = within(table).getByRole('textbox', { name: 'Title' })
+  expect(row).toHaveFocus()
+  await user.type(row, ' (2){Enter}')
+  sent('d2', 'A saved article (2)')
+})

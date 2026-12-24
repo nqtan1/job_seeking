@@ -50,6 +50,22 @@ test('the library: empty, upload a paper, filter, open it from a link', async ({
   await expect(page.getByRole('region', { name: 'Document viewer' })).toBeVisible()
   await expectNoA11yViolations(page)
 
+  // renamed beside the preview, then from the menu of its row; the server keeps it
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'Title' }).fill('My own title')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 2, name: 'My own title' })).toBeVisible()
+  await row.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await expect(table.getByRole('textbox', { name: 'Title' })).toBeFocused()
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' 2')
+  await page.keyboard.press('Enter')
+  await expect(row).toHaveText(/My own title 2/)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 2, name: 'My own title 2' })).toBeVisible()
+
   // the person's switch: off leaves the agents' index, on comes back to it by itself
   const agents = page.getByRole('checkbox', { name: 'Agents can read this paper' })
   await expect(page.getByText('Indexed: your agents can search it.')).toBeVisible()

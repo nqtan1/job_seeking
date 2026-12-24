@@ -1,10 +1,13 @@
-import { lazy, Suspense } from 'react'
+import { Pencil } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
+import { ICON_BUTTON } from '@/components/iconButton'
 import { Kicker } from '@/components/type/Kicker'
 import { useCollections, useForAgents, useItem, useToggleMember } from './api'
 import { SearchState } from './ItemMenu'
 import { isGroup, previewHeight } from './lib'
+import { RenameItem } from './RenameItem'
 import { ResearchThis } from './PaperSelect'
 import { useLibraryText } from './messages'
 
@@ -46,6 +49,7 @@ export function Preview({ docId, page }: { docId: string; page: number }) {
   const item = useItem(docId)
   const cols = useCollections()
   const toggle = useToggleMember()
+  const [renaming, setRenaming] = useState('') // the id: another item opens with its title
   if (item.error) return <ErrorMessage error={item.error} />
   if (!item.data) return <Frame />
   const d = item.data
@@ -56,7 +60,21 @@ export function Preview({ docId, page }: { docId: string; page: number }) {
           {t(`library.kind.${d.kind as 'paper' | 'web'}`)}
           {isGroup(d.group) && ` · ${t(`library.group.${d.group}`)}`}
         </Kicker>
-        <h2 className="t-display-m break-words">{d.title || t('library.untitled')}</h2>
+        {renaming === d.id ? (
+          <RenameItem item={d} onDone={() => setRenaming('')} />
+        ) : (
+          <div className="flex items-start gap-1">
+            <h2 className="t-display-m min-w-0 break-words">{d.title || t('library.untitled')}</h2>
+            <button
+              type="button"
+              aria-label={t('library.rename')}
+              onClick={() => setRenaming(d.id)}
+              className={ICON_BUTTON}
+            >
+              <Pencil className="size-4" aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
       {d.search_state && <AgentsSwitch id={d.id} state={d.search_state} />}
       {d.search_state !== 'off' && (

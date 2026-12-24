@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { cn } from 'cn'
 import { MenuButton } from '@/components/ContextMenu'
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { type Filters, useGraph, useLibrary } from './api'
 import { RowState } from './IndexStatus'
+import { RenameItem } from './RenameItem'
 import { ItemMenu, type ItemTarget, SearchState } from './ItemMenu'
 import { DOT, isGroup } from './lib'
 import { PaperCheck } from './PaperSelect'
@@ -40,13 +42,23 @@ function TitleCell({
   group,
   menu,
   onOpen,
+  renaming,
+  onRenamed,
 }: {
   item: ItemTarget
   group: string | null
   menu: ContextMenuApi<ItemTarget>
   onOpen: (id: string) => void
+  renaming: boolean
+  onRenamed: () => void
 }) {
   const t = useLibraryText()
+  if (renaming)
+    return (
+      <td className="py-1 pr-2">
+        <RenameItem item={item} onDone={onRenamed} />
+      </td>
+    )
   return (
     <td className="py-1 pr-2">
       <div className="flex items-center">
@@ -71,6 +83,31 @@ function TitleCell({
   )
 }
 
+function Head() {
+  const t = useLibraryText()
+  return (
+    <thead>
+      <tr className="t-caps border-b-2 border-ink text-soft">
+        <th scope="col" className="w-9 py-2">
+          <span className="sr-only">{t('library.col.pick')}</span>
+        </th>
+        <th scope="col" className="py-2 pr-2 font-semibold">
+          {t('library.col.title')}
+        </th>
+        <th scope="col" className="w-26 py-2 font-semibold @sm:w-34">
+          {t('library.col.agents')}
+        </th>
+        <th scope="col" className="hidden w-24 px-2 py-2 font-semibold @lg:table-cell">
+          {t('library.col.kind')}
+        </th>
+        <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold @xl:table-cell">
+          {t('library.col.added')}
+        </th>
+      </tr>
+    </thead>
+  )
+}
+
 /** The index: one row per item (title, kind, group dot, added date). Choosing a row opens it in the preview. */
 export function IndexTable({
   filters,
@@ -92,6 +129,7 @@ export function IndexTable({
   const q = useLibrary(filters)
   const graph = useGraph().data // once: each user of it keeps its own timer
   const menu = useContextMenu<ItemTarget>((a, b) => a.id === b.id)
+  const [renaming, setRenaming] = useState('')
   if (q.error) return <ErrorMessage error={q.error} />
   if (!q.data) return <ListSkeleton rows={5} />
   const items = q.data.pages.flatMap((p) => p.items)
@@ -110,25 +148,7 @@ export function IndexTable({
         aria-label={t('library.index')}
         className="t-ui w-full table-fixed border-collapse text-left"
       >
-        <thead>
-          <tr className="t-caps border-b-2 border-ink text-soft">
-            <th scope="col" className="w-9 py-2">
-              <span className="sr-only">{t('library.col.pick')}</span>
-            </th>
-            <th scope="col" className="py-2 pr-2 font-semibold">
-              {t('library.col.title')}
-            </th>
-            <th scope="col" className="w-26 py-2 font-semibold @sm:w-34">
-              {t('library.col.agents')}
-            </th>
-            <th scope="col" className="hidden w-24 px-2 py-2 font-semibold @lg:table-cell">
-              {t('library.col.kind')}
-            </th>
-            <th scope="col" className="hidden w-28 py-2 pl-2 font-semibold @xl:table-cell">
-              {t('library.col.added')}
-            </th>
-          </tr>
-        </thead>
+        <Head />
         <tbody>
           {items.map((i) => (
             <tr
@@ -144,7 +164,14 @@ export function IndexTable({
                   onChange={() => onPick({ id: i.id, title: i.title ?? '' })}
                 />
               </td>
-              <TitleCell item={target(i)} group={i.group} menu={menu} onOpen={onOpen} />
+              <TitleCell
+                item={target(i)}
+                group={i.group}
+                menu={menu}
+                onOpen={onOpen}
+                renaming={renaming === i.id}
+                onRenamed={() => setRenaming('')}
+              />
               <td className="py-1">
                 <RowState item={target(i)} graph={graph} />
               </td>
@@ -158,7 +185,7 @@ export function IndexTable({
           ))}
         </tbody>
       </table>
-      <ItemMenu menu={menu} onOpen={onOpen} onDeleted={onDeleted} />
+      <ItemMenu menu={menu} onOpen={onOpen} onRename={setRenaming} onDeleted={onDeleted} />
       {q.hasNextPage && (
         <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
           {t('library.more')}
