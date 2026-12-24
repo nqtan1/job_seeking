@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import {
   type Graph,
   type Refusal,
+  type Side,
   type Specs,
   connect,
   moveNode,
@@ -10,6 +11,10 @@ import {
   removeEdge,
   removeNode,
 } from './graph'
+
+/** The exit a line leaves by: a condition's Yes or No, else the step's one output. */
+const portOf = (c: Edge | Connection) =>
+  c.sourceHandle === 'true' || c.sourceHandle === 'false' ? c.sourceHandle : 'out'
 
 type GestureProps = {
   graph: Graph
@@ -19,6 +24,9 @@ type GestureProps = {
   onSelect?: (s: { kind: 'node' | 'edge'; id: string }) => void
   onRefuse?: (why: Refusal) => void
 }
+
+const sideOf = (handle?: string | null): Side | null =>
+  handle === 'top' || handle === 'bottom' ? handle : null
 
 /** Canvas gestures turned into the same pure graph edits the Steps list uses. */
 export function gestures<N extends Node, E extends Edge>(p: GestureProps) {
@@ -44,8 +52,10 @@ export function gestures<N extends Node, E extends Edge>(p: GestureProps) {
 
   const onConnect = (c: Connection) => {
     if (readOnly || !p.onGraph || !c.source || !c.target) return
-    const port = (c.sourceHandle ?? 'out') as 'out' | 'true' | 'false'
-    const r = connect(graph, c.source, port, c.target, specs)
+    const r = connect(graph, c.source, portOf(c), c.target, specs, {
+      from: sideOf(c.sourceHandle),
+      to: sideOf(c.targetHandle),
+    })
     if (r.refused) p.onRefuse?.(r.refused)
     else {
       p.onGraph(r.graph)
@@ -63,9 +73,15 @@ export function gestures<N extends Node, E extends Edge>(p: GestureProps) {
       return next === g ? g : next
     })
   }
-  const isValidConnection = (c: Edge | Connection) =>
-    !!c.source &&
-    !!c.target &&
-    refusal(graph, c.source, (c.sourceHandle ?? 'out') as string, c.target) === null
+  // a top or bottom dot goes both ways (loose mode), so the left dot as an exit, the right one as an
+  // entrance and a condition's top or bottom as an exit (Yes or No?) are refused here
+  const isValidConnection = (c: Edge | Connection) => {
+    if (!c.source || !c.target || c.sourceHandle === 'in') return false
+    if (['out', 'true', 'false'].includes(c.targetHandle ?? '')) return false
+    const from = graph.nodes.find((n) => n.id === c.source)
+    if (from?.type === 'condition' && sideOf(c.sourceHandle)) return false
+    const why = refusal(graph, c.source, portOf(c), c.target)
+    return why === null || why === 'duplicate' // linked already: the line moves to these sides
+  }
   return { onNodesChange, onEdgesChange, onConnect, isValidConnection }
 }

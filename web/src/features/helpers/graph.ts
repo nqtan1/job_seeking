@@ -5,6 +5,9 @@ type S = components['schemas']
 export type Graph = S['Graph']
 export type GraphNode = Graph['nodes'][number]
 type GraphEdge = S['Edge']
+/** Where a line meets a step on the canvas; null = the usual side (out right, in left). */
+export type Side = NonNullable<GraphEdge['to_side']>
+export type Sides = { from: Side | null; to: Side | null }
 export type VersionSpec = S['VersionSpec']
 export type MapEntry = S['MapEntry']
 export type Issue = S['IssueOut']
@@ -185,13 +188,21 @@ export function autoMap(
   return []
 }
 
+/** `sides` (the canvas): linking two linked steps again moves their line, its mapping kept. */
 export function connect(
   g: Graph,
   from: string,
   port: 'out' | 'true' | 'false',
   to: string,
   specs: Specs,
+  sides?: Sides,
 ): { graph: Graph; edge?: GraphEdge; refused?: Refusal } {
+  const old =
+    sides && g.edges.find((e) => e.from.node === from && e.from.port === port && e.to === to)
+  if (old) {
+    const edge = { ...old, from: { ...old.from, side: sides.from }, to_side: sides.to }
+    return { graph: { ...g, edges: g.edges.map((e) => (e === old ? edge : e)) }, edge }
+  }
   const why = refusal(g, from, port, to)
   if (why) return { graph: g, refused: why }
   const a = g.nodes.find((n) => n.id === from)!
@@ -205,9 +216,10 @@ export function connect(
   )
   const edge: GraphEdge = {
     id: newId(),
-    from: { node: from, port },
+    from: { node: from, port, side: sides?.from ?? null },
     to,
     map: autoMap(a, b, specs, taken),
+    to_side: sides?.to ?? null,
   }
   return { graph: { ...g, edges: [...g.edges, edge] }, edge }
 }
@@ -331,7 +343,8 @@ export function orderOf(g: Graph): string[] {
   return [...out, ...g.nodes.map((n) => n.id).filter((id) => !out.includes(id))]
 }
 
-/** Left-to-right layers by distance from the start; steps in a layer are stacked. */
+/** Left-to-right layers by distance from the start; steps in a layer are stacked, and lines go back
+ *  to the left and right sides. */
 export function autoLayout(g: Graph, dx = 320, dy = 130): Graph {
   const depth = new Map<string, number>()
   for (const id of orderOf(g)) {
@@ -347,6 +360,7 @@ export function autoLayout(g: Graph, dx = 320, dy = 130): Graph {
       rows.set(d, r + 1)
       return { ...n, position: { x: d * dx, y: r * dy } }
     }),
+    edges: g.edges.map((e) => ({ ...e, from: { ...e.from, side: null }, to_side: null })),
   }
 }
 

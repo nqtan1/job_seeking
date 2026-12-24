@@ -219,9 +219,14 @@ Node = Annotated[
 ]
 
 
+# where a line meets a step on the canvas; none = the usual side (out right, in left). Drawing only.
+Side = Literal["top", "bottom"]
+
+
 class End(BaseModel):
     node: UUID
     port: Literal["out", "true", "false"] = "out"
+    side: Side | None = None
 
 
 class MapEntry(BaseModel):
@@ -234,6 +239,7 @@ class Edge(BaseModel):
     from_: End = Field(alias="from")
     to: UUID
     map: list[MapEntry] = Field(max_length=MAX_MAPS)
+    to_side: Side | None = None
 
     model_config = {"populate_by_name": True}
 

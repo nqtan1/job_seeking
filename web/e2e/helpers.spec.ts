@@ -151,3 +151,55 @@ test('the full flow editor: agent step → run in place → run page → replay 
   expect(problems).toEqual([])
   await expectNoA11yViolations(page)
 })
+
+test('the canvas: a line drawn from the bottom of a step to the top of another stays there after a save', async ({
+  page,
+}) => {
+  test.skip(narrow(page), 'a mouse drag on the canvas')
+  await signUp(page, 'sides')
+  await go(page, 'Automate')
+  await page.getByLabel('Name of the new flow').fill('Sides')
+  await page.getByRole('button', { name: 'New flow' }).click()
+  await expect(page).toHaveURL(/flow=/)
+  await page.goto(`/automations/${new URL(page.url()).searchParams.get('flow')}`)
+  await addMenu(page).click()
+  await page.getByRole('button', { name: /Search jobs/ }).click()
+  const step = page.locator('.react-flow__node', { hasText: 'Search jobs' })
+  const result = page.locator('.react-flow__node').filter({ hasText: /^Result/ })
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2)
+  await page.waitForTimeout(400) // the view glides to fit the new step
+
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(...from)
+    await page.mouse.down()
+    await page.mouse.move(...to, { steps: 12 })
+    await page.mouse.up()
+  }
+  const middle = async (el: typeof step): Promise<[number, number]> => {
+    const b = (await el.boundingBox())!
+    return [b.x + b.width / 2, b.y + b.height / 2]
+  }
+  const [x, y] = await middle(result)
+  await drag([x, y], [x - 180, y + 170]) // Result under the step
+  await drag(
+    await middle(step.locator('.react-flow__handle-bottom')),
+    await middle(result.locator('.react-flow__handle-top')),
+  )
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2) // the line moved, no second one
+  const line = page.locator('.react-flow__edge path.flow-edge').last()
+  // where the line starts and ends, to 10 px (reading the size of a zoomed step is not exact)
+  const path = async () => {
+    const n = ((await line.getAttribute('d')) ?? '').match(/-?\d+(\.\d+)?/g)!.map(Number)
+    return [n[0], n[1], n.at(-2)!, n.at(-1)!]
+  }
+  const drawn = await path()
+  const saved = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/versions'))
+  await page.getByRole('button', { name: /^Save/ }).click()
+  const edges = (await saved).postDataJSON().graph.edges
+  expect(edges[1]).toMatchObject({ from: { side: 'bottom' }, to_side: 'top' })
+  await expect(page.getByText('Saved.')).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sides.png` })
+  await page.reload()
+  await expect(line).toBeVisible()
+  for (const [i, n] of (await path()).entries()) expect(Math.abs(n - drawn[i])).toBeLessThan(10)
+})

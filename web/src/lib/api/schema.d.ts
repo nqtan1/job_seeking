@@ -5132,6 +5132,8 @@ export interface components {
             to: string;
             /** Map */
             map: components["schemas"]["MapEntry"][];
+            /** To Side */
+            to_side?: ("top" | "bottom") | null;
         };
         /** End */
         End: {
@@ -5146,6 +5148,8 @@ export interface components {
              * @enum {string}
              */
             port: "out" | "true" | "false";
+            /** Side */
+            side?: ("top" | "bottom") | null;
         };
         /** EventOut */
         EventOut: {

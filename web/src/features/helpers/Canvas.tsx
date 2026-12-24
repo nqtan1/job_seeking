@@ -2,6 +2,7 @@ import '@xyflow/react/dist/style.css'
 import {
   Background,
   BaseEdge,
+  ConnectionMode,
   Controls,
   type Edge,
   EdgeLabelRenderer,
@@ -97,6 +98,8 @@ function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
   const t = useT()
   const { icon: Icon, cls } = KIND[n.type]
   const p = paletteOf(data.avatar)
+  // top and bottom let a line in or out, but only in for Result and for a condition (Yes or No?)
+  const sideType = n.type === 'output' || n.type === 'condition' ? 'target' : 'source'
   const health = useToolsStatus().data?.tools // one cached query for every step
   return (
     <div
@@ -114,6 +117,9 @@ function StepNode({ data, selected }: NodeProps<Node<StepData>>) {
         style={{ background: 'var(--k)' }}
       />
       {n.type !== 'input' && <Handle type="target" position={Position.Left} id="in" />}
+      {[Position.Top, Position.Bottom].map((side) => (
+        <Handle key={side} type={sideType} position={side} id={side} />
+      ))}
       <p
         className="flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase"
         style={{ color: 'var(--k)' }}
@@ -282,6 +288,7 @@ function Inner(p: CanvasProps) {
         proOptions={{ hideAttribution: true }} // MIT licence: the attribution is optional
         minZoom={0.5}
         maxZoom={1.5}
+        connectionMode={ConnectionMode.Loose} // the top and bottom dots are both exit and entrance
         nodesConnectable={!readOnly}
         elementsSelectable
         deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
@@ -419,9 +426,9 @@ function useFlowEdges(p: CanvasProps): Edge<FlowEdgeData>[] {
     return graph.edges.map((e) => ({
       id: e.id,
       source: e.from.node,
-      sourceHandle: e.from.port ?? 'out',
+      sourceHandle: e.from.side ?? e.from.port ?? 'out',
       target: e.to,
-      targetHandle: 'in',
+      targetHandle: e.to_side ?? 'in',
       type: 'flow',
       selected: p.selection?.kind === 'edge' && p.selection.id === e.id,
       deletable: !readOnly,

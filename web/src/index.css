@@ -267,29 +267,30 @@
   .flow-canvas .react-flow__attribution a {
     color: inherit;
   }
-  .flow-canvas .react-flow__handle {
-    width: 10px;
-    height: 10px;
-    border: 2px solid var(--k, var(--ring));
-    background: var(--card);
-    opacity: 0.6;
-    transition: opacity 0.15s ease-out;
-  }
-  .flow-canvas .react-flow__node:hover .react-flow__handle,
-  .flow-canvas .react-flow__node:focus-within .react-flow__handle,
-  .flow-canvas .react-flow__handle.connectingto,
-  .flow-canvas .react-flow__handle:hover {
-    opacity: 1;
-  }
-  .flow-canvas .react-flow__handle.connectingto {
-    background: var(--k, var(--ring));
-  }
   .flow-canvas .react-flow__pane {
     cursor: grab;
   }
   .flow-canvas .react-flow__background pattern circle {
     opacity: 0.5;
   }
+}
+/* The dots a line starts from: outside the layer, or the library's own (unlayered) style wins. */
+.flow-canvas .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--k, var(--ring));
+  background: var(--card);
+  opacity: 0.6;
+  transition: opacity 0.15s ease-out;
+}
+.flow-canvas .react-flow__node:hover .react-flow__handle,
+.flow-canvas .react-flow__node:focus-within .react-flow__handle,
+.flow-canvas .react-flow__handle.connectingto,
+.flow-canvas .react-flow__handle:hover {
+  opacity: 1;
+}
+.flow-canvas .react-flow__handle.connectingto {
+  background: var(--k, var(--ring));
 }
 .avatar *,
 .avatar {

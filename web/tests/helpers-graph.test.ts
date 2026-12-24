@@ -5,6 +5,7 @@ import {
   type VersionSpec,
   addNode,
   aiCalls,
+  autoLayout,
   chain,
   isBlank,
   autoMap,
@@ -19,6 +20,7 @@ import {
   removeNode,
   setTools,
 } from '@/features/helpers/graph'
+import { gestures } from '@/features/helpers/canvasGestures'
 import type { components } from '@/lib/api/schema'
 import {
   CATCH_UP_MS,
@@ -96,6 +98,24 @@ test('a connection is refused with a reason instead of being silently dropped', 
   g = connect(g, 'a', 'out', 'b', specs).graph
   expect(connect(g, 'a', 'out', 'b', specs).refused).toBe('duplicate')
   expect(connect(g, 'b', 'out', 'a', specs).refused).toBe('cycle')
+})
+
+test('a line keeps the sides it was drawn on; drawn again it moves and keeps its mapping; auto-arrange resets it', () => {
+  let g = addNode(addNode(base(), agent('a')), agent('b'))
+  g = connect(g, 'a', 'out', 'b', specs, { from: 'bottom', to: 'top' }).graph
+  expect(g.edges[0]).toMatchObject({ from: { side: 'bottom' }, to_side: 'top' })
+  const moved = connect(g, 'a', 'out', 'b', specs, { from: null, to: 'bottom' }).graph
+  expect(moved.edges).toEqual([
+    { ...g.edges[0], from: { node: 'a', port: 'out', side: null }, to_side: 'bottom' },
+  ])
+  expect(autoLayout(g).edges[0]).toMatchObject({ from: { side: null }, to_side: null })
+  // which drops the canvas takes
+  const { isValidConnection: ok } = gestures({ graph: g, specs })
+  const line = (sourceHandle: string, targetHandle: string) =>
+    ok({ source: 'a', target: 'b', sourceHandle, targetHandle })
+  expect([line('top', 'bottom'), line('out', 'in'), line('in', 'top'), line('top', 'out')]).toEqual(
+    [true, true, false, false],
+  )
 })
 
 test('obvious mappings are filled in, ambiguous ones are left to the user', () => {
