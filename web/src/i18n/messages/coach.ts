@@ -58,6 +58,7 @@ export const coach = {
   'coach.files.attach': 'Files to send',
   'coach.files.draft': 'Files to send with this message',
   'coach.files.sent': 'Files sent',
+  'coach.files.made': 'Files made',
   'coach.files.open': 'Show {name}',
   'coach.files.title': 'Files',
   'coach.files.none': 'No file in this chat.',
@@ -71,6 +72,7 @@ export const coach = {
   'coach.files.sending': 'Sending your files',
   'coach.files.uploaded': 'Files received',
   'coach.files.too_many': 'not added, {max} files at most per message.',
+  'coach.tool.make_file': 'Prepared a file',
   'coach.tool.read_chat_file': 'Read a file',
   'coach.notice.file_not_shown':
     'A file could not be shown to this model. Send fewer files at once, or as text.',

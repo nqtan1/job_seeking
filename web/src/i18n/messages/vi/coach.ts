@@ -60,6 +60,7 @@ export default {
   'coach.files.attach': 'Tệp cần gửi',
   'coach.files.draft': 'Tệp gửi kèm tin nhắn này',
   'coach.files.sent': 'Tệp đã gửi',
+  'coach.files.made': 'Tệp đã tạo',
   'coach.files.open': 'Xem {name}',
   'coach.files.title': 'Tệp',
   'coach.files.none': 'Cuộc trò chuyện này chưa có tệp nào.',
@@ -74,6 +75,7 @@ export default {
   'coach.files.sending': 'Đang gửi tệp của bạn',
   'coach.files.uploaded': 'Đã nhận tệp',
   'coach.files.too_many': 'không được thêm, tối đa {max} tệp mỗi tin nhắn.',
+  'coach.tool.make_file': 'Đã chuẩn bị tệp',
   'coach.tool.read_chat_file': 'Đã đọc một tệp',
   'coach.notice.file_not_shown':
     'Có tệp không hiển thị được cho mô hình này. Hãy gửi ít tệp hơn mỗi lần, hoặc gửi dạng văn bản.',

@@ -7,6 +7,7 @@ Safe to run twice: a step is claimed by moving its state with ``UPDATE … WHERE
 found mid-plan or mid-tool (a crashed worker) is failed, never redone, so no paid call and no effect
 happens twice. The session's jobs share one queue lock: never two at once."""
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
@@ -40,11 +41,12 @@ from recruitai.core import inbox, run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
-from recruitai.core.errors import AppError
+from recruitai.core.errors import AppError, ValidationFailed
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
-from recruitai.modules.coach import files
+from recruitai.modules.coach import files, made_files
+from recruitai.modules.coach.tools import MAKE
 from recruitai.modules.documents import library
 from recruitai.modules.identity import service as identity
 from recruitai.modules.work import evidence, exfil
@@ -101,6 +103,7 @@ class Next(BaseModel):
     tool: str = Field("", max_length=64)
     inputs: list[Arg] = Field(default_factory=list, max_length=10)
     answer: str = Field("", max_length=12_000)
+    file: Literal["", "pdf", "docx"] = ""  # the answer as a file too (ADR 0084)
 
 
 async def queue(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> UUID:
@@ -269,8 +272,7 @@ async def step(
     if plan is None:
         return False
     if plan.done:
-        await _answer(db, session, current, plan.answer)
-        return False
+        return await _answer(db, session, current, plan, storage)
     return await _act(db, llm, session, current, plan)
 
 
@@ -374,15 +376,15 @@ async def _plan(
 
 
 async def _answer(
-    db: AsyncSession, session: WorkSession, current: SessionStep, answer: str
-) -> None:
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    plan: Next,
+    storage: Storage | None,
+) -> bool:
+    """The session ends with its answer, and the file made from it if the person asked for one. A file that
+    cannot be made is a failed step: the model reads why and answers again (True: one more step)."""
     org = session.org_id
-    if not await repo.set_session(
-        db, org_id=org, session_id=session.id, status="done", reason="ok",
-        only_from=("running",),
-    ):  # fmt: skip
-        await db.rollback()  # the sweep ended it meanwhile
-        return
     # a link neither this work's messages nor a step ever held is made up: its words stay
     seen = [
         str(v)
@@ -390,11 +392,36 @@ async def _answer(
         for v in (s.result or {}).values()
     ]
     said = await repo.messages(db, org_id=org, work_id=session.work_id)
-    answer = known_links(answer, *(m.text for m in said), *seen)
-    await repo.add_message(
+    answer = known_links(plan.answer, *(m.text for m in said), *seen)
+    answer = registry.visible(answer).strip() or "…"
+    home = files.Home(org, session.work_id, "work")
+    made = None
+    if plan.file and storage:
+        work = await repo.get_work(db, org_id=org, work_id=session.work_id)
+        heading = re.search(r"^#\s+(.+)$", answer, re.MULTILINE)
+        title = heading[1] if heading else work.title if work else ""
+        try:
+            made = await made_files.keep(
+                db, storage, home, answer, plan.file, title=title.replace("*", "")
+            )
+        except ValidationFailed as exc:
+            await repo.set_step(
+                db, org_id=org, step_id=current.id, state="failed", reason=exc.code,
+                tool_id=MAKE,
+            )  # fmt: skip
+            return await next_step(db, session, current, "failed", MAKE, exc.code)
+    if not await repo.set_session(
+        db, org_id=org, session_id=session.id, status="done", reason="ok",
+        only_from=("running",),
+    ):  # fmt: skip
+        await db.rollback()  # the sweep ended it meanwhile
+        return False
+    message = await repo.add_message(
         db, org_id=org, work_id=session.work_id, session_id=session.id, role="agent",
-        text=registry.visible(answer).strip() or "…",
+        text=answer,
     )  # fmt: skip
+    if made is not None:
+        await files.attach(db, home, file_ids=[made.id], message_id=message.id)
     await repo.set_step(db, org_id=org, step_id=current.id, state="ok", reason="ok")
     read, claims = await repo.step_proofs(
         db, org_id=org, step_ids=[s.id for s in await repo.steps(db, org_id=org, session_id=session.id)]
@@ -411,6 +438,7 @@ async def _answer(
     await _emit(db, session, "done", _event(current, "ok", title="answer"))
     await _tell(db, session, "run_done")
     await db.commit()
+    return False
 
 
 async def _level(db: AsyncSession, session: WorkSession) -> Level:

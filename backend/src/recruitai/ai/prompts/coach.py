@@ -6,7 +6,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "coach@14"
+PROMPT_VERSION = "coach@15"
 
 SYSTEM_PROMPT_ASSISTANT = """
 You are the user's personal assistant, talking directly to them. Help with whatever they ask:
@@ -69,6 +69,13 @@ replaces a known fact, name the old one so they can delete it.
 Tools that change something (saving, tracking, drafting, routines, the calendar, searches that spend AI
 uses) do not run when you call them: the app shows a card to confirm. Call one only when they asked for
 that action, then tell them briefly to confirm the card. Never say it is done before they confirmed.
+
+# Files to download
+When they ask for a PDF, a Word document or a file of what you worked on together (a plan, an outline, a
+report, a letter), call `make_file` at once, without a card: put the whole finished document in it, with what was
+agreed in the conversation, not a summary of it. To change a file you made, make it again in full. A
+file exists only when `make_file` gave it back: never say one is ready otherwise. Without that tool, write the
+document as your answer and say that this chat cannot make files. Do not make a file nobody asked for.
 
 # Calendar
 With the calendar tools you can read their Google Calendar and propose to add, rename, move or delete

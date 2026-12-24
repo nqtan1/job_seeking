@@ -41,7 +41,14 @@ from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
 from recruitai.core.storage import Storage
 from recruitai.core.tools import Tool
-from recruitai.modules.coach import actions, files, files_repository, inbox, repository
+from recruitai.modules.coach import (
+    actions,
+    files,
+    files_repository,
+    inbox,
+    made_files,
+    repository,
+)
 from recruitai.modules.coach import team as flow_chat
 from recruitai.modules.coach import tools as tools_module
 from recruitai.modules.coach.context import (
@@ -362,6 +369,7 @@ class _TurnState:
     allow: bool = True
     pending: ToolCalls | None = None
     proposals: list[ProposalMeta] = field(default_factory=list)
+    made: list[UUID] = field(default_factory=list)  # files made for the person
     # a flow's chat (ADR 0070): agents asked, and what the answer may be checked against
     asks: int = 0
     choosing: bool = False  # the lead has not yet said who works (ADR 0071)
@@ -424,6 +432,7 @@ async def stream_reply(
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language,
         user_id=user_id, lane=lane, message=content, seen=seen, caps=caps, history=history,
+        storage=storage,
     )  # fmt: skip
     degraded: list[str] = []
     if settings.coach_job_focus and not web and prompt.job_attached:
@@ -507,6 +516,8 @@ async def _turn_input(
         file_ids=file_ids,
         resent=replaced[0].id if replaced else None,
     )
+    if replaced:  # what the reply being replaced had made goes with it
+        every = [f for f in every if f.sent_with != replaced[1].id]
     content = (content or "").strip()
     if (not content and not own) or len(content) > MAX_MESSAGE_CHARS:
         raise ValidationFailed(
@@ -529,6 +540,7 @@ def _turn_tools(
     seen: files.View,
     caps: BackendCapabilities,
     history: list[Message],
+    storage: Storage | None,
 ) -> tuple[list[ToolSpec], tools_module.ToolContext, bool]:
     """(tools offered this turn, their context, whether web grounding is available)."""
     # ``caps``: the model that talks; the tools keep their own (``llm``)
@@ -548,6 +560,11 @@ def _turn_tools(
         tools = [*flow_chat.specs(prompt.team), *tools]
     if seen.more and settings.coach_job_focus and caps.function_calling:
         tools.append(files.read_spec(seen))
+    if storage and settings.coach_job_focus and caps.function_calling:
+        if conversation.agent_id is None:
+            # in its place, so a turn stays within MAX_TOOLS (AP-01): it is set up once, and in Automate too
+            tools = [t for t in tools if t.name != "set_up_job_hunter"]
+        tools.append(made_files.SPEC)
     tool_ctx = tools_module.ToolContext(
         db=db,
         llm=llm,
@@ -564,6 +581,7 @@ def _turn_tools(
         message=message,
         files=seen,
         scope=tuple(conversation.scope or ()),
+        storage=storage,
         given=addresses(
             "\n".join([message, *(m.content for m in history if m.role == "user")])
         ),
@@ -753,7 +771,8 @@ async def _answer_calls(
         t0 = time.monotonic()
         tool = tools_module.tool_of(call.name)
         # never the model's own text
-        ours = call.name if call.name in {*flow_chat.CHOICE, files.READ} else "unknown"
+        known = {*flow_chat.CHOICE, files.READ, tools_module.MAKE}
+        ours = call.name if call.name in known else "unknown"
         logged = tool.id if tool is not None else ours
         try:
             if n in started:
@@ -888,6 +907,10 @@ async def _run_tool(
         text = "\n".join([str(got.get("text", "")), *got.get("passages", [])])
         state.findings.append(flow_chat.Finding("", "source", text))
         return tools_module.ToolRun(got, label, ok="error" not in got)
+    if call.name == tools_module.MAKE and made_files.SPEC in tools:
+        return await asyncio.wait_for(
+            made_files.make(call.args, label, tool_ctx, state.made), TOOL_TIMEOUT_S
+        )
     if tool is None or call.name not in {t.name for t in tools}:
         return tools_module.refused("unknown_tool", label)
     if tools_module.proposed(tool):
@@ -985,13 +1008,15 @@ async def _store_reply(
         assistant_text=reply,
         assistant_meta=meta.model_dump(mode="json"),
     )
-    if own:  # a regenerated message's files were let go with it, above
-        await files.attach(
-            db,
-            files.Home(org_id, conversation_id),
-            file_ids=own,
-            message_id=stored[0].id,
-        )
+    # a regenerated message's files were let go with it, above
+    for ids, message in ((own, stored[0]), (state.made, stored[1])):
+        if ids:
+            await files.attach(
+                db,
+                files.Home(org_id, conversation_id),
+                file_ids=ids,
+                message_id=message.id,
+            )
     await db.commit()
     yield "done", {"message_id": str(stored[1].id)}
 

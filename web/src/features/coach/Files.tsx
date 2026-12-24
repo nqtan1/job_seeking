@@ -71,6 +71,34 @@ export function SentFiles({
   )
 }
 
+/** The files an agent made, as cards under its reply; one opens beside the chat (or over the work). */
+export function MadeFiles({ files, onOpen }: { files: ChatFile[]; onOpen: (id: string) => void }) {
+  const t = useT()
+  if (!files.length) return null
+  return (
+    <ul aria-label={t('coach.files.made')} className="flex flex-wrap gap-2">
+      {files.map((f) => (
+        <li key={f.id} className="w-full max-w-80 min-w-0">
+          <button
+            type="button"
+            aria-label={t('coach.files.open', { name: f.name })}
+            onClick={() => onOpen(f.id)}
+            className="flex w-full items-center gap-3 rounded-lg border border-rule bg-paper p-3 text-left hover:border-vermilion focus-visible:outline-2 focus-visible:outline-vermilion"
+          >
+            <FileText className="size-6 shrink-0 text-vermilion" aria-hidden />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{f.name}</span>
+              <span className="block text-xs text-soft">
+                {f.mime === 'application/pdf' ? 'PDF' : 'Word'} · {fileSize(f.size)}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** The files picked for the next message, and why some were not taken. */
 export function DraftList({ draft, disabled }: { draft: DraftFiles; disabled: boolean }) {
   const t = useT()

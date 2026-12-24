@@ -269,5 +269,7 @@ export function useStepName() {
         ? t('work.step.answer')
         : (tool ?? title) === 'read_chat_file'
           ? tt('coach.tool.read_chat_file')
-          : toolText(tt, tool ?? title, 'name')
+          : (tool ?? title) === 'make_file'
+            ? tt('coach.tool.make_file')
+            : toolText(tt, tool ?? title, 'name')
 }

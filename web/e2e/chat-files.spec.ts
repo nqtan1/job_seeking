@@ -72,3 +72,15 @@ test('a work: paste a picture, pick the model, open the picture again', async ({
   await expect(page.getByRole('button', { name: 'Model: Gemini 3.8 Flash' })).toBeVisible()
   await expectNoA11yViolations(page)
 })
+
+test('a chat makes the PDF it is asked for and shows it under its reply', async ({ page }) => {
+  await signUp(page, 'madefiles')
+  await page.goto('/chat')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Give me my plan as a PDF')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.getByRole('button', { name: 'Show Study plan.pdf' }).click({ timeout: 60_000 })
+  const link = page.getByRole('link', { name: 'Open the file' })
+  const made = await page.request.get((await link.getAttribute('href'))!)
+  expect((await made.body()).subarray(0, 5).toString()).toBe('%PDF-')
+  await expectNoA11yViolations(page)
+})

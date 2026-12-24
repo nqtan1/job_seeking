@@ -28,6 +28,7 @@ const TOOLS = [
   'get_fit_analysis',
   'web_research',
   'read_chat_file',
+  'make_file',
 ] as const
 
 const TEAM = {

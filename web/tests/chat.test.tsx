@@ -501,3 +501,26 @@ test('a sent file opens beside the chat, says it stays there, and can be removed
   )
   mocks.messages = undefined
 })
+
+test('a file the assistant made is a card under its reply that opens it', async () => {
+  const made = { id: 'f2', name: 'Plan.pdf', mime: 'application/pdf', size: 4096, pages: 1 }
+  mocks.messages = [
+    { id: 'u', role: 'user', content: 'As a PDF', meta: null, files: [] },
+    {
+      id: 'm',
+      role: 'assistant',
+      content: 'Here it is.',
+      meta: { steps: [] },
+      files: [{ ...made, truncated: false }],
+    },
+  ]
+  files.GET.mockResolvedValue({ data: { ...made, truncated: false, url: '/f', text: '# Plan' } })
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  const card = within(screen.getByRole('list', { name: 'Files made' })).getByRole('button')
+  expect(card).toHaveTextContent('Plan.pdf')
+  expect(card).toHaveTextContent('PDF · 4 KB')
+  await userEvent.click(card)
+  const pane = await screen.findByRole('dialog')
+  expect(await within(pane).findByTitle('Plan.pdf')).toHaveAttribute('src', '/f')
+  mocks.messages = undefined
+})

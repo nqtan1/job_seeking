@@ -25,6 +25,7 @@ from recruitai.core import tools as registry
 from recruitai.core.authority import Denied
 from recruitai.core.errors import NotFound
 from recruitai.core.language import Language
+from recruitai.core.storage import Storage
 from recruitai.modules.agents.flows.team import Team
 from recruitai.modules.coach import context, guard
 from recruitai.modules.coach.files import READ, View
@@ -112,6 +113,7 @@ _CHAT = {
 }
 LIBRARY = "knowledge_search"
 READ_PAGE = "read_page"
+MAKE = "make_file"
 _IDS = {spec.name: id for id, spec in _CHAT.items()}
 
 
@@ -217,6 +219,7 @@ class ToolContext:
         default_factory=View
     )  # the chat's files, as this turn shows them
     scope: tuple[str, ...] = ()  # where the library is searched (empty = all of it)
+    storage: Storage | None = None  # where a file made for the person is kept
     # the addresses ``web_research`` may open: those the person wrote. Never one a model wrote, which
     # could carry their data out (ADR 0069), nor a search result (Google's grounding terms, ADR 0082)
     given: set[str] = field(default_factory=set)
@@ -232,6 +235,7 @@ _LABELS = {
     "run_this_flow": "Preparing an action",
     "answer_directly": "No agent needed",
     READ: "Reading a file",
+    MAKE: "Preparing a file",
 }
 
 

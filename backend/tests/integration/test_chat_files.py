@@ -24,6 +24,7 @@ from recruitai.ai.prompts.session import FEATURE as STEP
 from recruitai.ai.routing import RoutingGateway
 from recruitai.config import ChatModel, get_settings
 from recruitai.modules.agents.helpers.runner import TextResult
+from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
 from recruitai.modules.coach import files
 from recruitai.modules.coach.models import ChatFile
 from recruitai.modules.coach.schemas import MAX_FILES_PER_MESSAGE
@@ -444,3 +445,72 @@ async def test_the_picked_model_talks_and_the_rest_keeps_its_own(
     ):
         r = await client.post(path, headers=ada, json=body)
         assert (r.status_code, r.json()["code"]) == (422, "model_unavailable")
+
+
+async def test_a_file_the_agent_makes_goes_with_its_reply_and_can_be_worked_on_again(
+    client, fake_llm, fake_storage, ada, bob
+):
+    chat = await _chat(client, ada)
+    doc = {"title": "Kế hoạch: học Rust", "content": "# Kế hoạch\n\n- Tuần 1: đọc sách"}
+
+    async def ask(fmt: str, path: str = "messages", **more: object):
+        for args in ({**doc, "format": fmt, **more},):
+            call = [ToolCall("make_file", args)]
+            fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls(call, raw=None)])
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Here it is.")])
+        body = {"content": "As files please"} if path == "messages" else None
+        r = await client.post(f"{CHAT}/{chat}/{path}", headers=ada, json=body)
+        assert r.status_code == 200 and "event: done" in r.text, r.text
+        return fake_llm.converse_calls[-1]["turns"][-1].results[0].result
+
+    result = await ask("both")
+    assert result["files"] == ["Kế hoạch học Rust.pdf", "Kế hoạch học Rust.docx"]
+    question, reply = (await client.get(f"{CHAT}/{chat}/messages", headers=ada)).json()
+    assert question["files"] == [] and len(reply["files"]) == 2
+    assert reply["meta"]["steps"][0]["tool"] == "make_file"
+    for file, magic in zip(reply["files"], (b"%PDF-", b"PK"), strict=True):
+        url = f"{CHAT}/{chat}/files/{file['id']}"
+        got = (await client.get(url, headers=ada)).json()
+        assert (
+            got["text"] == doc["content"]
+        )  # what it was made from, to change it later
+        assert (await client.get(got["url"])).content.startswith(magic)
+        assert (await client.get(url, headers=bob)).status_code == 404
+
+    prompt, _, tools = await _send(client, fake_llm, ada, chat, "Shorter")
+    assert "made by you" in prompt and "make_file" in tools
+    assert len(tools) <= MAX_TOOLS
+
+    # refused with what to do next, and the turn goes on
+    assert (await ask("odt"))["error"] == "invalid_arguments"
+    assert (await ask("pdf", content="中文"))["error"] == "pdf_letters"
+
+
+async def test_a_work_ends_with_the_file_it_was_asked_for(
+    client, db_session, fake_llm, fake_storage, task_app, ada
+):
+    work = await _work(client, ada)
+    sent = await _ask(client, ada, work, message="My lease notes as a PDF")
+    step = {
+        "org_id": await org_of(client, ada),
+        "session_id": UUID(sent["session_id"]),
+        "storage": fake_storage,
+    }
+    # letters the PDF has not: a failed step the model reads, then it chooses Word
+    bad = answer("# 租约")
+    bad.file = "pdf"
+    good = answer("# 租约\n\nRent: 900 euros")
+    good.file = "docx"
+    fake_llm.queue(STEP, bad)
+    fake_llm.queue(STEP, good)
+    assert await loop.step(db_session, fake_llm, **step)
+    assert not await loop.step(db_session, fake_llm, **step)
+    parts = fake_llm.calls[-1].parts
+    shown = "".join(p.text for p in parts if isinstance(p, TextPart))
+    assert "failed (pdf_letters)" in shown
+
+    said = (await client.get(f"{WORKS}/{work}", headers=ada)).json()["messages"]
+    assert [[f["name"] for f in m["files"]] for m in said] == [[], ["租约.docx"]]
+    at = f"{WORKS}/{work}/files/{said[1]['files'][0]['id']}"
+    got = (await client.get(at, headers=ada)).json()
+    assert (await client.get(got["url"])).content.startswith(b"PK")

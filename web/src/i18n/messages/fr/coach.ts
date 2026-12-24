@@ -61,6 +61,7 @@ export default {
   'coach.files.attach': 'Fichiers à envoyer',
   'coach.files.draft': 'Fichiers à envoyer avec ce message',
   'coach.files.sent': 'Fichiers envoyés',
+  'coach.files.made': 'Fichiers créés',
   'coach.files.open': 'Afficher {name}',
   'coach.files.title': 'Fichiers',
   'coach.files.none': 'Aucun fichier dans cette discussion.',
@@ -75,6 +76,7 @@ export default {
   'coach.files.sending': 'Envoi de vos fichiers',
   'coach.files.uploaded': 'Fichiers reçus',
   'coach.files.too_many': 'non ajouté, {max} fichiers au plus par message.',
+  'coach.tool.make_file': 'Préparation d’un fichier',
   'coach.tool.read_chat_file': 'Lecture d’un fichier',
   'coach.notice.file_not_shown':
     'Un fichier n’a pas pu être montré à ce modèle. Envoyez moins de fichiers à la fois, ou du texte.',

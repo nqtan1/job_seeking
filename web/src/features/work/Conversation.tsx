@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Modal } from '@/components/Modal'
-import { FileDetail, SentFiles } from '@/features/coach/Files'
+import { FileDetail, MadeFiles, SentFiles } from '@/features/coach/Files'
 import type { ChatFile } from '@/features/coach/files'
 import { useI18n, useT } from '@/i18n'
 import { reasonText } from '@/lib/reasons'
@@ -56,13 +56,19 @@ export function Conversation({
                   </div>
                 </>
               ) : (
-                <Answer
-                  text={m.text}
-                  claims={claims.filter((c) => c.session_id === m.session_id)}
-                  sources={byId}
-                  onCite={onCite}
-                  onHow={m.session_id ? () => onHow(m.session_id as string) : undefined}
-                />
+                <div className="space-y-3">
+                  <Answer
+                    text={m.text}
+                    claims={claims.filter((c) => c.session_id === m.session_id)}
+                    sources={byId}
+                    onCite={onCite}
+                    onHow={m.session_id ? () => onHow(m.session_id as string) : undefined}
+                  />
+                  <MadeFiles
+                    files={m.files ?? []}
+                    onOpen={(id) => setOpen(m.files?.find((f) => f.id === id))}
+                  />
+                </div>
               )}
             </li>
           ))}

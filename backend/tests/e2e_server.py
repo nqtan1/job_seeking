@@ -35,6 +35,7 @@ from recruitai.modules.candidates.schemas import (
     RawSkill,
 )
 from recruitai.modules.coach.team import ASK, Review
+from recruitai.modules.coach.tools import MAKE
 from recruitai.modules.diary.story import DiaryDraft
 from recruitai.modules.jobs.router import get_job_provider
 from recruitai.modules.jobs.schemas import JobPosition
@@ -136,6 +137,9 @@ CANNED: dict[str, Any] = {
 }
 
 
+PLAN = "# Study plan\n\n1. Read\n2. Write\n\n| Week | Work |\n|---|---|\n| 1 | Read |"
+
+
 def _canned_field(annotation: Any) -> Any:
     if getattr(annotation, "__origin__", None) is list:
         return ["A canned item."]
@@ -156,7 +160,13 @@ class CannedLLMGateway(FakeLLMGateway):
             yield chunk
 
     async def converse(self, **kwargs: Any) -> AsyncGenerator[ChatEvent]:  # type: ignore[override]
-        """A flow's chat asks its first agent, then answers; any other chat answers at once."""
+        """A flow's chat asks its first agent, then answers; asked for a PDF, a chat makes one; any
+        other chat answers at once."""
+        first = kwargs["turns"][0]
+        if len(kwargs["turns"]) == 1 and "my plan as a PDF" in first.text:
+            args = {"title": "Study plan", "content": PLAN, "format": "pdf"}
+            yield ToolCalls([ToolCall(MAKE, args)], None)
+            return
         if len(kwargs["turns"]) == 1 and ASK in {t.name for t in kwargs["tools"]}:
             args = {"agent": "a1", "task": "Answer it.", "why": "It fits best."}
             yield ToolCalls([ToolCall(ASK, args)], None)

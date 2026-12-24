@@ -486,9 +486,8 @@ async def test_chat_with_a_helper_uses_its_instructions_and_its_tools_only(
     assert events[-1][0] == "done"
     first, second = fake_llm.converse_calls
     assert "blunt interview trainer" in first["system"]
-    assert [t.name for t in first["tools"]] == [
-        "get_profile"
-    ]  # its list, not the coach's
+    # its list, not the coach's, and the file every chat can make (ADR 0084)
+    assert [t.name for t in first["tools"]] == ["get_profile", "make_file"]
     assert "profile_json" in second["turns"][-1].results[0].result
 
 
