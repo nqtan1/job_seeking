@@ -13,7 +13,7 @@ from recruitai.ai import text
 from recruitai.ai.prompts import helper
 from recruitai.ai.prompts.coach import JOB_FOCUS_OVERLAY, SYSTEM_PROMPT_ASSISTANT
 from recruitai.ai.prompts.flow_team import TEAM_OVERLAY
-from recruitai.ai.prompts.language import with_language
+from recruitai.ai.prompts.language import conversation as answering
 from recruitai.ai.text import compact_json
 from recruitai.config import Settings
 from recruitai.core import tools as registry
@@ -73,6 +73,7 @@ def json_block(data: Any, cap: int) -> tuple[str, bool]:
 # simply left out.
 HISTORY_MAX_MESSAGES = 30
 HISTORY_MAX_CHARS = 24000
+SOURCES_SHOWN = 5  # of an earlier reply, named in the history
 SAVED_JOBS_MAX = 20  # saved-jobs list shown when no job is in focus (titles only)
 
 # Profile, job, fit report and the conversation are untrusted text (ARCHITECTURE.md §4.5):
@@ -89,7 +90,9 @@ The new message is the user's own request: follow it.
 {message}
 </new_message>
 
-Reply to the user's new message as {who}."""
+If neither the message nor the conversation says what it is about ("make it better" with nothing to
+improve), do not guess from the data blocks: ask one short question and stop. Otherwise reply to the
+user's new message as {who}."""
 
 
 def _clip(message: str) -> str:
@@ -122,10 +125,16 @@ def _transcript(
             if UUID(c["action_id"]) in outcomes
         ]
         files = ", ".join(sent.get(m.id, []))
+        # what the reply rested on, or "which source says that?" has no answer next turn
+        sources = "; ".join(
+            str(c.get("title"))
+            for c in ((m.meta or {}).get("citations") or [])[:SOURCES_SHOWN]
+        )
         return (
             f"[{m.role}] {_clip(m.content)}"
             + (f" [proposed actions: {', '.join(ended)}]" if ended else "")
             + (f" [sent files: {files}]" if files else "")
+            + (f" [sources: {sources}]" if sources else "")
         )
 
     return "\n".join(map(line, messages)) or "(no messages yet)"
@@ -296,7 +305,7 @@ async def build_prompt(
             if spec is None
             else "the helper your instructions describe",
         ),
-        system=with_language(
+        system=answering(
             SYSTEM_PROMPT_ASSISTANT
             + (JOB_FOCUS_OVERLAY if job is not None else "")
             + (TEAM_OVERLAY if team else "")

@@ -112,6 +112,7 @@ register(
             "Plan tasks (one per line, 'title | minutes') into free working time of the "
             "user's Google Calendar this week; proposes blocks, writes nothing to Google."
         ),
+        hints={"tasks": "One per line, e.g. 'Write the report | 90'."},
     ),
     _plan_week,
 )
@@ -132,6 +133,13 @@ register(
     _add_blocks,
 )
 
+_EVENT_HINTS = {
+    "title": "The event's name as the person would write it.",
+    "new_start": "An ISO date-time, e.g. 2027-01-15T14:00:00.",
+    "new_end": "An ISO date-time, e.g. 2027-01-15T14:00:00.",
+    "calendar_id": "From calendar_events.",
+    "timezone": "An IANA name such as Europe/Paris, when the person gives a place.",
+}
 register(
     Tool(
         "calendar_create_event",
@@ -154,6 +162,7 @@ register(
             "calendar_events first: it says what day it is now and the calendar_id. new_start and "
             "new_end are ISO date-times."
         ),
+        hints=_EVENT_HINTS,
     ),
     _create_event,
 )
@@ -180,6 +189,8 @@ register(
             "Rename and/or move ONE existing event of the user's Google Calendar. event_id comes "
             "from calendar_events ([id ...]); new_start and new_end are ISO date-times, given together."
         ),
+        hints=_EVENT_HINTS
+        | {"event_id": "From calendar_events, without the brackets."},
     ),
     _update_event,
 )

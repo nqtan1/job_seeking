@@ -8,6 +8,7 @@ from typing import Any
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _PHONE = re.compile(r"(?:\+?\d[\s().-]*){8,}")
+_YEAR = re.compile(r"(?:19|20)\d\d")
 _URL = re.compile(r"https?://|www\.", re.IGNORECASE)
 _WORD = re.compile(r"\w+", re.UNICODE)
 MAX_QUERY_CHARS = 200
@@ -32,6 +33,14 @@ def identity_tokens(personal_info: dict[str, Any] | None) -> set[str]:
     return tokens
 
 
+def _phone(text: str) -> bool:
+    """Eight digits or more in a row, unless they are only years ("salary Lyon 2025 2026")."""
+    return any(
+        "+" in m[0] or not all(_YEAR.fullmatch(n) for n in re.findall(r"\d+", m[0]))
+        for m in _PHONE.finditer(text)
+    )
+
+
 def query_problem(query: str, personal_info: dict[str, Any] | None) -> str | None:
     """Why this search query must not run, or None. Whole-query refusal, never silent editing."""
     text = query.strip()
@@ -39,7 +48,7 @@ def query_problem(query: str, personal_info: dict[str, Any] | None) -> str | Non
         return "empty_query"
     if len(text) > MAX_QUERY_CHARS:
         return "query_too_long"
-    if _EMAIL.search(text) or _PHONE.search(text) or _URL.search(text):
+    if _EMAIL.search(text) or _phone(text) or _URL.search(text):
         return "personal_data"
     lowered = _fold(text)
     words = {_fold(w) for w in _WORD.findall(text)}

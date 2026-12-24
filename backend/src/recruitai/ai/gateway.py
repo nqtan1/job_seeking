@@ -165,6 +165,8 @@ class GroundedAnswer:
     sources: list[Source]
     queries: list[str]
     suggestions_html: str | None = None
+    # ``text`` with [n] after each passage the provider tied to ``sources[n - 1]`` ("" = it did not)
+    cited: str = ""
 
 
 class LLMGateway(Protocol):

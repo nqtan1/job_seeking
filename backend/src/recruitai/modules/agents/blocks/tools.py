@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -19,6 +18,8 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
+from recruitai.ai.prompts.language import today
+from recruitai.ai.prompts.research import ANSWER_SYSTEM
 from recruitai.config import get_settings
 from recruitai.core import secrets as sealed
 from recruitai.core import tool_calls
@@ -63,10 +64,6 @@ logger = logging.getLogger(__name__)
 
 MAX_EMAIL_BODY = 5_000
 MAX_FAN_OUT = 5  # runs one for_each may start
-SEARCH_SYSTEM = (
-    "Answer the query with the facts you find on the web, briefly and plainly. "
-    "Say so if you find nothing. Never invent a source."
-)
 
 
 Fetcher = Callable[[str], Awaitable[str]]
@@ -112,12 +109,13 @@ async def _web_search(c: Call) -> dict[str, str]:
     answer = await c.llm.ground(
         query=c.get("query"),
         # "this week" means nothing to a model that does not know the date
-        system=f"{SEARCH_SYSTEM} Today is {datetime.now(UTC):%Y-%m-%d}.",
-        feature="flow_web_search@2",
+        system=f"{ANSWER_SYSTEM}\n\n{today()}",
+        feature="flow_web_search@3",
         continuation=False,  # a step that starts a search is quota-checked
     )
     out = {
-        "text": answer.text,
+        "text": answer.cited or answer.text,
+        # one line each, in the order of the [n] in the text
         "sources": "\n".join(f"{s.title}: {s.uri}" for s in answer.sources),
     }
     if answer.suggestions_html:

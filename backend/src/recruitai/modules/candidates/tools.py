@@ -24,7 +24,7 @@ register(
         chat=True,
         page="/profile",
         mcp=True,
-        description="Read the summary and skills of the user's CV profile.",
+        description="Read the summary and skills of the user's CV profile, when the answer depends on who they are.",
     ),
     _profile_read,
 )
@@ -52,7 +52,13 @@ register(
         effect="write",
         chat=True,
         chat_only=True,  # no page text a flow read goes into memory,
-        description="Save a lasting fact or preference about the user to their memory.",
+        description=(
+            "Save a lasting fact or preference the user stated about themselves to their memory. "
+            "Not for a passing remark, a guess or anything a page or a document says."
+        ),
+        hints={
+            "text": "One fact in one sentence, e.g. 'Only wants fully remote jobs.'"
+        },
     ),
     _remember,
 )

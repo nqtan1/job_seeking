@@ -38,7 +38,7 @@ MAX_TOOLS = 12
 DEFAULT_TOOLS = ["profile_read", "job_lookup", "fit_read", "web_search"]
 
 
-READ_PAGE = "read_page"  # for an agent's runs only: chat never offers it (ADR 0069)
+READ_PAGE = "read_page"  # for an agent's runs (ADR 0069); the chat reads pages with web_research (ADR 0082)
 
 
 def agent_tool(id: str) -> bool:

@@ -19,12 +19,22 @@ from recruitai.ai.compress import fit
 from recruitai.ai.gateway import (
     BackendCapabilities,
     LLMGateway,
+    TextPart,
     generate_retrying_invalid,
 )
-from recruitai.ai.prompts.language import with_language
+from recruitai.ai.prompts.language import conversation
 from recruitai.ai.prompts.session import FEATURE
 from recruitai.ai.routing import with_model
-from recruitai.ai.text import compact_json, locate
+from recruitai.ai.text import (
+    addresses,
+    compact_json,
+    known_links,
+    locate,
+    restore,
+    short_addresses,
+    swap,
+    without_addresses,
+)
 from recruitai.config import Settings, get_settings
 from recruitai.core import inbox, run_events, tool_calls
 from recruitai.core import tools as registry
@@ -73,9 +83,12 @@ READ_FILE = registry.Tool(
 )  # fmt: skip
 
 
+MAX_VALUE = 2_000
+
+
 class Arg(BaseModel):
     name: str = Field(max_length=64)
-    value: str = Field(max_length=2_000)
+    value: str = Field(max_length=MAX_VALUE)
 
 
 class Next(BaseModel):
@@ -87,7 +100,7 @@ class Next(BaseModel):
     done: bool
     tool: str = Field("", max_length=64)
     inputs: list[Arg] = Field(default_factory=list, max_length=10)
-    answer: str = Field("", max_length=4_000)
+    answer: str = Field("", max_length=12_000)
 
 
 async def queue(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> UUID:
@@ -278,10 +291,13 @@ async def _plan(
     skills, lessons = await helpers.guidance(
         db, org_id=org, agent_id=session.agent_id, work_id=session.work_id
     )
-    old, recent = split_window([s for s in earlier if s.n < current.n])
+    short = short_addresses(
+        "\n".join(str((s.result or {}).get("sources", "")) for s in earlier)
+    )
+    old, recent = split_window([s for s in earlier if s.n < current.n], short)
     digest = (
         await fit(
-            llm, "\n\n".join(step_line(s) for s in old), budget=DIGEST_CHARS,
+            llm, "\n\n".join(step_line(s, short) for s in old), budget=DIGEST_CHARS,
             purpose="the first steps of a research session (what it did and found), read by the agent that continues it",
         )
         if old
@@ -304,6 +320,7 @@ async def _plan(
             (m.role, files.with_names(m.text, names.get(m.id, []))) for m in said
         ],
         steps=recent,
+        short=short,
         digest=digest,
         tools=[*tools, READ_FILE] if seen.more else tools,
         files=seen,
@@ -312,12 +329,23 @@ async def _plan(
         papers=[f"{p.title or '(untitled)'} ({p.kind})" for p in chosen],
         about=await registry.about(db, org, ABOUT_CHARS),
     )
-    system = with_language(system, await identity.user_language(db, session.user_id))
+    system = conversation(system, await identity.user_language(db, session.user_id))
     await db.commit()  # nothing held open across the model call
+    parts = [  # the agent's earlier answers link to them too
+        TextPart(swap(p.text, short)) if isinstance(p, TextPart) else p for p in parts
+    ]
     try:
         plan = await generate_retrying_invalid(
             llm, schema=Next, system=system, parts=parts, feature=FEATURE
         )
+        plan.answer = restore(plan.answer, short)
+        plan.thought = without_addresses(plan.thought)
+        for given in plan.inputs:
+            value = restore(given.value, short)
+            # past the field's own limit a stored plan could not be read again
+            given.value = (
+                value if len(value) <= MAX_VALUE else without_addresses(given.value)
+            )
     except AppError as exc:  # quota, outage: the session ends, the call is not retried
         await stop(db, session, current, exc.code, title="plan")
         return None
@@ -355,6 +383,14 @@ async def _answer(
     ):  # fmt: skip
         await db.rollback()  # the sweep ended it meanwhile
         return
+    # a link neither this work's messages nor a step ever held is made up: its words stay
+    seen = [
+        str(v)
+        for s in await repo.steps(db, org_id=org, session_id=session.id)
+        for v in (s.result or {}).values()
+    ]
+    said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    answer = known_links(answer, *(m.text for m in said), *seen)
     await repo.add_message(
         db, org_id=org, work_id=session.work_id, session_id=session.id, role="agent",
         text=registry.visible(answer).strip() or "…",
@@ -467,7 +503,15 @@ async def _run_tool(
         return False
     names = {n for n, _ in tool.inputs}
     values = {a.name: a.value for a in plan.inputs if a.name in names}
-    if actor.via == "session" and exfil.needs_review(tool, values):
+    if (
+        actor.via == "session"
+        and exfil.needs_review(tool, values)
+        # only for read_page, which sends nothing but the address: another tool's inputs could carry data
+        and not (
+            tool.id == "read_page"
+            and values.get("url", "").strip() in addresses(await _said(db, session))
+        )
+    ):
         await _wait(db, session, current, tool.id)  # a person looks before it goes out
         return False
     await _emit(
@@ -501,6 +545,13 @@ async def _run_tool(
     )
     await repo.set_session(db, org_id=org, session_id=session.id, ai_uses=tool.ai_uses)
     return await next_step(db, session, current, "ok", tool.id, "ok")
+
+
+async def _said(db: AsyncSession, session: WorkSession) -> str:
+    """What the person wrote in this work. An address of theirs carries nothing out, whatever its
+    shape (ADR 0069); a search result still waits for them (Google's grounding terms, ADR 0082)."""
+    said = await repo.messages(db, org_id=session.org_id, work_id=session.work_id)
+    return "\n".join(m.text for m in said if m.role == "person")
 
 
 async def _read_file(

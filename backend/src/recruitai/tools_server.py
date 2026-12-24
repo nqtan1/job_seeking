@@ -37,11 +37,16 @@ LLMFor = Callable[[AsyncSession, UUID, UUID], Awaitable[LLMGateway]]
 def schema(tool: registry.Tool) -> types.Tool:
     """Every input and output is text (the registry's contract); the effect is a hint to clients."""
     text = {"type": "string"}
+    hints = tool.hints
     return types.Tool(
         name=tool.id,
+        description=tool.description,
         input_schema={
             "type": "object",
-            "properties": {name: text for name, _ in tool.inputs},
+            "properties": {
+                n: text | ({"description": hints[n]} if n in hints else {})
+                for n, _ in tool.inputs
+            },
             "required": [name for name, required in tool.inputs if required],
         },
         output_schema={

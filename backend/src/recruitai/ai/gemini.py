@@ -118,7 +118,7 @@ def _count(call: Meter, usage: types.GenerateContentResponseUsageMetadata) -> No
 
 
 # Calls that reason before they answer (the chat, agent sessions); the rest stay quick and cheap.
-_THINKS = frozenset({"coach", "helper", "helper_smart"})
+_THINKS = frozenset({"coach", "helper", "helper_smart", "session"})
 
 
 def _thinking(
@@ -130,6 +130,24 @@ def _thinking(
         include_thoughts=show,
         thinking_level=types.ThinkingLevel(settings.ai_thinking_level.upper()),
     )
+
+
+def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) -> str:
+    """``text`` with [n] where Google says a passage rests on a source (offsets are in UTF-8 bytes).
+    ``numbers``: Google's index of a source -> its number in our list."""
+    marks: dict[int, set[int]] = {}
+    for s in meta.grounding_supports or []:
+        end = s.segment.end_index if s.segment else None
+        if end is not None:
+            found = {
+                numbers[i] for i in s.grounding_chunk_indices or [] if i in numbers
+            }
+            marks.setdefault(end, set()).update(found)
+    raw = text.encode()
+    for end in sorted(marks, reverse=True):
+        mark = "".join(f"[{n}]" for n in sorted(marks[end]))
+        raw = raw[:end] + mark.encode() + raw[end:]
+    return raw.decode(errors="ignore")
 
 
 def _to_genai_part(part: Part) -> types.Part:
@@ -455,7 +473,8 @@ class GeminiGateway:
         candidate = response.candidates[0] if response.candidates else None
         meta = candidate.grounding_metadata if candidate else None
         sources: list[Source] = []
-        for chunk in (meta.grounding_chunks or []) if meta else []:
+        numbers: dict[int, int] = {}
+        for i, chunk in enumerate((meta.grounding_chunks or []) if meta else []):
             web = chunk.web
             if (
                 web is not None
@@ -469,10 +488,12 @@ class GeminiGateway:
                         domain=web.domain,
                     )
                 )
+                numbers[i] = len(sources)
         entry = meta.search_entry_point if meta else None
         return GroundedAnswer(
             text=(response.text or "").strip(),
             sources=sources,
             queries=list(meta.web_search_queries or []) if meta else [],
             suggestions_html=entry.rendered_content if entry else None,
+            cited=_cited(response.text or "", meta, numbers).strip() if meta else "",
         )

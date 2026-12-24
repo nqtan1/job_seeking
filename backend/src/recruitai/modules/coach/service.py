@@ -34,6 +34,7 @@ from recruitai.ai.gateway import (
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.ai.routing import check_choice, with_model
+from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
 from recruitai.core.export import rows_as_dicts
@@ -311,10 +312,10 @@ def _meta(raw: dict[str, Any] | None) -> MessageMeta | None:
 
 
 Event = tuple[str, dict[str, Any]]
-TOOL_TIMEOUT_S = 25.0
+TOOL_TIMEOUT_S = 45.0  # a full web answer takes 10 to 30 s
 THOUGHT_MAX = 8_000  # stored with the reply: what the person can read back later
 MAX_CALLS_PER_ROUND = 4
-MAX_WEB_SEARCHES_PER_TURN = 2  # each one is a metered, billed grounded call
+MAX_WEB_SEARCHES_PER_TURN = 4  # each one is a metered, billed grounded call
 
 
 def _is_5xx(exc: UpstreamUnavailable) -> bool:
@@ -422,7 +423,7 @@ async def stream_reply(
     )
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language,
-        user_id=user_id, lane=lane, message=content, seen=seen, caps=caps,
+        user_id=user_id, lane=lane, message=content, seen=seen, caps=caps, history=history,
     )  # fmt: skip
     degraded: list[str] = []
     if settings.coach_job_focus and not web and prompt.job_attached:
@@ -527,6 +528,7 @@ def _turn_tools(
     message: str,
     seen: files.View,
     caps: BackendCapabilities,
+    history: list[Message],
 ) -> tuple[list[ToolSpec], tools_module.ToolContext, bool]:
     """(tools offered this turn, their context, whether web grounding is available)."""
     # ``caps``: the model that talks; the tools keep their own (``llm``)
@@ -562,6 +564,9 @@ def _turn_tools(
         message=message,
         files=seen,
         scope=tuple(conversation.scope or ()),
+        given=addresses(
+            "\n".join([message, *(m.content for m in history if m.role == "user")])
+        ),
     )
     return tools, tool_ctx, web
 
@@ -760,7 +765,7 @@ async def _answer_calls(
                 "coach tool failed",
                 extra={"tool": logged, "error_type": type(exc).__name__},
             )
-            run = tools_module.ToolRun({"error": "tool_failed"}, label, ok=False)
+            run = tools_module.refused("tool_failed", label)
             state.degraded.append(
                 "web_unavailable" if call.name == "web_research" else "tool_error"
             )
@@ -884,7 +889,7 @@ async def _run_tool(
         state.findings.append(flow_chat.Finding("", "source", text))
         return tools_module.ToolRun(got, label, ok="error" not in got)
     if tool is None or call.name not in {t.name for t in tools}:
-        return tools_module.ToolRun({"error": "unknown_tool"}, label, ok=False)
+        return tools_module.refused("unknown_tool", label)
     if tools_module.proposed(tool):
         return await actions.propose(
             call,
@@ -894,7 +899,10 @@ async def _run_tool(
             state.proposals,
             read_untrusted=state.read_untrusted,
         )
-    if call.name == "web_research" and state.searches >= MAX_WEB_SEARCHES_PER_TURN:
+    searching = (
+        call.name == "web_research" and not str(call.args.get("url") or "").strip()
+    )
+    if searching and state.searches >= MAX_WEB_SEARCHES_PER_TURN:
         return tools_module.ToolRun(
             {
                 "error": "research_limit",
@@ -903,7 +911,7 @@ async def _run_tool(
             label,
             ok=False,
         )
-    state.searches += call.name == "web_research"
+    state.searches += searching
     # reading the job in focus again adds no new outsider (it is already in the prompt)
     state.read_untrusted |= tool.untrusted and tool.id != "job_lookup"
     return await asyncio.wait_for(

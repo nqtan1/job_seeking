@@ -127,9 +127,15 @@ register(
         untrusted=True,
         mcp=True,
         settings=_settings(),
+        hints={
+            "query": "What the passage would say, e.g. 'memory used by an 8B model at 4-bit'.",
+            "k": "How many passages (a number; more for a comparison across papers).",
+        },
         description=(
             "Search the papers in the user's library; returns the closest passages "
-            "with their item id and page, to cite. If not_searchable is set, say what it says. "
+            "with their item id and page, to cite. Use it whenever the question may be answered by "
+            "their own papers, before the web; search once per idea, with other words when the "
+            "passages do not answer. If not_searchable is set, say what it says. "
             "searched_in names the only collections or papers the user lets this search cover (empty = "
             "the whole library): if the answer is not there, say so and that they can change it."
         )

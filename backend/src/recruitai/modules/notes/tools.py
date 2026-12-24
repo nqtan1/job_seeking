@@ -49,7 +49,12 @@ register(
         flag=FLAG,
         chat=True,
         mcp=True,
-        description="Save a note (title, body, source link) for the user.",
+        description="Save a note for the user, only when they ask to keep something.",
+        hints={
+            "title": "A few words that say what it is about.",
+            "body": "The full text to keep, in Markdown.",
+            "source_url": "The page it comes from, when there is one.",
+        },
     ),
     _save_note,
 )
@@ -62,7 +67,11 @@ register(
         ai_uses=1,
         flag=FLAG,
         mcp=True,
-        description="Summarise a text and pick out its key quotes.",
+        description="Summarise a text you already have and pick out its key quotes. It fetches nothing.",
+        hints={
+            "text": "The text itself, not a link.",
+            "focus": "What the summary is for.",
+        },
     ),
     _summarise,
 )

@@ -27,6 +27,7 @@ AGENTS = (
     "coach",
     "helper",
     "helper_smart",
+    "session",
     "summarise",
     "flow_web_search",
     "flow_draft",
@@ -262,7 +263,7 @@ class Settings(BaseSettings):
     diary_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
-    coach_max_steps: int = Field(5, ge=1, le=8)
+    coach_max_steps: int = Field(6, ge=1, le=8)
     # Agent sessions on a piece of work (modules/work): checked before every step; the first one
     # reached stops the session with its reason.
     session_max_steps: int = Field(20, ge=1)

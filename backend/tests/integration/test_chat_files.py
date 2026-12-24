@@ -436,7 +436,7 @@ async def test_the_picked_model_talks_and_the_rest_keeps_its_own(
     )
     fake_llm.queue(STEP, answer("Done."))
     await loop.step(db_session, llm, org_id=org, session_id=sid)
-    assert used[-1]["helper"] == "lite-1" and used[-1]["coach"] != "lite-1"
+    assert used[-1]["session"] == "lite-1" and used[-1]["coach"] != "lite-1"
 
     for path, body in (
         (f"{CHAT}/{chat}/messages", {"content": "Hi", "model": "gone-1"}),

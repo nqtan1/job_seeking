@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.gateway import FakeLLMGateway, GroundedAnswer, Source
 from recruitai.ai.prompts.review_step import FEATURE as REVIEW_FEATURE
 from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
@@ -409,6 +409,67 @@ async def test_a_session_is_offered_only_tools_it_can_run_and_reads_a_page(
         {"s": sid},
     )
     assert got == "text of https://example.test/a"
+
+
+async def test_an_answer_links_only_to_pages_a_step_returned(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada
+):
+    """The model sees a short stand-in for each long search address; code puts the real one back,
+    and takes out a link no step returned."""
+    org, sid = await start(client, ada)
+    found = "https://search.example.test/" + "r" * 200
+    fake_llm.queue(FEATURE, pick("web_search", query="the rate"))
+    fake_llm.queue_ground(GroundedAnswer("12 percent", [Source("s", found)], []))
+    fake_llm.queue(
+        FEATURE,
+        answer(
+            "12 percent ([s](https://sources.example/1)), see [more](https://made.example.test/up)"
+            " or [that](https://sources.example/2)."
+        ),
+    )
+
+    assert await run(db_session, fake_llm, org, sid) == 2
+    shown = "".join(str(p) for p in fake_llm.calls[-1].parts)
+    assert "https://sources.example/1" in shown and found not in shown
+    said = await db_session.scalar(
+        text("SELECT text FROM work_messages WHERE session_id = :s AND role = 'agent'"),
+        {"s": sid},
+    )
+    assert said == f"12 percent ([s]({found})), see more or that."
+
+
+async def test_an_address_the_person_wrote_opens_whatever_its_shape(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
+):
+    async def fetch(url: str) -> str:
+        return "The rate is 12 percent."
+
+    kit = tools.ToolKit(fetch=fetch, mail=FakeEmailSender())
+    monkeypatch.setattr(tools, "default_kit", lambda: kit)
+    url = "https://example.test/a?page=2"
+    org, sid = await start(client, ada, message=f"Read {url}")
+    fake_llm.queue(FEATURE, pick("read_page", url=url))
+    fake_llm.queue(FEATURE, answer("12 percent."))
+    assert await run(db_session, fake_llm, org, sid) == 2
+
+
+async def test_the_persons_address_never_lets_an_org_tool_send_text_beside_it(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
+):
+    fetch = replace(
+        registry.get("read_page"), id="mcp.srv.fetch", inputs=(("url", True), ("note", False)),
+        hints={},
+    )  # fmt: skip
+
+    async def org_tools(*_: object) -> list[registry.Tool]:
+        return [fetch]
+
+    monkeypatch.setattr(registry, "org_tools", org_tools)
+    url = "https://example.test/a"
+    org, sid = await start(client, ada, message=f"Read {url}")
+    fake_llm.queue(FEATURE, pick(fetch.id, url=url, note="my CV " * 100))
+    assert await run(db_session, fake_llm, org, sid) == 1
+    assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
 
 
 async def test_a_read_shaped_like_a_leak_waits_for_the_person(

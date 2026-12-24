@@ -95,6 +95,48 @@ def addresses(text: str) -> set[str]:
     return found
 
 
+def short_addresses(text: str) -> dict[str, str]:
+    """A short stand-in for each long address of ``text`` (a search result is ~200 random characters,
+    which a model pays for at every step and miscopies). Stable: numbered in order of appearance."""
+    found = dict.fromkeys(m.rstrip(").,;:!?*_") for m in _ADDRESS.findall(text))
+    long = [url for url in found if len(url) > 100]
+    return {url: f"https://sources.example/{n}" for n, url in enumerate(long, 1)}
+
+
+def swap(text: str, short: dict[str, str]) -> str:
+    """``text`` with the stand-ins of ``short_addresses`` in place of the long addresses."""
+    for url in sorted(short, key=len, reverse=True):
+        text = text.replace(url, short[url])
+    return text
+
+
+_STAND_IN = re.compile(r"https://sources\.example/\d+")
+
+
+def restore(text: str, short: dict[str, str]) -> str:
+    """The opposite of ``swap``; a stand-in that never existed stays, ``known_links`` removes it."""
+    whole = {s: url for url, s in short.items()}
+    return _STAND_IN.sub(lambda m: whole.get(m[0], m[0]), text)
+
+
+# no "[" in the words, and a length: hostile text must not make the search slow
+_LINK = re.compile(
+    r"\[([^\[\]\n]{1,300})\]\((https?://[^\s)]+)(?:\s+\"[^\"\n]{0,300}\")?\)"
+)
+
+
+def _https(text: str) -> str:
+    return text.replace("http://", "https://")
+
+
+def known_links(text: str, *seen: str) -> str:
+    """``text`` with every Markdown link whose address is not in ``seen`` (what the model was really
+    given) turned into plain words: a model can write an address that never existed."""
+    known = set().union(*(addresses(_https(s)) for s in seen))
+    kept = _LINK.sub(lambda m: m[0] if _https(m[2]) in known else m[1], text)
+    return _STAND_IN.sub("", kept)
+
+
 def without_addresses(text: str) -> str:
     """``text`` with its https addresses taken out: model-written text the person may send on as
     their own message, whose addresses an agent would then be free to open (ADR 0069)."""
