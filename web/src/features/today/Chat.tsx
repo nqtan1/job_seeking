@@ -1,4 +1,4 @@
-import { Maximize2, MessageCircle, Plus } from 'lucide-react'
+import { Maximize2, MessageCircle, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AiNote } from '@/components/AiNote'
@@ -75,7 +75,7 @@ function ChatColumn(p: {
         </h2>
         {p.id && (
           <Button size="sm" variant="ghost" disabled={!!pending} onClick={p.onNew}>
-            <Plus /> {t('nav.new_chat')}
+            <SquarePen /> {t('nav.new_chat')}
           </Button>
         )}
         <Link

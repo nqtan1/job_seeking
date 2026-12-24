@@ -1,8 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MessageBox } from '@/features/work/MessageBox'
-import { useModelChoice } from '@/lib/useModelChoice'
-import { ModelPicker } from '@/components/ModelPicker'
 import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
@@ -30,7 +28,15 @@ test('a work takes a pasted picture and the model picked; a refusal keeps both',
   })
   const drafts = screen.getByRole('list', { name: 'Files to send with this message' })
   expect(within(drafts).getByText('shot.png')).toBeInTheDocument()
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'big-1')
+  // the model is in sight; its list opens in place, and closes once one is picked
+  const pick = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  await pick('Model: Auto')
+  await pick('Lite fast')
+  expect(screen.queryByRole('region', { name: 'Model' })).not.toBeInTheDocument()
+  await pick('Model: Lite')
+  expect(screen.getByRole('button', { name: 'Lite fast', pressed: true })).toBeInTheDocument()
+  await pick('Big careful')
+  expect(screen.getByRole('button', { name: 'Remove Big' })).toBeInTheDocument()
 
   let busy = true
   mocks.POST.mockImplementation(async (url: string) =>
@@ -56,29 +62,20 @@ test('a work takes a pasted picture and the model picked; a refusal keeps both',
   expect(box).toHaveValue('')
 })
 
-function Picked() {
-  const choice = useModelChoice()
-  return (
-    <>
-      <ModelPicker choice={choice} />
-      <output>{choice.model ?? 'the app chooses'}</output>
-    </>
-  )
-}
-
 test('the pick is remembered, dropped when no longer offered, and hidden with nothing to pick', async () => {
-  const first = renderWithApp(<Picked />)
-  expect(screen.getByText('the app chooses')).toBeInTheDocument()
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'lite-1')
+  const open = () => renderWithApp(<MessageBox workId="w1" />)
+  const first = open()
+  await userEvent.click(screen.getByRole('button', { name: 'Model: Auto' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Lite fast' }))
   first.unmount()
-  const again = renderWithApp(<Picked />)
-  expect(screen.getByText('lite-1')).toBeInTheDocument()
+  const again = open()
+  expect(screen.getByRole('button', { name: 'Model: Lite' })).toBeInTheDocument()
   again.unmount()
   me.data = { chat_models: [MODELS[1]] }
-  const gone = renderWithApp(<Picked />)
-  expect(screen.getByText('the app chooses')).toBeInTheDocument()
+  const gone = open()
+  expect(screen.getByRole('button', { name: 'Model: Auto' })).toBeInTheDocument()
   gone.unmount()
   me.data = {}
-  renderWithApp(<Picked />)
-  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  open()
+  expect(screen.queryByRole('button', { name: /^Model/ })).not.toBeInTheDocument()
 })

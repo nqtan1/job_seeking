@@ -3,34 +3,30 @@ import {
   Check,
   Copy,
   FileText,
+  Library,
   RefreshCw,
-  SendHorizontal,
   Sparkles,
-  Square,
   Trash2,
   UserRound,
-  X,
 } from 'lucide-react'
-import { cn } from 'cn'
-import { useState, type ComponentProps, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { ModelPicker } from '@/components/ModelPicker'
 import { Kicker } from '@/components/type/Kicker'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
+import { useLibraryText } from '@/features/library/messages'
+import { ScopePicker, type ScopeBar } from '@/features/library/ScopeBar'
 import { useT, type Key } from '@/i18n'
-import { ScopeBar } from '@/features/library/ScopeBar'
-import { sendsMessage } from '@/lib/keys'
 import type { ModelChoice } from '@/lib/useModelChoice'
 import { useDeleteConversation, type Citation } from './api'
-import { AttachButton, DraftList } from './Files'
-import { useFileDrop, type DraftFiles } from './files'
+import type { DraftFiles } from './files'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
+import { MessageField } from './MessageField'
+import type { Option } from './Options'
 
 const PROMPTS = [
   { icon: UserRound, key: 'cv' },
@@ -144,64 +140,62 @@ type Focus = {
   disabled?: boolean
 }
 
-/** The job the chat is focused on: a chip with a remove action, or a picker to attach one.
- *  ponytail: a native select over the saved jobs (50 max), a searchable picker if needed. */
-function JobFocus({ jobId, focus, onChange, disabled }: Focus) {
+/** The job the chat is about. */
+function useJobOption({ jobId, focus, onChange }: Focus): Option {
   const t = useT()
-  const list = useJobs().data ?? []
-  const found = list.find((j) => j.id === jobId)
-  const title = focus?.title ?? found?.data.title
+  // ponytail: the saved jobs (50 max) in one list, a search box if people keep more
+  const jobs = useJobs().data ?? []
+  const found = jobs.find((j) => j.id === jobId)
+  const title = focus?.title ?? found?.data.title ?? t('coach.focus.this_job')
   const company = focus?.company ?? found?.data.company.name
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
-      {jobId ? (
-        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper py-0.5 pr-0.5 pl-2.5">
-          <Briefcase className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <span className="truncate">
-            {t('coach.focus.on')} <strong>{title ?? t('coach.focus.this_job')}</strong>
-            {company && ` · ${company}`}
-          </span>
-          <button
-            type="button"
-            aria-label={t('coach.focus.remove')}
-            disabled={disabled}
-            className="rounded-full p-1 hover:bg-accent"
-            onClick={() => onChange(null)}
-          >
-            <X className="size-3.5" />
-          </button>
-        </span>
-      ) : (
-        <span className="hidden text-muted-foreground sm:inline">{t('coach.focus.none')}</span>
-      )}
-      {list.length > 0 && (
-        <NativeSelect
-          size="sm"
-          aria-label={t('coach.focus.select_aria')}
-          value=""
-          disabled={disabled}
-          onChange={(e) => e.target.value && onChange(e.target.value)}
-          className="max-w-64 min-w-0 [&_select]:rounded-full [&_select]:bg-background [&_select]:text-xs"
-        >
-          <NativeSelectOption value="">
-            {jobId ? t('coach.focus.switch') : t('coach.focus.choose')}
-          </NativeSelectOption>
-          {list
-            .filter((j) => j.id !== jobId)
-            .map((j) => (
-              <NativeSelectOption key={j.id} value={j.id}>
-                {j.data.title} · {companyOf(j)}
-              </NativeSelectOption>
-            ))}
-        </NativeSelect>
-      )}
-    </div>
-  )
+  const name = company ? `${title} · ${company}` : title
+  return {
+    id: 'job',
+    icon: Briefcase,
+    label: t('coach.focus.label'),
+    rest: t('coach.focus.label'),
+    value: jobId ? name : '',
+    clear: () => onChange(null),
+    note: jobs.length ? undefined : t('coach.focus.empty'),
+    chosen: jobId ?? '',
+    onPick: (id) => onChange(id || null),
+    items: [
+      { id: '', name: t('coach.focus.none') },
+      ...jobs.map((j) => ({ id: j.id, name: j.data.title, note: companyOf(j) })),
+    ],
+  }
 }
 
-/** The message box: files and text, the job in focus underneath, send (or stop while a reply
- *  streams). Files are picked, dropped on the box or pasted;
- *  the person may pick the model that answers. */
+type Scope = Pick<ComponentProps<typeof ScopeBar>, 'scope' | 'onChange' | 'error'>
+
+/** Where agents search the library (ADR 0081). */
+function useScopeOption(p?: Scope): Option | undefined {
+  const t = useLibraryText()
+  if (!p) return
+  const [one, more] = p.scope
+  return {
+    id: 'scope',
+    icon: Library,
+    label: t('library.scope.where'),
+    rest: t('library.title'),
+    value: more
+      ? t('library.scope.places', { n: p.scope.length })
+      : one
+        ? one.title || t(one.kind === 'gone' ? 'library.scope.gone' : 'library.untitled')
+        : '',
+    clear: () => p.onChange([]),
+    items: [{ id: '', name: t('library.scope.whole') }],
+    chosen: one ? undefined : '',
+    onPick: () => p.onChange([]),
+    body: (
+      <div className="border-t border-rule pt-2">
+        <ScopePicker scope={p.scope} onChange={p.onChange} />
+      </div>
+    ),
+  }
+}
+
+/** The chat's message box; its own options are the job and where the library is searched. */
 export function Composer(props: {
   text: string
   setText: (text: string) => void
@@ -211,87 +205,24 @@ export function Composer(props: {
   onStop: () => void
   focus: Focus
   choice: ModelChoice
-  scope?: ComponentProps<typeof ScopeBar> // where the library is searched
+  scope?: Scope
 }) {
   const t = useT()
-  const { text, setText, draft, pending, send, onStop } = props
-  const drop = useFileDrop(draft, pending)
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    void send(text)
-  }
-  const onKey = (e: KeyboardEvent) => {
-    if (sendsMessage(e)) {
-      e.preventDefault()
-      void send(text)
-    }
-  }
+  const { focus, send, scope, ...box } = props
+  const job = useJobOption(focus)
+  const where = useScopeOption(scope)
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-col bg-paper pt-2 pb-1">
-      {/* above the box, and it scrolls when room is short: the box and Send never leave the window */}
-      {props.scope && (
-        <div className="relative min-h-0 overflow-y-auto px-1 pb-1">
-          <ScopeBar {...props.scope} disabled={pending} />
-        </div>
-      )}
-      <div
-        {...drop.box}
-        className={cn(
-          'shrink-0 rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
-          drop.over && 'border-vermilion bg-sheet',
-        )}
-      >
-        <DraftList draft={draft} disabled={pending} />
-        <textarea
-          aria-label={t('coach.message_aria')}
-          aria-describedby="coach-hint"
-          rows={1}
-          value={text}
-          maxLength={MAX_MESSAGE}
-          placeholder={t('coach.placeholder')}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKey}
-          onPaste={drop.onPaste}
-          className="max-h-40 min-h-10 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm [field-sizing:content]"
-        />
-        <div className="flex flex-wrap items-center gap-2 px-1">
-          <AttachButton draft={draft} disabled={pending} />
-          {/* words or a job need room: in a narrow column the model and Send go on the next line */}
-          <div className="min-w-0 flex-1 has-[button,select]:basis-36 sm:basis-36">
-            <JobFocus {...props.focus} disabled={props.focus.disabled || pending} />
-          </div>
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            <ModelPicker choice={props.choice} disabled={pending} />
-            {pending ? (
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                aria-label={t('coach.stop')}
-                onClick={onStop}
-              >
-                <Square />
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="icon"
-                aria-label={t('coach.send')}
-                disabled={!text.trim() && !draft.files.length}
-              >
-                <SendHorizontal />
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-      <p
-        id="coach-hint"
-        className="mt-1.5 shrink-0 px-1 text-xs text-soft max-md:sr-only pointer-coarse:hidden"
-      >
-        {t('coach.composer_hint')}
-      </p>
-    </form>
+    <>
+      <MessageField
+        {...box}
+        label={t('coach.message_aria')}
+        placeholder={t('coach.placeholder')}
+        maxLength={MAX_MESSAGE}
+        onSend={() => void send(props.text)}
+        options={[where, job].filter((o) => !!o)}
+      />
+      <ErrorMessage error={scope?.error} />
+    </>
   )
 }
 

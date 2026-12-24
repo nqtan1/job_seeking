@@ -1,12 +1,7 @@
-import { cn } from 'cn'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { ModelPicker } from '@/components/ModelPicker'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { sendsMessage } from '@/lib/keys'
-import { AttachButton, DraftList } from '@/features/coach/Files'
-import { useDraftFiles, useFileDrop } from '@/features/coach/files'
+import { useDraftFiles } from '@/features/coach/files'
+import { MessageField } from '@/features/coach/MessageField'
 import { useModelChoice } from '@/lib/useModelChoice'
 import { usePostMessage } from './api'
 import { useWorkText } from './messages'
@@ -18,17 +13,13 @@ const BUSY = ['session_running', 'review_pending'] as const
  *  do first), not as an error. */
 export function MessageBox({ workId }: { workId: string }) {
   const t = useWorkText()
-  const id = useId()
   const post = usePostMessage(workId)
   const draft = useDraftFiles()
   const choice = useModelChoice()
-  const drop = useFileDrop(draft, post.isPending)
   const [text, setText] = useState('')
   const code = (post.error as { code?: string } | null)?.code
   const busy = BUSY.find((c) => c === code)
-  const ready = !!text.trim() || draft.files.length > 0
-  const send = () => {
-    if (!ready || post.isPending) return
+  const send = () =>
     post.mutate(
       { message: text.trim(), files: draft.files, model: choice.model },
       {
@@ -38,50 +29,18 @@ export function MessageBox({ workId }: { workId: string }) {
         },
       },
     )
-  }
   return (
-    <form
-      className="shrink-0 space-y-2 border-t-2 border-ink bg-paper pt-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        send()
-      }}
-    >
-      <Label htmlFor={id} className="sr-only">
-        {t('work.message')}
-      </Label>
-      <div
-        {...drop.box}
-        className={cn(
-          'rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
-          drop.over && 'border-vermilion bg-sheet',
-        )}
-      >
-        <DraftList draft={draft} disabled={post.isPending} />
-        <textarea
-          id={id}
-          rows={2}
-          value={text}
-          readOnly={post.isPending}
-          placeholder={t('work.message_ph')}
-          onChange={(e) => setText(e.target.value)}
-          onPaste={drop.onPaste}
-          onKeyDown={(e) => {
-            if (sendsMessage(e)) {
-              e.preventDefault()
-              send()
-            }
-          }}
-          className="max-h-40 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none md:text-sm [field-sizing:content]"
-        />
-        <div className="flex flex-wrap items-center gap-2 px-1">
-          <AttachButton draft={draft} disabled={post.isPending} />
-          <ModelPicker choice={choice} disabled={post.isPending} />
-          <Button type="submit" className="ml-auto" disabled={!ready} loading={post.isPending}>
-            {t('work.send')}
-          </Button>
-        </div>
-      </div>
+    <div className="flex min-h-0 flex-col">
+      <MessageField
+        label={t('work.message')}
+        placeholder={t('work.message_ph')}
+        text={text}
+        setText={setText}
+        draft={draft}
+        choice={choice}
+        pending={post.isPending}
+        onSend={send}
+      />
       {busy ? (
         <p role="status" className="t-ui text-soft">
           {t(`work.busy.${busy}`)}
@@ -89,6 +48,6 @@ export function MessageBox({ workId }: { workId: string }) {
       ) : (
         <ErrorMessage error={post.error} />
       )}
-    </form>
+    </div>
   )
 }

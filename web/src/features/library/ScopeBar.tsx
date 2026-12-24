@@ -18,7 +18,7 @@ type Props = {
 }
 
 /** Collections first, then the papers a title search lists, to tick. */
-function Picker({ scope, onChange, disabled }: Props) {
+export function ScopePicker({ scope, onChange, disabled }: Props) {
   const t = useLibraryText()
   const [q, setQ] = useState('')
   const lib = useLibrary({ group: '', kind: 'paper', q })
@@ -47,7 +47,7 @@ function Picker({ scope, onChange, disabled }: Props) {
     )
   }
   return (
-    <div className="space-y-2 border border-rule bg-paper p-3">
+    <div className="space-y-2">
       <Input
         type="search"
         value={q}
@@ -138,8 +138,8 @@ export function ScopeBar({
           {t(open ? 'library.scope.done' : 'library.scope.choose')}
         </Button>
       </div>
-      <div id={picker} hidden={!open}>
-        {open && <Picker scope={scope} onChange={onChange} disabled={disabled} />}
+      <div id={picker} hidden={!open} className="border border-rule bg-paper p-3">
+        {open && <ScopePicker scope={scope} onChange={onChange} disabled={disabled} />}
       </div>
       {note && (open || scope.length > 0) && <p className="t-note">{note}</p>}
       <ErrorMessage error={error} />

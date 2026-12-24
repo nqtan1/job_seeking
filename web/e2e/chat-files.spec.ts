@@ -51,14 +51,16 @@ test('a work: paste a picture, pick the model, open the picture again', async ({
     document.activeElement.dispatchEvent(paste)
   })()`)
   await expect(page.getByRole('button', { name: 'Remove desk.png' })).toBeVisible()
-  await page.getByRole('combobox', { name: 'Model' }).selectOption('gemini-3.8-flash')
+  await page.getByRole('button', { name: /^Model/ }).click()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: /^Gemini 3.8 Flash/ }).click()
   await expectNoA11yViolations(page)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
   const sent = page.getByRole('button', { name: 'Show desk.png' })
   await expect(sent).toBeVisible()
   await page.reload() // stored with its message; the pick is remembered
-  await expect(page.getByRole('combobox', { name: 'Model' })).toHaveValue('gemini-3.8-flash')
+  await expect(page.getByRole('button', { name: 'Model: Gemini 3.8 Flash' })).toBeVisible()
   await sent.click()
   await expect(page.getByRole('img', { name: 'desk.png' })).toBeVisible()
   const width = `document.querySelector('img[alt="desk.png"]').naturalWidth`
@@ -67,6 +69,6 @@ test('a work: paste a picture, pick the model, open the picture again', async ({
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   await page.goto('/chat') // the same pick, in every chat
-  await expect(page.getByRole('combobox', { name: 'Model' })).toHaveValue('gemini-3.8-flash')
+  await expect(page.getByRole('button', { name: 'Model: Gemini 3.8 Flash' })).toBeVisible()
   await expectNoA11yViolations(page)
 })

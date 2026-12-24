@@ -24,9 +24,7 @@ const work = defineMessages({
     'work.you': 'You',
     'work.agent': 'Agent',
     'work.message': 'Message',
-    'work.message_ph':
-      'Write to the agent, or steer the work (Enter sends, Shift+Enter adds a line)',
-    'work.send': 'Send',
+    'work.message_ph': 'Write to the agent…',
     'work.busy.session_running':
       'The agent is still working on your last message. Wait for it to finish, then write again.',
     'work.busy.review_pending': 'A step waits for your review. Answer it first, then write again.',
@@ -107,9 +105,7 @@ const work = defineMessages({
     'work.you': 'Vous',
     'work.agent': 'Agent',
     'work.message': 'Message',
-    'work.message_ph':
-      'Écrivez à l’agent, ou orientez le travail (Entrée envoie, Maj+Entrée ajoute une ligne)',
-    'work.send': 'Envoyer',
+    'work.message_ph': 'Écrivez à l’agent…',
     'work.busy.session_running':
       'L’agent travaille encore sur votre dernier message. Attendez qu’il termine, puis écrivez à nouveau.',
     'work.busy.review_pending':
@@ -190,9 +186,7 @@ const work = defineMessages({
     'work.you': 'Bạn',
     'work.agent': 'Agent',
     'work.message': 'Tin nhắn',
-    'work.message_ph':
-      'Viết cho agent, hoặc định hướng công việc (Enter để gửi, Shift+Enter xuống dòng)',
-    'work.send': 'Gửi',
+    'work.message_ph': 'Viết cho agent…',
     'work.busy.session_running':
       'Agent vẫn đang xử lý tin nhắn trước của bạn. Hãy chờ xong rồi viết tiếp.',
     'work.busy.review_pending': 'Một bước đang chờ bạn duyệt. Hãy trả lời trước, rồi viết tiếp.',

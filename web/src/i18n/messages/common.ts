@@ -52,7 +52,7 @@ export const common = {
   'err.file_scan_too_long': 'This scanned PDF is too long: send at most 30 pages at a time.',
   'model.label': 'Model',
   'model.hint': 'The model that answers. A stronger one uses more of your daily limit.',
-  'model.auto': 'Automatic model',
+  'model.auto': 'Auto',
   'model.fast': 'fast',
   'model.careful': 'careful',
   'err.model_unavailable': 'This model is no longer offered. Choose another one.',

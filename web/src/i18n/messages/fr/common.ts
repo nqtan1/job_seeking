@@ -61,7 +61,7 @@ export default {
   'model.label': 'Modèle',
   'model.hint':
     'Le modèle qui répond. Un modèle plus puissant consomme davantage votre limite du jour.',
-  'model.auto': 'Modèle automatique',
+  'model.auto': 'Auto',
   'model.fast': 'rapide',
   'model.careful': 'approfondi',
   'err.model_unavailable': 'Ce modèle n’est plus proposé. Choisissez-en un autre.',

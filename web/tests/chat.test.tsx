@@ -138,7 +138,7 @@ test('the layout has a top bar, a conversation, a pinned message box; chats open
 test('"Discuss this job" opens a chat focused on that job, the draft in the box', async () => {
   mocks.profile = { data: { id: 'p' }, isPending: false }
   renderWithApp(<ChatPage />, { at: askCoachUrl('j1', 'Help me prepare'), path: '/chat' })
-  expect(await screen.findByText('AI Engineer')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Job: AI Engineer · Acme' })).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: /message/i })).toHaveValue('Help me prepare')
   await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
   expect(createConversation).toHaveBeenCalledWith({ job_id: 'j1', agent_id: null })

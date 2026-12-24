@@ -1,4 +1,4 @@
-import { PanelLeft, PanelRight, Plus } from 'lucide-react'
+import { PanelLeft, PanelRight, SquarePen } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { Rule } from '@/components/type/Rule'
@@ -87,7 +87,7 @@ export function ChatBar({
             <PanelRight /> <span className={WORD}>{t('coach.pane.toggle')}</span>
           </Button>
           <Link to="/chat" className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), ICON)}>
-            <Plus /> <span className={WORD}>{t('nav.new_chat')}</span>
+            <SquarePen /> <span className={WORD}>{t('nav.new_chat')}</span>
           </Link>
           {conversationId && (
             <DeleteChatButton

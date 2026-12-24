@@ -1,10 +1,10 @@
 import { ExternalLink, FileText, Image, Paperclip, Trash2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useId, useRef } from 'react'
 import { cn } from 'cn'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
-import { Button } from '@/components/ui/button'
 import { useT, type Key } from '@/i18n'
 import {
   ACCEPT,
@@ -135,6 +135,7 @@ export function AttachButton({ draft, disabled }: { draft: DraftFiles; disabled:
         type="button"
         size="icon"
         variant="ghost"
+        className="size-9 shrink-0 rounded-full pointer-coarse:size-11"
         aria-label={t('coach.files.add')}
         title={t('coach.files.add')}
         disabled={disabled}

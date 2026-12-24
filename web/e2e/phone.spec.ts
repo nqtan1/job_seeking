@@ -3,18 +3,15 @@ import { expectNoA11yViolations, places, signUp } from './support.ts'
 
 test.use({ hasTouch: true })
 
-const rect = async (page: Page, name: string) =>
-  (await page.getByLabel(name, { exact: true }).boundingBox())!
-
 /** The message box is docked: all of it on screen, right above the bottom bar (or the keyboard). */
 async function expectDocked(page: Page, floor: number) {
   // the layout follows a resize a moment later: it must settle there, not be there at once
   await expect(async () => {
-    const box = await rect(page, 'Message')
-    const send = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!
-    const end = Math.max(box.y + box.height, send.y + send.height)
-    expect(end).toBeLessThanOrEqual(floor)
-    expect(end).toBeGreaterThan(floor - 70)
+    const send = page.getByRole('button', { name: 'Send', exact: true })
+    const box = (await page.locator('form', { has: send }).boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(floor)
+    expect(box.y + box.height).toBeGreaterThan(floor - 40)
   }).toPass({ timeout: 5000 })
 }
 
