@@ -20,7 +20,7 @@ export function Page({ title, description, back, actions, children, fill }: Prop
   return (
     <div className={fill ? 'flex flex-col gap-4 pane:h-full pane:min-h-0' : 'space-y-4'}>
       <header className="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2">
-        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+        <div className="min-w-0 basis-full sm:flex-[1_1_20rem]">
           {back && (
             <Link
               to={back.to}

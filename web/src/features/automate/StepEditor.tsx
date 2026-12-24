@@ -3,6 +3,7 @@ import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useFlowRuns, useSchedules } from '@/features/helpers/api'
+import { FlowEditor } from '@/features/helpers/FlowEditor'
 import { FlowScope } from '@/features/helpers/FlowScope'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
@@ -39,7 +40,8 @@ const KEYS = ['step', 'run'] as const
 type FieldErrors = { errors?: { node_id?: string }[] } | null
 
 /** One flow as a vertical list of steps between Start and Result: add, move, set, remove, save as
- *  a version, run and watch it live. Mounted again for each saved version (its draft starts over). */
+ *  a version, run and watch it live. Mounted again for each saved version (its draft starts over).
+ *  A flow with agents or branches is no list: the full editor opens in the same place. */
 export function StepEditor({
   flow,
   tools,
@@ -49,19 +51,11 @@ export function StepEditor({
   tools: Tools
   list: Tool[]
 }) {
-  const t = useAutomateText()
+  const [{ run }] = useSearchState(KEYS)
   const line = lineOf(flow.graph)
-  if (line) return <Editor flow={flow} saved={line} tools={tools} list={list} />
-  return (
-    <div className="space-y-3">
-      <h1 className="t-display-m">{flow.name}</h1>
-      <p className="t-note">{t('a.full_editor')}</p>
-      <Link to={`/automations/${flow.id}`} className={buttonVariants({ variant: 'outline' })}>
-        {t('a.open_full')}
-      </Link>{' '}
-      <ChatLink flowId={flow.id} />
-    </div>
-  )
+  const [full] = useState(!line) // a save that leaves a plain list does not swap the editor in use
+  if (full || !line) return <FlowEditor id={flow.id} runId={run} />
+  return <Editor key={flow.current_version} flow={flow} saved={line} tools={tools} list={list} />
 }
 
 /** Chat with the saved flow: its agents answer as a team (ADR 0070). */

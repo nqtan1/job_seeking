@@ -9,7 +9,7 @@ import { FlowList } from './FlowList'
 import { useAutomateText } from './messages'
 import { StepEditor } from './StepEditor'
 
-/** `/automate` (Daybook): the flows on the left, the chosen one (`?flow=`) as a list of steps. */
+/** `/automate` (Daybook): the flows on the left, the chosen one (`?flow=`) in its editor beside them. */
 export function AutomatePage() {
   const t = useAutomateText()
   const [s, set] = useSearchState(['flow', 'step', 'run'] as const)
@@ -31,7 +31,7 @@ export function AutomatePage() {
             <ListSkeleton />
           ) : (
             <StepEditor
-              key={`${flow.data.id}:${flow.data.current_version}`}
+              key={flow.data.id}
               flow={flow.data}
               tools={toolMap(tools.data)}
               list={tools.data}

@@ -40,6 +40,16 @@ test('the full flow editor: agent step → run in place → run page → replay 
   await expect(page.getByRole('button', { name: 'Run flow' })).toBeDisabled() // unsaved
   await page.getByRole('button', { name: /^Save/ }).click()
   await expect(page.getByText('Saved.')).toBeVisible()
+  // a flow with an agent opens whole beside the list in Automate, no page in between
+  await page.goto('/automate')
+  await page
+    .getByRole('navigation', { name: 'Flows' })
+    .getByRole('button', { name: 'Follow-up flow' })
+    .click()
+  await expect(page.getByRole('button', { name: 'Run flow' })).toBeEnabled()
+  await expectNoA11yViolations(page)
+  await page.goto(flowUrl)
+
   await page.getByRole('button', { name: 'Run flow' }).click()
   await page.getByRole('dialog').getByLabel('Topic').fill('Applied to Acme last Monday')
   await expect(page.getByText(/Uses up to 1 of your/)).toBeVisible()
@@ -59,6 +69,14 @@ test('the full flow editor: agent step → run in place → run page → replay 
   await expect(live.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
   await live.getByRole('link', { name: 'Open full page' }).click()
   await expect(page).toHaveURL(/\/automations\/runs\//)
+  // Today links to a run of this flow in Automate: it shows first, beside the list
+  const runUrl = page.url()
+  await page.goto(
+    `${flowUrl.replace('/automations/', '/automate?flow=')}&run=${runUrl.split('/').pop()}`,
+  )
+  await expect(live.getByText('Done', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Flows' })).toBeVisible()
+  await page.goto(runUrl)
   await expect(page.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('region', { name: 'Result' })).toContainText(
     'A canned helper answer.',

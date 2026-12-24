@@ -1,6 +1,7 @@
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient } from '@tanstack/react-query'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { finalIndex, insertAt, reorder } from '@/features/automate/lib'
 import { AutomatePage } from '@/features/automate/AutomatePage'
 import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
@@ -409,4 +410,46 @@ test('a flow that searches the library keeps its folder on every save, and can c
   await user.click(screen.getByRole('button', { name: 'Save version' }))
   await waitFor(() => expect(mocks.PUT).toHaveBeenCalled())
   expect(mocks.PUT.mock.calls[0][1].body.graph.scope).toEqual(['c1', 'c2'])
+})
+
+test('a click on a flow with a branch opens its whole editor beside the list; unsaved edits are kept safe', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  const branch = {
+    id: ID(4),
+    type: 'condition',
+    op: 'contains',
+    value: 'x',
+    position: { x: 0, y: 0 },
+  }
+  const flow = { ...FLOW, graph: { ...FLOW.graph, nodes: [...FLOW.graph.nodes, branch] } }
+  const other = { ...FLOW, id: 'f2', name: 'Other flow' }
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string, o: never) => {
+    if (url === '/api/v1/flows') return { data: [flow, other] }
+    if (url === '/api/v1/flows/{flow_id}') return { data: flow }
+    if (url === '/api/v1/agents') return { data: [] }
+    return get(url, o)
+  })
+  mocks.POST.mockResolvedValue({ data: { issues: [] } })
+  const router = createMemoryRouter([{ path: '/automate', element: <AutomatePage /> }], {
+    initialEntries: ['/automate'],
+  })
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Job radar' }))
+  expect(await screen.findByRole('button', { name: 'Run flow' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Flows' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /full editor/ })).toBeNull()
+
+  await user.click(screen.getByText('Add', { selector: 'summary' }))
+  await user.click(screen.getByRole('button', { name: /^Wait/ }))
+  await user.click(screen.getByRole('button', { name: 'Other flow' }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument() // asks before leaving the edits
+  expect(router.state.location.search).toBe('?flow=f1')
 })
