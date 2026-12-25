@@ -164,6 +164,42 @@
   }
 }
 
+/* In an answer, what is wider than the column scrolls in its own box: the chat never moves sideways. */
+@layer base {
+  pre:has(> code) {
+    @apply my-3 border border-rule bg-background/60 p-3;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  pre > code {
+    padding: 0;
+    background: none;
+  }
+}
+/* outside the layers, as KaTeX's own sheet is */
+.katex-display {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  /* a scroll timeline exists only when there is something to scroll: only a wide formula gets the frame */
+  animation: boxed linear both;
+  animation-timeline: scroll(self inline);
+}
+/* a formula inside a sentence breaks between its terms; one term wider than the column scrolls its paragraph */
+p:has(> .katex) {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+@keyframes boxed {
+  from,
+  to {
+    border-color: var(--rule);
+    background: color-mix(in oklab, var(--background) 60%, transparent);
+  }
+}
+
 @keyframes indeterminate {
   0% {
     transform: translateX(-100%);
