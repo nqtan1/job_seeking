@@ -14,10 +14,12 @@ from starlette.concurrency import run_in_threadpool
 from recruitai.core.auth import (
     CurrentUser,
     get_firebase_app,
+    require_admin,
     require_recent_auth,
 )
 from recruitai.core.db import get_db
 from recruitai.core.errors import (
+    Forbidden,
     RateLimited,
     Unauthorized,
     UpstreamUnavailable,
@@ -118,3 +120,34 @@ async def sign_out_everywhere(
         ) from exc
     logger.info("revoke_all")
     return Response(status_code=204)
+
+
+admin_router = APIRouter(
+    prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)]
+)
+
+
+class AnswerRatingsOut(BaseModel):
+    prompt_version: str
+    model: str
+    up: int
+    down: int
+    wrong: int
+    too_long: int
+    missed: int
+    bad_source: int
+    other: int
+
+
+@admin_router.get(
+    "/answer-ratings",
+    response_model=list[AnswerRatingsOut],
+    responses=problem_responses(Unauthorized, Forbidden),
+)
+async def answer_ratings(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[AnswerRatingsOut]:
+    """What people thought of the chat's answers, by prompt version and model (30 days). Numbers only."""
+    return [
+        AnswerRatingsOut.model_validate(r) for r in await service.answer_ratings(db)
+    ]

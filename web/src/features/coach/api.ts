@@ -5,6 +5,7 @@ import { getAppCheckHeaders } from '@/lib/app-check'
 import { getAuthHeaders } from '@/lib/auth'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { useInvalidating } from '@/lib/query'
 import { StreamCut } from './lib'
 
 /** The user's chats: every conversation but the Assistant inbox (Home shows that one). */
@@ -68,6 +69,19 @@ export const useMessages = (id: string | undefined) =>
     enabled: !!id,
     queryFn: () => fetchMessages(id!),
   })
+
+/** Rate an answer (`rating` null takes it back). */
+export const useRateAnswer = (chat: string | undefined) =>
+  useInvalidating(
+    async (v: { id: string; body: components['schemas']['RatingIn'] }) =>
+      void unwrap(
+        await api.PUT('/api/v1/coach/messages/{message_id}/rating', {
+          params: { path: { message_id: v.id } },
+          body: v.body,
+        }),
+      ),
+    [['messages', chat ?? '']],
+  )
 
 /** A new chat, focused on a job and/or with a helper (null: the default coach) or a flow. */
 export const createConversation = async (body: {

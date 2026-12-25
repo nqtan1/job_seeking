@@ -40,7 +40,7 @@ ORG_TABLES = (
     "mcp_servers", "tool_checks",
     "evidence", "claims",
     "skills", "skill_versions", "lessons",
-    "calendar_blocks", "chat_files", "todos", "diary_pages", "diary_settings",
+    "calendar_blocks", "chat_files", "todos", "diary_pages", "diary_settings", "answer_ratings",
 )  # fmt: skip
 
 
@@ -211,6 +211,14 @@ async def _fill_account(
                 " FROM conversations WHERE org_id = :o LIMIT 1"
             ),
             {"o": me["active_org_id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO answer_ratings (id, org_id, user_id, conversation_id, rating, prompt_version, model)"
+                " SELECT gen_random_uuid(), :o, :u, id, 1, 'coach@1', 'm'"
+                " FROM conversations WHERE org_id = :o LIMIT 1"
+            ),
+            {"o": me["active_org_id"], "u": me["user"]["id"]},
         )
         await conn.execute(
             text(

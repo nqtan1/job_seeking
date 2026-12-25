@@ -24,6 +24,7 @@ from recruitai.modules.agents.flows.team import Team
 from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.candidates.models import CandidateProfile
+from recruitai.modules.coach import ratings
 from recruitai.modules.coach import team as flow_chat
 from recruitai.modules.coach.files import View
 from recruitai.modules.coach.models import Conversation, Message
@@ -343,6 +344,7 @@ async def _how_block(
         db, org_id=org_id, agent_id=agent_id, work_id=None
     )
     counts["skills"] = len(skills)
+    lessons = [*await ratings.lessons(db, org_id=org_id), *lessons]
     block = ""
     if skills:
         how = "\n\n".join(f"## {name}\n{body}" for name, body in skills)

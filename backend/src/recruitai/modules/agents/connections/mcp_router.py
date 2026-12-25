@@ -1,7 +1,7 @@
 """HTTP for a person's own MCP servers and the health of their outside tools (included by the
 connections router, so under ``/api/v1/connections``)."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.config import Settings, get_settings
 from recruitai.core.auth import require_recent_auth
 from recruitai.core.db import get_db
 from recruitai.core.errors import (
@@ -21,7 +22,7 @@ from recruitai.core.errors import (
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.tasks import enqueue
 from recruitai.core.tenancy import OrgContext, get_org_context, require_role
-from recruitai.modules.agents.connections import servers
+from recruitai.modules.agents.connections import catalog, servers, signin
 from recruitai.modules.agents.connections.mcp import McpFailed
 
 router = APIRouter()
@@ -106,6 +107,76 @@ async def add_mcp_server(body: McpServerIn, ctx: Owner, db: Db) -> McpServerOut:
         token=body.token or None,
     )
     return McpServerOut.model_validate(added)
+
+
+class ServiceOut(BaseModel):
+    id: str
+    name: str
+    url: str
+    sign_in: bool  # false: nothing to sign in to, add it by its address
+
+
+class SignInOut(BaseModel):
+    url: str
+    expires_at: datetime
+
+
+class SignInAnswerIn(BaseModel):
+    code: str = Field(min_length=1, max_length=4096)
+    state: str = Field(min_length=1, max_length=256)
+    iss: str | None = Field(None, max_length=200)
+
+
+@router.get(
+    "/services",
+    response_model=list[ServiceOut],
+    responses=problem_responses(Unauthorized, NotFound),
+)
+async def list_services(
+    _: Annotated[OrgContext, Depends(get_org_context)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[ServiceOut]:
+    """The checked outside services that connect with one click (none when switched off)."""
+    return [
+        ServiceOut(id=s.id, name=s.name, url=s.url, sign_in=s.sign_in is not None)
+        for s in (catalog.SERVICES if settings.mcp_catalog_enabled else ())
+    ]
+
+
+@router.post(
+    "/services/{service_id}/authorize",
+    response_model=SignInOut,
+    dependencies=[
+        Depends(rate_limit("mcp_servers", limit=10)),
+        Depends(require_recent_auth),
+    ],
+    responses=problem_responses(Unauthorized, Forbidden, NotFound, McpFailed),
+)
+async def authorize_service(service_id: str, ctx: Owner, db: Db) -> SignInOut:
+    """Start signing in with a service: send the person to ``url``. It brings them back to the web
+    app, which posts the answer to ``/services/callback``. Needs a recent sign-in. Valid 10 minutes."""
+    url, until = await signin.start(
+        db, ctx, service_id=service_id, now=datetime.now(UTC)
+    )
+    return SignInOut(url=url, expires_at=until)
+
+
+@router.post(
+    "/services/callback",
+    response_model=McpServerOut,
+    dependencies=[Depends(rate_limit("mcp_servers", limit=10))],
+    responses=problem_responses(
+        Unauthorized, Forbidden, NotFound, Conflict, McpFailed, signin.LinkExpired
+    ),
+)
+async def service_callback(body: SignInAnswerIn, ctx: Owner, db: Db) -> McpServerOut:
+    """Finish signing in, only for the person who started, once, within 10 minutes. The service is
+    then one of your MCP servers."""
+    return McpServerOut.model_validate(
+        await servers.signed_in(
+            db, ctx, code=body.code, state=body.state, issuer=body.iss
+        )
+    )
 
 
 @router.delete(

@@ -125,6 +125,10 @@ _LINK = re.compile(
 )
 
 
+# the same in an answer block (``ai/blocks.py`` offers), whose addresses are JSON
+_JSON_LINK = re.compile(r'"url"\s*:\s*"(https?://[^\s"]+)"')
+
+
 def _https(text: str) -> str:
     return text.replace("http://", "https://")
 
@@ -134,6 +138,9 @@ def known_links(text: str, *seen: str) -> str:
     given) turned into plain words: a model can write an address that never existed."""
     known = set().union(*(addresses(_https(s)) for s in seen))
     kept = _LINK.sub(lambda m: m[0] if _https(m[2]) in known else m[1], text)
+    kept = _JSON_LINK.sub(
+        lambda m: m[0] if _https(m[1]) in known else '"url": ""', kept
+    )
     return _STAND_IN.sub("", kept)
 
 

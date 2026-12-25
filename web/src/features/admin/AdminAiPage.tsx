@@ -11,7 +11,7 @@ import { relTime, when } from '@/lib/time'
 import { PANEL } from '@/lib/ui'
 import { cn } from 'cn'
 import { AdminTabs } from './AdminTabs'
-import { useAiConsole, useResetAiModel, useSetAiModel } from './api'
+import { useAiConsole, useAnswerRatings, useResetAiModel, useSetAiModel } from './api'
 
 const COLS: (Key | '')[] = [
   'admin.ai.col.feature',
@@ -75,6 +75,7 @@ export function AdminAiPage() {
               </tbody>
             </table>
           </div>
+          <Ratings />
           <ChangesList changes={console_.data.changes} />
         </>
       )}
@@ -146,6 +147,50 @@ function FeatureRow({
         )}
       </td>
     </tr>
+  )
+}
+
+const COUNTS = ['up', 'down', 'wrong', 'too_long', 'missed', 'bad_source', 'other'] as const
+
+/** Thumbs up and down on the chat's answers, by prompt version and model: numbers only. */
+function Ratings() {
+  const { t, locale } = useI18n()
+  const { data, error } = useAnswerRatings()
+  return (
+    <Panel title={t('admin.ratings.title')}>
+      <ErrorMessage error={error} />
+      {data?.length === 0 && <p className="text-sm">{t('admin.ratings.none')}</p>}
+      {!!data?.length && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr className="border-b">
+                <th className="p-2 font-medium">{t('admin.ai.col.prompt')}</th>
+                <th className="p-2 font-medium">{t('admin.ai.col.model')}</th>
+                {COUNTS.map((c) => (
+                  <th key={c} className="p-2 font-medium whitespace-nowrap">
+                    {t(`admin.ratings.${c}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {data.map((r) => (
+                <tr key={`${r.prompt_version}/${r.model}`}>
+                  <td className="p-2">{r.prompt_version}</td>
+                  <td className="p-2">{r.model}</td>
+                  {COUNTS.map((c) => (
+                    <td key={c} className="p-2 tabular-nums">
+                      {r[c].toLocaleString(locale)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
   )
 }
 

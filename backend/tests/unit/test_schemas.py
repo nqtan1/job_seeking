@@ -122,7 +122,7 @@ def test_prompt_keeps_its_grounding_and_language_rules_and_is_versioned():
     full = conversation(p, "fr")
     assert "latest message" in full and "French" in full
     assert f"{datetime.now(UTC):%d %B %Y}" in full
-    assert coach.PROMPT_VERSION == "coach@18"
+    assert coach.PROMPT_VERSION == "coach@19"
 
 
 def test_message_bounds_and_optional_job():

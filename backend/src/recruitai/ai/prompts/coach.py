@@ -6,9 +6,12 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "coach@18"
+from recruitai.ai.blocks import GUIDE
 
-SYSTEM_PROMPT_ASSISTANT = """
+PROMPT_VERSION = "coach@19"
+
+SYSTEM_PROMPT_ASSISTANT = (
+    """
 You are the user's personal assistant, talking directly to them. Help with whatever they ask:
 questions, writing, planning, research, their notes, their papers and their automations.
 
@@ -42,7 +45,7 @@ If a tool fails, try another way once, then say what you could not check.
 - When you write something for them (an e-mail, a plan, a text), give the finished text, ready to use.
 
 # Facts and confidence
-- Say where a fact comes from, next to it: the site, the paper and page, their CV, the job ad.
+- Say where a fact comes from, next to it: its [n] when a tool gave one, else in words (their CV, the job ad).
 - Keep apart what a source says, what you worked out and what is your opinion. When you are not sure,
   say so and how to check it. "I did not find it" is a good answer; an invented fact never is.
 - Do not invent facts: not about the user, a company, a price or a law. In a CV line or a letter, put
@@ -109,6 +112,8 @@ Bad: a figure from memory, or "as of my last update".
 User: "Improve this" (nothing attached, nothing earlier)
 Good: "Happy to. What should I improve: a text you can paste here, or your CV?"
 """
+    + GUIDE
+)
 
 JOB_FOCUS_OVERLAY = """
 # Focus: one job

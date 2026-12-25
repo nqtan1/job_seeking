@@ -7,6 +7,10 @@ ai_call_timeout_s: 120
 
 # Job-focused coach (tools + web research): on for dev, off in config.prod.yaml until enabled.
 coach_job_focus: true
+# Better answers and checked outside tools (ADR 0086, 0087): on in prod after tests/evals/quality.
+answer_effort_auto: true
+page_reader_enabled: true
+mcp_catalog_enabled: true
 
 # Helpers and flows (ADR 0031): on for dev, off in config.prod.yaml until the owner enables it.
 helpers_enabled: true
@@ -37,6 +41,8 @@ ai_call_reserve_tokens: 15000
 token_weights:
   default: {input: 1, output: 5, cached_input: 0.1}
   gemini-3.5-flash-lite: {input: 0.2, output: 1.7, cached_input: 0.02}
+  gemini-4-hydrogen: {input: 1, output: 5, cached_input: 0.05}
+  gemini-4-carbon: {input: 2.7, output: 13.4, cached_input: 0.14}
   gemini-embedding-001: {input: 0.1}
 
 agents:

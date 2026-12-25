@@ -31,6 +31,7 @@ from recruitai.modules.applications import service as applications
 from recruitai.modules.calendar import service as calendar
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.coach import files as chat_files
+from recruitai.modules.coach import ratings as coach_ratings
 from recruitai.modules.coach import service as coach
 from recruitai.modules.cvreview import service as cvreview
 from recruitai.modules.diary import service as diary
@@ -345,3 +346,11 @@ async def sweep_inactive_accounts(
         await db.commit()
         result["warned"] += 1
     return result
+
+
+async def answer_ratings(db: AsyncSession) -> list[dict[str, Any]]:
+    """Counts over every org for the admins (ADR 0086): how many, never who or what was written."""
+    await bypass_rls(db)
+    rows = await coach_ratings.counts(db)
+    await end_bypass_rls(db)
+    return rows

@@ -15,6 +15,7 @@ from uuid import UUID
 import procrastinate
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.blocks import plain
 from recruitai.ai.gateway import ToolSpec
 from recruitai.core.errors import ValidationFailed
 from recruitai.core.filenames import safe_filename
@@ -76,6 +77,7 @@ async def keep(
     title: str,
 ) -> ChatFile:
     """The file, kept but not yet with a message. ``ValidationFailed`` says why it cannot be made."""
+    content = plain(content)  # a file draws no answer block
     data = await asyncio.to_thread(textfile.render, content, fmt, title=title)
     name = safe_filename(title, ext=fmt)
     file = await files.save(db, storage, home, data=data, filename=name, text=content)

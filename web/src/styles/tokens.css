@@ -26,6 +26,10 @@
   --group-job: #0f766e;
   --group-personal: #8f6410;
   --group-learning: #2d5fc4;
+  /* chart series, in this order: checked for colour blindness and contrast on the sheet, light and dark */
+  --series-1: #b8402b;
+  --series-2: #2d5fc4;
+  --series-3: #8f6410;
 
   --display-font: 'Instrument Serif', 'Source Serif 4 Variable', Georgia, serif;
   --serif-font: 'Source Serif 4 Variable', Georgia, serif;
@@ -53,6 +57,9 @@
   --soft: #a8a39a;
   --rule: #34322f;
   --vermilion: #e8705a;
+  --series-1: #e8705a;
+  --series-2: #5b8def;
+  --series-3: #b98a2e;
 }
 
 /* Vietnamese lacks glyphs in Instrument Serif: display titles fall back to Source Serif 600. */

@@ -3,6 +3,7 @@ layer; a turn is stored only once the reply is complete, so a failed one can jus
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.gateway import (
     BackendCapabilities,
     ChatEvent,
+    Effort,
     Lane,
     LLMGateway,
     Source,
@@ -47,6 +49,7 @@ from recruitai.modules.coach import (
     files_repository,
     inbox,
     made_files,
+    ratings,
     repository,
 )
 from recruitai.modules.coach import team as flow_chat
@@ -60,6 +63,7 @@ from recruitai.modules.coach.context import (
     team_of,
     window,
 )
+from recruitai.modules.coach.effort import effort_of
 from recruitai.modules.coach.models import ChatFile, Conversation, Message
 from recruitai.modules.coach.schemas import (
     MAX_MESSAGE_CHARS,
@@ -69,6 +73,7 @@ from recruitai.modules.coach.schemas import (
     MessageMeta,
     MessageOut,
     ProposalMeta,
+    RatingOut,
     Role,
     StepMeta,
     TeamCheck,
@@ -276,6 +281,7 @@ async def list_messages(
     limit: int = 100,
     offset: int = 0,
     latest: bool = False,
+    user_id: UUID | None = None,
 ) -> list[MessageOut]:
     """Each proposed card with its action's live state, so it shows what happened."""
     await get_conversation(db, org_id=org_id, conversation_id=conversation_id)
@@ -289,11 +295,19 @@ async def list_messages(
     )
     states = await actions.states(db, org_id=org_id, conversation_id=conversation_id)
     sent = await files.sent(db, files.Home(org_id, conversation_id))
-    return [_message_out(m, states, sent.get(m.id, [])) for m in messages]
+    rated = await ratings.of_messages(
+        db, org_id=org_id, user_id=user_id, conversation_id=conversation_id
+    )
+    return [
+        _message_out(m, states, sent.get(m.id, []), rated.get(m.id)) for m in messages
+    ]
 
 
 def _message_out(
-    m: Message, states: dict[UUID, actions.State], sent: list[ChatFile]
+    m: Message,
+    states: dict[UUID, actions.State],
+    sent: list[ChatFile],
+    rating: RatingOut | None,
 ) -> MessageOut:
     meta = _meta(m.meta)
     for card in meta.actions if meta else []:
@@ -305,6 +319,7 @@ def _message_out(
         content=m.content,
         created_at=m.created_at,
         meta=meta,
+        rating=rating,
         files=[ChatFileOut.model_validate(f, from_attributes=True) for f in sent],
     )
 
@@ -366,6 +381,7 @@ class _TurnState:
     started: bool = False
     searches: int = 0
     rounds: int = 0
+    effort: Effort | None = None  # how hard the model thinks this turn (ADR 0086)
     allow: bool = True
     pending: ToolCalls | None = None
     proposals: list[ProposalMeta] = field(default_factory=list)
@@ -449,6 +465,8 @@ async def stream_reply(
         for s in (m.meta or {}).get("steps", [])
     )
     state = _TurnState(degraded=degraded, read_untrusted=read_untrusted)
+    if settings.answer_effort_auto:
+        state.effort = effort_of(content, files=bool(turn.own))
     async with aclosing(
         _rounds(speaker, settings, prompt, tools, tool_ctx, state)
     ) as events:
@@ -651,6 +669,7 @@ async def _model_round(
             allow_tools=state.allow,
             must_call=state.choosing and state.allow,
             continuation=state.rounds > 0,
+            **({"effort": state.effort} if state.effort else {}),
         )
     ) as events:
         async for event in events:
@@ -803,11 +822,32 @@ async def _answer_calls(
                 "proposal",
                 run.proposal.model_dump(mode="json", exclude={"status", "code"}),
             )
-        for source in run.sources:
-            state.sources.setdefault(source.uri, source)
+        _number_sources(run, state)
         state.queries.extend(q for q in run.queries if q not in state.queries)
         state.suggestions = run.suggestions_html or state.suggestions
         results.append(ToolResult(call.name, run.result))
+
+
+_MARK = re.compile(r"\[(\d{1,2})\]")
+
+
+def _number_sources(run: tools_module.ToolRun, state: _TurnState) -> None:
+    """One numbering for the whole reply: a second search's [1] becomes the number its source has in
+    the list the person sees. A mark whose source is not kept is dropped."""
+    for source in run.sources:
+        state.sources.setdefault(source.uri, source)
+    place = {uri: n for n, uri in enumerate(state.sources, 1)}
+    if run.asked is not None or not run.sources:
+        return  # an agent's report keeps its own words
+    numbers = {i: place[s.uri] for i, s in enumerate(run.sources, 1)}
+    if isinstance(found := run.result.get("web_result"), str):
+        run.result["web_result"] = _MARK.sub(
+            lambda m: f"[{numbers[int(m[1])]}]" if int(m[1]) in numbers else "", found
+        )
+    run.result["sources"] = [
+        {"n": numbers[i], "title": s.title} | ({"page": s.page} if s.page else {})
+        for i, s in enumerate(run.sources, 1)
+    ]
 
 
 def _asked(got: flow_chat.Asked, label: str) -> tools_module.ToolRun:
@@ -1032,6 +1072,7 @@ async def export_data(
         "coach_messages": rows_as_dicts(
             await repository.all_messages(db, org_id=org_id)
         ),
+        "answer_ratings": rows_as_dicts(await ratings.all_for_org(db, org_id=org_id)),
         "coach_actions": rows_as_dicts(await repository.all_actions(db, org_id=org_id)),
         "chat_files": rows_as_dicts(
             await files_repository.all_for_org(db, org_id=org_id)

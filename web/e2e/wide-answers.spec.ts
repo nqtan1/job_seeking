@@ -51,15 +51,12 @@ test('what is wider than the chat scrolls in its own box, never the chat', async
       }),
   ).toEqual([])
   // and the keys reach them (axe asks for a tabindex; browsers make such a box focusable themselves)
+  // (on a phone the table is cards, so it is not a stop on the way)
+  const formula = page.locator('.katex-display').last()
+  const reached = () => formula.evaluate((e) => e.matches(':focus'))
   await page.getByRole('button', { name: 'Copy' }).focus()
-  for (let k = 0; k < 4; k++) await page.keyboard.press('Shift+Tab')
+  for (let k = 0; k < 4 && !(await reached()); k++) await page.keyboard.press('Shift+Tab')
+  expect(await reached()).toBe(true)
   await page.keyboard.press('ArrowRight')
-  await expect
-    .poll(() =>
-      page
-        .locator('.katex-display')
-        .last()
-        .evaluate((e) => e.scrollLeft),
-    )
-    .toBeGreaterThan(0)
+  await expect.poll(() => formula.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0)
 })

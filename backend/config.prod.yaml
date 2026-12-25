@@ -9,6 +9,10 @@ ai_call_timeout_s: 120
 # Job-focused coach with chat tools (ADR 0023, 0039): on after the live agent eval passed 2026-11-17
 # (right tool 20/20, wrong 0/14, grounded 17/18, injection 4/4).
 coach_job_focus: true
+# Better answers and checked outside tools (ADR 0086, 0087): on in prod after tests/evals/quality.
+answer_effort_auto: false
+page_reader_enabled: false
+mcp_catalog_enabled: false
 
 # Helpers and flows (ADR 0031): on. Set to false to hide the menu entry and make the API answer 404.
 helpers_enabled: true
@@ -74,4 +78,6 @@ ai_call_reserve_tokens: 15000
 token_weights:
   default: {input: 1, output: 5, cached_input: 0.1}
   gemini-3.5-flash-lite: {input: 0.2, output: 1.7, cached_input: 0.02}
+  gemini-4-hydrogen: {input: 1, output: 5, cached_input: 0.05}
+  gemini-4-carbon: {input: 2.7, output: 13.4, cached_input: 0.14}
   gemini-embedding-001: {input: 0.1}

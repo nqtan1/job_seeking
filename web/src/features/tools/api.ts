@@ -85,8 +85,8 @@ export function useConnectGoogle() {
 export function useFinishGoogle() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (answer: { code: string; state: string }) =>
-      unwrap(await api.POST('/api/v1/connections/google/callback', { body: answer })),
+    mutationFn: async ({ code, state }: { code: string; state: string }) =>
+      unwrap(await api.POST('/api/v1/connections/google/callback', { body: { code, state } })),
     onSuccess: (data) => qc.setQueryData(K.connections, data),
   })
 }
@@ -102,6 +102,38 @@ export const useMcpServers = () =>
     queryKey: K.mcp,
     queryFn: async () => unwrap(await api.GET('/api/v1/connections/mcp-servers')),
   })
+
+export type Service = S['ServiceOut']
+
+export const useServices = () =>
+  useQuery({
+    queryKey: ['services'],
+    queryFn: async () => unwrap(await api.GET('/api/v1/connections/services')),
+  })
+
+/** Start signing in with a service: a recent sign-in here, then off to its own page. */
+export function useSignInService() {
+  const stepUp = useStepUp()
+  return useMutation({
+    mutationFn: (service_id: string) =>
+      stepUp.run(async () =>
+        unwrap(
+          await api.POST('/api/v1/connections/services/{service_id}/authorize', {
+            params: { path: { service_id } },
+          }),
+        ),
+      ),
+    onSuccess: ({ url }) => window.location.assign(url),
+  })
+}
+
+/** Finish it with what the service sent back (only from the return page). */
+export const useFinishService = () =>
+  useInvalidating(
+    async (body: S['SignInAnswerIn']) =>
+      unwrap(await api.POST('/api/v1/connections/services/callback', { body })),
+    [K.mcp, K.checks],
+  )
 
 export function useAddMcpServer() {
   const qc = useQueryClient()

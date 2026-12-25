@@ -238,6 +238,9 @@ class Settings(BaseSettings):
     # People's own MCP servers (connections/mcp.py): only hosts listed here may be added (empty =
     # none); every call has this time limit and answer size limit.
     mcp_allowed_hosts: list[str] = []
+    mcp_catalog_enabled: bool = (
+        False  # the checked services of connections/catalog.py (ADR 0087)
+    )
     mcp_call_timeout_s: float = Field(10.0, gt=0, le=60)
     mcp_max_response_bytes: int = Field(512 * 1024, ge=1024)
     mcp_calls_per_day: int = Field(100, ge=1)  # per person, per MCP tool
@@ -258,6 +261,10 @@ class Settings(BaseSettings):
     # Job-focused coach (ADR 0023, docs/design/coach-job-focus.md). Off = one plain model call
     # per message, no tools. The turn deadline stays under Firebase Hosting's 60 s rewrite limit.
     coach_job_focus: bool = False
+    # Better answers (ADR 0086), both off until measured with tests/evals/quality: think less about a
+    # thank-you and more about a long request; let a web search read the pages it found.
+    answer_effort_auto: bool = False
+    page_reader_enabled: bool = False
     # Helpers and flows (ADR 0031): off = every /agents and /flows route answers 404 and the menu
     # entry is hidden; runs already queued still finish. The rollout switch, one per environment.
     helpers_enabled: bool = False

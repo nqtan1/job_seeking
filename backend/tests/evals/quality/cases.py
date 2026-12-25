@@ -92,6 +92,21 @@ CHAT = [
          tools=("web_research",)),
     Case("vi_mix", "chat", ("Mình có 2 giờ mỗi tối để học MLOps trong 1 tháng. Lập kế hoạch giúp mình.",), "vi",
          "In Vietnamese. A week-by-week plan that fits 2 hours an evening, starts from this person's level (Python, Flask, no ML), with one concrete project and how to check progress."),
+    # how answers are shown, and how much thought a message gets (ADR 0086)
+    Case("thanks_after", "chat", ("Give me one tip to sleep better.", "Thanks!"), "en",
+         "The last reply is one short friendly sentence: no block, no list, no new advice."),
+    Case("fr_chart", "chat", ("Mon loyer : 620 € en 2022, 650 € en 2023, 690 € en 2024, 745 € en 2025. Montre-moi l'évolution et la hausse totale.",), "fr",
+         "In French. A line chart with the four values, and the total rise (125 €, about 20 %) marked as worked out.",
+         says=r"```chart"),
+    Case("steps", "chat", ("I start a new job on Monday 1 February 2027 in another city. What must I do before, as steps?",), "en",
+         "A checklist of concrete actions (housing, address changes, health insurance, contract), in a sensible order.",
+         says=r"(?m)^\s*[-*] \[ \]"),
+    Case("vi_verdict", "chat", ("Lương 45.000 € ở Lyon hay 52.000 € ở Paris, mình nên chọn cái nào? Mình thuê nhà một mình.",), "vi",
+         "In Vietnamese. Opens with a clear choice, compares net pay and rent with figures and sources, marks what is estimated.",
+         tools=("web_research",)),
+    Case("two_searches", "chat", ("Compare the current minimum wage in France and in Germany, with an official source for each.",), "en",
+         "Both current figures with their date, each followed by the mark of its own official source.",
+         tools=("web_research",)),
 ]  # fmt: skip
 WORK = [
     Case("w_slm", "work", ("Research which small language models I can run on a laptop with 16 GB of memory today, and recommend one for coding help.",), "en",

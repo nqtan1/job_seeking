@@ -15,10 +15,12 @@ import {
   useApproveMcpTool,
   useMcpServers,
   useRemoveMcpServer,
+  useServices,
+  useSignInService,
   useToolChecks,
 } from './api'
 import { mcpState } from './lib'
-import { useToolsText } from './messages'
+import { useToolsText, type ToolsKey } from './messages'
 import { ReasonError, ReasonLine, StateText } from './StateText'
 
 /** The person's MCP servers: each one's tools with level, state and approval, then the add form. */
@@ -48,6 +50,7 @@ export function McpPanel() {
           ))}
         </ul>
       )}
+      <Services servers={servers.data ?? []} />
       <AddServer />
     </article>
   )
@@ -105,6 +108,69 @@ function Server({ server }: { server: McpServer }) {
         })}
       </ul>
       <ErrorMessage error={approve.error ?? remove.error} />
+    </section>
+  )
+}
+
+/** The services we checked: one click, or a sign-in on the service's own page. */
+function Services({ servers }: { servers: McpServer[] }) {
+  const t = useToolsText()
+  const services = useServices().data ?? []
+  const checks = useToolChecks().data ?? []
+  const add = useAddMcpServer()
+  const signIn = useSignInService()
+  if (!services.length) return null
+  return (
+    <section aria-labelledby="svc-title" className="space-y-2 pt-4">
+      <h3 id="svc-title" className="t-body font-semibold">
+        {t('tools.svc')}
+      </h3>
+      <p className="t-ui text-soft">{t('tools.svc_lead')}</p>
+      <ErrorMessage error={add.error ?? signIn.error} />
+      <ul className="divide-y divide-rule border-y border-rule">
+        {services.map((s) => {
+          const mine = servers.find((x) => x.url === s.url)
+          const lost = mine?.tools.some((x) =>
+            checks.some((c) => c.tool_id === x.id && c.reason === 'not_connected'),
+          )
+          const label = mine
+            ? 'tools.svc.again'
+            : s.sign_in
+              ? 'tools.svc.sign_in'
+              : 'tools.svc.connect'
+          const busy = s.sign_in
+            ? signIn.isPending && signIn.variables === s.id
+            : add.isPending && add.variables.url === s.url
+          return (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+              <span className="min-w-0 flex-[1_1_12rem]">
+                <span className="t-ui font-semibold">{s.name}</span>
+                <span className="t-ui block text-soft">{t(`tools.svc.${s.id}` as ToolsKey)}</span>
+              </span>
+              {mine && !lost ? (
+                <span className="t-ui text-soft">{t('tools.svc.on')}</span>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={busy}
+                  aria-label={`${t(label)}: ${s.name}`}
+                  onClick={() =>
+                    s.sign_in
+                      ? signIn.mutate(s.id)
+                      : add.mutate(
+                          { url: s.url, name: s.name, token: null },
+                          { onSuccess: () => toast(t('tools.svc.done')) },
+                        )
+                  }
+                >
+                  {t(label)}
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

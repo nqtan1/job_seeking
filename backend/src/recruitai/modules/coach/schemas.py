@@ -245,12 +245,32 @@ class MessageMeta(BaseModel):
     )
 
 
+RatingReason = Literal["wrong", "too_long", "missed", "bad_source", "other"]
+
+
+class RatingIn(BaseModel):
+    """``rating`` null takes the rating back; reason and note are kept for a thumbs down only."""
+
+    rating: Literal[-1, 1] | None
+    reason: RatingReason | None = None
+    note: str | None = Field(None, max_length=300)
+
+
+class RatingOut(BaseModel):
+    rating: Literal[-1, 1]
+    reason: RatingReason | None
+    note: str | None
+
+
 class MessageOut(BaseModel):
     id: UUID
     role: Role
     content: str
     created_at: datetime
     meta: MessageMeta | None = None
+    rating: RatingOut | None = Field(
+        default=None, description="Your own, on an answer."
+    )
     files: list[ChatFileOut] = Field(default_factory=list)
 
 

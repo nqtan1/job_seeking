@@ -525,6 +525,55 @@ async def test_converse_hands_the_files_of_a_turn_over_as_they_are(db_session):
     assert (blob.mime_type, blob.data) == ("application/pdf", b"%PDF-1.4")
 
 
+async def test_a_search_reads_pages_only_when_switched_on_and_counts_what_it_read(
+    db_session,
+):
+    org_id, user_id = await _org_user(db_session)
+    response = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(
+                content=types.Content(parts=[types.Part(text="Three months.")]),
+                grounding_metadata=types.GroundingMetadata(
+                    grounding_chunks=[
+                        types.GroundingChunk(
+                            web=types.GroundingChunkWeb(
+                                uri="https://a.example/", title="a"
+                            )
+                        )
+                    ],
+                    grounding_supports=[
+                        types.GroundingSupport(
+                            segment=types.Segment(end_index=13, text="Three months."),
+                            grounding_chunk_indices=[0],
+                        )
+                    ],
+                ),
+            )
+        ],
+        usage_metadata=types.GenerateContentResponseUsageMetadata(
+            prompt_token_count=10,
+            candidates_token_count=5,
+            tool_use_prompt_token_count=700,
+        ),
+    )
+    for on in (False, True):
+        client = _mock_client(response)
+        gateway = GeminiGateway(
+            client=client,
+            settings=_settings(page_reader_enabled=on),
+            db=db_session,
+            org_id=org_id,
+            user_id=user_id,
+        )
+        answer = await gateway.ground(query="q", system="s", feature="coach@1")
+        assert answer.sources[0].quote == "Three months."
+        config = client.aio.models.generate_content.await_args.kwargs["config"]
+        assert [t.url_context is not None for t in config.tools] == [False, True][: 1 + on]  # fmt: skip
+    rows = await db_session.scalars(select(AiCall).where(AiCall.user_id == user_id))
+    read = sorted(r.input_tokens for r in rows)
+    assert read == [10, 710]
+
+
 def test_a_search_answer_marks_each_passage_with_its_source():
     """Google's offsets are in bytes ("é" is two) and its index counts results we do not list."""
     text = "Le préavis est de 3 mois. Un usage local peut jouer."

@@ -179,6 +179,13 @@ test('a .md file becomes a skill: front matter, heading, file name; binary and b
       'a.md',
     ),
   ).toEqual({ name: 'Brief', instructions: 'Be short.\n\nBody' })
+  // the open SKILL.md format: values on several lines, nested keys, tools it may not have
+  expect(
+    parseSkillMd(
+      '---\nname: tidy-notes\ndescription: >\n  Sort notes\n  by topic.\nmetadata:\n  name: x\nallowed-tools: Bash\n---\nDo it.',
+      'SKILL.md',
+    ),
+  ).toEqual({ name: 'tidy-notes', instructions: 'Sort notes by topic.\n\nDo it.' })
   expect(parseSkillMd('intro\n# My heading\nText', 'f.md')).toEqual({
     name: 'My heading',
     instructions: 'intro\nText',

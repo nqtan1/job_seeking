@@ -206,6 +206,7 @@ _NO_RLS = {
     "applications",
     "candidate_profiles",
     "coach_actions",
+    "answer_ratings",
     "connections",
     "consents",
     "conversations",

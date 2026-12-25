@@ -51,6 +51,12 @@ export const useAiConsole = () =>
     queryFn: async () => unwrap(await api.GET('/api/v1/admin/ai')),
   })
 
+export const useAnswerRatings = () =>
+  useQuery({
+    queryKey: ['admin-ratings'],
+    queryFn: async () => unwrap(await api.GET('/api/v1/admin/answer-ratings')),
+  })
+
 export function useSetAiModel() {
   const qc = useQueryClient()
   const stepUp = useStepUp()

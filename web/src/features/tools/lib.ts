@@ -45,12 +45,12 @@ export function mcpState(tool: S['McpToolOut'], check: S['ToolCheckOut'] | undef
   return check.ok ? { tone: 'ready' } : { tone: 'down', reason: check.reason as ReasonCode }
 }
 
-/** The Google return page's loader: takes `code` and `state` and removes them from the address
+/** The loader of the pages people come back to (Google, a service): takes `code` and `state` and removes them from the address
  *  bar before anything else runs (no error report or analytics may ever see them). */
-export function takeGoogleAnswer({ request }: LoaderFunctionArgs) {
+export function takeAnswer({ request }: LoaderFunctionArgs) {
   window.history.replaceState(window.history.state, '', window.location.pathname)
   const q = new URL(request.url).searchParams
   const code = q.get('code')
   const state = q.get('state')
-  return code && state ? { code, state } : null
+  return code && state ? { code, state, iss: q.get('iss') } : null
 }

@@ -3,7 +3,7 @@ Both tables have row-level security: every function binds the org first (it hold
 commits)."""
 
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -15,7 +15,8 @@ from recruitai.core.authority import tool_level
 from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError, Conflict, NotFound
 from recruitai.core.export import rows_as_dicts
-from recruitai.modules.agents.connections import google, mcp
+from recruitai.core.tenancy import OrgContext
+from recruitai.modules.agents.connections import google, mcp, signin
 from recruitai.modules.agents.connections import repository as repo
 from recruitai.modules.agents.connections.models import McpServer, ToolCheck
 
@@ -47,10 +48,17 @@ def _record(
 
 
 async def add_server(
-    db: AsyncSession, *, org_id: UUID, url: str, name: str, token: str | None
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    url: str,
+    name: str,
+    token: str | None,
+    kept: str | None = None,
 ) -> dict[str, Any]:
     """Check the address, ask the server for its tools (one call, within the time limit), then
-    keep it with its token sealed. A server that does not answer is not added."""
+    keep it with its token sealed (``kept``: what to seal instead, for a sign-in). A server that
+    does not answer is not added."""
     mcp.allowed_url(url)
     await bind_org(db, org_id)
     if await repo.count_servers(db, org_id=org_id) >= MAX_SERVERS:
@@ -70,9 +78,40 @@ async def add_server(
         await db.rollback()
         raise Conflict(FULL)
     if token:
-        await sealed.seal(db, org_id, mcp.secret_name(server.id), token)
+        await sealed.seal(db, org_id, mcp.secret_name(server.id), kept or token)
     _record(db, org_id, [t.id for t in mcp.as_tools(server)], "ok", began)
     out = view(server)
+    await db.commit()
+    return out
+
+
+async def signed_in(
+    db: AsyncSession, ctx: OrgContext, *, code: str, state: str, issuer: str | None
+) -> dict[str, Any]:
+    """The person came back from a service's sign-in: keep it, or renew the one already there."""
+    service, kept = await signin.finish(
+        db, ctx, code=code, state=state, issuer=issuer, now=datetime.now(UTC)
+    )
+    rows = await list_servers(db, org_id=ctx.org_id)
+    row = next((s for s in rows if s.url == service.url), None)
+    if row is None:
+        return await add_server(
+            db,
+            org_id=ctx.org_id,
+            url=service.url,
+            name=service.name,
+            token=signin.access(kept),
+            kept=kept,
+        )
+    server_id = row.id
+    await sealed.seal(db, ctx.org_id, mcp.secret_name(server_id), kept)
+    await db.commit()
+    known = [t.id for t in mcp.as_tools(row)]
+    await _check_server(db, ctx.org_id, server_id, service.url, known)
+    fresh = await repo.server(db, org_id=ctx.org_id, server_id=server_id)
+    if fresh is None:
+        raise NotFound("Not found.")
+    out = view(fresh)
     await db.commit()
     return out
 
@@ -88,10 +127,10 @@ async def remove_server(db: AsyncSession, *, org_id: UUID, server_id: UUID) -> N
 async def _check_server(
     db: AsyncSession, org_id: UUID, server_id: UUID, url: str, known: list[str]
 ) -> None:
-    token = await mcp.token_of(db, org_id, server_id)
-    await db.commit()  # nothing held open across the network
     began = time.monotonic()
     try:
+        token = await signin.bearer(db, org_id, server_id, url)
+        await db.commit()  # nothing held open across the network
         tools = await mcp.list_tools(url, token)
     except mcp.McpFailed as exc:
         _record(db, org_id, known, exc.reason, began)

@@ -64,4 +64,13 @@ export default {
   'admin.user_count_other': '{count} utilisateurs',
   'admin.previous': 'Précédent',
   'admin.next': 'Suivant',
+  'admin.ratings.title': 'Avis sur les réponses (30 jours)',
+  'admin.ratings.none': 'Aucun avis pour l’instant.',
+  'admin.ratings.up': 'Bonnes',
+  'admin.ratings.down': 'Mauvaises',
+  'admin.ratings.wrong': 'Fausses',
+  'admin.ratings.too_long': 'Trop longues',
+  'admin.ratings.missed': 'À côté de la question',
+  'admin.ratings.bad_source': 'Mauvaise source',
+  'admin.ratings.other': 'Autre',
 } satisfies Record<keyof typeof admin, string>

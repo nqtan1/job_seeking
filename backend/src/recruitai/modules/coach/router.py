@@ -31,7 +31,7 @@ from recruitai.core.logging import get_context
 from recruitai.core.ratelimit import limit_ai
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
-from recruitai.modules.coach import actions, service
+from recruitai.modules.coach import actions, ratings, service
 from recruitai.modules.coach.models import Conversation
 from recruitai.modules.coach.schemas import (
     ActionDecision,
@@ -44,6 +44,7 @@ from recruitai.modules.coach.schemas import (
     FocusJob,
     MessageIn,
     MessageOut,
+    RatingIn,
     RegenerateIn,
 )
 from recruitai.modules.documents import library
@@ -297,7 +298,26 @@ async def list_messages(
         limit=limit,
         offset=offset,
         latest=latest,
+        user_id=ctx.user_id,
     )
+
+
+@router.put(
+    "/messages/{message_id}/rating",
+    status_code=204,
+    responses=problem_responses(Unauthorized, NotFound, ValidationFailed),
+)
+async def rate_answer(
+    message_id: UUID,
+    body: RatingIn,
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Response:
+    """Say what you think of an answer. It shapes your next answers; the answer's text is not kept with it."""
+    await ratings.rate(
+        db, org_id=ctx.org_id, user_id=ctx.user_id, message_id=message_id, body=body
+    )
+    return Response(status_code=204)
 
 
 @router.post(
