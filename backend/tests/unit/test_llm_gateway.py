@@ -1,9 +1,12 @@
 """ai/gateway.py: the LLMGateway protocol + FakeLLMGateway."""
 
+from typing import Literal
+
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from recruitai.ai.gateway import FakeLLMGateway, LLMGateway, TextPart
+from recruitai.modules.work.loop import Next
 
 
 class Greeting(BaseModel):
@@ -77,3 +80,21 @@ def test_without_nul_removes_nul_characters_that_postgres_jsonb_cannot_store():
 
     dirty = Out(text="Bon\x00jour", items=["a\x00", "b"])
     assert without_nul(dirty) == Out(text="Bonjour", items=["a", "b"])
+
+
+async def test_what_a_model_is_asked_to_fill_is_accepted_by_the_provider_and_says_something():
+    """2026-12-25: an empty choice in ``Next`` made Vertex refuse every step of every work."""
+
+    class Empty(BaseModel):
+        kind: Literal["", "pdf"] = ""
+
+    llm = FakeLLMGateway()
+    llm.queue("x@1", Empty())
+    with pytest.raises(AssertionError, match="empty choice"):
+        await llm.generate(schema=Empty, system="", parts=[], feature="x@1")
+    said = Next.model_validate({"done": True, "answer": "Hello", "file": ""})
+    llm.queue("y@1", said)
+    assert await llm.generate(schema=Next, system="", parts=[], feature="y@1") is said
+    assert said.file is None and Next(done=False, tool="web_search").answer == ""
+    with pytest.raises(ValidationError):
+        Next(done=True, answer="  ")

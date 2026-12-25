@@ -10,10 +10,10 @@ happens twice. The session's jobs share one queue lock: never two at once."""
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, cast
+from typing import Any, Literal, Self, cast
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.compress import fit
@@ -103,7 +103,18 @@ class Next(BaseModel):
     tool: str = Field("", max_length=64)
     inputs: list[Arg] = Field(default_factory=list, max_length=10)
     answer: str = Field("", max_length=12_000)
-    file: Literal["", "pdf", "docx"] = ""  # the answer as a file too (ADR 0084)
+    file: Literal["pdf", "docx"] | None = None  # the answer as a file too (ADR 0084)
+
+    @field_validator("file", mode="before")
+    @classmethod
+    def _no_file(cls, value: object) -> object:
+        return value or None  # a model that writes "" means none
+
+    @model_validator(mode="after")
+    def _says_something(self) -> Self:
+        if self.done and not self.answer.strip():  # asked again, never shown as "…"
+            raise ValueError("done without an answer")
+        return self
 
 
 async def queue(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> UUID:
