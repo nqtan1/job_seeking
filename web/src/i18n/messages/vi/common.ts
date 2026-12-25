@@ -6,13 +6,29 @@ export default {
   'lang.hint': 'Dùng cho ứng dụng, câu trả lời của AI, thư xin việc và các email chúng tôi gửi.',
   'err.upload_cv': 'Tải CV của tôi',
   'err.generic': 'Đã xảy ra lỗi. Vui lòng thử lại.',
-  'err.scope_invalid': 'Các bài báo đã chọn không còn trong thư viện. Hãy chọn lại.',
+  'err.scope_invalid': 'Bài báo hoặc bộ sưu tập đã chọn không còn trong thư viện. Hãy chọn lại.',
   'err.cv_required':
     'Hãy tải CV lên trước: độ phù hợp, thư xin việc và lời khuyên đều bắt đầu từ đó.',
   'err.tools_unavailable': 'Dịch vụ công cụ không phản hồi. Hãy thử lại sau một phút.',
   'err.request_id': 'mã yêu cầu: {id}',
   'err.crash': 'Đã xảy ra sự cố',
   'err.reload': 'Tải lại',
+  'fix.how': 'Cách khắc phục',
+  'fix.close': 'Đóng thông báo này',
+  'fix.open_tools': 'Mở Công cụ',
+  'fix.wait': 'Không có gì hỏng ở phía bạn. Hãy đợi một phút rồi làm lại.',
+  'fix.tomorrow':
+    'Đây là giới hạn theo ngày, không phải lỗi. Ngày mai sẽ được tính lại; những phần không dùng đến giới hạn này vẫn hoạt động.',
+  'fix.room': 'Hãy xóa một mục bạn không cần nữa rồi làm lại.',
+  'fix.connect':
+    'Việc này cần một tài khoản đã kết nối. Hãy kết nối trong Công cụ rồi quay lại làm lại.',
+  'fix.sign_in': 'Đăng xuất từ menu, đăng nhập lại rồi làm lại.',
+  'fix.cv': 'Chỉ cần thêm CV một lần: mọi phần cần CV sẽ hoạt động.',
+  'fix.input': 'Kiểm tra nội dung bạn nhập hoặc tệp đã chọn, sửa lại rồi làm lại.',
+  'fix.reload':
+    'Có thay đổi từ lúc bạn mở trang này. Hãy tải lại để xem trạng thái hiện tại rồi làm lại.',
+  'fix.general':
+    'Hãy làm lại. Nếu thông báo vẫn hiện, hãy tải lại trang. Nếu vẫn còn, hãy giữ mã yêu cầu (nếu có): mã này giúp tìm nguyên nhân.',
   'err.unauthorized': 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.',
   'err.reauth_required': 'Vui lòng đăng nhập lại để xác nhận đó là bạn.',
   'err.forbidden': 'Bạn không có quyền thực hiện thao tác này.',
@@ -39,6 +55,12 @@ export default {
   'err.file_unreadable': 'Không mở được tệp. Tệp có bị hỏng hoặc đặt mật khẩu không?',
   'err.file_empty': 'Tệp trống.',
   'err.file_scan_too_long': 'PDF quét này quá dài: mỗi lần gửi tối đa 30 trang.',
+  'model.label': 'Mô hình',
+  'model.hint': 'Mô hình trả lời bạn. Mô hình mạnh hơn dùng nhiều hạn mức trong ngày hơn.',
+  'model.auto': 'Tự động',
+  'model.fast': 'nhanh',
+  'model.careful': 'kỹ lưỡng',
+  'err.model_unavailable': 'Mô hình này không còn được cung cấp. Hãy chọn mô hình khác.',
   'err.file_gone': 'Một tệp của tin nhắn này không còn nữa. Hãy đính kèm lại.',
   'err.chat_files_full':
     'Cuộc trò chuyện này đã đủ số tệp tối đa. Hãy gỡ bớt một tệp hoặc bắt đầu cuộc trò chuyện mới.',

@@ -363,7 +363,7 @@ async def situation(db: AsyncSession, *, org_id: UUID) -> dict[str, Any] | None:
         ),
         "stale": [
             (company, title, (now - at).days)
-            for company, title, at in await repository.stale_applied(
+            for _, company, title, at in await repository.stale_applied(
                 db,
                 org_id=org_id,
                 before=now - timedelta(days=FOLLOW_UP_AFTER_DAYS),
@@ -460,3 +460,24 @@ async def interview_prep(
         ],
         feature=INTERVIEW_PROMPT_VERSION,
     )
+
+
+async def changes_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str, datetime]]:
+    return await repository.changes_between(db, org_id=org_id, start=start, end=end)
+
+
+async def interviews_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, datetime]]:
+    return await repository.interviews_between(db, org_id=org_id, start=start, end=end)
+
+
+async def due_followups(
+    db: AsyncSession, *, org_id: UUID, at: datetime, limit: int
+) -> list[tuple[UUID, str, datetime]]:
+    """(application id, "title — company", last change) of the cards waiting for a follow-up."""
+    before = at - timedelta(days=FOLLOW_UP_AFTER_DAYS)
+    rows = await repository.stale_applied(db, org_id=org_id, before=before, limit=limit)
+    return [(i, " — ".join(filter(None, [t, c])), a) for i, c, t, a in rows]

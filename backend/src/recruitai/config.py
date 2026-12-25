@@ -27,6 +27,7 @@ AGENTS = (
     "coach",
     "helper",
     "helper_smart",
+    "session",
     "summarise",
     "flow_web_search",
     "flow_draft",
@@ -38,6 +39,16 @@ class AgentLLM(BaseModel):
 
     provider: Provider
     model: str | None = None
+
+
+class ChatModel(BaseModel):
+    """A model a person may pick for a chat or a work (ADR 0079). Only ones checked to answer where
+    the app runs; a new one is one line in config.yaml (and its ``token_weights``)."""
+
+    provider: Provider
+    model: str
+    name: str  # what the person reads
+    kind: Literal["fast", "careful"]
 
 
 class TokenWeights(BaseModel):
@@ -96,6 +107,14 @@ class Settings(BaseSettings):
     tools_url: str | None = None
     tools_audience: str | None = None
     tools_callers: str = ""
+
+    # GraphRAG service over the library (ADR 0078): its base URL (None = off). ``rag_search`` off:
+    # the index is built, agents still read the old one (ADR 0058), so the two can be compared.
+    rag_url: str | None = None
+    rag_search: bool = False
+    # OpenAI-compatible base URLs a person may choose for their own model; the service must allow
+    # the same origins (its MODEL_ORIGINS). Empty = the choice is not offered.
+    rag_model_servers: list[str] = []
 
     database_url: str
     # Cloud SQL IAM database authentication (ADR 0028): the runtime service account's short-lived
@@ -174,6 +193,8 @@ class Settings(BaseSettings):
     ai_max_retries: int = 3
     # config.yaml `agents:`; every name in AGENTS must be present.
     agents: dict[str, AgentLLM] = {}
+    # config.yaml `chat_models:`; empty = no choice is offered, every feature keeps its own model.
+    chat_models: list[ChatModel] = []
     qwen_base_url: str | None = None
     qwen_api_key: str | None = None
     qwen_model_name: str | None = None
@@ -238,9 +259,11 @@ class Settings(BaseSettings):
     notes_enabled: bool = False
     # Results library (ADR 0046): off = every /results route answers 404 and the page is hidden.
     results_enabled: bool = False
+    # Diary (ADR 0077): off = every /diary route answers 404, nothing is written, the page is hidden.
+    diary_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
-    coach_max_steps: int = Field(5, ge=1, le=8)
+    coach_max_steps: int = Field(6, ge=1, le=8)
     # Agent sessions on a piece of work (modules/work): checked before every step; the first one
     # reached stops the session with its reason.
     session_max_steps: int = Field(20, ge=1)
@@ -304,6 +327,12 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _rag_search_needs_its_service(self) -> Self:
+        if self.rag_search and not self.rag_url:
+            raise ValueError("RAG_SEARCH needs RAG_URL")
+        return self
+
+    @model_validator(mode="after")
     def _brevo_needs_its_key(self) -> Self:
         if self.email_backend == "brevo" and not self.brevo_api_key:
             raise ValueError("BREVO_API_KEY is required when EMAIL_BACKEND=brevo")
@@ -343,7 +372,11 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _forbid_qwen_in_prod(self) -> Self:
         if self.env == "prod" and any(
-            a.provider == "qwen" for a in self.agents.values()
+            provider == "qwen"
+            for provider in (
+                *(a.provider for a in self.agents.values()),
+                *(m.provider for m in self.chat_models),
+            )
         ):
             raise ValueError(
                 "provider 'qwen' is dev/self-hosted only; ENV=prod requires 'gemini' (Vertex)"

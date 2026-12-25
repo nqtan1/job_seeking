@@ -518,3 +518,9 @@ async def parse_query(llm: LLMGateway, *, text: str) -> QueryOut:
         remote=parsed.remote,
         notes=notes,
     )
+
+
+async def saved_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str | None, datetime]]:
+    return await repository.saved_between(db, org_id=org_id, start=start, end=end)

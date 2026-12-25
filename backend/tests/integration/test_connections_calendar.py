@@ -13,16 +13,20 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.gateway import FakeLLMGateway, TextDelta, ToolCall, ToolCalls
+from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied
 from recruitai.modules.agents.connections import google
+from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
 from recruitai.modules.calendar.service import CalendarInvalid
+from recruitai.modules.coach import service as coach
 from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import loop, review
+from tests.integration.coach_replies import with_tools
 from tests.integration.test_connections_mcp import user_of
 from tests.integration.test_work_sessions import pick, start, state
 
@@ -63,8 +67,14 @@ class FakeGoogle:
                 (request.method, request.url.path.rsplit("/", 1)[1], body)
             )
             return httpx.Response(204 if body is None else 200, json=body or None)
+        if request.method == "GET" and not request.url.path.endswith("/events"):
+            wanted = request.url.path.rsplit("/", 1)[1]  # one event
+            found = next((e for e in self.agenda if e["id"] == wanted), None)
+            return httpx.Response(200 if found else 404, json=found or {})
         if request.method == "GET":  # the person's next events
-            return httpx.Response(200, json={"items": self.agenda})
+            return httpx.Response(
+                200, json={"items": self.agenda, "timeZone": "Europe/Paris"}
+            )
         body = json.loads(request.content)
         if request.url.path.endswith("/freeBusy"):
             busy = {
@@ -73,10 +83,27 @@ class FakeGoogle:
             }
             return httpx.Response(200, json={"calendars": {CALENDAR: {"busy": [busy]}}})
         assert unquote(request.url.path.split("/")[4]) == CALENDAR
+        if "id" not in body:  # one event at an exact time: Google picks the id
+            self.changes.append(("POST", "", body))
+            return httpx.Response(200, json=body)
         if any(e["id"] == body["id"] for e in self.events):
             return httpx.Response(409, json={"error": {"code": 409}})
         self.events.append(body)
         return httpx.Response(200, json={"id": body["id"]})
+
+
+@pytest.fixture(autouse=True)
+async def _as_the_app_role(db_session):
+    """As deployed: the tests' superuser skips row-level security, so a query that forgets its org
+    would pass here and fail on the server."""
+    for sql in (
+        "CREATE ROLE rls_calendar_test NOSUPERUSER",
+        "GRANT USAGE ON SCHEMA public TO rls_calendar_test",
+        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_calendar_test",
+        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_calendar_test",
+        "SET LOCAL ROLE rls_calendar_test",
+    ):
+        await db_session.execute(text(sql))
 
 
 @pytest.fixture
@@ -447,7 +474,7 @@ async def test_the_assistant_can_rename_move_and_delete_one_event_of_their_own_c
 
     base = {"event_id": "abc12345", "calendar_id": CALENDAR}
     assert (await run("calendar_update_event", **base, title="Dentist (moved)",
-        start="2030-01-02T10:00:00+01:00", end="2030-01-02T11:00:00+01:00"))["status"] == "updated"  # fmt: skip
+        new_start="2030-01-02T10:00:00+01:00", new_end="2030-01-02T11:00:00+01:00"))["status"] == "updated"  # fmt: skip
     assert (await run("calendar_delete_event", **base))["status"] == "deleted"
     assert [(m, i) for m, i, _ in fake_google.changes] == [
         ("PATCH", "abc12345"),
@@ -455,8 +482,11 @@ async def test_the_assistant_can_rename_move_and_delete_one_event_of_their_own_c
     ]
     assert fake_google.changes[0][2]["summary"] == "Dentist (moved)"
     for bad in (
-        {"start": "2030-01-02T10:00:00+01:00"},  # one end only
-        {"start": "2030-01-02T11:00:00+01:00", "end": "2030-01-02T10:00:00+01:00"},
+        {"new_start": "2030-01-02T10:00:00+01:00"},  # one end only
+        {
+            "new_start": "2030-01-02T11:00:00+01:00",
+            "new_end": "2030-01-02T10:00:00+01:00",
+        },
         {},  # nothing to change
         {"event_id": "../calendars", "title": "x"},
         {"calendar_id": "someone@else.test", "title": "x"},
@@ -466,3 +496,137 @@ async def test_the_assistant_can_rename_move_and_delete_one_event_of_their_own_c
     with pytest.raises(google.EventGone):
         await run("calendar_delete_event", **{**base, "event_id": "gone1"})
     assert len(fake_google.changes) == 2  # nothing refused reached Google
+
+
+async def test_the_chat_proposes_a_calendar_change_and_only_the_click_makes_it(
+    app, client, db_session, fake_llm, task_app, fake_google, ada
+):
+    """ADR 0076: the card names the event as Google has it (never the model's words), a time with
+    no offset is in the event's own zone, a gone event proposes nothing, and Google hears of a
+    change only after the person confirmed. Not connected is said as such."""
+    app.dependency_overrides[get_settings] = with_tools
+    org, user = await state_of(client, ada)
+    conv = await coach.create_conversation(db_session, org_id=org, job_id=None)
+    cid = conv.id
+
+    async def turn(*calls: ToolCall) -> tuple[list[dict], list[dict]]:
+        """(the cards, what the model heard back)"""
+        fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls(list(calls), raw=None)])
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Confirmez la carte.")])
+        got = [
+            e
+            async for e in coach.stream_reply(
+                db_session, fake_llm, with_tools(), org_id=org, user_id=user,
+                conversation_id=cid, content="Annule ma sortie",
+            )
+        ]  # fmt: skip
+        heard = fake_llm.converse_calls[-1]["turns"][-1].results
+        return [d for n, d in got if n == "proposal"], [r.result for r in heard]
+
+    async def confirm(card: dict) -> dict:
+        path = f"/api/v1/coach/conversations/{cid}/actions/{card['action_id']}"
+        return (
+            await client.post(path, headers=ada, json={"decision": "confirm"})
+        ).json()
+
+    _, (heard,) = await turn(ToolCall("calendar_events", {}))
+    assert heard["error"] == "not_connected"
+    offered = {t.name for t in fake_llm.converse_calls[-1]["tools"]}
+    assert {
+        "calendar_events",
+        "calendar_create_event",
+        "calendar_delete_event",
+    } <= offered
+    assert len(offered) <= MAX_TOOLS and "send_email" not in offered
+
+    await connect(client, ada)
+    paris = {"timeZone": "Europe/Paris"}
+    fake_google.agenda = [
+        {
+            "id": "market1", "summary": "Go to the market!",
+            "start": {"dateTime": "2030-01-02T17:00:00+01:00", **paris},
+            "end": {"dateTime": "2030-01-02T18:00:00+01:00", **paris},
+        }
+    ]  # fmt: skip
+    base = {"event_id": "market1", "calendar_id": "whatever the model says"}
+    cards, heard = await turn(
+        ToolCall("calendar_delete_event", base),
+        ToolCall("calendar_delete_event", {**base, "event_id": "gone1"}),
+        # to a day in summer time: the zone is known, not just today's offset
+        ToolCall(
+            "calendar_update_event",
+            {**base, "new_start": "2030-07-02T19:00", "new_end": "2030-07-02T20:00"},
+        ),
+    )
+    assert [c["summary"] for c in cards] == [
+        "Delete “Go to the market!” (2030-01-02 17:00–18:00) from your calendar",
+        "Change “Go to the market!” (2030-01-02 17:00–18:00) to: 2030-07-02 19:00–20:00",
+    ]
+    assert heard[1]["error"] == "event_gone"
+    assert fake_google.changes == []  # nothing before the click
+
+    assert (await confirm(cards[1]))["status"] == "done"
+    assert (await confirm(cards[0]))["status"] == "done"
+    assert [(m, i) for m, i, _ in fake_google.changes] == [
+        ("PATCH", "market1"),
+        ("DELETE", "market1"),
+    ]
+    assert fake_google.changes[0][2] == {
+        "start": {"dateTime": "2030-07-02T19:00:00+02:00"},
+        "end": {"dateTime": "2030-07-02T20:00:00+02:00"},
+    }
+
+    # adding one: a time with no offset is in the calendar's own zone, a bad one proposes nothing
+    new = {
+        "title": "Dentist", "calendar_id": "whatever the model says",
+        "new_start": "2030-07-06T15:00", "new_end": "2030-07-06T16:00",
+    }  # fmt: skip
+    fake_google.changes.clear()
+    cards, heard = await turn(
+        ToolCall("calendar_create_event", new),
+        ToolCall("calendar_create_event", {**new, "new_end": "2030-07-06T14:00"}),
+    )
+    assert [c["summary"] for c in cards] == [
+        "Add “Dentist” to your calendar: 2030-07-06 15:00–16:00"
+    ]
+    assert heard[1]["error"] == "calendar_invalid"
+    assert fake_google.changes == []
+    assert (await confirm(cards[0]))["status"] == "done"
+    await confirm(cards[0])  # a second click adds no second event
+    assert fake_google.changes == [
+        (
+            "POST",
+            "",
+            {
+                "summary": "Dentist",
+                "start": {"dateTime": "2030-07-06T15:00:00+02:00"},
+                "end": {"dateTime": "2030-07-06T16:00:00+02:00"},
+            },
+        )
+    ]
+
+
+async def test_a_new_event_goes_only_to_the_connected_calendar_and_an_empty_one_knows_its_zone(
+    client, db_session, fake_llm, task_app, fake_google, ada
+):
+    await connect(client, ada)
+    org, user = await state_of(client, ada)
+    who = tool_calls.person_actor(org, user, "confirm")
+
+    async def run(name: str, **inputs: str):
+        call = registry.Call(db_session, fake_llm, org, user, None, inputs)
+        return await tool_calls.invoke(registry.get(name), call, actor=who)
+
+    assert "(Europe/Paris)" in (await run("calendar_events"))["text"]
+    good = {
+        "title": "Dentist", "calendar_id": CALENDAR,
+        "new_start": "2030-01-05T15:00", "new_end": "2030-01-05T16:00",
+    }  # fmt: skip
+    for bad in ({"calendar_id": "someone@else.test"}, {"title": " \n "}):
+        with pytest.raises(CalendarInvalid):
+            await run("calendar_create_event", **{**good, **bad})
+    assert fake_google.changes == []
+    assert (await run("calendar_create_event", **good))["status"] == "created"
+    assert fake_google.changes[0][2]["start"] == {
+        "dateTime": "2030-01-05T15:00:00+01:00"
+    }

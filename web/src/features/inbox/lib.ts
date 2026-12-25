@@ -15,7 +15,12 @@ export type Item = { id: string; kind: Kind; title: string; at: string } & (
   | { source: 'line'; link: string | null }
 )
 
-const LINE_KIND = { run_done: 'result', run_failed: 'problem', reminder: 'reminder' } as const
+const LINE_KIND = {
+  run_done: 'result',
+  run_failed: 'problem',
+  reminder: 'reminder',
+  diary_ready: 'result',
+} as const
 
 /** Reviews first (they need the person, soonest expiry first as `/today` sends them), then the
  *  newest lines. A posted "waiting for your review" line is left out: the live review stands for it,

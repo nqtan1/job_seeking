@@ -8,13 +8,29 @@ export default {
   'err.upload_cv': 'Importer mon CV',
   'err.generic': 'Une erreur est survenue. Veuillez réessayer.',
   'err.scope_invalid':
-    'Les articles choisis ne sont plus dans votre bibliothèque. Choisissez-les à nouveau.',
+    'Un article ou une collection choisis ne sont plus dans votre bibliothèque. Choisissez à nouveau.',
   'err.cv_required':
     'Importez d’abord votre CV : votre adéquation, vos lettres et vos conseils en partent.',
   'err.tools_unavailable': 'Le service d’outils n’a pas répondu. Réessayez dans une minute.',
   'err.request_id': 'identifiant de requête : {id}',
   'err.crash': 'Un problème est survenu',
   'err.reload': 'Recharger',
+  'fix.how': 'Comment résoudre',
+  'fix.close': 'Fermer ce message',
+  'fix.open_tools': 'Ouvrir Outils',
+  'fix.wait': 'Rien n’est cassé de votre côté. Attendez une minute, puis recommencez.',
+  'fix.tomorrow':
+    'C’est une limite quotidienne, pas une panne. Elle repart à zéro demain ; tout ce qui n’en dépend pas fonctionne encore.',
+  'fix.room': 'Supprimez un élément dont vous n’avez plus besoin, puis recommencez.',
+  'fix.connect':
+    'Il faut un compte connecté. Connectez-le dans Outils, puis revenez et recommencez.',
+  'fix.sign_in': 'Déconnectez-vous depuis le menu, reconnectez-vous, puis recommencez.',
+  'fix.cv': 'Ajoutez votre CV une seule fois : tout ce qui en a besoin fonctionnera ensuite.',
+  'fix.input': 'Vérifiez ce que vous avez saisi ou le fichier choisi, corrigez, puis recommencez.',
+  'fix.reload':
+    'Quelque chose a changé depuis l’ouverture de cette page. Rechargez-la pour voir l’état actuel, puis recommencez.',
+  'fix.general':
+    'Recommencez. Si le message revient, rechargez la page. S’il persiste, gardez l’identifiant de requête s’il y en a un : il aide à trouver la cause.',
   'err.unauthorized': 'Votre session est terminée. Veuillez vous reconnecter.',
   'err.reauth_required': 'Veuillez vous reconnecter pour confirmer votre identité.',
   'err.forbidden': 'Vous n’avez pas le droit d’effectuer cette action.',
@@ -42,6 +58,13 @@ export default {
     'Le fichier n’a pas pu être ouvert. Est-il endommagé ou protégé par un mot de passe ?',
   'err.file_empty': 'Le fichier est vide.',
   'err.file_scan_too_long': 'Ce PDF numérisé est trop long : envoyez 30 pages au plus à la fois.',
+  'model.label': 'Modèle',
+  'model.hint':
+    'Le modèle qui répond. Un modèle plus puissant consomme davantage votre limite du jour.',
+  'model.auto': 'Auto',
+  'model.fast': 'rapide',
+  'model.careful': 'approfondi',
+  'err.model_unavailable': 'Ce modèle n’est plus proposé. Choisissez-en un autre.',
   'err.file_gone': 'Un fichier de ce message n’est plus disponible. Joignez-le de nouveau.',
   'err.chat_files_full':
     'Cette discussion contient déjà le nombre maximal de fichiers. Retirez-en un ou commencez une nouvelle discussion.',

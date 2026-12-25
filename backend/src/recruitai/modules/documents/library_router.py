@@ -20,18 +20,25 @@ from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.documents import library
 from recruitai.modules.documents.library_schemas import (
+    MAX_SCOPE,
     CollectionIn,
     CollectionItemIn,
     CollectionOut,
+    ForAgentsIn,
+    ForAgentsOut,
+    GraphOut,
     IndexAccepted,
+    IndexOut,
     ItemDetailOut,
     ItemOut,
     ItemPatch,
     ItemsOut,
     MergedOut,
     ReaderOut,
+    ScopeItem,
     TidyOut,
 )
+from recruitai.modules.documents.models import SearchState
 
 router = APIRouter(prefix="/api/v1/library", tags=["library"])
 
@@ -52,17 +59,20 @@ async def list_library(
     db: Db,
     group: Annotated[str | None, Query(max_length=64)] = None,
     kind: Literal["paper", "web"] | None = None,
+    state: SearchState | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = library.DEFAULT_LIMIT,
 ) -> ItemsOut:
-    """Papers and saved web pages, newest first. Filter by group, kind and a word of the title;
+    """Papers and saved web pages, newest first. Filter by group, kind, `search_state` (papers) and a
+    word of the title;
     pass the previous answer's `next` as `cursor` for the next page."""
     return await library.list_items(
         db,
         org_id=ctx.org_id,
         group=group,
         kind=kind,
+        state=state,
         q=q,
         cursor=cursor,
         limit=limit,
@@ -73,6 +83,20 @@ async def list_library(
 async def list_collections(ctx: Ctx, db: Db) -> list[CollectionOut]:
     """Your collections with the number of items in each."""
     return await library.list_collections(db, org_id=ctx.org_id)
+
+
+@router.get(
+    "/scope",
+    response_model=list[ScopeItem],
+    responses=problem_responses(Unauthorized, ValidationFailed),
+)
+async def scope_items(
+    ctx: Ctx,
+    db: Db,
+    ids: Annotated[list[UUID], Query(min_length=1, max_length=MAX_SCOPE)],
+) -> list[ScopeItem]:
+    """The names of the places a search is limited to (a flow keeps only their ids)."""
+    return await library.scope_items(db, org_id=ctx.org_id, ids=ids)
 
 
 @router.post(
@@ -139,6 +163,43 @@ async def dismiss_tidy(suggestion_id: UUID, ctx: Ctx, db: Db) -> Response:
     """Hide a suggestion. It does not come back for the same two items."""
     await library.dismiss_tidy(db, org_id=ctx.org_id, suggestion_id=suggestion_id)
     return Response(status_code=204)
+
+
+@router.get("/index", response_model=IndexOut, responses=_401)
+async def index_status(ctx: Ctx, db: Db) -> IndexOut:
+    """How many of your papers agents can search, and how many they cannot, by reason."""
+    return await library.index_status(db, org_id=ctx.org_id)
+
+
+@router.get("/graph", response_model=GraphOut, responses=_401)
+async def graph_status(ctx: Ctx, db: Db) -> GraphOut:
+    """How far the graph across your papers is built."""
+    return await library.graph_status(db, org_id=ctx.org_id, user_id=ctx.user_id)
+
+
+@router.post(
+    "/graph",
+    status_code=202,
+    # Building costs model calls: App Check applies (core/app_check.py).
+    dependencies=[Depends(verify_app_check), Depends(limit_ai)],
+    responses=_401,
+)
+async def build_graph(ctx: Ctx, db: Db) -> None:
+    """Go on building the graph now. Nothing already done is done or paid again."""
+    await library.build_graph(db, org_id=ctx.org_id)
+
+
+@router.post(
+    "/for-agents",
+    response_model=ForAgentsOut,
+    # Switching on costs model calls: App Check applies (core/app_check.py).
+    dependencies=[Depends(verify_app_check), Depends(limit_ai)],
+    responses=_404,
+)
+async def set_for_agents(body: ForAgentsIn, ctx: Ctx, db: Db) -> ForAgentsOut:
+    """Choose which papers your agents may read: some papers, or all those of a collection. Off
+    takes them out of the search index (no more AI cost); on indexes them in the background."""
+    return await library.set_for_agents(db, org_id=ctx.org_id, body=body)
 
 
 @router.get("/{doc_id}", response_model=ItemDetailOut, responses=_404)

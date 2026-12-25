@@ -85,3 +85,21 @@ async def count(session: AsyncSession, *, org_id: UUID) -> int:
     return (
         await session.execute(stmt.where(FitAnalysis.org_id == org_id))
     ).scalar_one()
+
+
+async def created_between(
+    session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, UUID, str, int, datetime]]:
+    """(id, job id, verdict, score, at) of the analyses made in [start, end)."""
+    stmt = select(
+        FitAnalysis.id,
+        FitAnalysis.job_id,
+        FitAnalysis.verdict,
+        FitAnalysis.score,
+        FitAnalysis.created_at,
+    ).where(
+        FitAnalysis.org_id == org_id,
+        FitAnalysis.created_at >= start,
+        FitAnalysis.created_at < end,
+    )
+    return [(i, j, v, s, a) for i, j, v, s, a in await session.execute(stmt)]

@@ -1,6 +1,7 @@
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient } from '@tanstack/react-query'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { finalIndex, insertAt, reorder } from '@/features/automate/lib'
 import { AutomatePage } from '@/features/automate/AutomatePage'
 import { type RunEvent, useRunEvents } from '@/lib/useRunEvents'
@@ -332,11 +333,16 @@ test('the flow page opens on its latest run and a history row swaps the run in p
   )
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new ReadableStream())))
   renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
-  const history = await screen.findByRole('navigation', { name: 'Run history' })
-  const [latest, older] = within(history).getAllByRole('button')
+  // one view at a time: the history is a view of its own, a pick goes back to the run
+  const rowsOf = async () => {
+    await user.click(await screen.findByRole('button', { name: 'Run history' }))
+    return within(screen.getByRole('navigation', { name: 'Run history' })).getAllByRole('button')
+  }
+  const [latest, older] = await rowsOf()
   expect(latest).toHaveAttribute('aria-current', 'true')
   await user.click(older)
-  expect(older).toHaveAttribute('aria-current', 'true')
+  expect(screen.queryByRole('navigation', { name: 'Run history' })).not.toBeInTheDocument()
+  expect((await rowsOf())[1]).toHaveAttribute('aria-current', 'true')
   expect(mocks.GET).toHaveBeenCalledWith('/api/v1/flow-runs/{run_id}', {
     params: { path: { run_id: 'r1' } },
   })
@@ -372,4 +378,78 @@ test('a step moves by its grip with the keyboard, and a dragged tool drops betwe
     .filter((n: { type: string }) => n.type === 'tool')
     .map((n: { tool: string }) => n.tool)
   expect(tools).toEqual(['wait', 'web_search', 'telegram_send', 'review'])
+})
+
+test('a flow that searches the library keeps its folder on every save, and can change it in place', async () => {
+  const user = userEvent.setup()
+  const [input, output] = FLOW.graph.nodes
+  const flow = {
+    ...FLOW,
+    graph: {
+      schema_version: 2,
+      scope: ['c1'],
+      nodes: [input, output, node(1, 'knowledge_search', { query: 'arms' })],
+      edges: [edge(0, 1), edge(1, 9)],
+    },
+  }
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string, o: never) => {
+    if (url === '/api/v1/flows/{flow_id}') return { data: flow }
+    if (url === '/api/v1/library/scope')
+      return { data: [{ id: 'c1', title: 'Robots', kind: 'collection' }] }
+    if (url === '/api/v1/library') return { data: { items: [], next: null } }
+    if (url === '/api/v1/library/collections')
+      return { data: [{ id: 'c2', name: 'Rivers', count: 1, papers: 1, for_agents: 1 }] }
+    return get(url, o)
+  })
+  mocks.PUT.mockResolvedValue({ data: { ...flow, current_version: 4 } })
+  renderWithApp(<AutomatePage />, { at: '/automate?flow=f1', path: '/automate' })
+  expect(await screen.findByText('Robots')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Choose where' }))
+  await user.click(await screen.findByRole('checkbox', { name: /Rivers/ }))
+  await user.click(screen.getByRole('button', { name: 'Save version' }))
+  await waitFor(() => expect(mocks.PUT).toHaveBeenCalled())
+  expect(mocks.PUT.mock.calls[0][1].body.graph.scope).toEqual(['c1', 'c2'])
+})
+
+test('a click on a flow with a branch opens its whole editor beside the list; unsaved edits are kept safe', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  const branch = {
+    id: ID(4),
+    type: 'condition',
+    op: 'contains',
+    value: 'x',
+    position: { x: 0, y: 0 },
+  }
+  const flow = { ...FLOW, graph: { ...FLOW.graph, nodes: [...FLOW.graph.nodes, branch] } }
+  const other = { ...FLOW, id: 'f2', name: 'Other flow' }
+  const get = mocks.GET.getMockImplementation()!
+  mocks.GET.mockImplementation(async (url: string, o: never) => {
+    if (url === '/api/v1/flows') return { data: [flow, other] }
+    if (url === '/api/v1/flows/{flow_id}') return { data: flow }
+    if (url === '/api/v1/agents') return { data: [] }
+    return get(url, o)
+  })
+  mocks.POST.mockResolvedValue({ data: { issues: [] } })
+  const router = createMemoryRouter([{ path: '/automate', element: <AutomatePage /> }], {
+    initialEntries: ['/automate'],
+  })
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Job radar' }))
+  expect(await screen.findByRole('button', { name: 'Run flow' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Flows' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /full editor/ })).toBeNull()
+
+  await user.click(screen.getByText('Add', { selector: 'summary' }))
+  await user.click(screen.getByRole('button', { name: /^Wait/ }))
+  await user.click(screen.getByRole('button', { name: 'Other flow' }))
+  expect(await screen.findByRole('dialog')).toBeInTheDocument() // asks before leaving the edits
+  expect(router.state.location.search).toBe('?flow=f1')
 })

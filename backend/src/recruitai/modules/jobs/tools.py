@@ -135,7 +135,11 @@ register(
         ("text", "count"),
         mcp=True,
         needs=("france_travail_client_id", "france_travail_client_secret"),
-        description="Search the job board for offers matching keywords and a French department.",
+        description="Search the French job board for offers and list them; saves nothing.",
+        hints={
+            "query": "A role and a place as a sentence, e.g. 'data engineer in Lyon'.",
+            "department": "A French department number, e.g. 69; leave it out when unsure.",
+        },
     ),
     _job_search,
 )
@@ -152,7 +156,11 @@ register(
         chat=True,
         mcp=True,
         needs=("france_travail_client_id", "france_travail_client_secret"),
-        description="Find job offers the user has not saved yet and save them with their full text.",
+        description="Find up to 5 job offers the user has not saved yet and save them with their full text.",
+        hints={
+            "query": "A role and a place as a sentence, e.g. 'data engineer in Lyon'.",
+            "department": "A French department number, e.g. 69; leave it out when unsure.",
+        },
     ),
     _find_offers,
 )

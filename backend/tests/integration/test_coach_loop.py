@@ -14,10 +14,13 @@ from recruitai.ai.gateway import (
     ToolResultTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
+from recruitai.core.email import FakeEmailSender
 from recruitai.core.errors import UpstreamUnavailable
+from recruitai.core.http_fetch import Page
+from recruitai.modules.agents.blocks import tools as blocks
 from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
-from recruitai.modules.coach import actions, guard, service
+from recruitai.modules.coach import actions, context, guard, service
 from tests.integration.coach_replies import events, with_tools
 from tests.integration.test_letters_service import _tenant
 
@@ -30,7 +33,7 @@ async def _run(db: AsyncSession, llm: FakeLLMGateway, org, conversation, **kw):
             llm,
             org_id=org.id,
             conversation_id=conversation.id,
-            content="Aide-moi à préparer cet entretien.",
+            content=kw.pop("content", "Aide-moi à préparer cet entretien."),
             settings=kw.pop("settings", with_tools()),
         )
     ]
@@ -74,6 +77,28 @@ async def test_the_model_reads_the_job_then_answers(
         await service.list_messages(db_session, org_id=org.id, conversation_id=conv.id)
     )[1].meta
     assert meta.steps[0].tool == "get_job" and meta.degraded == []
+
+
+async def test_without_a_job_a_long_profile_is_in_the_prompt_instead_of_behind_a_tool(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway
+):
+    """Longer than the prompt's usual share (6,000), shorter than what the tool gives (12,000)."""
+    org, posting = await _tenant(db_session, "a")
+    row = await context.profile_of(db_session, org.id)
+    assert row is not None
+    row.data = {**row.data, "summary": "x" * 8_000 + "THE-END"}
+    await db_session.commit()
+    for job_id in (None, posting.id):
+        conv = await service.create_conversation(
+            db_session, org_id=org.id, job_id=job_id
+        )
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Ok.")])
+        await _run(db_session, fake_llm, org, conv)
+        call = fake_llm.converse_calls[-1]
+        offered = {t.name for t in call["tools"]}
+        assert ("THE-END" in call["turns"][0].text) == (job_id is None)
+        assert ("get_profile" in offered) == (job_id is not None)
+        assert len(offered) <= MAX_TOOLS
 
 
 async def test_web_research_returns_sources_and_the_suggestion_chip(
@@ -204,6 +229,9 @@ async def test_without_the_flag_or_a_capable_backend_no_tools_are_offered(
         ("Lucas Martel Doctolib", "personal_data"),
         ("contact lucas@example.com", "personal_data"),
         ("call +33 6 12 34 56 78", "personal_data"),
+        ("call 2025 2026 7788", "personal_data"),
+        ("call +2010 2012 2014", "personal_data"),
+        ("data scientist salary Lyon 2025 2026", None),  # years are not a phone number
         ("see https://example.com/me", "personal_data"),
         ("x" * 201, "query_too_long"),
         ("   ", "empty_query"),
@@ -213,21 +241,68 @@ def test_query_guard(query: str, problem: str | None):
     assert guard.query_problem(query, {"name": "Lucas Martel"}) == problem
 
 
-async def test_at_most_two_web_searches_per_turn(
+async def test_at_most_four_web_searches_per_turn(
     db_session: AsyncSession, fake_llm: FakeLLMGateway
 ):
     org, conv = await _setup(db_session)
-    for q in ("a company", "b market", "c role"):
-        fake_llm.queue_turn(
-            PROMPT_VERSION, [_call("web_research", query=q, purpose="company")]
-        )
+    asked = ["a company", "b market", "c role", "d law", "e price"]
+    for q in asked:
+        fake_llm.queue_turn(PROMPT_VERSION, [_call("web_research", query=q)])
         fake_llm.queue_ground(GroundedAnswer(text=q, sources=[], queries=[q]))
     fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Fait.")])
 
     got = await _run(db_session, fake_llm, org, conv)
 
-    assert fake_llm.ground_calls == ["a company", "b market"]  # the third never ran
+    assert fake_llm.ground_calls == asked[:4]  # the fifth never ran
     assert got[-1][0] == "done"
+
+
+async def test_the_chat_opens_a_page_the_person_gave_and_no_other(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway, monkeypatch
+):
+    """An address a model wrote could carry the person's data out (ADR 0069); one a search found is
+    not opened by a program either (ADR 0082)."""
+    opened: list[str] = []
+
+    async def fetch(url: str) -> Page:
+        opened.append(url)
+        page = Page("The rule is 3 months.")
+        page.url = "https://real.example.test/rule"
+        return page
+
+    kit = blocks.ToolKit(fetch=fetch, mail=FakeEmailSender())
+    monkeypatch.setattr(blocks, "default_kit", lambda: kit)
+    org, conv = await _setup(db_session)
+    found = "https://search.example.test/" + "r" * 200
+    bad = "https://evil.example.test/?cv=python"
+    fake_llm.queue_turn(PROMPT_VERSION, [_call("web_research", query="notice")])
+    fake_llm.queue_ground(
+        GroundedAnswer("3 months", [Source("s", found)], [], cited="3 months[1]")
+    )
+    for url in (bad, found, "https://mine.example.test/a"):
+        fake_llm.queue_turn(PROMPT_VERSION, [_call("web_research", url=url)])
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("3 months.")])
+
+    got = await _run(
+        db_session,
+        fake_llm,
+        org,
+        conv,
+        content="Read https://mine.example.test/a please",
+    )
+
+    assert opened == ["https://mine.example.test/a"]
+    results = [
+        t.results[0].result
+        for t in fake_llm.converse_calls[-1]["turns"]
+        if isinstance(t, ToolResultTurn)
+    ]
+    assert results[0]["web_result"] == "3 months[1]"
+    for refusal in results[1:3]:
+        assert refusal["error"] == "url_not_given" and refusal["hint"]
+    assert results[3]["page_text"] == "The rule is 3 months."
+    cited = next(d for n, d in got if n == "citations")
+    assert "https://real.example.test/rule" in {i["uri"] for i in cited["items"]}
 
 
 async def test_job_text_cannot_close_the_prompt_markers(

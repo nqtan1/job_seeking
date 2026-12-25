@@ -255,7 +255,27 @@ async def test_chat_works_without_a_cv_and_messages_need_app_check(
     prompt = first["turns"][0].text
     assert "<user_profile>" not in prompt and '<new_message from="user">' in prompt
     assert "follow it" in prompt
-    assert second["turns"][-1].results[0].result["error"] == "not_found"  # needs a CV
+    # the Assistant reads the profile in its prompt: with no job in focus it has no tool for it
+    assert second["turns"][-1].results[0].result["error"] == "unknown_tool"
+
+    spec = {
+        "instructions": "Help.",
+        "tools": ["profile_read"],
+    }  # a person's own agent has
+    agent = await client.post(
+        "/api/v1/agents", headers=ada, json={"name": "Mira", "spec": spec}
+    )
+    own = await client.post(BASE, headers=ada, json={"agent_id": agent.json()["id"]})
+    fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls([ToolCall("get_profile", {})], raw=None)])  # fmt: skip
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Add a CV first.")])
+    resp = await client.post(
+        f"{BASE}/{own.json()['id']}/messages",
+        headers=ada,
+        json={"content": "Who am I?"},
+    )
+    assert parse_sse(resp.text)[-1][0] == "done"
+    heard = fake_llm.converse_calls[-1]["turns"][-1].results[0].result
+    assert heard["error"] == "not_found"  # needs a CV
 
     app.dependency_overrides.pop(verify_app_check)
     zero = "00000000-0000-0000-0000-000000000000"
@@ -466,9 +486,8 @@ async def test_chat_with_a_helper_uses_its_instructions_and_its_tools_only(
     assert events[-1][0] == "done"
     first, second = fake_llm.converse_calls
     assert "blunt interview trainer" in first["system"]
-    assert [t.name for t in first["tools"]] == [
-        "get_profile"
-    ]  # its list, not the coach's
+    # its list, not the coach's, and the file every chat can make (ADR 0084)
+    assert [t.name for t in first["tools"]] == ["get_profile", "make_file"]
     assert "profile_json" in second["turns"][-1].results[0].result
 
 

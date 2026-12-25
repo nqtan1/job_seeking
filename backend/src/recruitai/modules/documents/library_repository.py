@@ -11,10 +11,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
+from recruitai.modules.documents.knowledge_repository import STATE
 from recruitai.modules.documents.models import (
     DocLink,
     Document,
     DocumentPage,
+    SearchState,
 )
 
 LIBRARY_KINDS = ("paper", "web")
@@ -30,6 +32,7 @@ async def list_items(
     org_id: UUID,
     group: str | None,
     kind: str | None,
+    state: SearchState | None = None,
     q: str | None,
     after: tuple[datetime, UUID] | None,
     limit: int,
@@ -43,6 +46,8 @@ async def list_items(
         stmt = stmt.where(Document.group_name == group)
     if kind is not None:
         stmt = stmt.where(Document.kind == kind)
+    if state is not None:
+        stmt = stmt.where(Document.kind == "paper", STATE == state)
     if q:
         needle = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(Document.title.ilike(f"%{needle}%", escape="\\"))
@@ -60,19 +65,20 @@ async def list_items(
     return list(rows.scalars())
 
 
-async def titles(
+async def names(
     db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]
-) -> dict[UUID, str | None]:
-    """Title of each of the org's library items among ``ids`` (an unknown or foreign id is absent)."""
+) -> dict[UUID, tuple[str | None, str]]:
+    """(title, kind) of each of the org's library items among ``ids`` (an unknown or foreign id is
+    absent)."""
     await bind_org(db, org_id)
     rows = await db.execute(
-        select(Document.id, Document.title).where(
+        select(Document.id, Document.title, Document.kind).where(
             Document.org_id == org_id,
             Document.id.in_(ids),
             Document.kind.in_(LIBRARY_KINDS),
         )
     )
-    return {i: t for i, t in rows}
+    return {i: (title, kind) for i, title, kind in rows}
 
 
 async def get_item(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | None:
@@ -202,3 +208,19 @@ async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> li
     await bind_org(db, org_id)
     rows = await db.execute(select(model).where(model.org_id == org_id))
     return list(rows.scalars())
+
+
+async def added_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str | None, datetime]]:
+    """(id, title, at) of the library items added in [start, end)."""
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(Document.id, Document.title, Document.created_at).where(
+            Document.org_id == org_id,
+            Document.kind.in_(LIBRARY_KINDS),
+            Document.created_at >= start,
+            Document.created_at < end,
+        )
+    )
+    return [(i, t, a) for i, t, a in rows]

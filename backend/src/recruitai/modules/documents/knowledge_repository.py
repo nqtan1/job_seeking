@@ -2,24 +2,38 @@
 org first; every query also filters ``org_id``. An index = (embedding model, chunker version)."""
 
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, case, delete, exists, func, select, tuple_
+from sqlalchemy import (
+    String,
+    and_,
+    case,
+    cast,
+    delete,
+    exists,
+    func,
+    select,
+    tuple_,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org
 from recruitai.core.export import rows_as_dicts
+from recruitai.core.tasks import TaskRun
 from recruitai.modules.documents.models import (
     Chunk,
+    CollectionItem,
     Document,
     DocumentPage,
     KnowledgeSource,
+    SearchState,
 )
 
 Key = tuple[str, int]  # (embed_model, chunker_version)
-SearchState = Literal["ready", "pending", "no_text"]
+INDEX_KINDS = ("documents.extract_pages", "documents.index_document")
 
 # of the ``Document`` in the outer query
 _INDEXED = exists().where(
@@ -30,19 +44,94 @@ _PAGES = exists().where(
     DocumentPage.org_id == Document.org_id, DocumentPage.sha256 == Document.sha256
 )
 _TEXT = _PAGES.where(DocumentPage.text.regexp_match(r"\S"))
+_QUEUED = exists().where(
+    TaskRun.org_id == Document.org_id,
+    TaskRun.result_ref == cast(Document.id, String),
+    TaskRun.kind.in_(INDEX_KINDS),
+    TaskRun.status == "queued",
+)
+# Where a paper stands for the agents: ``off`` = the person switched it off; ``no_text`` = its pages
+# were read and hold none (a scan); ``pending`` = a job is on it; ``failed`` = none is, and it is on
+# no index.
+STATE = case(
+    (~Document.for_agents, "off"),
+    (_INDEXED, "ready"),
+    (and_(_PAGES, ~_TEXT), "no_text"),
+    (_QUEUED, "pending"),
+    else_="failed",
+)
 
 
-async def paper(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> Document | None:
+async def paper(
+    db: AsyncSession, *, org_id: UUID, doc_id: UUID, lock: bool = False
+) -> Document | None:
+    """A paper to index. None: gone, or switched off by the person (ADR 0080). ``lock``: neither can
+    happen before the caller's transaction ends."""
     await bind_org(db, org_id)
-    return (
-        await db.execute(
-            select(Document).where(
-                Document.id == doc_id,
-                Document.org_id == org_id,
-                Document.kind == "paper",
+    query = select(Document).where(
+        Document.id == doc_id,
+        Document.org_id == org_id,
+        Document.kind == "paper",
+        Document.for_agents,
+    )
+    if lock:
+        query = query.with_for_update(read=True)
+    return (await db.execute(query)).scalar_one_or_none()
+
+
+async def set_for_agents(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    on: bool,
+    ids: Sequence[UUID] | None,
+    collection_id: UUID | None,
+) -> list[UUID]:
+    """Switch these papers, or those of a collection; returns the ones that changed."""
+    await bind_org(db, org_id)
+    query = update(Document).where(
+        Document.org_id == org_id,
+        Document.kind == "paper",
+        Document.for_agents.is_not(on),
+    )
+    if ids is not None:
+        query = query.where(Document.id.in_(ids))
+    if collection_id is not None:
+        query = query.where(
+            Document.id.in_(
+                select(CollectionItem.document_id).where(
+                    CollectionItem.org_id == org_id,
+                    CollectionItem.collection_id == collection_id,
+                )
             )
         )
-    ).scalar_one_or_none()
+    changed = await db.scalars(
+        query.values(for_agents=on)
+        .returning(Document.id)
+        .execution_options(synchronize_session=False)
+    )
+    return list(changed)
+
+
+async def readable_papers(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID] | None = None
+) -> list[tuple[UUID, str, UUID | None]]:
+    """(id, file hash, uploader) of the papers that have text (among ``ids``) and are not switched off,
+    oldest first."""
+    await bind_org(db, org_id)
+    query = (
+        select(Document.id, Document.sha256, Document.uploaded_by)
+        .where(
+            Document.org_id == org_id,
+            Document.kind == "paper",
+            Document.for_agents,
+            _TEXT,
+        )
+        .order_by(Document.created_at, Document.id)
+    )
+    if ids is not None:
+        query = query.where(Document.id.in_(ids))
+    return [(i, sha, user) for i, sha, user in await db.execute(query)]
 
 
 async def page_texts(
@@ -115,12 +204,13 @@ async def add_index(
     )
 
 
-async def drop_item(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> None:
-    """An item with no text left: out of every index (so a rebuild does not wait for it)."""
+async def drop_items(db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]) -> None:
+    """Out of every index: items with no text left (so a rebuild does not wait for them) or switched
+    off."""
     await bind_org(db, org_id)
     for model in (Chunk, KnowledgeSource):
         await db.execute(
-            delete(model).where(model.org_id == org_id, model.document_id == doc_id)
+            delete(model).where(model.org_id == org_id, model.document_id.in_(ids))
         )
 
 
@@ -167,6 +257,7 @@ async def missing_item(db: AsyncSession, *, org_id: UUID) -> UUID | None:
             Document.org_id == org_id,
             Document.kind == "paper",
             Document.uploaded_by.is_not(None),
+            Document.for_agents,
             ~_INDEXED,
             _TEXT,
         )
@@ -178,16 +269,31 @@ async def missing_item(db: AsyncSession, *, org_id: UUID) -> UUID | None:
 async def search_states(
     db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID] | None = None
 ) -> dict[UUID, SearchState]:
-    """Whether agents can search each of the org's papers (among ``ids`` when given): ``no_text`` =
-    its pages were read and hold none (a scan); ``pending`` = not yet, or its job failed."""
+    """The ``STATE`` of each of the org's papers (among ``ids`` when given)."""
     await bind_org(db, org_id)
-    query = select(
-        Document.id,
-        case((_INDEXED, "ready"), (and_(_PAGES, ~_TEXT), "no_text"), else_="pending"),
-    ).where(Document.org_id == org_id, Document.kind == "paper")
+    query = select(Document.id, STATE).where(
+        Document.org_id == org_id, Document.kind == "paper"
+    )
     if ids is not None:
         query = query.where(Document.id.in_(ids))
     return {i: state for i, state in await db.execute(query)}
+
+
+async def index_errors(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """The error code of the last job of each of these papers, for those whose job failed."""
+    rows = await db.execute(
+        select(TaskRun.result_ref, TaskRun.error_code)
+        .where(
+            TaskRun.org_id == org_id,
+            TaskRun.result_ref.in_([str(i) for i in ids]),
+            TaskRun.kind.in_(INDEX_KINDS),
+        )
+        .order_by(TaskRun.created_at, TaskRun.id)
+    )
+    last = {UUID(ref): code for ref, code in rows if ref}
+    return {i: code for i, code in last.items() if code}
 
 
 async def drop_other_keys(db: AsyncSession, *, org_id: UUID, key: Key) -> None:

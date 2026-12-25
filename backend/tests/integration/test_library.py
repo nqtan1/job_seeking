@@ -263,7 +263,13 @@ async def test_saved_page_comes_back_sanitised(
 
 
 async def test_search_state_of_each_item_and_asking_to_index_again(
-    client: httpx.AsyncClient, ada, db_session, fake_storage, fake_llm, upload_paper
+    client: httpx.AsyncClient,
+    ada,
+    bob,
+    db_session,
+    fake_storage,
+    fake_llm,
+    upload_paper,
 ):
     org = await _org(client, ada)
     paper, _ = await upload_paper(client, ada)
@@ -274,8 +280,22 @@ async def test_search_state_of_each_item_and_asking_to_index_again(
         return {i["id"]: i["search_state"] for i in items}
 
     assert await states() == {paper: "pending", web: None}
+    # its job fails: the paper says so, with the reason, until somebody tries again
+    await db_session.execute(
+        text("UPDATE task_runs SET status = 'failed', error_code = 'quota_exceeded'")
+    )
+    url = "/api/v1/library"
+    [lost] = (await client.get(f"{url}?state=failed", headers=ada)).json()["items"]
+    assert (lost["id"], lost["search_error"]) == (paper, "quota_exceeded")
+    assert (await client.get(f"{url}?state=ready", headers=ada)).json()["items"] == []
+    counts = (await client.get(f"{url}/index", headers=ada)).json()
+    assert counts == {"ready": 0, "pending": 0, "failed": 1, "no_text": 0, "off": 0}
+    theirs = (await client.get(f"{url}/index", headers=bob)).json()
+    assert set(theirs.values()) == {0}
+    assert (await client.get(f"{url}/graph", headers=ada)).json()["status"] == "off"
     again = await client.post(f"/api/v1/library/{paper}/index", headers=ada)
     assert again.status_code == 202
+    assert (await states())[paper] == "pending"
     jobs = text(
         "SELECT count(*) FROM procrastinate_jobs WHERE task_name ="
         " 'documents:extract_pages' AND args->>'task_run_id' = :t"
@@ -354,3 +374,84 @@ async def test_a_deleted_paper_takes_its_file_and_keeps_the_pages_a_copy_still_u
 
     assert (await client.delete(f"{base}/{twin}", headers=ada)).status_code == 204
     assert await db_session.scalar(text("SELECT count(*) FROM document_pages")) == 0
+
+
+async def test_the_person_chooses_which_papers_agents_read(
+    client: httpx.AsyncClient,
+    ada,
+    bob,
+    db_session,
+    fake_storage,
+    fake_llm,
+    upload_paper,
+):
+    org = await _org(client, ada)
+    first, _ = await upload_paper(client, ada)
+    auto = {"index_new_papers": False}
+    saved = await client.patch("/api/v1/me/preferences", headers=ada, json=auto)
+    assert saved.status_code == 204
+    me = (await client.get("/api/v1/me", headers=ada)).json()
+    assert me["index_new_papers"] is False
+    second, _ = await upload_paper(client, ada)  # arrives off
+    web = await _web(db_session, fake_storage, org, "A page")
+    made = await client.post(
+        "/api/v1/library/collections", headers=ada, json={"name": "Thesis"}
+    )
+    folder = made.json()["id"]
+    for item in (first, second, web):
+        await client.post(
+            f"/api/v1/library/collections/{folder}/items",
+            headers=ada,
+            json={"document_id": item},
+        )
+
+    async def switch(who=ada, **body: object) -> httpx.Response:
+        return await client.post("/api/v1/library/for-agents", headers=who, json=body)
+
+    async def look() -> tuple[dict[str, str | None], tuple[int, int, int]]:
+        items = (await client.get("/api/v1/library", headers=ada)).json()["items"]
+        url = "/api/v1/library/collections"
+        [c] = (await client.get(url, headers=ada)).json()
+        states = {i["id"]: i["search_state"] for i in items}
+        return states, (c["count"], c["papers"], c["for_agents"])
+
+    async def queued(task: str) -> list[str]:
+        rows = await db_session.execute(
+            text(
+                "SELECT args->>'document_id' FROM procrastinate_jobs WHERE task_name = :t"
+            ),
+            {"t": f"documents:{task}"},
+        )
+        return [r[0] for r in rows]
+
+    assert await look() == (
+        {first: "pending", second: "off", web: None},
+        (3, 2, 1),
+    )
+    assert await queued("index_document") == [first]  # nothing paid for the second
+    pages = await client.get(f"/api/v1/library/{second}/pages", headers=ada)
+    assert pages.json()["pages"]  # still there to read
+    retry = await client.post(f"/api/v1/library/{second}/index", headers=ada)
+    assert retry.status_code == 404
+
+    await knowledge.index_document(
+        db_session, fake_llm, org_id=org, document_id=UUID(first)
+    )
+    off = await switch(on=False, collection_id=folder)
+    assert off.json() == {"changed": 1}  # the other one was off already
+    assert (await look())[0] == {first: "off", second: "off", web: None}
+    left = await db_session.scalar(text("SELECT count(*) FROM chunks"))
+    assert left == 0
+
+    before = len(await queued("extract_pages"))
+    on = await switch(on=True, document_ids=[second, web])
+    assert on.json() == {"changed": 1}  # a saved page is no paper
+    assert (await queued("extract_pages"))[before:] == [second]
+    assert (await look())[0] == {first: "off", second: "pending", web: None}
+
+    for wrong in ({}, {"document_ids": [first], "collection_id": folder}):
+        assert (await switch(on=True, **wrong)).status_code == 422
+    await _org(client, bob)
+    for target in ({"document_ids": [first]}, {"collection_id": folder}):
+        assert (await switch(bob, on=True, **target)).status_code == 404
+    assert (await look())[0][first] == "off"

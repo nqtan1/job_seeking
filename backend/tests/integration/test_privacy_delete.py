@@ -40,7 +40,7 @@ ORG_TABLES = (
     "mcp_servers", "tool_checks",
     "evidence", "claims",
     "skills", "skill_versions", "lessons",
-    "calendar_blocks", "chat_files",
+    "calendar_blocks", "chat_files", "todos", "diary_pages", "diary_settings",
 )  # fmt: skip
 
 
@@ -418,6 +418,13 @@ async def _fill_account(
                 " VALUES (gen_random_uuid(), :o, :u, 'Focus', now(), now() + interval '1 hour',"
                 " 'proposed')"
             ),
+            "INSERT INTO todos (id, org_id, user_id, title) VALUES (gen_random_uuid(), :o, :u, 'Call')",
+            (
+                "INSERT INTO diary_pages (id, org_id, user_id, period, starts_on, ends_on,"
+                " timezone, status) VALUES (gen_random_uuid(), :o, :u, 'day', now(), now(),"
+                " 'UTC', 'quiet')"
+            ),
+            "INSERT INTO diary_settings (org_id, user_id, timezone) VALUES (:o, :u, 'UTC')",
         ):
             await conn.execute(text(sql), work)
     return me["active_org_id"], me["user"]["id"]

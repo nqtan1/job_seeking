@@ -24,9 +24,7 @@ const work = defineMessages({
     'work.you': 'You',
     'work.agent': 'Agent',
     'work.message': 'Message',
-    'work.message_ph':
-      'Write to the agent, or steer the work (Enter sends, Shift+Enter adds a line)',
-    'work.send': 'Send',
+    'work.message_ph': 'Write to the agent…',
     'work.busy.session_running':
       'The agent is still working on your last message. Wait for it to finish, then write again.',
     'work.busy.review_pending': 'A step waits for your review. Answer it first, then write again.',
@@ -58,6 +56,7 @@ const work = defineMessages({
     'work.copy': 'Copy the answer',
     'work.copied': 'Copied',
     'work.hide_pane': 'Hide sources',
+    'work.resize': 'Resize the columns',
     'work.show_pane': 'Show sources',
     'work.all': 'All',
     'work.filters': 'Filter by status',
@@ -72,14 +71,8 @@ const work = defineMessages({
     'work.given': 'Given',
     'work.thought': 'Its reasoning',
     'work.result': 'Result',
-    'work.papers': 'Papers',
     'work.untitled': 'Untitled',
-    'work.add_papers': 'Add papers',
     'work.scope_note': 'Changes apply from your next question.',
-    'work.remove_paper': 'Remove {title}',
-    'work.search_papers': 'Search your library',
-    'work.no_papers': 'No paper found.',
-    'work.done_adding': 'Done',
     'work.read': 'What it read',
     'work.read_empty': 'Nothing read yet',
     'work.read_asked': 'Asked',
@@ -112,9 +105,7 @@ const work = defineMessages({
     'work.you': 'Vous',
     'work.agent': 'Agent',
     'work.message': 'Message',
-    'work.message_ph':
-      'Écrivez à l’agent, ou orientez le travail (Entrée envoie, Maj+Entrée ajoute une ligne)',
-    'work.send': 'Envoyer',
+    'work.message_ph': 'Écrivez à l’agent…',
     'work.busy.session_running':
       'L’agent travaille encore sur votre dernier message. Attendez qu’il termine, puis écrivez à nouveau.',
     'work.busy.review_pending':
@@ -147,6 +138,7 @@ const work = defineMessages({
     'work.copy': 'Copier la réponse',
     'work.copied': 'Copié',
     'work.hide_pane': 'Masquer les sources',
+    'work.resize': 'Redimensionner les colonnes',
     'work.show_pane': 'Afficher les sources',
     'work.all': 'Tous',
     'work.filters': 'Filtrer par statut',
@@ -161,14 +153,8 @@ const work = defineMessages({
     'work.given': 'Donné',
     'work.thought': 'Son raisonnement',
     'work.result': 'Résultat',
-    'work.papers': 'Articles',
     'work.untitled': 'Sans titre',
-    'work.add_papers': 'Ajouter des articles',
     'work.scope_note': 'Les changements s’appliquent dès votre prochaine question.',
-    'work.remove_paper': 'Retirer {title}',
-    'work.search_papers': 'Chercher dans votre bibliothèque',
-    'work.no_papers': 'Aucun article trouvé.',
-    'work.done_adding': 'Terminé',
     'work.read': 'Ce qu’il a lu',
     'work.read_empty': 'Rien de lu pour l’instant',
     'work.read_asked': 'Demandé',
@@ -200,9 +186,7 @@ const work = defineMessages({
     'work.you': 'Bạn',
     'work.agent': 'Agent',
     'work.message': 'Tin nhắn',
-    'work.message_ph':
-      'Viết cho agent, hoặc định hướng công việc (Enter để gửi, Shift+Enter xuống dòng)',
-    'work.send': 'Gửi',
+    'work.message_ph': 'Viết cho agent…',
     'work.busy.session_running':
       'Agent vẫn đang xử lý tin nhắn trước của bạn. Hãy chờ xong rồi viết tiếp.',
     'work.busy.review_pending': 'Một bước đang chờ bạn duyệt. Hãy trả lời trước, rồi viết tiếp.',
@@ -234,6 +218,7 @@ const work = defineMessages({
     'work.copy': 'Sao chép câu trả lời',
     'work.copied': 'Đã sao chép',
     'work.hide_pane': 'Ẩn nguồn',
+    'work.resize': 'Đổi độ rộng hai cột',
     'work.show_pane': 'Hiện nguồn',
     'work.all': 'Tất cả',
     'work.filters': 'Lọc theo trạng thái',
@@ -248,14 +233,8 @@ const work = defineMessages({
     'work.given': 'Đầu vào',
     'work.thought': 'Lập luận của nó',
     'work.result': 'Kết quả',
-    'work.papers': 'Bài báo',
     'work.untitled': 'Chưa có tiêu đề',
-    'work.add_papers': 'Thêm bài báo',
     'work.scope_note': 'Thay đổi áp dụng từ câu hỏi tiếp theo của bạn.',
-    'work.remove_paper': 'Bỏ {title}',
-    'work.search_papers': 'Tìm trong thư viện của bạn',
-    'work.no_papers': 'Không tìm thấy bài báo.',
-    'work.done_adding': 'Xong',
     'work.read': 'Những gì đã đọc',
     'work.read_empty': 'Chưa đọc gì',
     'work.read_asked': 'Đã hỏi',
@@ -288,5 +267,9 @@ export function useStepName() {
       ? t('work.step.plan')
       : title === 'answer'
         ? t('work.step.answer')
-        : toolText(tt, tool ?? title, 'name')
+        : (tool ?? title) === 'read_chat_file'
+          ? tt('coach.tool.read_chat_file')
+          : (tool ?? title) === 'make_file'
+            ? tt('coach.tool.make_file')
+            : toolText(tt, tool ?? title, 'name')
 }

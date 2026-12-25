@@ -62,7 +62,12 @@ register(
         cap=Cap(50),
         chat=True,
         mcp=True,
-        description="Add a job application to the user's tracker.",
+        description="Add a job application to the user's tracker, when they ask to track or save one.",
+        hints={
+            "title": "The job title.",
+            "url": "The link of the offer.",
+            "status": "'applied' when they say they already applied; leave it out otherwise.",
+        },
     ),
     _add_to_tracker,
 )

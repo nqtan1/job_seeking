@@ -5,7 +5,7 @@ import { Activity, Sources } from './Activity'
 import { ActionCard, ActionCards, InboxRow } from './ActionCard'
 import { stepsFromMeta, type Context } from './activity'
 import { AnswerTools, Bubble } from './ChatParts'
-import { SentFiles } from './Files'
+import { MadeFiles, SentFiles } from './Files'
 import { TeamNote } from './FlowTeam'
 import type { PaneSet } from './lib'
 import type { Pending } from './turn'
@@ -59,7 +59,9 @@ export function Transcript({
                 usage={m.meta.usage}
               />
             )}
-            <SentFiles files={m.files ?? []} onOpen={(id) => show({ pane: 'files', file: id })} />
+            {m.role === 'user' && (
+              <SentFiles files={m.files ?? []} onOpen={(id) => show({ pane: 'files', file: id })} />
+            )}
             {(m.content || m.role === 'assistant') && (
               <Bubble
                 role={m.role}
@@ -68,6 +70,9 @@ export function Transcript({
               >
                 {m.content}
               </Bubble>
+            )}
+            {m.role === 'assistant' && (
+              <MadeFiles files={m.files ?? []} onOpen={(id) => show({ pane: 'files', file: id })} />
             )}
             {m.role === 'assistant' && m.meta && (
               <TeamNote

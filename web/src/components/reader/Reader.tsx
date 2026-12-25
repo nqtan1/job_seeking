@@ -32,7 +32,6 @@ export function Reader({
   mode = 'fit',
   height,
   onQuote,
-  kind = 'pdf',
   data,
 }: {
   docId: string
@@ -40,7 +39,6 @@ export function Reader({
   mode?: 'fit' | 'preview'
   height: number
   onQuote?: (text: string) => void
-  kind?: 'pdf' | 'web'
   data?: DocumentPages
 }) {
   const t = useReaderText()
@@ -50,6 +48,10 @@ export function Reader({
   const [zoom, setZoom] = useState(1)
   const [page, setPage] = useState(1)
   const els = useRef(new Map<number, HTMLElement>())
+  const mount = useCallback((n: number, el: HTMLElement | null) => {
+    if (el) els.current.set(n, el)
+    else els.current.delete(n)
+  }, [])
   const go = useCallback((n: number) => {
     setPage(n)
     els.current.get(n)?.scrollIntoView?.({ block: 'start' })
@@ -68,7 +70,8 @@ export function Reader({
     if (text) onQuote?.(text)
   }
   let body
-  if (kind === 'web' && doc) body = <WebPage html={doc.html ?? ''} />
+  if (doc?.html != null)
+    body = <WebPage html={doc.html} /> // only a saved web page has html
   else if (!doc && query.error) body = <ErrorMessage error={query.error} />
   else if (!doc)
     body = (
@@ -86,7 +89,7 @@ export function Reader({
         width={pageWidthCss(fit, height, zoom)}
         zoom={zoom}
         cite={cite}
-        onMount={(n, el) => (el ? els.current.set(n, el) : els.current.delete(n))}
+        onMount={mount}
       />
     )
   return (
@@ -113,12 +116,9 @@ export function Reader({
           fit === 'width' ? 'overflow-x-scroll' : 'overflow-x-hidden',
         )}
       >
-        {doc &&
-          kind === 'pdf' &&
-          doc.pages.length > 0 &&
-          doc.pages.every((pg) => !pg.boxes.length) && (
-            <p className="mb-2 text-xs text-soft">{t('reader.no_text')}</p>
-          )}
+        {doc && doc.pages.length > 0 && doc.pages.every((pg) => !pg.boxes.length) && (
+          <p className="mb-2 text-xs text-soft">{t('reader.no_text')}</p>
+        )}
         {body}
       </div>
     </section>

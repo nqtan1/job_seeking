@@ -6,10 +6,5 @@ import { useAgentsText, type AgentsKey } from './messages'
 export function SkillError({ error }: { error: unknown }) {
   const t = useAgentsText()
   const code = skillErrorCode(error)
-  if (!code) return <ErrorMessage error={error} />
-  return (
-    <p role="alert" className="t-ui text-vermilion">
-      {t(`err.${code}` as AgentsKey)}
-    </p>
-  )
+  return <ErrorMessage error={error} text={code ? t(`err.${code}` as AgentsKey) : undefined} />
 }

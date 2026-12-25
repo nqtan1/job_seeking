@@ -10,6 +10,7 @@ resource "google_project_service" "api" {
     "cloudkms.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "compute.googleapis.com",
+    "discoveryengine.googleapis.com", # the ranking model of the library search (ADR 0078)
     "run.googleapis.com",
     "firebase.googleapis.com",
     "firebaseappcheck.googleapis.com",

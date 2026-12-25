@@ -78,13 +78,15 @@ async def queue_index(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> N
         task=INDEX_TASK,
         org_id=org_id,
         kind="documents.index_document",
+        about=str(document_id),
         task_kwargs={"org_id": str(org_id), "document_id": str(document_id)},
         lock=f"knowledge:{org_id}",
     )
 
 
 async def uploader(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> UUID | None:
-    """Whose AI quota pays for indexing the paper (None: gone, or its uploader was deleted)."""
+    """Whose AI quota pays for indexing the paper (None: gone, switched off, or its
+    uploader was deleted)."""
     document = await repo.paper(db, org_id=org_id, doc_id=document_id)
     return document.uploaded_by if document else None
 
@@ -106,8 +108,8 @@ async def index_document(
             else []
         )
         pieces = [(page, text, _hash(text)) for page, text in chunk_pages(pages)]
-        if not pieces:  # gone, or no text: never left waiting in a rebuild
-            await repo.drop_item(db, org_id=org_id, doc_id=document_id)
+        if not pieces:  # gone, switched off or no text: never left waiting in a rebuild
+            await repo.drop_items(db, org_id=org_id, ids=[document_id])
         else:
             known = await repo.vectors_by_hash(
                 db, org_id=org_id, model=key[0], hashes={h for _, _, h in pieces}
@@ -127,10 +129,12 @@ async def index_document(
                 }
                 for n, (page, text, h) in enumerate(pieces)
             ]
-            await repo.add_index(
-                db, org_id=org_id, doc_id=document_id, key=key, chunks=chunks
-            )
-            added = True
+            # deleted or switched off while the model worked: it stays out
+            if await repo.paper(db, org_id=org_id, doc_id=document_id, lock=True):
+                await repo.add_index(
+                    db, org_id=org_id, doc_id=document_id, key=key, chunks=chunks
+                )
+                added = True
     stale = await repo.stale_item(db, org_id=org_id, key=key)
     if stale is not None:
         await queue_index(db, org_id=org_id, document_id=stale)
@@ -144,10 +148,12 @@ async def index_document(
 
 async def count_unsearchable(
     db: AsyncSession, *, org_id: UUID, document_ids: Sequence[UUID] | None = None
-) -> int:
-    """Papers of the library (only ``document_ids`` when given) that ``search`` cannot see."""
+) -> tuple[int, int]:
+    """Papers of the library (only ``document_ids`` when given) that ``search`` cannot see: (not yet
+    or without text, switched off by the person)."""
     states = await repo.search_states(db, org_id=org_id, ids=document_ids)
-    return sum(s != "ready" for s in states.values())
+    off = sum(s == "off" for s in states.values())
+    return sum(s != "ready" for s in states.values()) - off, off
 
 
 async def search(

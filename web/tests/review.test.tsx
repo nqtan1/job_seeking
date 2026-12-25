@@ -83,8 +83,9 @@ test('review: the text with sources and warnings, approve once, a 409 reloads an
 
   const panel = within(await screen.findByRole('region', { name: 'Your review' }))
   expect(panel.getByText('Check the year.')).toBeInTheDocument()
-  expect(panel.getByRole('link', { name: '1' })).toHaveAttribute('href', '#source-1')
+  const cited = panel.getByRole('link', { name: '1' }).getAttribute('href') ?? ''
   const source = panel.getByRole('link', { name: 'Example research' })
+  expect(source.closest('li')).toHaveAttribute('id', cited.slice(1)) // the mark leads to its source
   expect(source).toHaveAttribute('rel', 'noopener noreferrer')
   // a page's link shows where it leads, and its HTML is text
   expect(panel.getByRole('link', { name: 'https://evil.example/x' })).toBeInTheDocument()

@@ -1,7 +1,6 @@
 import { type ReactNode, Suspense, lazy, useId, useMemo, useState } from 'react'
 import { useT } from '@/i18n'
 import { ListSkeleton } from '@/components/Skeleton'
-import { Button } from '@/components/ui/button'
 import type { Run, useSpecs } from './api'
 import { EdgeInspector } from './FlowPanels'
 import type { Graph } from './graph'
@@ -9,6 +8,7 @@ import type { useLabels } from './lib'
 import { nowDoing } from './monitor'
 import { type usePlayback, useErrText } from './playback'
 import { StepsList } from './StepsList'
+import { ViewSwitch } from './ui'
 import type { Selection } from './Canvas'
 
 const Canvas = lazy(() => import('./Canvas'))
@@ -35,19 +35,15 @@ function MapToolbar({
       >
         {t('helpers.ui.map')}
       </h2>
-      <div role="group" aria-label={t('helpers.view')} className="flex gap-1">
-        {(['canvas', 'steps'] as const).map((v) => (
-          <Button
-            key={v}
-            size="sm"
-            variant={view === v ? 'default' : 'outline'}
-            aria-pressed={view === v}
-            onClick={() => setView(v)}
-          >
-            {t(`helpers.view.${v}`)}
-          </Button>
-        ))}
-      </div>
+      <ViewSwitch
+        label={t('helpers.view')}
+        views={[
+          ['canvas', t('helpers.view.canvas')],
+          ['steps', t('helpers.view.steps')],
+        ]}
+        view={view}
+        onView={setView}
+      />
     </div>
   )
 }

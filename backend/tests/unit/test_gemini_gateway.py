@@ -4,10 +4,12 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from google.genai import types
 from google.genai.errors import ClientError, ServerError
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from recruitai.ai import gemini
 from recruitai.ai.gateway import QuotaExceeded, TextPart
 from recruitai.ai.gemini import GeminiGateway
 from recruitai.ai.usage import AiCall
@@ -492,3 +494,20 @@ async def test_converse_hands_the_files_of_a_turn_over_as_they_are(db_session):
     assert (first.text, last.text) == ("f1:", "Read it")  # the words come last
     blob = pdf.inline_data
     assert (blob.mime_type, blob.data) == ("application/pdf", b"%PDF-1.4")
+
+
+def test_a_search_answer_marks_each_passage_with_its_source():
+    """Google's offsets are in bytes ("é" is two) and its index counts results we do not list."""
+    text = "Le préavis est de 3 mois. Un usage local peut jouer."
+    end = len("Le préavis est de 3 mois.".encode())
+    meta = types.GroundingMetadata(
+        grounding_supports=[
+            types.GroundingSupport(
+                segment=types.Segment(end_index=end), grounding_chunk_indices=[0, 2]
+            )
+        ]
+    )
+    assert gemini._cited(text, meta, {2: 1}) == (
+        "Le préavis est de 3 mois.[1] Un usage local peut jouer."
+    )
+    assert gemini._cited(text, types.GroundingMetadata(), {}) == text

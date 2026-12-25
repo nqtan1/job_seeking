@@ -137,6 +137,24 @@ def _present(
     return plain.get(key) not in (None, "", [])
 
 
+async def _for_handler(c: registry.Call) -> dict[str, Any] | None:
+    """The settings of tool ``c.get("tool")`` with its secrets opened, for that tool's own handler
+    (``core.tools.read("tool_settings", ...)``: the modules that need it cannot import agents)."""
+    tool_id = c.get("tool")
+    values: dict[str, Any] = (await read(c.db, org_id=c.org_id, tool_id=tool_id))[
+        "values"
+    ]
+    for f in _tool(tool_id).settings:
+        if f.kind == "secret":
+            is_set = values[f.key]["set"]
+            name = secret_name(tool_id, f.key)
+            values[f.key] = await secrets.open_(c.db, c.org_id, name) if is_set else ""
+    return values
+
+
+registry.register_reader("tool_settings", _for_handler)
+
+
 def has_secret_field(tool_id: str, values: dict[str, Any]) -> bool:
     return any(f.kind == "secret" and f.key in values for f in _tool(tool_id).settings)
 

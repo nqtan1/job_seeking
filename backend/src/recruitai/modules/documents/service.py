@@ -19,6 +19,7 @@ from recruitai.core.tasks import enqueue
 from recruitai.modules.documents import (
     knowledge_repository,
     library_repository,
+    rag,
     repository,
     signature,
 )
@@ -158,6 +159,9 @@ async def upload(
     if kind != "paper":  # a paper is named after its first page, by the task below
         document.title = uploaded_name(filename)
     else:  # pages and boxes are read by the worker, once per file hash
+        document.for_agents = await repository.indexes_new_papers(
+            db, user_id=uploaded_by
+        )
         await queue_pages(db, org_id=org_id, document_id=document.id)
     await db.commit()
     return document
@@ -170,6 +174,7 @@ async def queue_pages(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> U
         task=EXTRACT_PAGES_TASK,
         org_id=org_id,
         kind="documents.extract_pages",
+        about=str(document_id),
         task_kwargs={"org_id": str(org_id), "document_id": str(document_id)},
     )
 
@@ -270,6 +275,7 @@ async def export_data(
             await rows(db, org_id=org_id, model=TidySuggestion)
         ),
         **await knowledge_repository.export(db, org_id=org_id),
+        **await rag.export(org_id),
     }
 
 

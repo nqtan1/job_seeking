@@ -14,7 +14,7 @@ from recruitai.ai.prompts.coach import (
     PROMPT_VERSION,
     SYSTEM_PROMPT_ASSISTANT,
 )
-from recruitai.ai.prompts.language import with_language
+from recruitai.ai.prompts.language import conversation as answering
 from recruitai.core import inbox
 from recruitai.core.email import FakeEmailSender
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
@@ -85,7 +85,7 @@ async def test_three_turns_each_store_exactly_two_messages_and_send_the_history(
     assert r1 == "Votre CV est solide."
     first = fake_llm.calls[-1]
     assert (
-        first.system == with_language(SYSTEM_PROMPT_ASSISTANT + JOB_FOCUS_OVERLAY, "en")
+        first.system == answering(SYSTEM_PROMPT_ASSISTANT + JOB_FOCUS_OVERLAY, "en")
         and first.model == "smart"
     )
     assert first.feature == PROMPT_VERSION and first.schema is None

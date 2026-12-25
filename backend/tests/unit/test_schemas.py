@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -6,6 +7,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from recruitai.ai.prompts import coach, cv_extract, fit, letters
 from recruitai.ai.prompts import jobs as job_prompt
+from recruitai.ai.prompts.language import conversation
 from recruitai.core.errors import ValidationFailed
 from recruitai.modules.applications.schemas import (
     TRANSITIONS,
@@ -116,8 +118,11 @@ def test_prompt_keeps_its_grounding_and_language_rules_and_is_versioned():
     p = coach.SYSTEM_PROMPT_ASSISTANT
     assert "personal assistant" in p and "career coach" in p
     assert "Do not invent facts" in p  # grounded in the provided data
-    assert "same language the user" in p  # answers in the user's language
-    assert coach.PROMPT_VERSION == "coach@10"
+    # the person's own language wins over the app's, and the model is told what day it is
+    full = conversation(p, "fr")
+    assert "latest message" in full and "French" in full
+    assert f"{datetime.now(UTC):%d %B %Y}" in full
+    assert coach.PROMPT_VERSION == "coach@16"
 
 
 def test_message_bounds_and_optional_job():

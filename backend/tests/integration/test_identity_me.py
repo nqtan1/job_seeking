@@ -88,3 +88,48 @@ async def test_my_ai_calls_show_metadata_of_my_org_only(
         "output_tokens",
         "at",
     }
+
+
+async def test_the_today_layout_is_kept_per_person_and_never_loses_the_reviews(
+    client: httpx.AsyncClient, emulator_token
+):
+    ada, bob = (
+        {"Authorization": f"Bearer {emulator_token(f'uid-lay-{n}', f'{n}@lay.test')}"}
+        for n in ("ada", "bob")
+    )
+
+    async def save(blocks: object) -> int:
+        body = {"today_blocks": blocks}
+        r = await client.patch("/api/v1/me/preferences", json=body, headers=ada)
+        return r.status_code
+
+    async def layout(who: dict[str, str]) -> object:
+        return (await client.get("/api/v1/me", headers=who)).json()["today_blocks"]
+
+    def flow(n: int) -> dict[str, str]:
+        flow_id = f"00000000-0000-4000-8000-0000000000{n:02d}"
+        return {"kind": "flow", "column": "left", "flow_id": flow_id}
+
+    needs = {"kind": "needs", "column": "right"}
+    assert await layout(ada) is None  # the standard page
+
+    full = [needs | {"title": "À relire"}, *(flow(n) for n in range(11))]
+    assert await save(full) == 204
+    saved = await layout(ada)
+    assert [b["title"] for b in saved][:2] == ["À relire", None]
+    assert [b["flow_id"] for b in saved][1] == flow(0)["flow_id"]
+    assert await layout(bob) is None
+
+    for bad in (
+        [*full, flow(11)],  # 13 blocks
+        [flow(1)],  # no reviews
+        [needs, flow(1), flow(1)],
+        [needs, {"kind": "flow", "column": "left"}],
+        [needs | {"flow_id": flow(1)["flow_id"]}],
+        [needs | {"title": "a\x00b"}],
+    ):
+        assert await save(bad) == 422
+    assert await layout(ada) == saved
+
+    assert await save(None) == 204
+    assert await layout(ada) is None

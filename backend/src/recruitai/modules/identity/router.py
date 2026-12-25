@@ -35,10 +35,12 @@ from recruitai.modules.identity.schemas import (
     AiCallOut,
     AiConsoleOut,
     AiOverrideIn,
+    ChatModelOut,
     MeResponse,
     OnboardingOut,
     PreferencesIn,
     SessionPolicyOut,
+    TodayBlock,
     UserOut,
 )
 
@@ -65,14 +67,23 @@ async def read_me(
         onboarding=OnboardingOut(has_profile=result.has_profile),
         is_admin=is_admin(current, settings),
         email_reminders=result.email_reminders,
+        index_new_papers=result.index_new_papers,
         weekly_goal=result.weekly_goal,
         language=result.language,
         job_views=result.job_views,
+        today_blocks=[TodayBlock.model_validate(b) for b in result.today_blocks]
+        if result.today_blocks is not None
+        else None,
         helpers_enabled=settings.helpers_enabled,
         cv_review_enabled=settings.cv_review_enabled,
         results_enabled=settings.results_enabled,
+        diary_enabled=settings.diary_enabled,
         flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
         totp_enabled=settings.totp_enabled,
+        chat_models=[
+            ChatModelOut(id=m.model, name=m.name, kind=m.kind)
+            for m in settings.chat_models
+        ],
         session=SessionPolicyOut(
             idle_minutes=settings.session_idle_minutes,
             idle_minutes_remembered=settings.session_idle_minutes_remembered,
@@ -95,7 +106,7 @@ async def update_preferences(
     await service.set_preferences(
         db,
         user_id=ctx.user_id,
-        changes=body.model_dump(exclude_unset=True),
+        changes=body.model_dump(mode="json", exclude_unset=True),
     )
     return Response(status_code=204)
 

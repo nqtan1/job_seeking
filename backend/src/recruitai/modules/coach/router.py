@@ -44,7 +44,9 @@ from recruitai.modules.coach.schemas import (
     FocusJob,
     MessageIn,
     MessageOut,
+    RegenerateIn,
 )
+from recruitai.modules.documents import library
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
@@ -63,6 +65,7 @@ async def _conversation_out(db: AsyncSession, c: Conversation) -> ConversationOu
         focus=FocusJob(job_id=focus[0], title=focus[1], company=focus[2])
         if focus
         else None,
+        scope=await library.scope_items(db, org_id=c.org_id, ids=c.scope or ()),
     )
 
 
@@ -173,6 +176,7 @@ async def create_conversation(
         job_id=body.job_id,
         agent_id=body.agent_id,
         flow_id=body.flow_id,
+        scope=body.scope,
         settings=settings,
     )
     return await _conversation_out(db, conversation)
@@ -220,10 +224,12 @@ async def patch_conversation(
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ConversationOut:
-    """Attach, switch or detach the job in focus (one per conversation)."""
-    conversation = await service.set_job(
-        db, org_id=ctx.org_id, conversation_id=conversation_id, job_id=body.job_id
-    )
+    """Change the job in focus (one per conversation), or where the chat searches the library."""
+    of = {"org_id": ctx.org_id, "conversation_id": conversation_id}
+    if body.scope is not None:
+        conversation = await service.set_scope(db, **of, scope=body.scope)
+    if "job_id" in body.model_fields_set:
+        conversation = await service.set_job(db, **of, job_id=body.job_id)
     return await _conversation_out(db, conversation)
 
 
@@ -328,6 +334,7 @@ async def send_message(
             conversation_id=conversation_id,
             content=body.content,
             file_ids=body.file_ids,
+            model=body.model,
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,
@@ -358,6 +365,7 @@ async def regenerate(
     settings: Annotated[Settings, Depends(get_settings)],
     lane: Annotated[Lane, Depends(get_lane)],
     storage: Annotated[Storage, Depends(get_storage_dependency)],
+    body: RegenerateIn | None = None,
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -368,6 +376,7 @@ async def regenerate(
             conversation_id=conversation_id,
             content=None,
             replace_last=True,
+            model=body.model if body else None,
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,

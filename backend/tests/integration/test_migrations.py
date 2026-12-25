@@ -56,6 +56,7 @@ def test_identity_tables_columns_constraints_and_indexes(scratch_migration_db):
             "email",
             "created_at",
             "email_reminders",
+            "index_new_papers",
             "language",
             "job_views",
             "email_verified",
@@ -241,6 +242,9 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "lessons",
         "calendar_blocks",
         "chat_files",
+        "todos",
+        "diary_pages",
+        "diary_settings",
     }
 
 
@@ -250,6 +254,7 @@ def test_documents_columns_constraints_and_indexes(insp):
     assert set(cols) == {
         "id", "org_id", "kind", "storage_key", "mime", "size", "sha256", "uploaded_by", "created_at",
         "title", "doi", "group_name",
+            "for_agents",
     }  # fmt: skip
     assert {c for c, v in cols.items() if not v["nullable"]} == set(cols) - {
         "uploaded_by",
@@ -524,7 +529,7 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
     try:
         insp = inspect(engine)
         assert {c["name"] for c in insp.get_columns("conversations")} == {
-            "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "kind",
+            "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "scope", "kind",
             "started_at",
         }  # fmt: skip
         assert {c["name"] for c in insp.get_columns("messages")} == {

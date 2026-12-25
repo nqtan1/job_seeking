@@ -19,6 +19,7 @@ from recruitai.core.errors import (
     problem_responses,
 )
 from recruitai.core.ratelimit import limit_ai
+from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.work import service
 from recruitai.modules.work.schemas import (
@@ -42,6 +43,7 @@ router = APIRouter(prefix="/api/v1", tags=["work"])
 
 Ctx = Annotated[OrgContext, Depends(get_org_context)]
 Db = Annotated[AsyncSession, Depends(get_db)]
+Files = Annotated[Storage, Depends(get_storage_dependency)]
 Cursor = Annotated[UUID | None, Query(description="The previous answer's `next`.")]
 Limit = Annotated[int, Query(ge=1, le=50)]
 _404 = problem_responses(Unauthorized, NotFound)
@@ -91,20 +93,21 @@ async def get_work(work_id: UUID, ctx: Ctx, db: Db) -> WorkDetail:
     responses=problem_responses(Unauthorized, NotFound, ValidationFailed),
 )
 async def set_scope(work_id: UUID, body: WorkScopeIn, ctx: Ctx, db: Db) -> WorkDetail:
-    """Change the papers the agent searches, between two questions: the list replaces the old one
-    (empty = the whole library). Every id must be one of your library items (`scope_invalid`)."""
+    """Change where the agent searches, between two questions: the list replaces the old one
+    (empty = the whole library). Every id must be your own collection or item (`scope_invalid`)."""
     return await service.set_scope(
         db, org_id=ctx.org_id, work_id=work_id, scope=body.scope
     )
 
 
 @router.delete("/works/{work_id}", status_code=204, responses=_REVIEW)
-async def delete_work(work_id: UUID, ctx: Ctx, db: Db) -> None:
-    """Delete a work for good: its conversation, its sessions, their steps and quotes. 409
+async def delete_work(work_id: UUID, ctx: Ctx, db: Db, storage: Files) -> None:
+    """Delete a work for good: its conversation, its files, its sessions, their steps and quotes. 409
     `session_running` while the agent still works on it."""
     await service.delete_work(
-        db, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role, work_id=work_id
-    )
+        db, storage, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
+        work_id=work_id,
+    )  # fmt: skip
 
 
 @router.get(
@@ -125,7 +128,7 @@ async def get_trace(work_id: UUID, session_id: UUID, ctx: Ctx, db: Db) -> TraceO
     status_code=status.HTTP_202_ACCEPTED,
     response_model=SessionStarted,
     dependencies=_SPENDS,
-    responses=problem_responses(Unauthorized, NotFound, Conflict),
+    responses=problem_responses(Unauthorized, NotFound, Conflict, ValidationFailed),
 )
 async def post_message(
     work_id: UUID, body: SessionIn, ctx: Ctx, db: Db
@@ -141,6 +144,8 @@ async def post_message(
         work_id=work_id,
         message=body.message,
         agent_id=body.agent_id,
+        file_ids=body.file_ids,
+        model=body.model,
     )
     return SessionStarted(session_id=session_id, task_id=task_id)
 

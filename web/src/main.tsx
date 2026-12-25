@@ -5,7 +5,9 @@ import App from './App.tsx'
 import { currentLang, loadLang } from './i18n'
 import { initAppCheck } from './lib/app-check'
 import { initSentry } from './lib/sentry'
+import { watchStaleFiles } from './lib/stale'
 
+watchStaleFiles()
 void initSentry()
 initAppCheck()
 // Wake a scaled-to-zero API now, in parallel with the app loading and the sign-in, instead of

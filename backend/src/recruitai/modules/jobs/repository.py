@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, delete, func, or_, select
+from sqlalchemy import Select, delete, func, null, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -264,3 +264,20 @@ async def find_by_external(
             )
         )
     ).scalar_one_or_none()
+
+
+async def saved_between(
+    session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str | None, datetime]]:
+    """(id, title, detail, at) of the rows made in [start, end): the diary's facts."""
+    stmt = select(
+        JobPosting.id,
+        func.concat_ws(" — ", JobPosting.title, JobPosting.company),
+        null(),
+        JobPosting.created_at,
+    ).where(
+        JobPosting.org_id == org_id,
+        JobPosting.created_at >= start,
+        JobPosting.created_at < end,
+    )
+    return [(i, t, d, a) for i, t, d, a in await session.execute(stmt)]

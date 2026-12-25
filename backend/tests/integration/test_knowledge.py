@@ -20,6 +20,7 @@ from recruitai.core.storage import LocalStorage
 from recruitai.modules.documents import knowledge, library, service
 from recruitai.modules.documents import library_repository as pages_repo
 from recruitai.modules.documents import tasks as documents_tasks
+from recruitai.modules.documents.library_schemas import ForAgentsIn
 
 importlib.import_module("recruitai.packs")  # registers every tool
 PDF = (Path(__file__).parents[1] / "fixtures" / "cv_sample.pdf").read_bytes()
@@ -261,6 +262,16 @@ async def test_search_finds_the_closest_passage_of_its_own_org_only(
         )
     )  # fmt: skip
     assert {r["document_id"] for r in json.loads(scoped["results"])} == {str(tax)}
+    # an empty, deleted or foreign collection finds nothing: never the whole library
+    empty = await library.create_collection(db_session, org_id=mine, name="Empty")
+    foreign = await library.create_collection(db_session, org_id=theirs, name="Theirs")
+    for place in (empty.id, foreign.id, uuid4()):
+        none = await registry.handler("knowledge_search")(
+            registry.Call(
+                db_session, fake_llm, mine, me, None, {"query": "salmon"}, scope=(str(place),)
+            )
+        )  # fmt: skip
+        assert none["results"] == "[]" and "Theirs" not in none["searched_in"]
 
     # row-level security as a role that is not the table owner: only the bound org's rows
     await db_session.execute(text("CREATE ROLE rls_knowledge_test NOSUPERUSER"))
@@ -281,3 +292,22 @@ async def test_search_finds_the_closest_passage_of_its_own_org_only(
         assert (await db_session.execute(other, {"o": theirs})).scalar_one() == 0
         mine_too = text(f"SELECT count(*) FROM {table}")
         assert (await db_session.execute(mine_too)).scalar_one() >= 1
+
+
+async def test_a_paper_switched_off_while_it_is_embedded_stays_out(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway, monkeypatch: pytest.MonkeyPatch
+):
+    org, user = await _tenant(db_session)
+    doc = await _paper(db_session, org, user, "Sea water wears blades down.")
+    embed = fake_llm.embed
+
+    async def switched_off_meanwhile(texts: list[str], **kwargs: object):
+        body = ForAgentsIn(on=False, document_ids=[doc])
+        await library.set_for_agents(db_session, org_id=org, body=body)
+        return await embed(texts, **kwargs)
+
+    monkeypatch.setattr(fake_llm, "embed", switched_off_meanwhile)
+    await knowledge.index_document(db_session, fake_llm, org_id=org, document_id=doc)
+    assert len(fake_llm.embed_calls) == 1 and await _rows(db_session, org) == 0
+    # and it is no "not searchable yet": the person wants it so
+    assert await knowledge.count_unsearchable(db_session, org_id=org) == (0, 1)

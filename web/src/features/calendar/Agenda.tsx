@@ -24,14 +24,60 @@ import { useAgendaView } from './useAgendaView'
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-vermilion'
 const MONTH_CELL_ITEMS = 3 // lines a month cell shows before "+N more"
 
+const HANDS_OFF_MS = 2 * 60_000 // after the person scrolls, the agenda stops following the time this long
+
+/** Brings the red line (in a month: today) a third down its block, if it is there (moves the block only: scrollIntoView
+ *  would move the page). */
+function showNow(box: HTMLElement | null) {
+  const line = box?.querySelector('[data-now]')
+  if (!box || !line) return false
+  box.scrollTop +=
+    line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3
+  return true
+}
+
+/** A long day opens at the red line and follows it, unless the person is looking elsewhere.
+ *  `shown` = what the block shows: a change starts over. */
+function useFollowNow(shown: string) {
+  const body = useRef<HTMLDivElement>(null)
+  const touched = useRef(0)
+  const now = useNow()
+  useEffect(() => {
+    touched.current = 0
+    if (!showNow(body.current) && body.current) body.current.scrollTop = 0
+  }, [shown])
+  useEffect(() => {
+    const follow = () => {
+      if (Date.now() - touched.current > HANDS_OFF_MS) showNow(body.current)
+    }
+    follow()
+    // a taller window clamps the scroll; a smaller one must find the line again
+    const size = new ResizeObserver(follow)
+    if (body.current) size.observe(body.current)
+    return () => size.disconnect()
+  }, [now])
+  const onTouch = () => {
+    touched.current = Date.now()
+  }
+  const touch = {
+    onWheel: onTouch,
+    onPointerDown: onTouch,
+    onTouchMove: onTouch,
+    onKeyDown: onTouch,
+  }
+  return { body, touch }
+}
+
 /** The agenda on Today: the person's Google events and planned blocks by day, week or month, changed
  *  in place. The view and the day live in the address (`/?view=week&date=2026-12-21`). */
 export function Agenda({
   next,
+  title,
   className,
 }: {
   /** What comes next (from the Today brief): said when today is empty. */
   next: { title: string; at: string }[]
+  title?: string | null
   className?: string
 }) {
   const t = useCalendarText()
@@ -41,20 +87,7 @@ export function Agenda({
   const month = rangeOf('month', anchor)
   const q = useCalendar(month.start, month.end)
   const items = q.data?.items ?? []
-  // a long day opens at the red line (moves the block only: scrollIntoView would move the page)
-  const body = useRef<HTMLDivElement>(null)
-  const day = dayKey(anchor)
-  useEffect(() => {
-    const box = body.current
-    if (!box) return
-    const line = box.querySelector('[data-now]')
-    box.scrollTop = line
-      ? line.getBoundingClientRect().top -
-        box.getBoundingClientRect().top +
-        box.scrollTop -
-        box.clientHeight / 3
-      : 0
-  }, [view, day, q.isPending])
+  const { body, touch } = useFollowNow(`${view} ${dayKey(anchor)} ${q.isPending}`)
   const tomorrow = addDays(parseDay(''), 1).getTime()
   const later =
     q.data &&
@@ -75,7 +108,7 @@ export function Agenda({
       )}
     >
       <h2 id="calendar-h" className="t-caps text-ink">
-        {t('c.title')}
+        {title || t('c.title')}
       </h2>
       <Controls />
       {q.data && !q.data.connected && (
@@ -93,10 +126,11 @@ export function Agenda({
         role="group"
         aria-labelledby="calendar-h"
         tabIndex={0}
+        {...touch}
         className={cn(
           'relative -mx-1 min-h-0 overflow-y-auto px-1 transition-opacity duration-(--motion-base)',
           FOCUS,
-          view === 'day' ? 'flow:max-h-96' : 'max-h-[70dvh]',
+          view === 'day' ? 'flow:max-h-96' : 'flow:max-h-[70dvh]',
           q.isPlaceholderData && 'opacity-40',
         )}
       >
@@ -233,7 +267,8 @@ function NowLine({ now }: { now: Date }) {
 }
 
 /** A day's lines: the hours small above the title, so the title has the whole width of the column.
- *  Today, the red line stands between what has started and what is still to come. */
+ *  Today, the red line stands inside the event going on, else between what is over and what is to
+ *  come: never under an event that has not ended. */
 function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
   const t = useCalendarText()
   const time = useTime()
@@ -249,15 +284,18 @@ function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
     )
   const upcoming = items.findIndex((i) => new Date(i.starts_at) > now)
   const at = upcoming < 0 ? items.length : upcoming
+  // the last one to start, if it is still going on
+  const during = at > 0 && new Date(items[at - 1]!.ends_at) > now ? at - 1 : -1
   return (
     <ul>
       {items.map((i, n) => (
         <Fragment key={`${i.source}:${i.id}:${i.starts_at}`}>
-          {n === at && line && <li>{line}</li>}
+          {n === at && during < 0 && line && <li>{line}</li>}
           <li className="border-b border-rule py-1.5 last:border-b-0">
             <span className="block font-ui text-xs text-soft tabular-nums">
               {time(i.starts_at)}–{time(i.ends_at)}
             </span>
+            {n === during && line}
             <span className="block break-words text-[15px] leading-snug text-ink">
               {i.title}
               {i.status === 'proposed' && (
@@ -267,7 +305,7 @@ function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
           </li>
         </Fragment>
       ))}
-      {at === items.length && line && <li>{line}</li>}
+      {at === items.length && during < 0 && line && <li>{line}</li>}
     </ul>
   )
 }
@@ -331,6 +369,7 @@ function Month({
           <button
             key={dayKey(d)}
             type="button"
+            data-now={dayKey(d) === today || undefined}
             aria-label={t('c.open_day', { day: full.format(d) })}
             onClick={() => open(d)}
             className={cn(

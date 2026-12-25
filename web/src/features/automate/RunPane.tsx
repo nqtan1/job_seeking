@@ -1,8 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
-import { Rule } from '@/components/type/Rule'
 import { type Key, useI18n } from '@/i18n'
 import { cn } from 'cn'
 import { useRun } from '@/lib/flowRun'
@@ -18,8 +18,9 @@ import { orderOf } from '@/features/helpers/graph'
 import { seconds, useLabels } from '@/features/helpers/lib'
 import { durationMs } from '@/features/helpers/monitor'
 import { useErrText, usePlayback } from '@/features/helpers/playback'
+import { RunAnswer } from '@/features/helpers/RunAnswer'
 import { Trace } from '@/features/helpers/RunTrace'
-import { RunStatusBadge } from '@/features/helpers/ui'
+import { RunStatusBadge, ViewSwitch } from '@/features/helpers/ui'
 import { useAutomateText } from './messages'
 
 /** Status, start time and duration of one run, on one ruled line. */
@@ -35,8 +36,11 @@ function Facts({ run }: { run: Run }) {
   )
 }
 
-/** The chosen run in full: its facts, the answer with its sources and the step timeline. */
-function RunView({ run }: { run: Run }) {
+/** What scrolls under the pane's switch. */
+const BODY = 'relative min-w-0 xl:pane:min-h-0 xl:pane:flex-1 xl:pane:overflow-y-auto'
+
+/** The chosen run: its facts, then its answer with the sources, or its step timeline. */
+function RunView({ run, answer }: { run: Run; answer: boolean }) {
   const versions = useFlowVersions(run.flow_id)
   const agents = useAgents()
   const resume = useResumeRun()
@@ -46,28 +50,35 @@ function RunView({ run }: { run: Run }) {
   const { moods } = usePlayback(run.steps, run.handoffs)
   const steps = new Map(run.steps.map((s) => [s.node_id, s]))
   return (
-    <div className="space-y-3">
+    <>
       <Facts run={run} />
-      {graph ? (
-        <Trace
-          run={run}
-          order={orderOf(graph).filter((id) => steps.has(id))}
-          steps={steps}
-          graph={graph}
-          titles={titles}
-          avatars={avatars}
-          moods={moods}
-          handoffs={run.handoffs}
-          errText={errText}
-          canResume={run.status === 'failed'}
-          resuming={resume.isPending}
-          onResume={() => resume.mutate(run.id)}
-        />
+      {answer ? (
+        <div className="min-w-0 xl:pane:min-h-0 xl:pane:flex-1">
+          <RunAnswer fill run={run} graph={graph} facts={false} />
+        </div>
+      ) : graph ? (
+        <div className={BODY}>
+          <Trace
+            answer={false}
+            run={run}
+            order={orderOf(graph).filter((id) => steps.has(id))}
+            steps={steps}
+            graph={graph}
+            titles={titles}
+            avatars={avatars}
+            moods={moods}
+            handoffs={run.handoffs}
+            errText={errText}
+            canResume={run.status === 'failed'}
+            resuming={resume.isPending}
+            onResume={() => resume.mutate(run.id)}
+          />
+        </div>
       ) : (
         <ListSkeleton rows={3} />
       )}
       <ErrorMessage error={resume.error} />
-    </div>
+    </>
   )
 }
 
@@ -115,34 +126,50 @@ function History({ flowId, runId, live, onPick }: PaneProps & { live?: Run }) {
 
 type PaneProps = { flowId: string; runId: string; onPick: (id: string) => void }
 
-/** The run column of a flow's page: the latest run (or the one picked in the history) in full,
- *  then the history. `runId` is the shown run; its own page is a secondary link. */
+type View = 'answer' | 'steps' | 'history'
+
+/** The run column of a flow's page: the latest run (or the one picked in the history), one view at
+ *  a time (its answer, its steps, the flow's runs), as tall as the window. */
 export function RunPane({ flowId, runId, onPick }: PaneProps) {
+  const { t: tt } = useI18n()
   const t = useAutomateText()
   const run = useRun(runId || undefined)
+  const [chosen, setView] = useState<View>('answer')
+  // a run without an answer (still going, failed, rejected) shows its steps instead
+  const answered = run.data?.status === 'done' && run.data.result?.decision !== 'rejected'
+  const view = chosen === 'answer' && !answered ? 'steps' : chosen
+  const views: [View, string][] = [
+    ['steps', tt('helpers.view.steps')],
+    ['history', t('a.history')],
+  ]
+  if (answered) views.unshift(['answer', tt('helpers.node.output')])
+  const pick = (id: string) => {
+    onPick(id)
+    setView('answer')
+  }
+  if (!runId) return <p className="t-note">{t('a.no_runs')}</p>
   return (
-    <section aria-label={t('a.history')} className="min-w-0 space-y-6">
-      <div className="space-y-3">
-        {run.data ? (
-          <>
-            <RunView key={run.data.id} run={run.data} />
-            <Link
-              to={`/automations/runs/${run.data.id}`}
-              className="t-ui block text-vermilion underline"
-            >
-              {t('a.open_run')}
-            </Link>
-          </>
-        ) : run.error ? (
-          <ErrorMessage error={run.error} />
-        ) : runId ? (
-          <ListSkeleton rows={3} />
-        ) : (
-          <p className="t-note">{t('a.no_runs')}</p>
-        )}
+    <section
+      aria-label={tt('helpers.run')}
+      className="flex min-w-0 flex-col gap-3 xl:pane:h-full xl:pane:min-h-0"
+    >
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <ViewSwitch label={tt('helpers.view')} views={views} view={view} onView={setView} />
+        <Link to={`/automations/runs/${runId}`} className="t-ui text-vermilion underline">
+          {t('a.open_run')}
+        </Link>
       </div>
-      <Rule />
-      <History flowId={flowId} runId={runId} live={run.data} onPick={onPick} />
+      {view === 'history' ? (
+        <div className={BODY}>
+          <History flowId={flowId} runId={runId} live={run.data} onPick={pick} />
+        </div>
+      ) : run.data ? (
+        <RunView key={run.data.id} run={run.data} answer={view === 'answer'} />
+      ) : run.error ? (
+        <ErrorMessage error={run.error} />
+      ) : (
+        <ListSkeleton rows={3} />
+      )}
     </section>
   )
 }

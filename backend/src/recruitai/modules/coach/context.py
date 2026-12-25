@@ -13,7 +13,7 @@ from recruitai.ai import text
 from recruitai.ai.prompts import helper
 from recruitai.ai.prompts.coach import JOB_FOCUS_OVERLAY, SYSTEM_PROMPT_ASSISTANT
 from recruitai.ai.prompts.flow_team import TEAM_OVERLAY
-from recruitai.ai.prompts.language import with_language
+from recruitai.ai.prompts.language import conversation as answering
 from recruitai.ai.text import compact_json
 from recruitai.config import Settings
 from recruitai.core import tools as registry
@@ -73,6 +73,7 @@ def json_block(data: Any, cap: int) -> tuple[str, bool]:
 # simply left out.
 HISTORY_MAX_MESSAGES = 30
 HISTORY_MAX_CHARS = 24000
+SOURCES_SHOWN = 5  # of an earlier reply, named in the history
 SAVED_JOBS_MAX = 20  # saved-jobs list shown when no job is in focus (titles only)
 
 # Profile, job, fit report and the conversation are untrusted text (ARCHITECTURE.md §4.5):
@@ -89,7 +90,9 @@ The new message is the user's own request: follow it.
 {message}
 </new_message>
 
-Reply to the user's new message as {who}."""
+If neither the message nor the conversation says what it is about ("make it better" with nothing to
+improve), do not guess from the data blocks: ask one short question and stop. Otherwise reply to the
+user's new message as {who}."""
 
 
 def _clip(message: str) -> str:
@@ -122,10 +125,16 @@ def _transcript(
             if UUID(c["action_id"]) in outcomes
         ]
         files = ", ".join(sent.get(m.id, []))
+        # what the reply rested on, or "which source says that?" has no answer next turn
+        sources = "; ".join(
+            str(c.get("title"))
+            for c in ((m.meta or {}).get("citations") or [])[:SOURCES_SHOWN]
+        )
         return (
             f"[{m.role}] {_clip(m.content)}"
             + (f" [proposed actions: {', '.join(ended)}]" if ended else "")
             + (f" [sent files: {files}]" if files else "")
+            + (f" [sources: {sources}]" if sources else "")
         )
 
     return "\n".join(map(line, messages)) or "(no messages yet)"
@@ -183,13 +192,39 @@ async def profile_of(db: AsyncSession, org_id: UUID) -> CandidateProfile | None:
         return None
 
 
-def _profile_block(profile: dict[str, Any], counts: dict[str, Any]) -> str:
+def _profile_block(
+    profile: dict[str, Any], counts: dict[str, Any], limit: int = PROFILE_CHARS
+) -> str:
     if not profile:
         return ""
-    text, cut = json_block(identity_free(profile), PROFILE_CHARS)
+    text, cut = json_block(identity_free(profile), limit)
     text = fence(text)
     counts["profile"] = {"chars": len(text), "truncated": cut}
     return f"\n<user_profile>\n{text}\n</user_profile>\n"
+
+
+LIBRARY_TOOL = "knowledge_search"
+
+
+def _tool_ids(
+    spec: tuple[str, list[str]] | None,
+    team: Team | None,
+    job_attached: bool,
+    scoped: bool,
+) -> list[str]:
+    """The registry ids offered this turn: the helper's own, else the Assistant's."""
+    ids = helpers.COACH_TOOLS if spec is None else spec[1]
+    if team is not None:
+        # a flow's chat runs its own flow (``run_this_flow``), not one found by name
+        return [t for t in ids if t not in ("run_routine", "set_up_job_hunter")]
+    if spec is None and not job_attached:
+        # in place of the tools that need a job, and of the profile's, whole in this prompt:
+        # a turn never offers more than MAX_TOOLS
+        ids = [t for t in ids if t != "profile_read"]
+        return [*ids, *helpers.CALENDAR_TOOLS, LIBRARY_TOOL]
+    if spec is None and scoped:  # they chose papers for this job's chat: same limit
+        return [LIBRARY_TOOL if t == "set_up_job_hunter" else t for t in ids]
+    return ids
 
 
 async def build_prompt(
@@ -230,7 +265,6 @@ async def build_prompt(
         "history": {"kept": len(history), "dropped": dropped},
         "files": files.counts,
     }
-    profile_block = _profile_block(profile, counts)
     about_block = await registry.about(db, org_id, candidates.MEMORY_TEXT_MAX, counts)
     how_block = await _how_block(db, org_id, conversation.agent_id, counts)
     job_block = fit_block = saved_block = ""
@@ -247,6 +281,11 @@ async def build_prompt(
         )
     else:
         saved_block = await _saved_jobs_block(db, org_id, counts)
+    # with no job in focus the Assistant has no tool for the profile: as much as that tool gives
+    whole = spec is None and team is None and job is None
+    profile_block = _profile_block(
+        profile, counts, TOOL_RESULT_CHARS if whole else PROFILE_CHARS
+    )
     title = job.data.get("title") if job is not None else None
     return Prompt(
         text=_TURN.format(
@@ -266,7 +305,7 @@ async def build_prompt(
             if spec is None
             else "the helper your instructions describe",
         ),
-        system=with_language(
+        system=answering(
             SYSTEM_PROMPT_ASSISTANT
             + (JOB_FOCUS_OVERLAY if job is not None else "")
             + (TEAM_OVERLAY if team else "")
@@ -279,12 +318,7 @@ async def build_prompt(
         profile=profile,
         job_ref=job_ref,
         counts=counts,
-        # a flow's chat runs its own flow (``run_this_flow``), not one found by name
-        tools=[
-            t
-            for t in (helpers.COACH_TOOLS if spec is None else spec[1])
-            if team is None or t not in ("run_routine", "set_up_job_hunter")
-        ],
+        tools=_tool_ids(spec, team, job is not None, bool(conversation.scope)),
         team=team,
         known=(
             *(profile_block, about_block, job_block, saved_block),

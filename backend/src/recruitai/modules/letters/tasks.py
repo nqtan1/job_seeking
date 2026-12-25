@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
 COMPILE_TIMEOUT_S = 60.0
 COMPILE_MEMORY_BYTES = 2 * 1024**3
+# one at a time: each takes ~200 MB, and six jobs at once do not fit the worker's 1 GiB
+_ONE_COMPILE = asyncio.Semaphore(1)
 
 # A LaTeX control word ends at the first non-letter, so `\write18` must match `\write`.
 _FORBIDDEN = re.compile(
@@ -78,10 +80,17 @@ async def compile_tex(
     assets: dict[str, bytes] | None = None,
 ) -> bytes:
     """``assets``: files the tex may include, written next to it (only ours: the signature)."""
+    async with _ONE_COMPILE:
+        return await _compile(tex, timeout_s, binary, assets or {})
+
+
+async def _compile(
+    tex: str, timeout_s: float, binary: str, assets: dict[str, bytes]
+) -> bytes:
     with tempfile.TemporaryDirectory() as workdir:
         source = Path(workdir) / "letter.tex"
         source.write_text(tex, encoding="utf-8")
-        for name, data in (assets or {}).items():
+        for name, data in assets.items():
             if name != SIGNATURE_FILENAME:
                 raise RenderError("render_failed", retryable=False)
             (Path(workdir) / name).write_bytes(data)

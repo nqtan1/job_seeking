@@ -1,5 +1,5 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
-import { Bell, CircleAlert, CircleCheck, ClipboardCheck } from 'lucide-react'
+import { Bell, CircleAlert, CircleCheck, ClipboardCheck, NotebookPen } from 'lucide-react'
 import type { ActionStatus, InboxMeta, ProposalMeta, StreamData } from './api'
 
 /** How an inbox message looks, by kind (the chat row and Home). */
@@ -8,6 +8,7 @@ export const INBOX_KIND: Record<InboxMeta['kind'], { icon: typeof Bell; color: s
   run_failed: { icon: CircleAlert, color: 'text-destructive' },
   reminder: { icon: Bell, color: 'text-primary' },
   review_needed: { icon: ClipboardCheck, color: 'text-primary' },
+  diary_ready: { icon: NotebookPen, color: 'text-success' },
 }
 
 /** A server-built app path, or null: never an outside or protocol-relative URL. */

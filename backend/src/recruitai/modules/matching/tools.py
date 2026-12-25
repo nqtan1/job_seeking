@@ -70,6 +70,7 @@ register(
         chat=True,
         mcp=True,
         description="Analyse how well the user's CV fits the chosen job.",
+        hints={"employer": "startup, phd or corporate: the tone and what counts most."},
     ),
     _fit_check,
 )

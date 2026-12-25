@@ -6,13 +6,14 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { useProfile } from '@/features/candidate/api'
 import { Modal } from '@/components/Modal'
 import { useT } from '@/i18n'
-import { useConversation, useMessages, useSetFocus } from './api'
+import { useConversation, useMessages } from './api'
 import { ChatList } from './ChatList'
 import { ChatBar } from './ChatBar'
 import { FlowHome } from './FlowTeam'
 import { ChatHome, Composer } from './ChatParts'
 import { PANE_KEYS, useWide, type PaneSet, type PaneState } from './lib'
 import { ChatPane } from './Pane'
+import { useChatScope, useJobFocus } from './about'
 import { Announce, Transcript } from './Transcript'
 import { useAskOnce, useChatTurn } from './turn'
 
@@ -23,29 +24,36 @@ export function ChatPage() {
   const { conversationId } = useParams()
   const history = useMessages(conversationId)
   const conversation = useConversation(conversationId)
-  const setFocus = useSetFocus(conversationId)
   const [params] = useSearchParams()
   // `/chat?job=<id>` ("Discuss this job"): the job to focus a new chat on.
-  const [draftJob, setDraftJob] = useState<string | null>(params.get('job'))
+  const job = useJobFocus(conversationId, params.get('job'))
   // `/chat?agent=<id>` (Agents page): chat with that helper; a stored chat keeps its own.
   const agentId = conversationId ? (conversation.data?.agent_id ?? null) : params.get('agent')
   // `/chat?flow=<id>` (Automate): chat with that flow, whose agents answer as a team
   const flowId = conversationId ? (conversation.data?.flow_id ?? null) : params.get('flow')
-  const focusJob = conversationId ? (conversation.data?.job_id ?? null) : draftJob
+  // `/chat?scope=<ids>` (askLibraryUrl, from the Library): the papers a new chat searches
+  const first = params.get('scope')?.split(',')
+  const scope = useChatScope(conversationId, { agentId, flowId, first })
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
-  const { text, setText, draft, pending, error, said, end, stop, send, regenerate } = useChatTurn(
-    conversationId,
-    draftJob,
-    agentId,
-    params.get('draft') ?? '',
-    history.data,
-    flowId,
-  )
+  const { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate } =
+    useChatTurn(
+      conversationId,
+      job.draft,
+      agentId,
+      params.get('draft') ?? '',
+      history.data,
+      flowId,
+      undefined,
+      scope.draft,
+    )
   useAskOnce(send, !conversationId)
 
   const { wide, pane, setPane, paneOpen, show } = usePane()
-  // the chats list sits beside the chat only when the pane is not open; else it is the drawer
-  const [listOpen, setListOpen] = useState(wide && !paneOpen)
+  // the chats list sits beside the chat when there is room and the pane does not take it; else it is
+  // the drawer, with a state of its own: folding the phone must not throw it over the chat
+  const beside = useWide(640) && !(wide && paneOpen)
+  const [column, setColumn] = useState(!(wide && paneOpen))
+  const [drawer, setDrawer] = useState(false)
 
   const all = history.data ?? []
   const shown = pending?.replacing ? all.slice(0, -2) : all
@@ -53,23 +61,23 @@ export function ChatPage() {
   const empty = shown.length === 0 && !pending && !history.isLoading
 
   return (
-    <div className="flex gap-8 pane:h-full pane:min-h-0">
-      {wide && listOpen && !paneOpen && <ChatsColumn />}
-      {(!wide || paneOpen) && <ChatsDrawer open={listOpen} onClose={() => setListOpen(false)} />}
+    <div className="flex h-full min-h-0 gap-5 lg:gap-8">
+      {beside && column && <ChatsColumn />}
+      {!beside && <ChatsDrawer open={drawer} onClose={() => setDrawer(false)} />}
       <div className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col">
         <div className="mx-auto flex min-h-0 w-full max-w-[72ch] flex-1 flex-col">
           <ChatBar
             agentId={agentId}
             flowId={flowId}
             conversationId={conversationId}
-            listOpen={listOpen}
-            onToggleList={() => setListOpen((o) => !o)}
+            listOpen={beside ? column : drawer}
+            onToggleList={() => (beside ? setColumn : setDrawer)((o) => !o)}
             paneOpen={paneOpen}
             onTogglePane={() => setPane({ pane: paneOpen ? 'closed' : 'sources' })}
           />
           <section
             aria-label={t('coach.conversation')}
-            className="min-h-0 flex-1 space-y-5 pb-4 pane:overflow-y-auto lg:pr-2"
+            className="relative min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pb-4 lg:pr-2"
           >
             {history.isError && <ErrorMessage error={history.error} />}
             {empty && <NewChat flowId={flowId} send={send} />}
@@ -91,15 +99,12 @@ export function ChatPage() {
             text={text}
             setText={setText}
             draft={draft}
+            choice={choice}
+            scope={scope.bar}
             pending={!!pending}
             send={send}
             onStop={stop}
-            focus={{
-              jobId: focusJob,
-              focus: conversationId ? conversation.data?.focus : undefined,
-              disabled: setFocus.isPending,
-              onChange: (id) => (conversationId ? setFocus.mutate(id) : setDraftJob(id)),
-            }}
+            focus={job.focus}
           />
         </div>
       </div>
@@ -118,7 +123,7 @@ export function ChatPage() {
 /** The pane (what the answer points to) is in the URL; from xl it is open unless closed, below it
  *  opens as a side panel on a click. */
 function usePane() {
-  const wide = useWide()
+  const wide = useWide(1280)
   const [pane, setPane] = useSearchState(PANE_KEYS)
   const paneOpen = wide ? pane.pane !== 'closed' : !!pane.pane && pane.pane !== 'closed'
   const show: PaneSet = (patch) => setPane({ pane: 'sources', ...patch })
@@ -157,7 +162,7 @@ function ChatsColumn() {
   return (
     <aside
       aria-label={useT()('coach.chats')}
-      className="hidden h-full w-64 shrink-0 overflow-y-auto xl:block"
+      className="relative h-full w-52 shrink-0 overflow-y-auto lg:w-64"
     >
       <ChatList />
     </aside>

@@ -1,18 +1,23 @@
-import { Trash2 } from 'lucide-react'
+import { MessageCircle, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FileDrop } from '@/components/FileDrop'
+import { askLibraryUrl } from '@/features/coach/link'
+import { useMe } from '@/lib/me'
 import { describeError } from '@/lib/problem'
 import { toast } from '@/lib/toast'
 import {
   useCollections,
   useCreateCollection,
   useDeleteCollection,
+  useForAgents,
+  useSetIndexNew,
   useTidy,
   useTidyAnswer,
   useUploadPaper,
@@ -20,6 +25,29 @@ import {
 import { useLibraryText } from './messages'
 
 type Line = { name: string; state: 'waiting' | 'uploading' | 'done' | 'failed'; reason?: string }
+
+/** Under the drop zone: whether new papers are indexed by themselves. */
+function IndexNew() {
+  const t = useLibraryText()
+  const me = useMe()
+  const save = useSetIndexNew()
+  if (!me.data) return null
+  return (
+    <>
+      <label className="t-ui flex min-h-9 items-center gap-2">
+        <input
+          type="checkbox"
+          checked={save.isPending ? save.variables : me.data.index_new_papers}
+          disabled={save.isPending}
+          onChange={(e) => save.mutate(e.target.checked)}
+          className="size-4 accent-vermilion"
+        />
+        {t('library.agents.new')}
+      </label>
+      <ErrorMessage error={save.error} />
+    </>
+  )
+}
 
 export function UploadPaper() {
   const t = useLibraryText()
@@ -63,6 +91,7 @@ export function UploadPaper() {
         disabled={busy}
         onFiles={run}
       />
+      <IndexNew />
       {lines.length > 0 && (
         <ul aria-label={t('library.upload_status')} className="t-ui space-y-1">
           {lines.map((l, i) => (
@@ -90,6 +119,7 @@ export function Collections() {
   const cols = useCollections()
   const create = useCreateCollection()
   const del = useDeleteCollection()
+  const agents = useForAgents()
   const [name, setName] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -111,9 +141,41 @@ export function Collections() {
         <ul className="t-ui divide-y divide-rule">
           {cols.data.map((c) => (
             <li key={c.id} className="flex min-h-9 items-center justify-between gap-2">
-              <span className="truncate">
+              <span className="min-w-0 flex-1 truncate">
                 {c.name} <span className="text-soft">({c.count})</span>
               </span>
+              {c.papers > 0 && (
+                <label className="flex min-h-9 shrink-0 items-center gap-2 text-soft">
+                  <input
+                    type="checkbox"
+                    checked={c.for_agents === c.papers}
+                    ref={(box) => {
+                      if (box) box.indeterminate = c.for_agents > 0 && c.for_agents < c.papers
+                    }}
+                    disabled={agents.isPending}
+                    onChange={(e) => agents.mutate({ collection_id: c.id, on: e.target.checked })}
+                    aria-label={t('library.agents.folder', {
+                      name: c.name,
+                      n: c.for_agents,
+                      all: c.papers,
+                    })}
+                    className="size-4 accent-vermilion"
+                  />
+                  <span aria-hidden>
+                    {t('library.agents.count', { n: c.for_agents, all: c.papers })}
+                  </span>
+                </label>
+              )}
+              {c.for_agents > 0 && (
+                <Link
+                  to={askLibraryUrl([c.id])}
+                  aria-label={t('library.ask_folder', { name: c.name })}
+                  title={t('library.ask_folder', { name: c.name })}
+                  className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                >
+                  <MessageCircle />
+                </Link>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -139,7 +201,7 @@ export function Collections() {
           {t('library.collection_add')}
         </Button>
       </form>
-      <ErrorMessage error={create.error ?? del.error} />
+      <ErrorMessage error={create.error ?? del.error ?? agents.error} />
     </section>
   )
 }

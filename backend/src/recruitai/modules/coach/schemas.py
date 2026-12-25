@@ -2,12 +2,13 @@
 stored history to the model explicitly (the gateway itself keeps no memory)."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 from recruitai.core.inbox import Kind
+from recruitai.modules.documents.library_schemas import ScopeIds, ScopeItem
 
 Role = Literal["user", "assistant"]
 ConversationKind = Literal["chat", "assistant"]
@@ -27,12 +28,39 @@ class ConversationIn(BaseModel):
         None,
         description="A flow to chat with: its agents answer as a team. Not with ``agent_id``.",
     )
+    scope: ScopeIds | None = Field(
+        None,
+        description="Where to search the library; null = as the flow does, else all of it.",
+    )
 
 
 class ConversationPatch(BaseModel):
+    """Only what is sent changes."""
+
     job_id: UUID | None = Field(
-        description="The job to focus on (replaces the current one), or null to detach."
+        None,
+        description="The job to focus on (replaces the current one), or null to detach.",
     )
+    scope: ScopeIds | None = None
+
+    @model_validator(mode="after")
+    def _changes_something(self) -> "ConversationPatch":
+        if "job_id" not in self.model_fields_set and self.scope is None:
+            raise ValueError("nothing to change")
+        return self
+
+
+ModelChoice = Annotated[
+    str | None,
+    Field(
+        max_length=64,
+        description="One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).",
+    ),
+]
+
+
+class RegenerateIn(BaseModel):
+    model: ModelChoice = None
 
 
 class MessageIn(BaseModel):
@@ -42,6 +70,7 @@ class MessageIn(BaseModel):
         max_length=MAX_FILES_PER_MESSAGE,
         description="Files uploaded to this conversation, to send with the message.",
     )
+    model: ModelChoice = None
 
     @model_validator(mode="after")
     def _says_something(self) -> "MessageIn":
@@ -51,7 +80,7 @@ class MessageIn(BaseModel):
 
 
 class ChatFileOut(BaseModel):
-    """A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said."""
+    """A file of one chat (ADR 0073) or one work (ADR 0079). ``mime`` is what we found in it, not what the browser said."""
 
     id: UUID
     name: str
@@ -59,7 +88,10 @@ class ChatFileOut(BaseModel):
     size: int
     pages: int = Field(description="Of a PDF; 1 for anything else.")
     truncated: bool = Field(description="Too long: its end was not kept.")
-    message_id: UUID | None = Field(description="Null until it is sent.")
+    message_id: UUID | None = Field(
+        validation_alias=AliasChoices("sent_with", "message_id"),
+        description="Null until it is sent.",
+    )
     created_at: datetime
 
 
@@ -244,6 +276,9 @@ class ConversationOut(BaseModel):
     kind: ConversationKind = "chat"
     started_at: datetime
     focus: FocusJob | None = None
+    scope: list[ScopeItem] = Field(
+        description="Where this chat searches the library; empty = all of it."
+    )
 
 
 class ActionDecision(BaseModel):

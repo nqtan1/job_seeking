@@ -1,3 +1,4 @@
+import { Inbox, MessageCircle, NotebookPen, Sun } from 'lucide-react'
 import { registerMessages, useI18n } from '@/i18n'
 import { defineMessages } from '@/i18n/define'
 
@@ -16,17 +17,18 @@ export const PLACES = [
   { to: '/tools', key: 'tools', on: (p: string) => /^\/(tools|agent-tools)/.test(p) },
 ] as const
 
-/** The phone's bottom bar (≤ 768 px); every other place is in the Menu. Ask focuses Today's ask box. */
+/** The phone's bottom bar (≤ 768 px); every other place is in the Menu. Ask is the Assistant. */
 export const BAR = [
-  { to: '/', key: 'today', on: (p: string) => p === '/' },
-  { to: '/work', key: 'work', on: (p: string) => /^\/work/.test(p) },
-  { to: '/?ask=1', key: 'ask', on: () => false },
-  { to: '/inbox', key: 'inbox', on: (p: string) => p.startsWith('/inbox') },
+  { to: '/', key: 'today', icon: Sun, on: (p: string) => p === '/' },
+  { to: '/work', key: 'work', icon: NotebookPen, on: (p: string) => /^\/work/.test(p) },
+  { to: '/chat', key: 'ask', icon: MessageCircle, on: (p: string) => p.startsWith('/chat') },
+  { to: '/inbox', key: 'inbox', icon: Inbox, on: (p: string) => p.startsWith('/inbox') },
 ] as const
 
 /** The Menu: every place, then Chat (the Assistant), Settings and, for admins, Admin. */
 export const MENU = [
   ...PLACES,
+  { to: '/diary', key: 'diary', on: (p: string) => p.startsWith('/diary') },
   { to: '/inbox', key: 'inbox', on: (p: string) => p.startsWith('/inbox') },
   { to: '/chat', key: 'chat', on: (p: string) => p.startsWith('/chat') },
   { to: '/settings', key: 'settings', on: (p: string) => p.startsWith('/settings') },
@@ -51,6 +53,7 @@ const shell = defineMessages({
     'shell.menu': 'Menu',
     'shell.places': 'Places',
     'shell.chat': 'Assistant',
+    'shell.diary': 'Diary',
     'shell.admin': 'Admin',
     'shell.signOut': 'Sign out',
     'shell.close': 'Close',
@@ -73,6 +76,7 @@ const shell = defineMessages({
     'shell.menu': 'Menu',
     'shell.places': 'Rubriques',
     'shell.chat': 'Assistant',
+    'shell.diary': 'Journal',
     'shell.admin': 'Administration',
     'shell.signOut': 'Se déconnecter',
     'shell.close': 'Fermer',
@@ -95,6 +99,7 @@ const shell = defineMessages({
     'shell.menu': 'Menu',
     'shell.places': 'Mục chính',
     'shell.chat': 'Trợ lý',
+    'shell.diary': 'Nhật ký',
     'shell.admin': 'Quản trị',
     'shell.signOut': 'Đăng xuất',
     'shell.close': 'Đóng',

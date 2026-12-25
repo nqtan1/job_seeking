@@ -1,10 +1,10 @@
 import { ExternalLink, FileText, Image, Paperclip, Trash2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useId, useRef } from 'react'
 import { cn } from 'cn'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Skeleton } from '@/components/Skeleton'
-import { Button } from '@/components/ui/button'
 import { useT, type Key } from '@/i18n'
 import {
   ACCEPT,
@@ -14,6 +14,7 @@ import {
   useRemoveChatFile,
   type ChatFile,
   type DraftFiles,
+  type Home,
 } from './files'
 import type { PaneSet } from './lib'
 
@@ -30,14 +31,19 @@ function Icon({ name, mime }: { name: string; mime: string }) {
 export function SentFiles({
   files,
   onOpen,
+  start,
 }: {
+  start?: boolean // on the left, under words that are
   files: { id?: string; name: string; mime: string }[]
   onOpen?: (id: string) => void
 }) {
   const t = useT()
   if (!files.length) return null
   return (
-    <ul aria-label={t('coach.files.sent')} className="flex flex-wrap justify-end gap-1.5">
+    <ul
+      aria-label={t('coach.files.sent')}
+      className={cn('flex flex-wrap gap-1.5', !start && 'justify-end')}
+    >
       {files.map((f, i) => (
         <li key={f.id ?? i} className="min-w-0">
           {onOpen && f.id ? (
@@ -59,6 +65,34 @@ export function SentFiles({
               <span className="truncate">{f.name}</span>
             </span>
           )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The files an agent made, as cards under its reply; one opens beside the chat (or over the work). */
+export function MadeFiles({ files, onOpen }: { files: ChatFile[]; onOpen: (id: string) => void }) {
+  const t = useT()
+  if (!files.length) return null
+  return (
+    <ul aria-label={t('coach.files.made')} className="flex flex-wrap gap-2">
+      {files.map((f) => (
+        <li key={f.id} className="w-full max-w-80 min-w-0">
+          <button
+            type="button"
+            aria-label={t('coach.files.open', { name: f.name })}
+            onClick={() => onOpen(f.id)}
+            className="flex w-full items-center gap-3 rounded-lg border border-rule bg-paper p-3 text-left hover:border-vermilion focus-visible:outline-2 focus-visible:outline-vermilion"
+          >
+            <FileText className="size-6 shrink-0 text-vermilion" aria-hidden />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{f.name}</span>
+              <span className="block text-xs text-soft">
+                {f.mime === 'application/pdf' ? 'PDF' : 'Word'} · {fileSize(f.size)}
+              </span>
+            </span>
+          </button>
         </li>
       ))}
     </ul>
@@ -129,6 +163,7 @@ export function AttachButton({ draft, disabled }: { draft: DraftFiles; disabled:
         type="button"
         size="icon"
         variant="ghost"
+        className="size-9 shrink-0 rounded-full pointer-coarse:size-11"
         aria-label={t('coach.files.add')}
         title={t('coach.files.add')}
         disabled={disabled}
@@ -180,16 +215,17 @@ export function FilesView({
           </li>
         ))}
       </ul>
-      <FileDetail key={file.id} chat={chat} file={file} onGone={() => set({ file: '' })} />
+      <FileDetail key={file.id} home={{ chat }} file={file} onGone={() => set({ file: '' })} />
     </div>
   )
 }
 
-function FileDetail(p: { chat: string; file: ChatFile; onGone: () => void }) {
+/** One file as the agent sees it, with its original and "Remove". */
+export function FileDetail(p: { home: Home; file: ChatFile; onGone: () => void }) {
   const t = useT()
   const { file } = p
-  const detail = useChatFile(p.chat, file.id)
-  const remove = useRemoveChatFile(p.chat)
+  const detail = useChatFile(p.home, file.id)
+  const remove = useRemoveChatFile(p.home)
   const link = detail.data?.url // signed by the API
   const pdf = file.mime === 'application/pdf'
   return (

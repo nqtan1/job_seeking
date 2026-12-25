@@ -1,8 +1,10 @@
 """``documents:extract_pages`` (ADR 0058): read the pages of an uploaded paper. No AI call, so it
 may run twice (a second run finds the pages by file hash). ``documents:index_document``: its
-knowledge index, safe to run twice. Worker only."""
+knowledge index, safe to run twice. ``documents:rag_sync``: the GraphRAG service (ADR 0078). Worker
+only."""
 
 import logging
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import procrastinate
@@ -11,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from recruitai.core.errors import AppError
 from recruitai.core.storage import ObjectNotFound
 from recruitai.core.tasks import mark_done, mark_failed
-from recruitai.modules.documents import knowledge, library
+from recruitai.modules.documents import knowledge, library, rag
 from recruitai.modules.documents.pages import ExtractFailed
 
 logger = logging.getLogger(__name__)
@@ -63,7 +65,7 @@ async def index_document(task_run_id: str, org_id: str, document_id: str) -> Non
     async with session_factory() as session:
         user = await knowledge.uploader(session, org_id=org, document_id=doc)
         if user is None:
-            await mark_done(session, UUID(task_run_id))
+            await mark_done(session, UUID(task_run_id), result_ref=document_id)
             return
         try:
             llm = build_llm_gateway(
@@ -83,3 +85,31 @@ async def index_document(task_run_id: str, org_id: str, document_id: str) -> Non
             await mark_failed(session, UUID(task_run_id), error_code=code)
             return
         await mark_done(session, UUID(task_run_id), result_ref=document_id)
+
+
+@blueprint.task(name="rag_sync")
+async def rag_sync(task_run_id: str, org_id: str, tries: int = 0) -> None:
+    """One slice of work, then the next job: a long paper never holds the worker. A failure is tried
+    again an hour later (what was paid for is kept, so nothing is paid twice), 24 times at most."""
+    from recruitai.worker import session_factory  # the worker owns the resources
+
+    org, run = UUID(org_id), UUID(task_run_id)
+    async with session_factory() as session:
+        try:
+            after = await rag.sync(session, org_id=org, tries=tries)
+        except (AppError, SQLAlchemyError) as exc:
+            await session.rollback()
+            logger.error(
+                "rag_sync failed",
+                extra={"error_type": type(exc).__name__, "task_run_id": task_run_id},
+            )
+            if tries < rag.MAX_TRIES:
+                later = datetime.now(UTC) + timedelta(hours=1)
+                await rag.queue_sync(session, org_id=org, at=later, tries=tries + 1)
+            code = exc.code if isinstance(exc, AppError) else "index_failed"
+            await mark_failed(session, run, error_code=code)
+            return
+        if after != "done":
+            at = rag.tomorrow() if after == "tomorrow" else None
+            await rag.queue_sync(session, org_id=org, at=at)
+        await mark_done(session, run)

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.letters.models import Letter, LetterVersion
@@ -161,3 +161,22 @@ async def summaries(
 async def count(session: AsyncSession, *, org_id: UUID) -> int:
     stmt = select(func.count()).select_from(Letter).where(Letter.org_id == org_id)
     return (await session.execute(stmt)).scalar_one()
+
+
+async def created_between(
+    session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str | None, datetime]]:
+    """(id, title, detail, at) of the rows made in [start, end): the diary's facts."""
+    stmt = select(
+        Letter.id,
+        func.concat_ws(
+            " — ",
+            Letter.content["subject"].astext,
+            Letter.content["recipient"]["company"].astext,
+        ),
+        null(),
+        Letter.created_at,
+    ).where(
+        Letter.org_id == org_id, Letter.created_at >= start, Letter.created_at < end
+    )
+    return [(i, t, d, a) for i, t, d, a in await session.execute(stmt)]

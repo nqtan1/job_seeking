@@ -28,12 +28,12 @@ test('the season on the masthead: weather to play with, a preview, still, off, a
   await page.mouse.move(300, 420, { steps: 10 })
   await page.getByRole('button', { name: 'Week', exact: true }).click()
   await expect(page).toHaveURL(/view=week/)
-  // typing clears the air
+  // typing clears the air (in My list: Today has no message box on a phone)
   await expect(async () => {
     await page.mouse.click(8, 500) // a click on the bare page throws a few, any way they like
     expect(await inTheAir(page)).toBeGreaterThan(0)
   }).toPass({ timeout: 8000 })
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('')
+  await page.getByRole('textbox', { name: 'New task', exact: true }).fill('')
   await page.keyboard.type('hello')
   await expect.poll(() => inTheAir(page)).toBe(0)
 

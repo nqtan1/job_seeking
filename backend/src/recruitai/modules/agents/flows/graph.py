@@ -219,9 +219,14 @@ Node = Annotated[
 ]
 
 
+# where a line meets a step on the canvas; none = the usual side (out right, in left). Drawing only.
+Side = Literal["top", "bottom"]
+
+
 class End(BaseModel):
     node: UUID
     port: Literal["out", "true", "false"] = "out"
+    side: Side | None = None
 
 
 class MapEntry(BaseModel):
@@ -234,6 +239,7 @@ class Edge(BaseModel):
     from_: End = Field(alias="from")
     to: UUID
     map: list[MapEntry] = Field(max_length=MAX_MAPS)
+    to_side: Side | None = None
 
     model_config = {"populate_by_name": True}
 
@@ -245,6 +251,13 @@ class Graph(BaseModel):
     schema_version: Literal[1, 2] = SCHEMA_VERSION
     nodes: list[Node] = Field(max_length=MAX_NODES)
     edges: list[Edge] = Field(default=[], max_length=MAX_EDGES)
+    # ADR 0081. Ids only (this module knows no library): one that is not the person's finds nothing
+    scope: list[UUID] = Field(
+        default=[],
+        max_length=20,
+        description="Where the steps and agents search the library: collections and items, by id. "
+        "Empty = the whole library.",
+    )
 
     @field_validator("schema_version")
     @classmethod

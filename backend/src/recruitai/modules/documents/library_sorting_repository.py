@@ -1,6 +1,7 @@
 """SQL of how the library is sorted (ADR 0058): collections and tidy suggestions. Row-level
 security (ADR 0055): every function binds the org first; every query also filters ``org_id``."""
 
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -58,16 +59,53 @@ async def collection_exists(
 
 async def list_collections(
     db: AsyncSession, *, org_id: UUID
-) -> list[tuple[Collection, int]]:
+) -> list[tuple[Collection, int, int, int]]:
+    """Each collection with its number of items, of papers, and of papers agents may read."""
     await bind_org(db, org_id)
+    papers = func.count(Document.id).filter(Document.kind == "paper")
     rows = await db.execute(
-        select(Collection, func.count(CollectionItem.document_id))
+        select(
+            Collection,
+            func.count(CollectionItem.document_id),
+            papers,
+            func.count(Document.id).filter(
+                Document.kind == "paper", Document.for_agents
+            ),
+        )
         .outerjoin(CollectionItem, CollectionItem.collection_id == Collection.id)
+        .outerjoin(
+            Document,
+            and_(Document.id == CollectionItem.document_id, Document.org_id == org_id),
+        )
         .where(Collection.org_id == org_id)
         .group_by(Collection.id)
         .order_by(Collection.name)
     )
-    return [(c, n) for c, n in rows.all()]
+    return [(c, n, p, on) for c, n, p, on in rows.all()]
+
+
+async def names(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """Name of each of the org's collections among ``ids``."""
+    await bind_org(db, org_id)
+    rows = await db.execute(
+        select(Collection.id, Collection.name).where(
+            Collection.org_id == org_id, Collection.id.in_(ids)
+        )
+    )
+    return {i: name for i, name in rows}
+
+
+async def members(db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID]) -> list[UUID]:
+    """What the org's collections among ``ids`` hold now."""
+    await bind_org(db, org_id)
+    rows = await db.scalars(
+        select(CollectionItem.document_id)
+        .where(CollectionItem.org_id == org_id, CollectionItem.collection_id.in_(ids))
+        .distinct()
+    )
+    return list(rows)
 
 
 async def delete_collection(

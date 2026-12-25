@@ -38,25 +38,42 @@ async def _plan_week(c: Call) -> dict[str, str]:
 
 async def _events(c: Call) -> dict[str, str]:
     """The person's next Google events as text for an agent to reason about (ADR 0064)."""
-    tz = service.zone(c.get("timezone"))
+    now = datetime.now(UTC)
     found = await service.upcoming_events(
-        c.db, org_id=c.org_id, user_id=_user(c), now=datetime.now(UTC),
-        limit=service.MAX_BLOCKS,
-    )  # fmt: skip
-    lines = [
+        c.db, org_id=c.org_id, user_id=_user(c), now=now, limit=service.MAX_BLOCKS
+    )
+    # their calendar's own zone, unless the caller names one
+    tz = service.zone(
+        c.get("timezone")
+        or (
+            found[0]["tz"]
+            if found
+            else await service.calendar_zone(c.db, org_id=c.org_id, user_id=_user(c))
+        )
+    )
+    lines = [f"Now: {now.astimezone(tz):%a %d %b %Y %H:%M} ({tz.key})"] + [
         f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']} [id {e['id']}]"
         for e in found
     ]
     calendar = await google.calendar_id(c.db, org_id=c.org_id, user_id=_user(c)) or ""
-    lines.append(f"(calendar_id: {calendar})")  # what update/delete ask for
+    lines.append(f"(calendar_id: {calendar})")  # what create/update/delete ask for
     return {"text": "\n".join(lines), "calendar_id": calendar}
+
+
+async def _create_event(c: Call) -> dict[str, str]:
+    status = await service.create_event(
+        c.db, org_id=c.org_id, user_id=_user(c), calendar_id=c.get("calendar_id"),
+        title=c.get("title"), start=c.get("new_start"), end=c.get("new_end"),
+        tz_name=c.get("timezone"),
+    )  # fmt: skip
+    return {"status": status}
 
 
 async def _update_event(c: Call) -> dict[str, str]:
     status = await service.change_event(
         c.db, org_id=c.org_id, user_id=_user(c), event_id=c.get("event_id"),
-        calendar_id=c.get("calendar_id"), title=c.get("title"), start=c.get("start"),
-        end=c.get("end"), tz_name=c.get("timezone"),
+        calendar_id=c.get("calendar_id"), title=c.get("title"), start=c.get("new_start"),
+        end=c.get("new_end"), tz_name=c.get("timezone"),
     )  # fmt: skip
     return {"status": status}
 
@@ -95,6 +112,7 @@ register(
             "Plan tasks (one per line, 'title | minutes') into free working time of the "
             "user's Google Calendar this week; proposes blocks, writes nothing to Google."
         ),
+        hints={"tasks": "One per line, e.g. 'Write the report | 90'."},
     ),
     _plan_week,
 )
@@ -115,6 +133,39 @@ register(
     _add_blocks,
 )
 
+_EVENT_HINTS = {
+    "title": "The event's name as the person would write it.",
+    "new_start": "An ISO date-time, e.g. 2027-01-15T14:00:00.",
+    "new_end": "An ISO date-time, e.g. 2027-01-15T14:00:00.",
+    "calendar_id": "From calendar_events.",
+    "timezone": "An IANA name such as Europe/Paris, when the person gives a place.",
+}
+register(
+    Tool(
+        "calendar_create_event",
+        "calendar",
+        (
+            ("title", True),
+            ("new_start", True),  # not "start": see calendar_update_event
+            ("new_end", True),
+            ("calendar_id", True),
+            ("timezone", False),
+        ),
+        ("status",),
+        effect="outside",
+        own_account=True,
+        cap=Cap(20),  # once: a resumed step would add the event a second time
+        target="calendar_id",
+        needs=google.NEEDS,
+        description=(
+            "Add ONE event to the user's Google Calendar at an exact time they asked for. Read "
+            "calendar_events first: it says what day it is now and the calendar_id. new_start and "
+            "new_end are ISO date-times."
+        ),
+        hints=_EVENT_HINTS,
+    ),
+    _create_event,
+)
 register(
     Tool(
         "calendar_update_event",
@@ -123,19 +174,23 @@ register(
             ("event_id", True),
             ("calendar_id", True),
             ("title", False),
-            ("start", False),
-            ("end", False),
+            # not "start": that name only links flow steps, so the chat never offers it
+            ("new_start", False),
+            ("new_end", False),
             ("timezone", False),
         ),
         ("status",),
         effect="outside",
+        own_account=True,
         cap=Cap(20, once=False),  # a repeat sets the same values again: safe to resume
         target="calendar_id",
         needs=google.NEEDS,
         description=(
             "Rename and/or move ONE existing event of the user's Google Calendar. event_id comes "
-            "from calendar_events ([id ...]); start and end are ISO date-times, given together."
+            "from calendar_events ([id ...]); new_start and new_end are ISO date-times, given together."
         ),
+        hints=_EVENT_HINTS
+        | {"event_id": "From calendar_events, without the brackets."},
     ),
     _update_event,
 )
@@ -146,6 +201,7 @@ register(
         (("event_id", True), ("calendar_id", True)),
         ("status",),
         effect="outside",
+        own_account=True,
         cap=Cap(
             10, once=False
         ),  # deleting twice is the same as once (a gone event is refused)

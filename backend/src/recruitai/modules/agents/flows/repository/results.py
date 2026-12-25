@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import String, case, func, select
+from sqlalchemy import String, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.modules.agents.flows.models import Flow, FlowRun, FlowRunStep
@@ -34,9 +34,14 @@ async def result_summaries(
             FlowRun.result["decision"].astext == "rejected",
             func.coalesce(FlowRun.result["note"].astext, ""),
         ),
-        else_=func.coalesce(FlowRun.result["text"].astext, FlowRun.result.cast(String)),
+        else_=func.coalesce(
+            FlowRun.result["text"].astext,
+            FlowRun.result["report"].astext,
+            FlowRun.result.cast(String),
+        ),
     )
-    stmt = select(FlowRun.id, Flow.name, func.left(text, 140), FlowRun.created_at)
+    plain = func.replace(text, "**", "")  # no Markdown bold marks in a one-line summary
+    stmt = select(FlowRun.id, Flow.name, func.left(plain, 140), FlowRun.created_at)
     stmt = stmt.join(Flow, Flow.id == FlowRun.flow_id)
     stmt = stmt.where(FlowRun.org_id == org_id, Flow.org_id == org_id, *_kept())
     if flow_id is not None:
@@ -96,3 +101,25 @@ async def live_runs(
         (i, f, n, s, at, node)
         for i, f, n, s, at, node in (await session.execute(stmt)).all()
     ]
+
+
+async def finished_between(
+    session: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    start: datetime,
+    end: datetime,
+) -> list[tuple[UUID, str, datetime]]:
+    """(run id, flow name, finished at) of the person's finished top-level runs."""
+    stmt = select(FlowRun.id, Flow.name, FlowRun.finished_at)
+    stmt = stmt.join(Flow, Flow.id == FlowRun.flow_id).where(
+        FlowRun.org_id == org_id,
+        Flow.org_id == org_id,
+        or_(FlowRun.user_id == user_id, FlowRun.user_id.is_(None)),
+        FlowRun.status == "done",
+        FlowRun.parent_run_id.is_(None),
+        FlowRun.finished_at >= start,
+        FlowRun.finished_at < end,
+    )
+    return [(i, n, a) for i, n, a in await session.execute(stmt) if a]

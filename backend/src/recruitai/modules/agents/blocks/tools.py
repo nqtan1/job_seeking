@@ -18,6 +18,8 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
+from recruitai.ai.prompts.language import today
+from recruitai.ai.prompts.research import ANSWER_SYSTEM
 from recruitai.config import get_settings
 from recruitai.core import secrets as sealed
 from recruitai.core import tool_calls
@@ -62,10 +64,6 @@ logger = logging.getLogger(__name__)
 
 MAX_EMAIL_BODY = 5_000
 MAX_FAN_OUT = 5  # runs one for_each may start
-SEARCH_SYSTEM = (
-    "Answer the query with the facts you find on the web, briefly and plainly. "
-    "Say so if you find nothing. Never invent a source."
-)
 
 
 Fetcher = Callable[[str], Awaitable[str]]
@@ -110,12 +108,14 @@ async def _web_search(c: Call) -> dict[str, str]:
     await c.db.commit()  # nothing held open across the model call
     answer = await c.llm.ground(
         query=c.get("query"),
-        system=SEARCH_SYSTEM,
-        feature="flow_web_search@1",
+        # "this week" means nothing to a model that does not know the date
+        system=f"{ANSWER_SYSTEM}\n\n{today()}",
+        feature="flow_web_search@3",
         continuation=False,  # a step that starts a search is quota-checked
     )
     out = {
-        "text": answer.text,
+        "text": answer.cited or answer.text,
+        # one line each, in the order of the [n] in the text
         "sources": "\n".join(f"{s.title}: {s.uri}" for s in answer.sources),
     }
     if answer.suggestions_html:
@@ -322,6 +322,7 @@ async def run_tool(
     run: FlowRun,
     node: g.ToolNode,
     values: dict[str, str],
+    scope: tuple[str, ...] = (),
 ) -> dict[str, str]:
     try:
         tool = registry.get(node.tool)
@@ -329,7 +330,18 @@ async def run_tool(
         raise ToolFailed() from None
     if not registry.has_handler(node.tool):  # a step the engine runs itself
         raise ToolFailed()
-    ctx = Ctx(db, llm, run.org_id, run.user_id, run.job_id, values, kit, run, node)
+    ctx = Ctx(
+        db,
+        llm,
+        run.org_id,
+        run.user_id,
+        run.job_id,
+        values,
+        kit,
+        run,
+        node,
+        scope=scope,
+    )
     try:
         # ponytail: a flow has no owner agent yet, so its steps run at level 3 (B9 adds the level)
         actor = Actor(run.org_id, run.user_id, "owner", "flow")

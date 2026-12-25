@@ -2,9 +2,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from recruitai.modules.documents.library_schemas import BoxOut
+from recruitai.modules.coach.schemas import (
+    MAX_FILES_PER_MESSAGE,
+    ChatFileOut,
+    ModelChoice,
+)
+from recruitai.modules.documents.library_schemas import BoxOut, ScopeIds, ScopeItem
 from recruitai.modules.work.loop import Arg
 
 MESSAGE_CHARS = 8_000
@@ -15,17 +20,10 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Message = Annotated[Text, StringConstraints(max_length=MESSAGE_CHARS)]
 
 
-MAX_SCOPE = 20
-
-
 class WorkIn(BaseModel):
     title: Annotated[Text, StringConstraints(max_length=200)]
     group: Annotated[Text, StringConstraints(max_length=64)] | None = None
-    scope: list[UUID] | None = Field(
-        None,
-        max_length=MAX_SCOPE,
-        description="Library items the agent searches; none = the whole library.",
-    )
+    scope: ScopeIds | None = None
     message: Message | None = Field(
         None,
         description="A first message: an agent session starts on the work at once.",
@@ -41,10 +39,24 @@ class WorkOut(BaseModel):
 
 
 class SessionIn(BaseModel):
-    message: Message
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MESSAGE_CHARS)
+    ] = ""
+    file_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=MAX_FILES_PER_MESSAGE,
+        description="Files uploaded to this work, to send with the message.",
+    )
+    model: ModelChoice = None
     agent_id: UUID | None = Field(
         None, description="The agent that works on it; none = you, at level 3."
     )
+
+    @model_validator(mode="after")
+    def _says_something(self) -> "SessionIn":
+        if not self.message and not self.file_ids:
+            raise ValueError("a message needs text or a file")
+        return self
 
 
 class SessionStarted(BaseModel):
@@ -65,6 +77,9 @@ class WorkMessageOut(BaseModel):
     text: str
     session_id: UUID | None
     created_at: datetime
+    files: list[ChatFileOut] = Field(
+        default=[], description="Sent with the message (yours only)."
+    )
 
 
 class SessionOut(BaseModel):
@@ -80,23 +95,13 @@ class SessionOut(BaseModel):
     ended_at: datetime | None
 
 
-class ScopeItem(BaseModel):
-    document_id: UUID
-    title: str | None
-
-
 class WorkScopeIn(BaseModel):
-    scope: list[UUID] = Field(
-        max_length=MAX_SCOPE,
-        description="Library items the agent searches from now on (replaces the old list); "
-        "empty = the whole library. An id that is not one of your library items is refused "
-        "(`scope_invalid`).",
-    )
+    scope: ScopeIds
 
 
 class WorkDetail(WorkOut):
     scope: list[ScopeItem] = Field(
-        description="The library items its sessions search; empty = the whole library."
+        description="Where its sessions search the library; empty = the whole library."
     )
     messages: list[WorkMessageOut] = Field(
         description="The newest messages, oldest first."

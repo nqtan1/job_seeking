@@ -3,30 +3,30 @@ import {
   Check,
   Copy,
   FileText,
+  Library,
   RefreshCw,
-  SendHorizontal,
   Sparkles,
-  Square,
   Trash2,
   UserRound,
-  X,
 } from 'lucide-react'
-import { cn } from 'cn'
-import { useState, type FormEvent, type KeyboardEvent, type Ref } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useJobs } from '@/features/job-search/api'
 import { companyOf } from '@/features/job-search/label'
+import { useLibraryText } from '@/features/library/messages'
+import { ScopePicker, type ScopeBar } from '@/features/library/ScopeBar'
 import { useT, type Key } from '@/i18n'
+import type { ModelChoice } from '@/lib/useModelChoice'
 import { useDeleteConversation, type Citation } from './api'
-import { AttachButton, DraftList } from './Files'
 import type { DraftFiles } from './files'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
+import { MessageField } from './MessageField'
+import type { Option } from './Options'
 
 const PROMPTS = [
   { icon: UserRound, key: 'cv' },
@@ -86,7 +86,7 @@ export function Bubble({
   if (role === 'user')
     return (
       <div className="flex justify-end">
-        <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+        <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-ink/8 px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
           {children}
         </p>
       </div>
@@ -140,63 +140,62 @@ type Focus = {
   disabled?: boolean
 }
 
-/** The job the chat is focused on: a chip with a remove action, or a picker to attach one.
- *  ponytail: a native select over the saved jobs (50 max), a searchable picker if needed. */
-function JobFocus({ jobId, focus, onChange, disabled }: Focus) {
+/** The job the chat is about. */
+function useJobOption({ jobId, focus, onChange }: Focus): Option {
   const t = useT()
-  const list = useJobs().data ?? []
-  const found = list.find((j) => j.id === jobId)
-  const title = focus?.title ?? found?.data.title
+  // ponytail: the saved jobs (50 max) in one list, a search box if people keep more
+  const jobs = useJobs().data ?? []
+  const found = jobs.find((j) => j.id === jobId)
+  const title = focus?.title ?? found?.data.title ?? t('coach.focus.this_job')
   const company = focus?.company ?? found?.data.company.name
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
-      {jobId ? (
-        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper py-0.5 pr-0.5 pl-2.5">
-          <Briefcase className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <span className="truncate">
-            {t('coach.focus.on')} <strong>{title ?? t('coach.focus.this_job')}</strong>
-            {company && ` · ${company}`}
-          </span>
-          <button
-            type="button"
-            aria-label={t('coach.focus.remove')}
-            disabled={disabled}
-            className="rounded-full p-1 hover:bg-accent"
-            onClick={() => onChange(null)}
-          >
-            <X className="size-3.5" />
-          </button>
-        </span>
-      ) : (
-        <span className="hidden text-muted-foreground sm:inline">{t('coach.focus.none')}</span>
-      )}
-      {list.length > 0 && (
-        <NativeSelect
-          size="sm"
-          aria-label={t('coach.focus.select_aria')}
-          value=""
-          disabled={disabled}
-          onChange={(e) => e.target.value && onChange(e.target.value)}
-          className="max-w-64 min-w-0 [&_select]:rounded-full [&_select]:bg-background [&_select]:text-xs"
-        >
-          <NativeSelectOption value="">
-            {jobId ? t('coach.focus.switch') : t('coach.focus.choose')}
-          </NativeSelectOption>
-          {list
-            .filter((j) => j.id !== jobId)
-            .map((j) => (
-              <NativeSelectOption key={j.id} value={j.id}>
-                {j.data.title} · {companyOf(j)}
-              </NativeSelectOption>
-            ))}
-        </NativeSelect>
-      )}
-    </div>
-  )
+  const name = company ? `${title} · ${company}` : title
+  return {
+    id: 'job',
+    icon: Briefcase,
+    label: t('coach.focus.label'),
+    rest: t('coach.focus.label'),
+    value: jobId ? name : '',
+    clear: () => onChange(null),
+    note: jobs.length ? undefined : t('coach.focus.empty'),
+    chosen: jobId ?? '',
+    onPick: (id) => onChange(id || null),
+    items: [
+      { id: '', name: t('coach.focus.none') },
+      ...jobs.map((j) => ({ id: j.id, name: j.data.title, note: companyOf(j) })),
+    ],
+  }
 }
 
-/** The message box: files and text, the job in focus underneath, send (or stop while a reply
- *  streams). Files are picked, dropped on the box or pasted. */
+type Scope = Pick<ComponentProps<typeof ScopeBar>, 'scope' | 'onChange' | 'error'>
+
+/** Where agents search the library (ADR 0081). */
+function useScopeOption(p?: Scope): Option | undefined {
+  const t = useLibraryText()
+  if (!p) return
+  const [one, more] = p.scope
+  return {
+    id: 'scope',
+    icon: Library,
+    label: t('library.scope.where'),
+    rest: t('library.title'),
+    value: more
+      ? t('library.scope.places', { n: p.scope.length })
+      : one
+        ? one.title || t(one.kind === 'gone' ? 'library.scope.gone' : 'library.untitled')
+        : '',
+    clear: () => p.onChange([]),
+    items: [{ id: '', name: t('library.scope.whole') }],
+    chosen: one ? undefined : '',
+    onPick: () => p.onChange([]),
+    body: (
+      <div className="border-t border-rule pt-2">
+        <ScopePicker scope={p.scope} onChange={p.onChange} />
+      </div>
+    ),
+  }
+}
+
+/** The chat's message box; its own options are the job and where the library is searched. */
 export function Composer(props: {
   text: string
   setText: (text: string) => void
@@ -205,92 +204,25 @@ export function Composer(props: {
   send: (content: string) => Promise<void>
   onStop: () => void
   focus: Focus
-  box?: Ref<HTMLTextAreaElement>
+  choice: ModelChoice
+  scope?: Scope
 }) {
   const t = useT()
-  const { text, setText, draft, pending, send, onStop, box } = props
-  const [over, setOver] = useState(false)
-  const take = (e: { preventDefault: () => void }, list: FileList) => {
-    if (!list.length) return // text dropped or pasted: the browser's own way
-    e.preventDefault()
-    if (!pending) draft.add([...list])
-  }
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    void send(text)
-  }
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      void send(text)
-    }
-  }
+  const { focus, send, scope, ...box } = props
+  const job = useJobOption(focus)
+  const where = useScopeOption(scope)
   return (
-    <form
-      onSubmit={submit}
-      className="shrink-0 bg-paper pt-2 pb-1 flow:sticky flow:bottom-0 flow:z-10 flow:pb-3 max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]"
-    >
-      <div
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes('Files')) return
-          e.preventDefault() // also while a reply streams: a drop must never leave the page
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          setOver(false)
-          take(e, e.dataTransfer.files)
-        }}
-        className={cn(
-          'rounded-lg border border-ink/40 bg-paper p-2 focus-within:ring-3 focus-within:ring-ring/40',
-          over && 'border-vermilion bg-sheet',
-        )}
-      >
-        <DraftList draft={draft} disabled={pending} />
-        <textarea
-          ref={box}
-          aria-label={t('coach.message_aria')}
-          aria-describedby="coach-hint"
-          rows={1}
-          value={text}
-          maxLength={MAX_MESSAGE}
-          placeholder={t('coach.placeholder')}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKey}
-          onPaste={(e) => take(e, e.clipboardData.files)}
-          className="max-h-40 min-h-10 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none [field-sizing:content]"
-        />
-        <div className="flex items-center gap-2 px-1">
-          <AttachButton draft={draft} disabled={pending} />
-          <div className="min-w-0 flex-1">
-            <JobFocus {...props.focus} disabled={props.focus.disabled || pending} />
-          </div>
-          {pending ? (
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label={t('coach.stop')}
-              onClick={onStop}
-            >
-              <Square />
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="icon"
-              aria-label={t('coach.send')}
-              disabled={!text.trim() && !draft.files.length}
-            >
-              <SendHorizontal />
-            </Button>
-          )}
-        </div>
-      </div>
-      <p id="coach-hint" className="mt-1.5 px-1 text-xs text-soft max-md:sr-only">
-        {t('coach.composer_hint')}
-      </p>
-    </form>
+    <>
+      <MessageField
+        {...box}
+        label={t('coach.message_aria')}
+        placeholder={t('coach.placeholder')}
+        maxLength={MAX_MESSAGE}
+        onSend={() => void send(props.text)}
+        options={[where, job].filter((o) => !!o)}
+      />
+      <ErrorMessage error={scope?.error} />
+    </>
   )
 }
 
@@ -302,9 +234,10 @@ export function DeleteChatButton({ id, onDeleted }: { id: string; onDeleted: () 
     <>
       <ConfirmButton
         variant="ghost"
+        className="max-md:size-11 max-md:px-0"
         label={
           <>
-            <Trash2 /> {t('coach.delete')}
+            <Trash2 /> <span className="max-md:sr-only">{t('coach.delete')}</span>
           </>
         }
         confirmLabel={t('coach.delete.confirm')}

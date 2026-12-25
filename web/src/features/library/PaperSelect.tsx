@@ -1,7 +1,11 @@
+import { MessageCircle } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { askLibraryUrl } from '@/features/coach/link'
+import { useForAgents } from './api'
 import { useLibraryText } from './messages'
 import { type Paper, useStartResearch } from './research'
 
@@ -27,10 +31,26 @@ export function PaperCheck({
   )
 }
 
-/** Sticky bar once something is ticked: one question box and "Research with N papers". */
+const MAX_PLACES = 20 // as the server
+
+/** Opens a chat that searches only these papers. */
+export function AskThese({ ids }: { ids: string[] }) {
+  const t = useLibraryText()
+  if (ids.length > MAX_PLACES) return null
+  return (
+    <Link to={askLibraryUrl(ids)} className={buttonVariants({ variant: 'outline' })}>
+      <MessageCircle />{' '}
+      {ids.length === 1 ? t('library.ask_1') : t('library.ask_n', { n: ids.length })}
+    </Link>
+  )
+}
+
+/** Sticky bar once something is ticked: one question box and "Research with N papers", and whether
+ *  the agents may read the ticked papers. */
 export function ResearchBar({ picked, onClear }: { picked: Paper[]; onClear: () => void }) {
   const t = useLibraryText()
   const { start, pending, error } = useStartResearch()
+  const agents = useForAgents()
   const [q, setQ] = useState('')
   if (!picked.length) return null
   return (
@@ -54,11 +74,25 @@ export function ResearchBar({ picked, onClear }: { picked: Paper[]; onClear: () 
             ? t('library.research_1')
             : t('library.research_n', { n: picked.length })}
         </Button>
+        <AskThese ids={picked.map((p) => p.id)} />
+        {[true, false].map((on) => (
+          <Button
+            key={String(on)}
+            type="button"
+            variant="outline"
+            disabled={agents.isPending}
+            onClick={() =>
+              agents.mutate({ document_ids: picked.map((p) => p.id), on }, { onSuccess: onClear })
+            }
+          >
+            {t(on ? 'library.agents.let' : 'library.agents.stop')}
+          </Button>
+        ))}
         <Button type="button" variant="ghost" onClick={onClear}>
           {t('library.clear')}
         </Button>
       </div>
-      <ErrorMessage error={error} />
+      <ErrorMessage error={error ?? agents.error} />
     </form>
   )
 }
@@ -69,9 +103,12 @@ export function ResearchThis({ paper }: { paper: Paper }) {
   const { start, pending, error } = useStartResearch()
   return (
     <div className="space-y-2">
-      <Button variant="outline" size="sm" loading={pending} onClick={() => start([paper], '')}>
-        {t('library.research_1')}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <AskThese ids={[paper.id]} />
+        <Button variant="outline" loading={pending} onClick={() => start([paper], '')}>
+          {t('library.research_1')}
+        </Button>
+      </div>
       <ErrorMessage error={error} />
     </div>
   )

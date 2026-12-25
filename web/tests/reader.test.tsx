@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -118,6 +118,46 @@ describe('Reader', () => {
     await waitFor(() => expect(getPage).toHaveBeenCalled()) // pdf.js loaded on use
   })
 
+  it('opens on the cited page', async () => {
+    const seen: (string | undefined)[] = []
+    const before = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: HTMLElement) {
+      seen.push(this.dataset.page)
+    }
+    show({ cite: { page: 2, boxes: [] } })
+    await waitFor(() => expect(seen).toContain('2'))
+    Element.prototype.scrollIntoView = before
+  })
+
+  it('draws only the pages near the screen, so a long paper stays light', async () => {
+    const eyes: ((on: boolean) => void)[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        private seen: (e: { isIntersecting: boolean }[]) => void
+        constructor(seen: (e: { isIntersecting: boolean }[]) => void) {
+          this.seen = seen
+        }
+        observe(el: HTMLElement) {
+          eyes[Number(el.dataset.page)] = (on) => this.seen([{ isIntersecting: on }])
+        }
+        disconnect() {}
+      },
+    )
+    show()
+    act(() => eyes[1](true))
+    await waitFor(() => expect(pageEl(1).querySelector('canvas')).toBeInTheDocument())
+    expect(pageEl(3).querySelector('canvas')).toBeNull()
+    expect(pageEl(3)).toHaveTextContent('Line one of page 3') // its text stays, to find and select
+    act(() => {
+      eyes[1](false)
+      eyes[3](true)
+    })
+    expect(pageEl(1).querySelector('canvas')).toBeNull()
+    expect(pageEl(3).querySelector('canvas')).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
   it('reads the typed pages route and draws a web item from its inline html, no file fetch', async () => {
     mocks.GET.mockResolvedValue({
       data: {
@@ -129,7 +169,7 @@ describe('Reader', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <Reader docId="w1" height={588} kind="web" />
+        <Reader docId="w1" height={588} />
       </QueryClientProvider>,
     )
     const frame = await screen.findByTitle('Saved web page')

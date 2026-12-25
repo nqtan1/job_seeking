@@ -145,6 +145,8 @@ def test_a_schema_1_graph_reads_as_schema_2_with_the_same_steps_and_problems():
     ``flow_id``): they read as schema 2 settings, run the same way, and keep the old fields."""
     raw, (i, a, o) = make()
     child = uuid4()
+    # drawn from the bottom of Start to the top of the agent: the sides are kept too
+    raw["edges"][0]["from"]["side"], raw["edges"][0]["to_side"] = "bottom", "top"
     old = [
         {"type": "tool", "id": uuid4(), "tool": "job_search", "fixed": {"query": " AI Paris "}},
         {"type": "tool", "id": uuid4(), "tool": "wait", "minutes": 90, "flow_id": None},
@@ -164,6 +166,8 @@ def test_a_schema_1_graph_reads_as_schema_2_with_the_same_steps_and_problems():
     assert each.flow_id == child
     # same problems and the same run order as before; reading it back changes nothing
     again = g.Graph.model_validate(graph.model_dump(mode="json", by_alias=True))
+    assert (again.edges[0].from_.side, again.edges[0].to_side) == ("bottom", "top")
+    assert again.edges[1].to_side is None
     assert again == graph and g.topological(again) == g.topological(graph)
     assert codes(v1) == codes(again.model_dump(mode="json", by_alias=True))
 

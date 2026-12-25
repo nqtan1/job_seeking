@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, create_model
 
 from recruitai.ai.gateway import LLMGateway, Part, TextPart, generate_retrying_invalid
 from recruitai.ai.prompts import helper
-from recruitai.ai.text import addresses, fence
+from recruitai.ai.text import addresses, fence, known_links
 from recruitai.config import Settings
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError, ValidationFailed
@@ -37,7 +37,14 @@ Use = Callable[[registry.Tool, dict[str, str]], Awaitable[dict[str, str]]]
 
 
 class TextResult(BaseModel):
-    text: Annotated[str, Field(max_length=MAX_TEXT)]
+    text: Annotated[
+        str,
+        Field(
+            max_length=MAX_TEXT,
+            description="The answer as Markdown, with a line break between paragraphs, before "
+            "each heading and before each list item.",
+        ),
+    ]
 
 
 def output_model(spec: OutputSpec) -> type[BaseModel]:
@@ -135,18 +142,7 @@ class Plan(BaseModel):
 
 
 def _menu(tools: list[registry.Tool]) -> str:
-    lines = []
-    for t in tools:
-        ins = ", ".join(
-            f"{n} ({'required' if req else 'optional'})"
-            for n, req in t.inputs
-            if n != "start"
-        )
-        lines.append(
-            f"- {t.id}: {t.description} Inputs {ins or 'none'}; gives back "
-            f"{', '.join(t.outputs)}"
-        )
-    return "\n".join(lines)
+    return "\n".join(map(registry.menu_line, tools))
 
 
 @asynccontextmanager
@@ -286,8 +282,14 @@ async def run(
             feature=feature,
             model=spec.model_tier,
         )
+    result = clean(out.model_dump(mode="json"))
+    if isinstance(
+        result.get("text"), str
+    ):  # a link the agent was never given is made up
+        shown = [p.text for p in parts if isinstance(p, TextPart)]
+        result["text"] = known_links(result["text"], *shown, spec.instructions)
     return Outcome(
-        result=clean(out.model_dump(mode="json")),
+        result=result,
         model=llm.model_name(spec.model_tier, feature),
         latency_ms=int((time.monotonic() - started) * 1000),
     )

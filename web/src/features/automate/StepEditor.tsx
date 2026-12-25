@@ -3,6 +3,8 @@ import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useFlowRuns, useSchedules } from '@/features/helpers/api'
+import { FlowEditor } from '@/features/helpers/FlowEditor'
+import { FlowScope } from '@/features/helpers/FlowScope'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
@@ -23,6 +25,7 @@ import {
   lineOf,
   move,
   moveTo,
+  newStep,
   placeSteps,
   type Step,
   type Tools,
@@ -37,7 +40,8 @@ const KEYS = ['step', 'run'] as const
 type FieldErrors = { errors?: { node_id?: string }[] } | null
 
 /** One flow as a vertical list of steps between Start and Result: add, move, set, remove, save as
- *  a version, run and watch it live. Mounted again for each saved version (its draft starts over). */
+ *  a version, run and watch it live. Mounted again for each saved version (its draft starts over).
+ *  A flow with agents or branches is no list: the full editor opens in the same place. */
 export function StepEditor({
   flow,
   tools,
@@ -47,19 +51,11 @@ export function StepEditor({
   tools: Tools
   list: Tool[]
 }) {
-  const t = useAutomateText()
+  const [{ run }] = useSearchState(KEYS)
   const line = lineOf(flow.graph)
-  if (line) return <Editor flow={flow} saved={line} tools={tools} list={list} />
-  return (
-    <div className="space-y-3">
-      <h1 className="t-display-m">{flow.name}</h1>
-      <p className="t-note">{t('a.full_editor')}</p>
-      <Link to={`/automations/${flow.id}`} className={buttonVariants({ variant: 'outline' })}>
-        {t('a.open_full')}
-      </Link>{' '}
-      <ChatLink flowId={flow.id} />
-    </div>
-  )
+  const [full] = useState(!line) // a save that leaves a plain list does not swap the editor in use
+  if (full || !line) return <FlowEditor id={flow.id} runId={run} />
+  return <Editor key={flow.current_version} flow={flow} saved={line} tools={tools} list={list} />
 }
 
 /** Chat with the saved flow: its agents answer as a team (ADR 0070). */
@@ -95,10 +91,11 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
   const runId = s.run || runs?.[0]?.id || '' // the latest run shows until another is picked
   const live = useRunEvents('flow', runId || null)
   const cadence = useSchedules(flow.id).data?.find((x) => x.enabled)?.cadence
-  const edit = (steps: Step[]) => {
-    setLine({ ...line, steps })
+  const change = (part: Partial<Line>) => {
+    setLine({ ...line, ...part })
     setDirty(true)
   }
+  const edit = (steps: Step[]) => change({ steps })
   const remove = (id: string) => (edit(line.steps.filter((x) => x.id !== id)), set({ step: '' }))
   const bad = (save.error as FieldErrors)?.errors ?? []
   const problems = (id: string) =>
@@ -113,7 +110,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
     : new Map()
   const submit = () =>
     save.mutate(
-      { based_on: flow.current_version, graph: graphOf(line, flow.graph.edges, tools) },
+      {
+        based_on: flow.current_version,
+        graph: graphOf(line, flow.graph.edges, tools),
+      },
       {
         onSuccess: () => toast(t('a.saved')),
         onError: (e) => {
@@ -123,10 +123,11 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
       },
     )
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4 pane:h-full">
       <EditorHead flow={flow} dirty={dirty} saving={save.isPending} onSave={submit} />
       <SaveProblem error={save.error} fields={bad.length > 0} flowId={flow.id} />
       <ScheduleLine cadence={cadence} />
+      <FlowScope nodes={line.steps} scope={line.scope} onChange={(scope) => change({ scope })} />
       <RunBar
         flowId={flow.id}
         fields={line.input.fields}
@@ -135,10 +136,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
         state={s.run ? live.state : null}
         onStarted={(run) => set({ run })}
       />
-      <Rule />
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {/* wide windows: the run | the steps, each scrolling by itself; narrower, both scroll as one */}
+      <div className="grid gap-8 border-t border-rule pt-4 pane:min-h-80 pane:flex-1 pane:overflow-y-auto xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:pane:grid-rows-[minmax(0,1fr)] xl:pane:overflow-visible">
         <RunPane flowId={flow.id} runId={runId} onPick={(run) => set({ run })} />
-        <div className="min-w-0 space-y-6">
+        <div className="relative min-w-0 space-y-6 xl:pane:overflow-y-auto xl:pr-2">
           <StepList
             line={line}
             placed={placed}
@@ -150,15 +151,9 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
             onReorder={(id, to) => edit(moveTo(line.steps, id, to))}
             onRemove={remove}
             onAdd={(tool, at = line.steps.length) => {
-              const id = crypto.randomUUID()
-              edit(
-                insertAt(
-                  line.steps,
-                  { id, type: 'tool', tool, settings: {}, position: { x: 0, y: 0 } },
-                  at,
-                ),
-              )
-              set({ step: id })
+              const step = newStep(tool)
+              edit(insertAt(line.steps, step, at))
+              set({ step: step.id })
             }}
           />
           {i >= 0 && (
@@ -175,10 +170,10 @@ function Editor(p: { flow: FlowDetail; saved: Line; tools: Tools; list: Tool[] }
               }
             />
           )}
+          <Rule />
+          <ArchiveFlow id={flow.id} />
         </div>
       </div>
-      <Rule />
-      <ArchiveFlow id={flow.id} />
     </div>
   )
 }

@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { uploadFile } from '@/features/coach/files'
 import { workKeys as K } from './keys'
 
 type S = components['schemas']
@@ -93,18 +94,21 @@ export function useDeleteWork() {
   })
 }
 
-/** Ask the agent: starts a session (202). 409 `session_running` / `review_pending` while the last
+/** Ask the agent, with files (uploaded first, in order: the agent numbers them): starts a session (202). 409 `session_running` / `review_pending` while the last
  *  one still runs or waits for a review. */
 export function usePostMessage(workId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (message: string) =>
-      unwrap(
+    mutationFn: async (m: { message: string; files: File[]; model?: string }) => {
+      const ids: string[] = []
+      for (const f of m.files) ids.push(await uploadFile({ work: workId }, f))
+      return unwrap(
         await api.POST('/api/v1/works/{work_id}/messages', {
           params: { path: { work_id: workId } },
-          body: { message },
+          body: { message: m.message, file_ids: ids.length ? ids : undefined, model: m.model },
         }),
-      ),
+      )
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: K.work(workId) }),
   })
 }
@@ -133,7 +137,7 @@ export const useDecide = (sessionId: string) =>
     },
   })
 
-/** Replace the papers the work searches (empty = the whole library). The list updates at once and
+/** Replace where the work searches (empty = the whole library). The list updates at once and
  *  goes back if the server refuses (`scope_invalid`). */
 export function useSetScope(workId: string) {
   const qc = useQueryClient()
@@ -143,7 +147,7 @@ export function useSetScope(workId: string) {
       unwrap(
         await api.PATCH('/api/v1/works/{work_id}', {
           params: { path: { work_id: workId } },
-          body: { scope: scope.map((p) => p.document_id) },
+          body: { scope: scope.map((p) => p.id) },
         }),
       ),
     onMutate: async (scope) => {
@@ -161,6 +165,7 @@ export function useSetScope(workId: string) {
 export const useTrace = (workId: string, sessionId: string, at: string) =>
   useQuery({
     queryKey: K.trace(workId, sessionId, at),
+    placeholderData: keepPreviousData, // the next step's read must not blank the open paper
     enabled: !!sessionId,
     queryFn: async () =>
       unwrap(

@@ -30,6 +30,7 @@ import { SchedulePanel } from './Schedules'
 import { usePlayback } from './playback'
 import type { Selection } from './Canvas'
 import { RunDialog } from './RunDialog'
+import { FlowScope } from './FlowScope'
 import { useFlowDraft } from './useFlowDraft'
 import {
   GraphView,
@@ -47,17 +48,19 @@ const NO_HANDOFFS: Handoff[] = []
 const initialView = (): View =>
   window.matchMedia?.('(min-width: 1024px)').matches ? 'canvas' : 'steps'
 
-export function FlowEditor() {
+/** The whole flow editor: its own page (`/automations/:flowId`), or beside the list of flows in
+ *  Automate (`id`; `runId` = the run to show first). */
+export function FlowEditor({ id, runId }: { id?: string; runId?: string }) {
   const t = useT()
-  const { flowId } = useParams()
+  const params = useParams()
+  const flowId = id ?? params.flowId
+  const back = id ? undefined : { to: '/automate', label: t('helpers.back_flows') }
   const flow = useFlow(flowId)
   const tools = useToolTable() // the ports of every action step
-  if (flow.data && tools.data) return <Editor key={flow.data.id} detail={flow.data} />
+  if (flow.data && tools.data)
+    return <Editor key={flow.data.id} detail={flow.data} back={back} runId={runId} />
   return (
-    <Page
-      title={t('helpers.flow.title')}
-      back={{ to: '/automate', label: t('helpers.back_flows') }}
-    >
+    <Page title={t('helpers.flow.title')} back={back}>
       {(flow.error as { code?: string } | null)?.code === 'not_found' ? (
         <EmptyState
           icon={SearchX}
@@ -78,7 +81,13 @@ export function FlowEditor() {
   )
 }
 
-function Editor({ detail }: { detail: FlowDetail }) {
+type EditorProps = {
+  detail: FlowDetail
+  back?: { to: string; label: string }
+  runId?: string
+}
+
+function Editor({ detail, back, runId }: EditorProps) {
   const t = useT()
   const draft = useFlowDraft(detail)
   const { graph, setGraph, saved, dirty, add } = draft
@@ -87,7 +96,7 @@ function Editor({ detail }: { detail: FlowDetail }) {
   const [refused, setRefused] = useState<Refusal | null>(null)
   const runDialog = useRunDialog()
   const [fit, setFit] = useState(0)
-  const [liveId, setLiveId] = useState<string | null>(null) // the run shown in place, if any
+  const [liveId, setLiveId] = useState<string | null>(runId || null) // the run shown in place, if any
   const [adding, setAdding] = useState<unknown>(null)
   const agents = useAgents()
   const { specs } = useSpecs(graph)
@@ -101,7 +110,7 @@ function Editor({ detail }: { detail: FlowDetail }) {
   return (
     <Page
       title={detail.name}
-      back={{ to: '/automate', label: t('helpers.back_flows') }}
+      back={back}
       actions={
         <RunActions
           flowId={detail.id}
@@ -390,6 +399,14 @@ function Toolbar({
           <LayoutButton disabled={locked} setGraph={setGraph} setFit={setFit} />
         )}
         <NameInput detail={detail} patch={patch} />
+      </div>
+      <div className="basis-full">
+        <FlowScope
+          nodes={graph.nodes}
+          scope={graph.scope}
+          onChange={(scope) => setGraph((g) => ({ ...g, scope }))}
+          disabled={locked}
+        />
       </div>
     </div>
   )

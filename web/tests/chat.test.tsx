@@ -11,7 +11,7 @@ import {
   streamMessage,
 } from '@/features/coach/api'
 import { MAX_FILES, MAX_FILE_BYTES } from '@/features/coach/files'
-import { askCoachUrl } from '@/features/coach/link'
+import { askCoachUrl, askLibraryUrl } from '@/features/coach/link'
 import { renderWithApp } from './utils'
 
 const files = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
@@ -49,6 +49,7 @@ vi.mock('@/features/helpers/api', () => ({
     data: id && {
       name: 'Mira',
       avatar: { seed: 'a1', body: 0, palette: 0, eyes: 0, accessory: 0 },
+      spec: { tools: ['web_search'] },
     },
   }),
 }))
@@ -103,6 +104,8 @@ test('a suggestion starts a conversation and streams the reply', async () => {
     expect.stringContaining('Review my CV'),
     expect.any(Function),
     expect.any(AbortSignal),
+    [],
+    undefined, // no model picked: the app chooses
   )
   // what the coach did and what it had in context are visible, and degraded modes are said
   expect(screen.getByText('Reading the job')).toBeInTheDocument()
@@ -135,10 +138,21 @@ test('the layout has a top bar, a conversation, a pinned message box; chats open
 test('"Discuss this job" opens a chat focused on that job, the draft in the box', async () => {
   mocks.profile = { data: { id: 'p' }, isPending: false }
   renderWithApp(<ChatPage />, { at: askCoachUrl('j1', 'Help me prepare'), path: '/chat' })
-  expect(await screen.findByText('AI Engineer')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Job: AI Engineer · Acme' })).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: /message/i })).toHaveValue('Help me prepare')
   await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
   expect(createConversation).toHaveBeenCalledWith({ job_id: 'j1', agent_id: null })
+  mocks.finish()
+})
+
+test('"Ask" in the Library opens a chat that searches only what was chosen', async () => {
+  renderWithApp(<ChatPage />, { at: askLibraryUrl(['c1', 'd5']), path: '/chat' })
+  await userEvent.click(screen.getByRole('button', { name: 'Review my CV' }))
+  expect(createConversation).toHaveBeenCalledWith({
+    job_id: null,
+    agent_id: null,
+    scope: ['c1', 'd5'],
+  })
   mocks.finish()
 })
 
@@ -485,5 +499,28 @@ test('a sent file opens beside the chat, says it stays there, and can be removed
       file_id: 'f1',
     }),
   )
+  mocks.messages = undefined
+})
+
+test('a file the assistant made is a card under its reply that opens it', async () => {
+  const made = { id: 'f2', name: 'Plan.pdf', mime: 'application/pdf', size: 4096, pages: 1 }
+  mocks.messages = [
+    { id: 'u', role: 'user', content: 'As a PDF', meta: null, files: [] },
+    {
+      id: 'm',
+      role: 'assistant',
+      content: 'Here it is.',
+      meta: { steps: [] },
+      files: [{ ...made, truncated: false }],
+    },
+  ]
+  files.GET.mockResolvedValue({ data: { ...made, truncated: false, url: '/f', text: '# Plan' } })
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
+  const card = within(screen.getByRole('list', { name: 'Files made' })).getByRole('button')
+  expect(card).toHaveTextContent('Plan.pdf')
+  expect(card).toHaveTextContent('PDF · 4 KB')
+  await userEvent.click(card)
+  const pane = await screen.findByRole('dialog')
+  expect(await within(pane).findByTitle('Plan.pdf')).toHaveAttribute('src', '/f')
   mocks.messages = undefined
 })

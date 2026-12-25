@@ -34,3 +34,53 @@ test('files in a chat: attach, send, open beside the chat, remove', async ({ pag
   if (narrow(page)) await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Show cv_sample.pdf' })).toBeVisible()
 })
+
+test('a work: paste a picture, pick the model, open the picture again', async ({ page }) => {
+  await signUp(page, 'workfiles')
+  await page.goto('/work')
+  await page.getByLabel('What is this work about?').fill('My desk')
+  await page.getByRole('button', { name: 'Start a work' }).click()
+  await page.getByRole('textbox', { name: 'Message' }).focus()
+  await page.evaluate(`(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 60, height: 40 })
+    canvas.getContext('2d').fillRect(5, 5, 30, 20)
+    const data = new DataTransfer()
+    const blob = await new Promise((done) => canvas.toBlob(done))
+    data.items.add(new File([blob], 'desk.png', { type: 'image/png' }))
+    const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true })
+    document.activeElement.dispatchEvent(paste)
+  })()`)
+  await expect(page.getByRole('button', { name: 'Remove desk.png' })).toBeVisible()
+  await page.getByRole('button', { name: /^Model/ }).click()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: /^Gemini 3.8 Flash/ }).click()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+
+  const sent = page.getByRole('button', { name: 'Show desk.png' })
+  await expect(sent).toBeVisible()
+  await page.reload() // stored with its message; the pick is remembered
+  await expect(page.getByRole('button', { name: 'Model: Gemini 3.8 Flash' })).toBeVisible()
+  await sent.click()
+  await expect(page.getByRole('img', { name: 'desk.png' })).toBeVisible()
+  const width = `document.querySelector('img[alt="desk.png"]').naturalWidth`
+  await expect.poll(() => page.evaluate(width)).toBe(60) // the picture itself, not a broken link
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await page.goto('/chat') // the same pick, in every chat
+  await expect(page.getByRole('button', { name: 'Model: Gemini 3.8 Flash' })).toBeVisible()
+  await expectNoA11yViolations(page)
+})
+
+test('a chat makes the PDF it is asked for and shows it under its reply', async ({ page }) => {
+  await signUp(page, 'madefiles')
+  await page.goto('/chat')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Give me my plan as a PDF')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.getByRole('button', { name: 'Show Study plan.pdf' }).click({ timeout: 60_000 })
+  const link = page.getByRole('link', { name: 'Open the file' })
+  const made = await page.request.get((await link.getAttribute('href'))!)
+  expect((await made.body()).subarray(0, 5).toString()).toBe('%PDF-')
+  await expectNoA11yViolations(page)
+})

@@ -56,10 +56,6 @@ export function ReasonLine({
 export function ReasonError({ error }: { error: unknown }) {
   const { lang } = useI18n()
   const code = (error as { code?: string } | null)?.code
-  if (!code || !isReason(code)) return <ErrorMessage error={error} />
-  return (
-    <p role="alert" className="t-ui text-vermilion">
-      {reasonText(code, lang)}
-    </p>
-  )
+  const text = code && isReason(code) ? reasonText(code, lang) : undefined
+  return <ErrorMessage error={error} text={text} />
 }

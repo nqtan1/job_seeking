@@ -12,6 +12,7 @@ from recruitai.modules.calendar import models as _calendar
 from recruitai.modules.candidates import models as _candidates
 from recruitai.modules.coach import models as _coach
 from recruitai.modules.cvreview import models as _cvreview
+from recruitai.modules.diary import models as _diary
 from recruitai.modules.documents import models as _documents
 from recruitai.modules.identity import models as _identity
 from recruitai.modules.jobs import models as _jobs
@@ -19,6 +20,7 @@ from recruitai.modules.letters import models as _letters
 from recruitai.modules.matching import models as _matching
 from recruitai.modules.notes import models as _notes
 from recruitai.modules.radar import models as _radar
+from recruitai.modules.todos import models as _todos
 from recruitai.modules.work import models as _work
 
 __all__ = [
@@ -28,6 +30,7 @@ __all__ = [
     "_candidates",
     "_coach",
     "_cvreview",
+    "_diary",
     "_documents",
     "_identity",
     "_jobs",
@@ -39,6 +42,7 @@ __all__ = [
     "_run_events",
     "_tasks",
     "_throttle",
+    "_todos",
     "_usage",
     "_work",
 ]

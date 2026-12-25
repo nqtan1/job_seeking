@@ -1,10 +1,10 @@
 """Response DTOs for the identity module (ARCHITECTURE.md §4.2, walkthrough §3 Flow A)."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from recruitai.core.language import Language
 
@@ -34,20 +34,78 @@ JobViews = list[
 ]
 
 
+MAX_TODAY_BLOCKS = 12
+
+
+class TodayBlock(BaseModel):
+    """One block of the Today page (ADR 0074): a built-in one, or the latest result of a flow.
+    It only points at a flow; what it shows is read through the flow's own, org-scoped routes."""
+
+    kind: Literal[
+        "calendar",
+        "checklist",
+        "needs",
+        "todo",
+        "running",
+        "results",
+        "flow",
+        "diary",
+    ]
+    column: Literal["left", "right"]
+    title: str | None = Field(
+        None,
+        max_length=60,
+        pattern=r"^[^\x00-\x1f]*$",
+        description="The person's own name for it.",
+    )
+    flow_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _flow(self) -> Self:
+        if (self.kind == "flow") != (self.flow_id is not None):
+            raise ValueError("a flow block names its flow, and no other block does")
+        return self
+
+
+def _layout(blocks: list[TodayBlock]) -> list[TodayBlock]:
+    if len({(b.kind, b.flow_id) for b in blocks}) != len(blocks):
+        raise ValueError("a block is there twice")
+    if not any(b.kind == "needs" for b in blocks):
+        raise ValueError("the reviews that wait for you cannot be removed")
+    return blocks
+
+
+TodayLayout = Annotated[
+    list[TodayBlock], Field(max_length=MAX_TODAY_BLOCKS), AfterValidator(_layout)
+]
+
+
+class ChatModelOut(BaseModel):
+    id: str = Field(description="Sent back as ``model`` with a message.")
+    name: str
+    kind: Literal["fast", "careful"]
+
+
 class MeResponse(BaseModel):
     user: UserOut
     active_org_id: UUID
     onboarding: OnboardingOut
     is_admin: bool = False
     email_reminders: bool = True
+    index_new_papers: bool = True
     weekly_goal: int | None = None
     language: Language = "en"
     job_views: JobViews = []
+    today_blocks: list[TodayBlock] | None = None
     helpers_enabled: bool = False
     cv_review_enabled: bool = False
     results_enabled: bool = False
+    diary_enabled: bool = False
     flow_draft_enabled: bool = False
     totp_enabled: bool = False
+    chat_models: list[ChatModelOut] = Field(
+        default=[], description="Models the person may pick in a chat or a work."
+    )
     session: SessionPolicyOut
 
 
@@ -105,12 +163,15 @@ class AdminStats(BaseModel):
 
 
 class PreferencesIn(BaseModel):
-    """Send only what changes; ``weekly_goal: null`` switches the goal off."""
+    """Send only what changes; ``weekly_goal: null`` switches the goal off and
+    ``today_blocks: null`` brings the standard Today page back."""
 
     email_reminders: bool | None = None
+    index_new_papers: bool | None = None
     weekly_goal: int | None = Field(None, ge=1, le=50)
     language: Language | None = None
     job_views: JobViews | None = Field(None, max_length=20)
+    today_blocks: TodayLayout | None = None
 
 
 class AiFeatureOut(BaseModel):

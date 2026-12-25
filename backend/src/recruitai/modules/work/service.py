@@ -3,16 +3,21 @@ session (its first step and job in one commit), the session's steps, the person'
 waiting step, the sources a work cited, export. The steps themselves run in ``loop``."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.routing import check_choice
+from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.db import bind_org, end_bypass_rls
-from recruitai.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from recruitai.core.errors import Conflict, Forbidden, NotFound
 from recruitai.core.export import rows_as_dicts
+from recruitai.core.storage import Storage
 from recruitai.modules.agents.helpers import service as helpers
+from recruitai.modules.coach import files
+from recruitai.modules.coach.schemas import ChatFileOut
 from recruitai.modules.documents import library
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work import review, trace
@@ -29,7 +34,6 @@ from recruitai.modules.work.schemas import (
     ClaimOut,
     ClaimsOut,
     ReviewOut,
-    ScopeItem,
     SessionOut,
     SessionStepOut,
     SourceOut,
@@ -53,30 +57,6 @@ class ReviewPending(Conflict):
 class SessionRunning(Conflict):
     code = "session_running"
     default_detail = "The agent is still working on this. Wait for it to finish."
-
-
-class ScopeInvalid(ValidationFailed):
-    code = "scope_invalid"
-    default_detail = "Choose papers from your library."
-
-
-async def _scope_ids(
-    db: AsyncSession, org_id: UUID, ids: list[UUID] | None
-) -> list[str] | None:
-    """The ids to keep (no repeats; empty = the whole library = None); 422 when one is not one of
-    the org's library items (the same answer for a foreign and an unknown id)."""
-    unique = list(dict.fromkeys(ids or ()))
-    if not unique:
-        return None
-    if len(await library.titles(db, org_id=org_id, ids=unique)) != len(unique):
-        raise ScopeInvalid()
-    return [str(i) for i in unique]
-
-
-async def _scope_items(db: AsyncSession, org_id: UUID, work: Work) -> list[ScopeItem]:
-    ids = [UUID(i) for i in work.scope or ()]
-    titles = await library.titles(db, org_id=org_id, ids=ids)
-    return [ScopeItem(document_id=i, title=titles[i]) for i in ids if i in titles]
 
 
 def work_out(work: Work) -> WorkOut:
@@ -106,7 +86,7 @@ async def create_work(
 ) -> Work:
     """The work and, with a first ``message``, its first session, in one commit."""
     await bind_org(db, org_id)
-    kept = await _scope_ids(db, org_id, scope)
+    kept = await library.check_scope(db, org_id=org_id, ids=scope)
     work = await repo.add_work(
         db, org_id=org_id, user_id=user_id, title=title, group=group, scope=kept
     )
@@ -124,10 +104,13 @@ async def post_message(
     work_id: UUID,
     message: str,
     agent_id: UUID | None,
+    file_ids: list[UUID] | None = None,
+    model: str | None = None,
 ) -> tuple[UUID, UUID]:
-    """The person's message, a new session with its first step, and its task, in one commit;
-    the session reads the work's earlier messages. Refused while the last session still runs or
-    waits for a review. Returns (session id, task id)."""
+    """The person's message with its files, a new session with its first step, and its task, in one
+    commit; the session reads the work's earlier messages and files. Refused while the last session
+    still runs or waits for a review. ``model``: the person's pick. Returns (session id, task id)."""
+    check_choice(get_settings(), model)
     await bind_org(db, org_id)
     if await repo.get_work(db, org_id=org_id, work_id=work_id, lock=True) is None:
         raise NotFound("Work not found.")
@@ -138,7 +121,11 @@ async def post_message(
         raise SessionRunning()
     if agent_id is not None:
         await helpers.get_agent(db, org_id=org_id, agent_id=agent_id)  # 404 across orgs
-    started = await _start(db, org_id, user_id, work_id, message, agent_id)
+    home = files.Home(org_id, work_id, "work")
+    _, own = await files.for_turn(db, home, file_ids=file_ids or [])
+    started = await _start(
+        db, org_id, user_id, work_id, message, agent_id, model, [f.id for f in own]
+    )
     await db.commit()
     return started
 
@@ -150,15 +137,22 @@ async def _start(
     work_id: UUID,
     message: str,
     agent_id: UUID | None,
+    model: str | None = None,
+    file_ids: list[UUID] | None = None,
 ) -> tuple[UUID, UUID]:
     """A session, the person's message and the first step's job (the caller commits)."""
     session = await repo.add_session(
-        db, org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id
-    )
-    await repo.add_message(
+        db, org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id,
+        model=model,
+    )  # fmt: skip
+    said = await repo.add_message(
         db, org_id=org_id, work_id=work_id, session_id=session.id, role="person",
         text=message,
     )  # fmt: skip
+    if file_ids:
+        await files.attach(
+            db, files.Home(org_id, work_id, "work"), file_ids=file_ids, message_id=said.id
+        )  # fmt: skip
     task_id = await queue(db, org_id=org_id, session_id=session.id, n=1)
     return session.id, task_id
 
@@ -181,15 +175,27 @@ async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDeta
     if work is None:
         raise NotFound("Work not found.")
     said = await repo.messages(db, org_id=org_id, work_id=work_id)
+    sent = await files.sent(db, files.Home(org_id, work_id, "work"))
     runs = await repo.sessions_of(
         db, org_id=org_id, work_id=work_id, limit=SESSIONS_SHOWN
     )
     return WorkDetail.model_validate(
         {
             **work_out(work).model_dump(),
-            "scope": await _scope_items(db, org_id, work),
+            "scope": await library.scope_items(db, org_id=org_id, ids=work.scope or ()),
             "messages": [
-                WorkMessageOut.model_validate(m, from_attributes=True) for m in said
+                WorkMessageOut(
+                    id=m.id,
+                    role=cast(Literal["person", "agent"], m.role),
+                    text=m.text,
+                    session_id=m.session_id,
+                    created_at=m.created_at,
+                    files=[
+                        ChatFileOut.model_validate(f, from_attributes=True)
+                        for f in sent.get(m.id, [])
+                    ],
+                )
+                for m in said
             ],
             "sessions": [
                 SessionOut.model_validate(r, from_attributes=True) for r in runs
@@ -203,7 +209,10 @@ async def set_scope(
 ) -> WorkDetail:
     """Replace the papers the work's sessions search (the next session reads the new list)."""
     await bind_org(db, org_id)
-    kept = await _scope_ids(db, org_id, scope)
+    work = await repo.get_work(db, org_id=org_id, work_id=work_id)
+    if work is None:
+        raise NotFound("Work not found.")
+    kept = await library.check_scope(db, org_id=org_id, ids=scope, had=work.scope)
     if not await repo.set_scope(db, org_id=org_id, work_id=work_id, scope=kept):
         raise NotFound("Work not found.")
     await db.commit()
@@ -211,10 +220,17 @@ async def set_scope(
 
 
 async def delete_work(
-    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, work_id: UUID
+    db: AsyncSession,
+    storage: Storage,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    role: str,
+    work_id: UUID,
 ) -> None:
-    """For good, by its person or an owner. Refused while the agent works on it: a paid call would
-    end with nowhere to put its answer. One waiting for a review may go (nothing runs)."""
+    """For good, by its person or an owner, with its files (their objects first, so a failure can be
+    tried again). Refused while the agent works on it: a paid call would end with nowhere to put its
+    answer. One waiting for a review may go (nothing runs)."""
     await bind_org(db, org_id)
     work = await repo.get_work(db, org_id=org_id, work_id=work_id, lock=True)
     if work is None:
@@ -226,6 +242,7 @@ async def delete_work(
     last = await repo.sessions_of(db, org_id=org_id, work_id=work_id, limit=1)
     if last and last[0].status == "running":
         raise SessionRunning()
+    await files.drop_folder(db, storage, files.Home(org_id, work_id, "work"))
     await repo.delete_work(db, org_id=org_id, work=work)
     await db.commit()
 
@@ -457,3 +474,12 @@ async def export_data(
         name: rows_as_dicts(await repo.export_rows(db, org_id=org_id, model=model))
         for name, model in tables.items()
     }
+
+
+async def works_between(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str, datetime]]:
+    await bind_org(db, org_id)
+    return await repo.works_between(
+        db, org_id=org_id, user_id=user_id, start=start, end=end
+    )

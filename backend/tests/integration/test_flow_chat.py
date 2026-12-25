@@ -19,8 +19,10 @@ from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.ai.prompts.flow_team import CHECK_FEATURE
 from recruitai.core.email import FakeEmailSender
 from recruitai.modules.agents.helpers.runner import Arg, Pick, Plan, TextResult
+from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
 from recruitai.modules.coach import service
 from recruitai.modules.coach.team import Review
+from recruitai.modules.documents import library
 from tests.fixtures.app import one_session_lane
 from tests.integration.coach_replies import with_tools
 from tests.integration.test_flows import (
@@ -31,6 +33,7 @@ from tests.integration.test_flows import (
     make_flow,
     org_of,
     output_node,
+    run_now,
 )
 
 CHAT = f"{BASE}/coach/conversations"
@@ -388,3 +391,101 @@ async def test_a_lane_is_a_session_of_its_own_bound_to_the_org(
 
     (one, org_a), (two, org_b) = await asyncio.gather(use(), use())
     assert one != two and org_a == org_b == str(ctx.org_id)
+
+
+async def test_a_flow_and_its_chat_search_only_the_chosen_collection(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, bob, monkeypatch
+):
+    """ADR 0081: the flow's place reaches its tool steps, its agents and its chat's agents; a chat
+    may choose its own, and only from the person's library."""
+    searched: list[tuple[str, ...]] = []
+
+    async def nothing_there(_db, *, org_id: UUID, scope) -> list[UUID]:
+        searched.append(tuple(scope))
+        return []
+
+    monkeypatch.setattr(library, "scope_papers", nothing_there)
+    org = await org_of(client, ada)
+
+    async def collection(who, name: str) -> str:
+        r = await client.post(
+            f"{BASE}/library/collections", headers=who, json={"name": name}
+        )
+        return r.json()["id"]
+
+    robots, rivers = await collection(ada, "Robots"), await collection(ada, "Rivers")
+    foreign = await collection(bob, "Bob's")
+    reader = await _agent(
+        client, ada, "Reader", tools=["knowledge_search"], run_tools=True
+    )
+    i, k, a, o = (
+        input_node("subject"),
+        {"type": "tool", "id": str(uuid4()), "tool": "knowledge_search"},
+        agent_node(reader),
+        output_node("answer"),
+    )
+    links = [
+        edge(i, k, {"query": "{{subject}}"}),
+        edge(k, a, {"topic": "{{results}}"}),
+        edge(a, o, {"answer": "{{text}}"}),
+    ]
+    graph = {"nodes": [i, k, a, o], "edges": links, "scope": [robots]}
+    made = await client.post(
+        f"{BASE}/flows", headers=ada, json={"name": "F", "graph": graph}
+    )
+    flow = made.json()
+    assert flow["graph"]["scope"] == [robots]
+    route = f"helper@{reader['id']}:v1"
+    look = Plan(
+        calls=[Pick(tool="knowledge_search", inputs=[Arg(name="query", value="arms")])]
+    )
+
+    def agent_looks() -> None:
+        fake_llm.queue(route, look)
+        fake_llm.queue(route, TextResult(text="Nothing."))
+
+    agent_looks()
+    run = await run_now(client, db_session, fake_llm, ada, flow, {"subject": "x"}, org)
+    assert (run["status"], searched) == ("done", [(robots,)] * 2)
+
+    # its chat starts where the flow searches
+    searched.clear()
+    agent_looks()
+    fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls([_ask("a1", "Arms?")], None)])
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Done.")])
+    fake_llm.queue(CHECK_FEATURE, Review())
+    chat, _ = await _events(client, ada, flow, "Which arms?")
+    assert searched == [(robots,)]
+    url = f"{CHAT}/{chat}"
+    shown = {"id": robots, "title": "Robots", "kind": "collection"}
+    assert (await client.get(url, headers=ada)).json()["scope"] == [shown]
+
+    # one deleted since says so, and does not stop the person from adding another
+    await client.delete(f"{BASE}/library/collections/{robots}", headers=ada)
+    r = await client.patch(url, headers=ada, json={"scope": [robots, rivers]})
+    assert [s["kind"] for s in r.json()["scope"]] == ["gone", "collection"]
+    new = {"flow_id": flow["id"], "scope": [robots, rivers]}  # nor from a new chat
+    assert (await client.post(CHAT, headers=ada, json=new)).status_code == 201
+    new["scope"] = [foreign]
+    assert (await client.post(CHAT, headers=ada, json=new)).status_code == 422
+    for bad in ({"scope": [foreign]}, {}):
+        assert (await client.patch(url, headers=ada, json=bad)).status_code == 422
+    everywhere = await client.patch(url, headers=ada, json={"scope": []})
+    assert everywhere.json()["scope"] == []
+
+    # the Assistant's own search, in a chat that chose at its start
+    searched.clear()
+    own = ToolCall("knowledge_search", {"query": "salmon"})
+    fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls([own], None)])
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("None.")])
+    r = await client.post(CHAT, headers=ada, json={"scope": [rivers]})
+    await client.post(
+        f"{CHAT}/{r.json()['id']}/messages", headers=ada, json={"content": "Salmon?"}
+    )
+    assert searched == [(rivers,)]
+    offered = fake_llm.converse_calls[-1]["tools"]
+    assert len(offered) <= MAX_TOOLS
+    names = await client.get(
+        f"{BASE}/library/scope", headers=ada, params={"ids": [rivers, foreign]}
+    )
+    assert [n["title"] for n in names.json()] == ["Rivers", None]

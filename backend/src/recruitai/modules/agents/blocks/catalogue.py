@@ -22,7 +22,19 @@ _ROWS = (
         chat=True,
         untrusted=True,
         mcp=True,
-        description="Search the web and answer with the sources found.",
+        description=(
+            "Search the live web and get back the facts found, each marked [n] with the site it "
+            "comes from. Use it for anything recent or that changes (versions, prices, laws, "
+            "salaries, companies, people, events) and for any claim that needs a source. Do not "
+            "use it for what the person's own data or plain reasoning already answers. One "
+            "question per search: for a comparison, an exact figure or a thin answer, search "
+            "again from another angle."
+        ),
+        hints={
+            "query": "A full question with its place and period, e.g. 'notice period cadre "
+            "Syntec resignation 2026'. Public facts only, never the person's name, e-mail, phone "
+            "or address."
+        },
     ),
     # a code-driven research pipeline (``research.py``): searches, reads pages, writes, checks
     Tool(
@@ -33,7 +45,18 @@ _ROWS = (
         cap=Cap(20, 200, once=False),
         ai_uses=MAX_AI_CALLS,
         untrusted=True,
-        description="Research a question in depth on the web and write a report with cited sources.",
+        description=(
+            "Research one question in depth: plans several searches, reads up to 6 pages and "
+            "writes a report whose citations are checked. Use it when the answer needs several "
+            "sources (a comparison, a market, a decision); it is slow, so for one fact use "
+            "web_search. Its report is material: read it, then answer the person yourself."
+        ),
+        hints={
+            "question": "The whole question with the person's situation and constraints, without "
+            "personal data.",
+            "focus": "What matters most, e.g. 'cost for a freelancer in France'.",
+            "language": "en, fr or vi.",
+        },
     ),
     # starts one run of another automation per item (ADR 0034); the items' keys fill its Start step.
     # Repeatable: a resumed step starts the runs still missing (idempotency keys stop duplicates).
@@ -54,7 +77,13 @@ _ROWS = (
         ("text",),
         cap=Cap(200, once=False),
         untrusted=True,
-        description="Read the text of one public web page.",
+        description=(
+            "Open one public web page and read its text. Use it when the person gives a link. It "
+            "cannot open pages behind a sign-in, PDFs or videos."
+        ),
+        hints={
+            "url": "Copied exactly from the person's message, never written from memory."
+        },
     ),
     Tool(
         "send_email",

@@ -6,7 +6,7 @@ cannot leave one of them behind. Each module registers its own tools at import t
 on any feature module."""
 
 import unicodedata
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
@@ -101,7 +101,10 @@ class Tool:
     pack: str  # "career" | "web" | "messages" | "core"
     inputs: Ports
     outputs: tuple[str, ...]
-    description: str = ""  # one sentence: what a model reads to choose it
+    # what a model reads to choose it: what it does, when to use it and when not, what comes back
+    description: str = ""
+    # what to put in each input, with an example where the form matters (name -> text)
+    hints: Mapping[str, str] = field(default_factory=dict, hash=False)
     effect: Effect = "read"
     cap: Cap | None = None  # None: no outside effect worth a ledger row
     ai_uses: int = 0  # model calls one step can make (the daily AI quota)
@@ -109,6 +112,9 @@ class Tool:
     starts_runs: bool = False  # starts other runs: allowed one level deep only
     pauses: bool = False  # parks the run until it is woken (the engine owns this state)
     chat: bool = False  # an agent may call it in chat
+    # an outside effect on the person's own account only, reaching nobody else by itself: the
+    # Assistant may propose it, on a card the person confirms (ADR 0076)
+    own_account: bool = False
     chat_only: bool = False  # acts on flows or memory itself: never a flow step
     flow_only: bool = False  # needs a flow run's effect ledger: not for sessions yet
     page: str | None = None  # web route of its own screen
@@ -127,12 +133,30 @@ class Tool:
     settings: tuple["Field", ...] = ()
 
 
+def in_chat(tool: Tool) -> bool:
+    """May the chat know this tool? What reaches other people (e-mail, messages) never (ADR 0042)."""
+    return tool.own_account or (tool.chat and tool.effect != "outside")
+
+
+def menu_line(tool: Tool) -> str:
+    """The tool as one entry of a menu written in a prompt ("start" only links flow steps)."""
+    lines = [f"- {tool.id}: {tool.description} Gives back: {', '.join(tool.outputs)}."]
+    for name, required in tool.inputs:
+        if name != "start":
+            need = "required" if required else "optional"
+            hint = tool.hints.get(name)
+            lines.append(f"    {name} ({need})" + (f": {hint}" if hint else ""))
+    return "\n".join(lines)
+
+
 _TOOLS: dict[str, Tool] = {}
 _HANDLERS: dict[str, Handler] = {}
 
 
 def register(tool: Tool, handler: Handler | None) -> None:
     """At import time. ``handler`` None: the engine runs it itself (for_each, wait)."""
+    if extra := set(tool.hints) - {n for n, _ in tool.inputs}:
+        raise RuntimeError(f"tool {tool.id} describes no input of its own: {extra}")
     if tool.id in _TOOLS:
         raise RuntimeError(f"tool {tool.id} is registered twice")
     _TOOLS[tool.id] = tool

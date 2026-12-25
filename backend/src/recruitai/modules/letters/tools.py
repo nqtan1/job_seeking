@@ -41,6 +41,7 @@ register(
         chat=True,
         mcp=True,
         description="Draft a cover letter for the chosen job from the user's CV.",
+        hints={"employer": "startup, phd or corporate: the tone and what counts most."},
     ),
     _letter_draft,
 )

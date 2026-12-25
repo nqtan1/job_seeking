@@ -30,6 +30,11 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'There is no text to send.',
     'helpers.rerr.delivery_unknown':
       'The message may or may not have been delivered. Resume will not send it again.',
+    'tools.rag.model_server': 'Your own model: server',
+    'tools.rag.model_key': 'Its key',
+    'tools.rag.embed_model': 'Model for meaning (embeddings)',
+    'tools.rag.rerank_model': 'Model for ordering results (rerank)',
+    'tools.rag.extract_model': 'Model for building the graph',
     'helpers.tool.knowledge_search.name': 'Search my library',
     'helpers.tool.knowledge_search.short': 'Library',
     'helpers.tool.knowledge_search.about':
@@ -69,6 +74,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.name': 'Add blocks to my calendar',
     'helpers.tool.calendar_add_blocks.short': 'Writes blocks',
     'helpers.tool.calendar_add_blocks.about': 'Writes the proposed blocks to your Google Calendar.',
+    'helpers.tool.calendar_create_event.name': 'Add a calendar event',
+    'helpers.tool.calendar_create_event.short': 'Adds an event',
+    'helpers.tool.calendar_create_event.about':
+      'Adds one event to your Google Calendar at the time you ask for. You approve it first.',
     'helpers.tool.calendar_update_event.name': 'Change a calendar event',
     'helpers.tool.calendar_update_event.short': 'Edits an event',
     'helpers.tool.calendar_update_event.about':
@@ -207,6 +216,11 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'Il n’y a aucun texte à envoyer.',
     'helpers.rerr.delivery_unknown':
       'Le message a peut-être été remis, peut-être pas. Reprendre ne le renverra pas.',
+    'tools.rag.model_server': 'Votre propre modèle : serveur',
+    'tools.rag.model_key': 'Sa clé',
+    'tools.rag.embed_model': 'Modèle pour le sens (embeddings)',
+    'tools.rag.rerank_model': 'Modèle pour classer les résultats (rerank)',
+    'tools.rag.extract_model': 'Modèle pour construire le graphe',
     'helpers.tool.knowledge_search.name': 'Chercher dans ma bibliothèque',
     'helpers.tool.knowledge_search.short': 'Bibliothèque',
     'helpers.tool.knowledge_search.about':
@@ -248,6 +262,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.short': 'Écrit des plages',
     'helpers.tool.calendar_add_blocks.about':
       'Écrit les plages proposées dans votre Google Agenda.',
+    'helpers.tool.calendar_create_event.name': 'Ajouter un événement',
+    'helpers.tool.calendar_create_event.short': 'Ajoute un événement',
+    'helpers.tool.calendar_create_event.about':
+      'Ajoute un événement à votre Google Agenda à l’heure demandée. Vous l’approuvez d’abord.',
     'helpers.tool.calendar_update_event.name': 'Modifier un événement',
     'helpers.tool.calendar_update_event.short': 'Modifie un événement',
     'helpers.tool.calendar_update_event.about':
@@ -398,6 +416,11 @@ export const steps = defineMessages({
     'helpers.rerr.message_empty': 'Không có nội dung để gửi.',
     'helpers.rerr.delivery_unknown':
       'Tin nhắn có thể đã hoặc chưa được gửi. Tiếp tục sẽ không gửi lại.',
+    'tools.rag.model_server': 'Mô hình của riêng bạn: máy chủ',
+    'tools.rag.model_key': 'Khóa của máy chủ',
+    'tools.rag.embed_model': 'Mô hình hiểu nghĩa (embedding)',
+    'tools.rag.rerank_model': 'Mô hình xếp hạng kết quả (rerank)',
+    'tools.rag.extract_model': 'Mô hình dựng đồ thị',
     'helpers.tool.knowledge_search.name': 'Tìm trong thư viện',
     'helpers.tool.knowledge_search.short': 'Thư viện',
     'helpers.tool.knowledge_search.about':
@@ -438,6 +461,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_add_blocks.short': 'Ghi khung giờ',
     'helpers.tool.calendar_add_blocks.about':
       'Ghi các khung giờ đã đề xuất vào Google Calendar của bạn.',
+    'helpers.tool.calendar_create_event.name': 'Thêm sự kiện lịch',
+    'helpers.tool.calendar_create_event.short': 'Thêm một sự kiện',
+    'helpers.tool.calendar_create_event.about':
+      'Thêm một sự kiện vào Google Lịch đúng giờ bạn yêu cầu. Bạn duyệt trước.',
     'helpers.tool.calendar_update_event.name': 'Sửa sự kiện lịch',
     'helpers.tool.calendar_update_event.short': 'Sửa một sự kiện',
     'helpers.tool.calendar_update_event.about':

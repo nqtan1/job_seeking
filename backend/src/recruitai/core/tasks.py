@@ -118,18 +118,20 @@ async def enqueue(
     schedule_at: datetime
     | None = None,  # not before this moment (a timer, no worker held)
     lock: str | None = None,  # jobs with the same lock never run at the same time
+    priority: int = 0,  # ``BATCH``: after everything a person waits for
+    about: str | None = None,  # the row it works on: finds its runs by ``result_ref``
 ) -> uuid.UUID:
     """The only correct way to enqueue a task. Writes the ``task_runs`` row and defers the
     job on the same raw connection as the caller's session — both commit or roll back
     together. The caller still owns the transaction: this does not call ``session.commit()``.
     """
     task_run_id = new_id()
-    session.add(TaskRun(id=task_run_id, org_id=org_id, kind=kind))
+    session.add(TaskRun(id=task_run_id, org_id=org_id, kind=kind, result_ref=about))
     await session.flush()
 
     conn = await session.connection()
     raw = (await conn.get_raw_connection()).driver_connection
-    options: dict[str, Any] = {"connection": raw}
+    options: dict[str, Any] = {"connection": raw, "priority": priority}
     if schedule_at is not None:
         options["schedule_at"] = schedule_at
     if lock is not None:

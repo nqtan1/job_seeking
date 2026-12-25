@@ -4,31 +4,45 @@
 import asyncio
 import base64
 import binascii
+from collections import Counter
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Literal
 from urllib.parse import urlparse
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.core.errors import Conflict, NotFound, ValidationFailed
+from recruitai.core.errors import (
+    Conflict,
+    NotFound,
+    UpstreamUnavailable,
+    ValidationFailed,
+)
 from recruitai.core.storage import Storage
-from recruitai.modules.documents import knowledge, knowledge_repository
+from recruitai.modules.documents import knowledge, knowledge_repository, rag
 from recruitai.modules.documents import library_repository as repo
 from recruitai.modules.documents import library_sorting_repository as sorting
 from recruitai.modules.documents import pages as page_tools
 from recruitai.modules.documents.library_schemas import (
     CollectionOut,
+    ForAgentsIn,
+    ForAgentsOut,
+    GraphOut,
+    IndexOut,
     ItemDetailOut,
     ItemOut,
     ItemsOut,
     PageOut,
     ReaderOut,
+    ScopeItem,
     TidyItemOut,
     TidyOut,
 )
 from recruitai.modules.documents.models import (
     Document,
     DocumentPage,
+    SearchState,
     TidySuggestion,
 )
 from recruitai.modules.documents.service import (
@@ -42,20 +56,32 @@ DEFAULT_LIMIT = 20
 MAX_URL = 2000
 
 
+class ScopeInvalid(ValidationFailed):
+    code = "scope_invalid"
+    default_detail = "Choose papers or collections from your library."
+
+
 async def _items_out(
     db: AsyncSession, org_id: UUID, documents: list[Document]
 ) -> list[ItemOut]:
     states = await knowledge_repository.search_states(
         db, org_id=org_id, ids=[d.id for d in documents]
     )
-    return [_item_out(d, states.get(d.id)) for d in documents]
+    failed = [i for i, s in states.items() if s == "failed"]
+    errors = (
+        await knowledge_repository.index_errors(db, org_id=org_id, ids=failed)
+        if failed
+        else {}
+    )
+    return [_item_out(d, states.get(d.id), errors.get(d.id)) for d in documents]
 
 
 def _item_out(
-    d: Document, search_state: knowledge_repository.SearchState | None
+    d: Document, search_state: SearchState | None, search_error: str | None
 ) -> ItemOut:
     return ItemOut(
         search_state=search_state,
+        search_error=search_error,
         id=d.id,
         kind=d.kind,
         title=d.title,
@@ -86,6 +112,7 @@ async def list_items(
     org_id: UUID,
     group: str | None,
     kind: str | None,
+    state: SearchState | None = None,
     q: str | None,
     cursor: str | None,
     limit: int,
@@ -96,6 +123,7 @@ async def list_items(
         org_id=org_id,
         group=group,
         kind=kind,
+        state=state,
         q=q,
         after=_decode(cursor) if cursor else None,
         limit=limit + 1,  # one more tells whether there is a next page
@@ -118,7 +146,53 @@ async def titles(
     db: AsyncSession, *, org_id: UUID, ids: list[UUID]
 ) -> dict[UUID, str | None]:
     """Titles of the org's library items among ``ids``; ids that are not its items are absent."""
-    return await repo.titles(db, org_id=org_id, ids=ids) if ids else {}
+    found = await repo.names(db, org_id=org_id, ids=ids) if ids else {}
+    return {i: title for i, (title, _) in found.items()}
+
+
+async def scope_items(
+    db: AsyncSession, *, org_id: UUID, ids: Sequence[UUID | str]
+) -> list[ScopeItem]:
+    """The chosen places to search, by name and in order; one deleted since is ``gone``."""
+    asked = [UUID(str(i)) for i in ids]
+    if not asked:
+        return []
+    names = await sorting.names(db, org_id=org_id, ids=asked)
+    items = await repo.names(db, org_id=org_id, ids=asked)
+    out = []
+    for i in asked:
+        title, kind = (
+            (names[i], "collection") if i in names else items.get(i, (None, "gone"))
+        )
+        out.append(ScopeItem.model_validate({"id": i, "title": title, "kind": kind}))
+    return out
+
+
+async def check_scope(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    ids: Sequence[UUID] | None,
+    had: Sequence[str] | None = None,
+) -> list[str] | None:
+    """The ids to keep (no repeats; none = the whole library = None). 422 when one is not the
+    org's (the same answer for a foreign and an unknown id), unless it was chosen before
+    (``had``) and deleted since: the person can still change the others."""
+    unique = list(dict.fromkeys(str(i) for i in ids or ()))
+    new = [i for i in unique if i not in (had or ())]
+    if any(s.kind == "gone" for s in await scope_items(db, org_id=org_id, ids=new)):
+        raise ScopeInvalid()
+    return unique or None
+
+
+async def scope_papers(
+    db: AsyncSession, *, org_id: UUID, scope: Sequence[str]
+) -> list[UUID]:
+    """The items to search for a non-empty scope: those named, and what its collections hold now.
+    May be empty (an empty collection): that is never the whole library."""
+    ids = [UUID(i) for i in scope]
+    held = await sorting.members(db, org_id=org_id, ids=ids)
+    return list(dict.fromkeys([*ids, *held]))
 
 
 def _page_out(p: DocumentPage) -> PageOut:
@@ -193,10 +267,70 @@ async def retry_index(db: AsyncSession, *, org_id: UUID, doc_id: UUID) -> UUID:
     """Make a paper searchable again after a failed job. Returns the task; what is already done
     (pages read, texts embedded) is not done again."""
     if await knowledge_repository.paper(db, org_id=org_id, doc_id=doc_id) is None:
-        raise NotFound("Paper not found.")
+        raise NotFound("Paper not found, or switched off for your agents.")
     task_id = await queue_pages(db, org_id=org_id, document_id=doc_id)
     await db.commit()
     return task_id
+
+
+async def index_status(db: AsyncSession, *, org_id: UUID) -> IndexOut:
+    states = await knowledge_repository.search_states(db, org_id=org_id)
+    return IndexOut(**Counter[str](states.values()))
+
+
+async def graph_status(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> GraphOut:
+    """The graph's own progress: it is built by another service, after the index."""
+    if not rag.on():
+        return GraphOut(status="off", papers=0, done=[])
+    try:
+        papers, done = await rag.progress(db, org_id=org_id)
+    except UpstreamUnavailable:
+        return GraphOut(status="unavailable", papers=0, done=[])
+    status: Literal["done", "building", "tomorrow", "idle"]
+    if len(done) == papers:
+        status = "done"
+    elif not await rag.graph_may_go_on(db, user_id):
+        status = "tomorrow"
+    else:
+        status = "building" if await rag.queued(db, org_id=org_id) else "idle"
+    return GraphOut(status=status, papers=papers, done=done)
+
+
+async def build_graph(db: AsyncSession, *, org_id: UUID) -> None:
+    """Start it again when nothing is working on it."""
+    if not await rag.queued(db, org_id=org_id):
+        await rag.queue_sync(db, org_id=org_id)
+        await db.commit()
+
+
+async def set_for_agents(
+    db: AsyncSession, *, org_id: UUID, body: ForAgentsIn
+) -> ForAgentsOut:
+    """The person's switch (ADR 0080). Off: out of the old index now and out of every search; the
+    rag service forgets the paper at its next job. On: indexed again from its pages."""
+    if body.collection_id and not await sorting.collection_exists(
+        db, org_id=org_id, collection_id=body.collection_id
+    ):
+        raise NotFound("Collection not found.")
+    if body.document_ids and not await knowledge_repository.search_states(
+        db, org_id=org_id, ids=body.document_ids
+    ):
+        raise NotFound("Paper not found.")
+    changed = await knowledge_repository.set_for_agents(
+        db,
+        org_id=org_id,
+        on=body.on,
+        ids=body.document_ids,
+        collection_id=body.collection_id,
+    )
+    if body.on:
+        for doc_id in changed:
+            await queue_pages(db, org_id=org_id, document_id=doc_id)
+    elif changed:
+        await knowledge_repository.drop_items(db, org_id=org_id, ids=changed)
+        await rag.queue_sync(db, org_id=org_id)
+    await db.commit()
+    return ForAgentsOut(changed=len(changed))
 
 
 # --- extraction (the task body) and saved web pages --------------------------------------------
@@ -209,6 +343,7 @@ async def _drop(db: AsyncSession, storage: Storage, document: Document) -> None:
     await db.delete(document)
     await db.flush()
     await repo.drop_unused_pages(db, org_id=org_id, sha256=sha)
+    await rag.queue_sync(db, org_id=org_id)
     await db.commit()
     # after the commit: a failure leaves an orphan object, never a row
     await storage.delete(key)
@@ -247,7 +382,9 @@ async def extract_pages(
         )
         await db.refresh(document)
         await sorting.suggest_merges(db, org_id=org_id, doc=document)
-        await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
+        if document.for_agents:
+            await knowledge.queue_index(db, org_id=org_id, document_id=document.id)
+            await rag.queue_sync(db, org_id=org_id)
     await db.commit()
 
 
@@ -293,8 +430,8 @@ async def save_web_page(
 
 async def list_collections(db: AsyncSession, *, org_id: UUID) -> list[CollectionOut]:
     return [
-        CollectionOut(id=c.id, name=c.name, count=n)
-        for c, n in await sorting.list_collections(db, org_id=org_id)
+        CollectionOut(id=c.id, name=c.name, count=n, papers=papers, for_agents=on)
+        for c, n, papers, on in await sorting.list_collections(db, org_id=org_id)
     ]
 
 
@@ -305,7 +442,7 @@ async def create_collection(
     if new_id is None:
         raise Conflict("You already have a collection with this name.")
     await db.commit()
-    return CollectionOut(id=new_id, name=name.strip(), count=0)
+    return CollectionOut(id=new_id, name=name.strip(), count=0, papers=0, for_agents=0)
 
 
 async def delete_collection(
@@ -409,3 +546,9 @@ async def accept_tidy(
     kept = keep.id
     await _drop(db, storage, drop)
     return kept
+
+
+async def added_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str | None, datetime]]:
+    return await repo.added_between(db, org_id=org_id, start=start, end=end)

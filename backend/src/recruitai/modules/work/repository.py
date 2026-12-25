@@ -108,13 +108,13 @@ async def add_message(
     session_id: UUID | None,
     role: str,
     text: str,
-) -> None:
-    db.add(
-        WorkMessage(
-            org_id=org_id, work_id=work_id, session_id=session_id, role=role, text=text
-        )
+) -> WorkMessage:
+    message = WorkMessage(
+        org_id=org_id, work_id=work_id, session_id=session_id, role=role, text=text
     )
+    db.add(message)
     await db.flush()
+    return message
 
 
 async def messages(
@@ -137,9 +137,10 @@ async def add_session(
     work_id: UUID,
     user_id: UUID,
     agent_id: UUID | None,
+    model: str | None = None,
 ) -> WorkSession:
     session = WorkSession(
-        org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id
+        org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id, model=model
     )
     db.add(session)
     await db.flush()
@@ -366,3 +367,18 @@ async def proofs[P: (Evidence, Claim)](
 
 async def export_rows(db: AsyncSession, *, org_id: UUID, model: type[Any]) -> list[Any]:
     return list(await db.scalars(select(model).where(model.org_id == org_id)))
+
+
+async def works_between(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, str, datetime]]:
+    """(id, title, status, at) of the person's works started in [start, end)."""
+    rows = await db.execute(
+        select(Work.id, Work.title, Work.status, Work.created_at).where(
+            Work.org_id == org_id,
+            Work.user_id == user_id,
+            Work.created_at >= start,
+            Work.created_at < end,
+        )
+    )
+    return [(i, t, s, a) for i, t, s, a in rows]

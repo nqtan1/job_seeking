@@ -17,13 +17,14 @@ export const sourcesOf = (text: unknown): Source[] =>
     })
 
 /** `[1]`, `[1, 2]` → raised links to the sources list, set right against their word and without the
- *  brackets when every number has a source; `[1-3]` and a number with no source keep them. */
-export const linkCitations = (text: string, count: number) =>
+ *  brackets when every number has a source; `[1-3]` and a number with no source keep them.
+ *  `id` starts the address of a source, for a page with several reports. */
+export const linkCitations = (text: string, count: number, id = 'source') =>
   text.replace(
     /((?<=[\p{L}\p{N}%])[ \t]+)?\[(\d+(?:\s*[,–-]\s*\d+)*)\](?![(:])/gu,
     (_, space: string | undefined, inner: string) => {
       const has = (n: string) => Number(n) >= 1 && Number(n) <= count
-      const linked = inner.replace(/\d+/g, (n) => (has(n) ? `[${n}](#source-${n})` : n))
+      const linked = inner.replace(/\d+/g, (n) => (has(n) ? `[${n}](#${id}-${n})` : n))
       return inner.split(',').every(has)
         ? linked.replace(/\s*,\s*/g, ' ')
         : `${space ?? ''}\\[${linked}\\]`

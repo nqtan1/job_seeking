@@ -60,9 +60,11 @@ async def test_folders_items_and_the_merged_view(
         await client.post("/api/v1/notes", headers=ada, json=note)
     ).status_code == 201
     await _letter(db_session, org)
-    i, o = input_node("n"), output_node("r")
-    flow = await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
-    run = await run_now(client, db_session, fake_llm, ada, flow, {"n": "hello"}, org)
+    i, o = input_node("n"), output_node("report")
+    flow = await make_flow(client, ada, [i, o], [edge(i, o, {"report": "{{n}}"})])
+    run = await run_now(
+        client, db_session, fake_llm, ada, flow, {"n": "**hello**, you"}, org
+    )
     assert run["status"] == "done", run
 
     folders = {
@@ -83,7 +85,7 @@ async def test_folders_items_and_the_merged_view(
     assert sorted(r["kind"] for r in every) == ["flow_runs", "letters", "notes"]
     by_kind = {r["kind"]: r for r in every}
     assert by_kind["flow_runs"]["link"] == f"/automations/runs/{run['id']}"
-    assert "hello" in by_kind["flow_runs"]["subtitle"]
+    assert by_kind["flow_runs"]["subtitle"] == "hello, you"  # its words, not JSON
     assert by_kind["letters"]["title"] == "Data engineer at Acme"
     assert (
         by_kind["notes"]["subtitle"] == "Acme hires in Lyon."

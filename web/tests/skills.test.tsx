@@ -161,7 +161,7 @@ test.each([
   open()
   const tab = await screen.findByRole('region', { name: 'Skills' })
   await userEvent.click(await within(tab).findByRole('button', { name: 'Cite sources: On' }))
-  expect(await within(tab).findByRole('alert')).toHaveTextContent(sentence)
+  expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
 })
 
 test('each agent row shows its own and shared skills count and opens the Skills tab', async () => {

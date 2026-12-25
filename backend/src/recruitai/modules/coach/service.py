@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import (
+    BackendCapabilities,
     ChatEvent,
     Lane,
     LLMGateway,
@@ -32,13 +33,22 @@ from recruitai.ai.gateway import (
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
+from recruitai.ai.routing import check_choice, with_model
+from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
 from recruitai.core.storage import Storage
 from recruitai.core.tools import Tool
-from recruitai.modules.coach import actions, files, files_repository, inbox, repository
+from recruitai.modules.coach import (
+    actions,
+    files,
+    files_repository,
+    inbox,
+    made_files,
+    repository,
+)
 from recruitai.modules.coach import team as flow_chat
 from recruitai.modules.coach import tools as tools_module
 from recruitai.modules.coach.context import (
@@ -64,6 +74,7 @@ from recruitai.modules.coach.schemas import (
     TeamCheck,
     TokenUse,
 )
+from recruitai.modules.documents import library
 from recruitai.modules.jobs import service as jobs
 
 logger = logging.getLogger(__name__)
@@ -77,6 +88,7 @@ async def create_conversation(
     agent_id: UUID | None = None,
     flow_id: UUID | None = None,
     settings: Settings | None = None,
+    scope: list[UUID] | None = None,
 ) -> Conversation:
     """``agent_id``: a helper to chat with; ``flow_id``: a flow, whose agents answer as a team
     (404 for another org's or an archived one, or when helpers are switched off: ``settings`` is
@@ -88,8 +100,14 @@ async def create_conversation(
         await jobs.get_job(db, org_id=org_id, job_id=job_id)
     if agent_id is not None:
         await helper_spec(db, settings, org_id=org_id, agent_id=agent_id)
+    flows_own: list[str] = []  # where the flow itself searches: its chat starts there
     if flow_id is not None:
-        await team_of(db, settings, org_id=org_id, flow_id=flow_id)
+        team = await team_of(db, settings, org_id=org_id, flow_id=flow_id)
+        flows_own = list(team.scope)
+    if scope is None:
+        kept = flows_own or None
+    else:
+        kept = await library.check_scope(db, org_id=org_id, ids=scope, had=flows_own)
     conversation = await repository.create_conversation(
         db,
         org_id=org_id,
@@ -97,6 +115,7 @@ async def create_conversation(
         job_id=job_id,
         agent_id=agent_id,
         flow_id=flow_id,
+        scope=kept,
     )
     await db.commit()
     return conversation
@@ -171,12 +190,30 @@ async def set_job(
     return conversation
 
 
+async def set_scope(
+    db: AsyncSession, *, org_id: UUID, conversation_id: UUID, scope: list[UUID]
+) -> Conversation:
+    """Where the chat searches the library from the next message on (empty = all of it)."""
+    conversation = await get_conversation(
+        db, org_id=org_id, conversation_id=conversation_id
+    )
+    kept = await library.check_scope(
+        db, org_id=org_id, ids=scope, had=conversation.scope
+    )
+    await repository.set_scope(
+        db, org_id=org_id, conversation_id=conversation_id, scope=kept
+    )
+    await db.commit()
+    await db.refresh(conversation)
+    return conversation
+
+
 async def delete_conversation(
     db: AsyncSession, storage: Storage, *, org_id: UUID, conversation_id: UUID
 ) -> None:
     """With its messages and its files (their objects first, so a failure can be tried again)."""
     await get_conversation(db, org_id=org_id, conversation_id=conversation_id)  # 404
-    await files.drop_folder(db, storage, org_id=org_id, conversation_id=conversation_id)
+    await files.drop_folder(db, storage, files.Home(org_id, conversation_id))
     await repository.delete_conversation(
         db, org_id=org_id, conversation_id=conversation_id
     )
@@ -251,20 +288,8 @@ async def list_messages(
         latest=latest,
     )
     states = await actions.states(db, org_id=org_id, conversation_id=conversation_id)
-    sent = _by_message(
-        await files_repository.of_conversation(
-            db, org_id=org_id, conversation_id=conversation_id
-        )
-    )
+    sent = await files.sent(db, files.Home(org_id, conversation_id))
     return [_message_out(m, states, sent.get(m.id, [])) for m in messages]
-
-
-def _by_message(kept: list[ChatFile]) -> dict[UUID, list[ChatFile]]:
-    out: dict[UUID, list[ChatFile]] = {}
-    for f in kept:
-        if f.message_id is not None:
-            out.setdefault(f.message_id, []).append(f)
-    return out
 
 
 def _message_out(
@@ -294,10 +319,10 @@ def _meta(raw: dict[str, Any] | None) -> MessageMeta | None:
 
 
 Event = tuple[str, dict[str, Any]]
-TOOL_TIMEOUT_S = 25.0
+TOOL_TIMEOUT_S = 45.0  # a full web answer takes 10 to 30 s
 THOUGHT_MAX = 8_000  # stored with the reply: what the person can read back later
 MAX_CALLS_PER_ROUND = 4
-MAX_WEB_SEARCHES_PER_TURN = 2  # each one is a metered, billed grounded call
+MAX_WEB_SEARCHES_PER_TURN = 4  # each one is a metered, billed grounded call
 
 
 def _is_5xx(exc: UpstreamUnavailable) -> bool:
@@ -344,6 +369,7 @@ class _TurnState:
     allow: bool = True
     pending: ToolCalls | None = None
     proposals: list[ProposalMeta] = field(default_factory=list)
+    made: list[UUID] = field(default_factory=list)  # files made for the person
     # a flow's chat (ADR 0070): agents asked, and what the answer may be checked against
     asks: int = 0
     choosing: bool = False  # the lead has not yet said who works (ADR 0071)
@@ -365,12 +391,15 @@ async def stream_reply(
     lane: Lane | None = None,
     file_ids: list[UUID] | None = None,
     storage: Storage | None = None,
+    model: str | None = None,
 ) -> AsyncGenerator[Event]:
     """The coach's turn as events ``(name, data)``. Bounded tool loop (ADR 0023). Refusals and the
     first model call's errors raise before the first event (problem+json). ``replace_last`` regenerates.
     ``lane``: a session per agent, so those of a flow's chat work side by side (none: they are not offered).
     ``file_ids``: files of this chat sent with the message; ``storage``: where they are looked at
-    (none: only their text is read)."""
+    (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs."""
+    check_choice(settings, model)
+    speaker = with_model(llm, settings, PROMPT_VERSION, model)
     turn = await _turn_input(
         db,
         org_id=org_id,
@@ -381,7 +410,7 @@ async def stream_reply(
     )
     conversation, recent, content = turn.conversation, turn.recent, turn.content
     history = window(recent)
-    caps = llm.capabilities(PROMPT_VERSION)
+    caps = speaker.capabilities(PROMPT_VERSION)
     seen = await files.view(storage, turn.files, turn.own, caps)
     prompt = await build_prompt(
         db,
@@ -398,11 +427,12 @@ async def stream_reply(
             ).items()
         },
         seen,
-        {i: [f.name for f in fs] for i, fs in _by_message(turn.files).items()},
+        {i: [f.name for f in fs] for i, fs in files.by_message(turn.files).items()},
     )
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language,
-        user_id=user_id, lane=lane, message=content, seen=seen,
+        user_id=user_id, lane=lane, message=content, seen=seen, caps=caps, history=history,
+        storage=storage,
     )  # fmt: skip
     degraded: list[str] = []
     if settings.coach_job_focus and not web and prompt.job_attached:
@@ -420,7 +450,7 @@ async def stream_reply(
     )
     state = _TurnState(degraded=degraded, read_untrusted=read_untrusted)
     async with aclosing(
-        _rounds(llm, settings, prompt, tools, tool_ctx, state)
+        _rounds(speaker, settings, prompt, tools, tool_ctx, state)
     ) as events:
         async for event in events:
             yield event
@@ -430,7 +460,7 @@ async def stream_reply(
     async with aclosing(
         _store_reply(
             db,
-            llm,
+            speaker,
             prompt,
             state,
             org_id=org_id,
@@ -482,11 +512,12 @@ async def _turn_input(
         content = replaced[0].content
     every, own = await files.for_turn(
         db,
-        org_id=org_id,
-        conversation_id=conversation_id,
+        files.Home(org_id, conversation_id),
         file_ids=file_ids,
         resent=replaced[0].id if replaced else None,
     )
+    if replaced:  # what the reply being replaced had made goes with it
+        every = [f for f in every if f.sent_with != replaced[1].id]
     content = (content or "").strip()
     if (not content and not own) or len(content) > MAX_MESSAGE_CHARS:
         raise ValidationFailed(
@@ -507,10 +538,13 @@ def _turn_tools(
     lane: Lane | None,
     message: str,
     seen: files.View,
+    caps: BackendCapabilities,
+    history: list[Message],
+    storage: Storage | None,
 ) -> tuple[list[ToolSpec], tools_module.ToolContext, bool]:
     """(tools offered this turn, their context, whether web grounding is available)."""
-    caps = llm.capabilities(PROMPT_VERSION)
-    web = caps.web_grounding
+    # ``caps``: the model that talks; the tools keep their own (``llm``)
+    web = llm.capabilities(PROMPT_VERSION).web_grounding
     tools = (
         tools_module.specs(
             prompt.tools,
@@ -526,6 +560,11 @@ def _turn_tools(
         tools = [*flow_chat.specs(prompt.team), *tools]
     if seen.more and settings.coach_job_focus and caps.function_calling:
         tools.append(files.read_spec(seen))
+    if storage and settings.coach_job_focus and caps.function_calling:
+        if conversation.agent_id is None:
+            # in its place, so a turn stays within MAX_TOOLS (AP-01): it is set up once, and in Automate too
+            tools = [t for t in tools if t.name != "set_up_job_hunter"]
+        tools.append(made_files.SPEC)
     tool_ctx = tools_module.ToolContext(
         db=db,
         llm=llm,
@@ -541,6 +580,11 @@ def _turn_tools(
         lane=lane,
         message=message,
         files=seen,
+        scope=tuple(conversation.scope or ()),
+        storage=storage,
+        given=addresses(
+            "\n".join([message, *(m.content for m in history if m.role == "user")])
+        ),
     )
     return tools, tool_ctx, web
 
@@ -675,7 +719,7 @@ def _start_asks(
         started[n] = asyncio.create_task(
             flow_chat.ask(
                 ctx.lane, ctx.team, call, given=ctx.message, files=ctx.files.excerpts,
-                org_id=ctx.org_id, user_id=ctx.user_id, job_id=ctx.job_id,
+                org_id=ctx.org_id, user_id=ctx.user_id, job_id=ctx.job_id, scope=ctx.scope,
             )
         )  # fmt: skip
     return started
@@ -727,7 +771,8 @@ async def _answer_calls(
         t0 = time.monotonic()
         tool = tools_module.tool_of(call.name)
         # never the model's own text
-        ours = call.name if call.name in {*flow_chat.CHOICE, files.READ} else "unknown"
+        known = {*flow_chat.CHOICE, files.READ, tools_module.MAKE}
+        ours = call.name if call.name in known else "unknown"
         logged = tool.id if tool is not None else ours
         try:
             if n in started:
@@ -739,7 +784,7 @@ async def _answer_calls(
                 "coach tool failed",
                 extra={"tool": logged, "error_type": type(exc).__name__},
             )
-            run = tools_module.ToolRun({"error": "tool_failed"}, label, ok=False)
+            run = tools_module.refused("tool_failed", label)
             state.degraded.append(
                 "web_unavailable" if call.name == "web_research" else "tool_error"
             )
@@ -862,8 +907,12 @@ async def _run_tool(
         text = "\n".join([str(got.get("text", "")), *got.get("passages", [])])
         state.findings.append(flow_chat.Finding("", "source", text))
         return tools_module.ToolRun(got, label, ok="error" not in got)
+    if call.name == tools_module.MAKE and made_files.SPEC in tools:
+        return await asyncio.wait_for(
+            made_files.make(call.args, label, tool_ctx, state.made), TOOL_TIMEOUT_S
+        )
     if tool is None or call.name not in {t.name for t in tools}:
-        return tools_module.ToolRun({"error": "unknown_tool"}, label, ok=False)
+        return tools_module.refused("unknown_tool", label)
     if tools_module.proposed(tool):
         return await actions.propose(
             call,
@@ -873,7 +922,10 @@ async def _run_tool(
             state.proposals,
             read_untrusted=state.read_untrusted,
         )
-    if call.name == "web_research" and state.searches >= MAX_WEB_SEARCHES_PER_TURN:
+    searching = (
+        call.name == "web_research" and not str(call.args.get("url") or "").strip()
+    )
+    if searching and state.searches >= MAX_WEB_SEARCHES_PER_TURN:
         return tools_module.ToolRun(
             {
                 "error": "research_limit",
@@ -882,7 +934,7 @@ async def _run_tool(
             label,
             ok=False,
         )
-    state.searches += call.name == "web_research"
+    state.searches += searching
     # reading the job in focus again adds no new outsider (it is already in the prompt)
     state.read_untrusted |= tool.untrusted and tool.id != "job_lookup"
     return await asyncio.wait_for(
@@ -956,14 +1008,15 @@ async def _store_reply(
         assistant_text=reply,
         assistant_meta=meta.model_dump(mode="json"),
     )
-    if own:  # a regenerated message's files were let go with it, above
-        await files_repository.attach(
-            db,
-            org_id=org_id,
-            conversation_id=conversation_id,
-            file_ids=own,
-            message_id=stored[0].id,
-        )
+    # a regenerated message's files were let go with it, above
+    for ids, message in ((own, stored[0]), (state.made, stored[1])):
+        if ids:
+            await files.attach(
+                db,
+                files.Home(org_id, conversation_id),
+                file_ids=ids,
+                message_id=message.id,
+            )
     await db.commit()
     yield "done", {"message_id": str(stored[1].id)}
 
@@ -984,3 +1037,9 @@ async def export_data(
             await files_repository.all_for_org(db, org_id=org_id)
         ),
     }
+
+
+async def chats_between(
+    db: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
+) -> list[tuple[UUID, str, datetime]]:
+    return await repository.chats_between(db, org_id=org_id, start=start, end=end)

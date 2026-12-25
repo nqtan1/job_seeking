@@ -45,9 +45,6 @@ const automate = defineMessages({
     'a.remove': 'Remove step',
     'a.no_settings': 'Nothing to set: it uses what the step before gives.',
     'a.settings_hint': '“Save changes” keeps them in this draft; “Save version” stores the flow.',
-    'a.full_editor':
-      'This flow has branches or agents the step list cannot show yet. Open it in the full editor.',
-    'a.open_full': 'Open the full editor',
     'a.open_canvas': 'Open the canvas (agents, branches)',
     'a.open_run': 'Open as its own page',
     'a.history': 'Run history',
@@ -111,9 +108,6 @@ const automate = defineMessages({
     'a.no_settings': 'Rien à régler : elle utilise ce que donne l’étape précédente.',
     'a.settings_hint':
       '« Enregistrer » les garde dans ce brouillon ; « Enregistrer la version » enregistre le flux.',
-    'a.full_editor':
-      'Ce flux a des branches ou des agents que la liste ne sait pas encore montrer. Ouvrez-le dans l’éditeur complet.',
-    'a.open_full': 'Ouvrir l’éditeur complet',
     'a.open_canvas': 'Ouvrir le canevas (agents, branches)',
     'a.open_run': 'Ouvrir dans sa propre page',
     'a.history': 'Historique des exécutions',
@@ -175,9 +169,6 @@ const automate = defineMessages({
     'a.remove': 'Xóa bước',
     'a.no_settings': 'Không cần cài đặt: bước này dùng kết quả của bước trước.',
     'a.settings_hint': '“Lưu thay đổi” giữ chúng trong bản nháp; “Lưu phiên bản” lưu quy trình.',
-    'a.full_editor':
-      'Quy trình này có nhánh hoặc agent mà danh sách bước chưa hiển thị được. Hãy mở trong trình soạn đầy đủ.',
-    'a.open_full': 'Mở trình soạn đầy đủ',
     'a.open_canvas': 'Mở canvas (agent, nhánh)',
     'a.open_run': 'Mở trong trang riêng',
     'a.history': 'Lịch sử lần chạy',

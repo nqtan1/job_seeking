@@ -101,6 +101,7 @@ async def run_tool(
     step: FlowRunStep,
     node: g.ToolNode,
     values: dict[str, str],
+    scope: tuple[str, ...],
 ) -> tuple[dict[str, Any], str | None, int | None]:
     began = time.monotonic()
     try:
@@ -137,7 +138,7 @@ async def run_tool(
         output = (
             await _fan_out(db, run, node, values)
             if spec.starts_runs
-            else await tools.run_tool(db, llm, kit, run, node, values)
+            else await tools.run_tool(db, llm, kit, run, node, values, scope)
         )
     except AppError:
         raise

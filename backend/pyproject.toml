@@ -30,6 +30,12 @@ dependencies = [
     "mcp>=1.20",
     "cryptography>=50,<51",
     "pgvector>=0.5.1",
+    "fpdf2>=2.8.4",
+    "python-docx>=1.2.0",
+    "markdown-it-py>=4.0.0",
+    "mdit-py-plugins>=0.5.0",
+    "latex2mathml>=3.78.0",
+    "mathml2omml>=0.0.2",
 ]
 
 [build-system]
@@ -53,7 +59,7 @@ module = "firebase_admin.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["google.cloud.*", "google.api_core.*", "pypdfium2"]
+module = ["google.cloud.*", "google.api_core.*", "pypdfium2", "fontTools.*", "latex2mathml.*", "mathml2omml"]
 ignore_missing_imports = true
 
 [tool.importlinter]
@@ -142,13 +148,13 @@ allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "outside code reaches agents only through its public entry points"
 type = "forbidden"
-source_modules = ["recruitai.modules.applications", "recruitai.modules.calendar", "recruitai.modules.candidates", "recruitai.modules.coach", "recruitai.modules.cvreview", "recruitai.modules.demo", "recruitai.modules.documents", "recruitai.modules.identity", "recruitai.modules.jobs", "recruitai.modules.letters", "recruitai.modules.matching", "recruitai.modules.privacy", "recruitai.modules.radar", "recruitai.modules.results", "recruitai.modules.today", "recruitai.modules.work", "recruitai.main", "recruitai.worker", "recruitai.models"]
+source_modules = ["recruitai.modules.applications", "recruitai.modules.calendar", "recruitai.modules.candidates", "recruitai.modules.coach", "recruitai.modules.cvreview", "recruitai.modules.demo", "recruitai.modules.diary", "recruitai.modules.documents", "recruitai.modules.identity", "recruitai.modules.jobs", "recruitai.modules.letters", "recruitai.modules.matching", "recruitai.modules.privacy", "recruitai.modules.radar", "recruitai.modules.results", "recruitai.modules.today", "recruitai.modules.todos", "recruitai.modules.work", "recruitai.main", "recruitai.worker", "recruitai.models"]
 forbidden_modules = ["recruitai.modules.agents.deps", "recruitai.modules.agents.base", "recruitai.modules.agents.versioning", "recruitai.modules.agents.flows.engine", "recruitai.modules.agents.flows.graph", "recruitai.modules.agents.flows.repository", "recruitai.modules.agents.flows.schedules", "recruitai.modules.agents.flows.schemas", "recruitai.modules.agents.flows.starters", "recruitai.modules.agents.helpers.authority", "recruitai.modules.agents.helpers.repository", "recruitai.modules.agents.helpers.runner", "recruitai.modules.agents.helpers.schemas", "recruitai.modules.agents.contacts.service", "recruitai.modules.agents.contacts.repository", "recruitai.modules.agents.connections.service", "recruitai.modules.agents.connections.repository", "recruitai.modules.agents.blocks.catalogue", "recruitai.modules.agents.blocks.tools"]
 allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "no module imports results (it only reads the others, ADR 0046)"
 type = "forbidden"
-source_modules = ["recruitai.modules.agents", "recruitai.modules.applications", "recruitai.modules.calendar", "recruitai.modules.work", "recruitai.modules.candidates", "recruitai.modules.coach", "recruitai.modules.cvreview", "recruitai.modules.demo", "recruitai.modules.documents", "recruitai.modules.identity", "recruitai.modules.jobs", "recruitai.modules.letters", "recruitai.modules.matching", "recruitai.modules.notes", "recruitai.modules.privacy", "recruitai.modules.radar", "recruitai.worker", "recruitai.models", "recruitai.packs", "recruitai.core"]
+source_modules = ["recruitai.modules.agents", "recruitai.modules.applications", "recruitai.modules.calendar", "recruitai.modules.work", "recruitai.modules.candidates", "recruitai.modules.coach", "recruitai.modules.cvreview", "recruitai.modules.demo", "recruitai.modules.diary", "recruitai.modules.documents", "recruitai.modules.identity", "recruitai.modules.jobs", "recruitai.modules.letters", "recruitai.modules.matching", "recruitai.modules.notes", "recruitai.modules.privacy", "recruitai.modules.radar", "recruitai.modules.todos", "recruitai.worker", "recruitai.models", "recruitai.packs", "recruitai.core"]
 forbidden_modules = ["recruitai.modules.results"]
 [[tool.importlinter.contracts]]
 name = "agents reaches work only through work.evidence (no cycle: work uses agents.helpers.service)"

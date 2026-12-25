@@ -1,5 +1,7 @@
+import time
 from types import SimpleNamespace
 
+from recruitai.ai.text import known_links, restore, short_addresses, swap
 from recruitai.core import tools as registry
 from recruitai.modules.work.context import CONTEXT_CHARS, build_context
 
@@ -59,3 +61,19 @@ def test_older_steps_become_a_digest_block_instead_of_being_dropped():
         '<data name="earlier steps (condensed)">' in text
         and "https://a.example/1)." in text
     )
+
+
+def test_links_come_back_whole_and_invented_ones_do_not():
+    long = [f"https://search.example.test/{n}{'r' * 120}" for n in range(12)]
+    short = short_addresses(" ".join(long))
+    text = " ".join(f"[s{n}]({u})" for n, u in enumerate(long))
+    assert restore(swap(text, short), short) == text  # /1 is not the start of /12
+    known = known_links(
+        '[a](http://a.test/x) [b](https://made.test/up "t") [c](https://sources.example/99) '
+        "https://sources.example/99",
+        "seen http://a.test/x",
+    )
+    assert known == "[a](http://a.test/x) b c "
+    start = time.monotonic()
+    known_links("[" * 50_000)
+    assert time.monotonic() - start < 1

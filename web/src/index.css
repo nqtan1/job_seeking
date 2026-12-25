@@ -7,8 +7,17 @@
 @custom-variant dark (&:is(.dark *));
 /* Room for a screen as tall as the window whose columns scroll on their own: wide AND high enough.
    A short or zoomed window is `flow`: the page scrolls, so no block is squeezed under another. */
-@custom-variant pane (@media (min-width: 64rem) and (min-height: 40rem));
-@custom-variant flow (@media not ((min-width: 64rem) and (min-height: 40rem)));
+@custom-variant pane (@media (min-width: 64rem) and (min-height: 37.5rem));
+@custom-variant flow (@media not ((min-width: 64rem) and (min-height: 37.5rem)));
+/* A message being written with the on-screen keyboard up (it shrinks the window, see index.html):
+   what is not the conversation makes room. */
+@custom-variant typing {
+  @media (max-height: 34rem) and (pointer: coarse) {
+    body:has(textarea:focus) & {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -258,29 +267,30 @@
   .flow-canvas .react-flow__attribution a {
     color: inherit;
   }
-  .flow-canvas .react-flow__handle {
-    width: 10px;
-    height: 10px;
-    border: 2px solid var(--k, var(--ring));
-    background: var(--card);
-    opacity: 0.6;
-    transition: opacity 0.15s ease-out;
-  }
-  .flow-canvas .react-flow__node:hover .react-flow__handle,
-  .flow-canvas .react-flow__node:focus-within .react-flow__handle,
-  .flow-canvas .react-flow__handle.connectingto,
-  .flow-canvas .react-flow__handle:hover {
-    opacity: 1;
-  }
-  .flow-canvas .react-flow__handle.connectingto {
-    background: var(--k, var(--ring));
-  }
   .flow-canvas .react-flow__pane {
     cursor: grab;
   }
   .flow-canvas .react-flow__background pattern circle {
     opacity: 0.5;
   }
+}
+/* The dots a line starts from: outside the layer, or the library's own (unlayered) style wins. */
+.flow-canvas .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--k, var(--ring));
+  background: var(--card);
+  opacity: 0.6;
+  transition: opacity 0.15s ease-out;
+}
+.flow-canvas .react-flow__node:hover .react-flow__handle,
+.flow-canvas .react-flow__node:focus-within .react-flow__handle,
+.flow-canvas .react-flow__handle.connectingto,
+.flow-canvas .react-flow__handle:hover {
+  opacity: 1;
+}
+.flow-canvas .react-flow__handle.connectingto {
+  background: var(--k, var(--ring));
 }
 .avatar *,
 .avatar {
@@ -441,6 +451,6 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }

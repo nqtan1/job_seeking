@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
+import { isLive } from '@/lib/flowRun'
 import { useInvalidating } from '@/lib/query'
 import { useTools } from '@/lib/tools'
 import { type Graph, type Specs, type VersionSpec, setTools } from './graph'
@@ -154,10 +155,13 @@ export const usePreview = () =>
       unwrap(await api.POST('/api/v1/flows/preview-handoff', { body: v })),
   })
 
-export const useFlowRuns = (id: string | undefined) =>
+/** `follow`: read again on its own, often while a run is going (a schedule can start one). */
+export const useFlowRuns = (id: string | undefined, follow = false) =>
   useQuery({
     queryKey: [...FLOWS, id, 'runs'],
     enabled: !!id,
+    refetchInterval: (q) =>
+      follow && (q.state.data?.some((r) => isLive(r.status)) ? 3_000 : 60_000),
     queryFn: async () =>
       unwrap(await api.GET('/api/v1/flows/{flow_id}/runs', { params: { path: { flow_id: id! } } })),
   })

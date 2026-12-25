@@ -223,7 +223,8 @@ export interface paths {
         };
         /**
          * List Library
-         * @description Papers and saved web pages, newest first. Filter by group, kind and a word of the title;
+         * @description Papers and saved web pages, newest first. Filter by group, kind, `search_state` (papers) and a
+         *     word of the title;
          *     pass the previous answer's `next` as `cursor` for the next page.
          */
         get: operations["list_library_api_v1_library_get"];
@@ -253,6 +254,26 @@ export interface paths {
          * @description Create a collection. Names are unique per account.
          */
         post: operations["create_collection_api_v1_library_collections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scope Items
+         * @description The names of the places a search is limited to (a flow keeps only their ids).
+         */
+        get: operations["scope_items_api_v1_library_scope_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -373,6 +394,71 @@ export interface paths {
          * @description Hide a suggestion. It does not come back for the same two items.
          */
         post: operations["dismiss_tidy_api_v1_library_tidy__suggestion_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Index Status
+         * @description How many of your papers agents can search, and how many they cannot, by reason.
+         */
+        get: operations["index_status_api_v1_library_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Graph Status
+         * @description How far the graph across your papers is built.
+         */
+        get: operations["graph_status_api_v1_library_graph_get"];
+        put?: never;
+        /**
+         * Build Graph
+         * @description Go on building the graph now. Nothing already done is done or paid again.
+         */
+        post: operations["build_graph_api_v1_library_graph_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/for-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set For Agents
+         * @description Choose which papers your agents may read: some papers, or all those of a collection. Off
+         *     takes them out of the search index (no more AI cost); on indexes them in the background.
+         */
+        post: operations["set_for_agents_api_v1_library_for_agents_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1239,7 +1325,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Conversation
-         * @description Attach, switch or detach the job in focus (one per conversation).
+         * @description Change the job in focus (one per conversation), or where the chat searches the library.
          */
         patch: operations["patch_conversation_api_v1_coach_conversations__conversation_id__patch"];
         trace?: never;
@@ -1337,6 +1423,51 @@ export interface paths {
          * @description Remove a file from this chat for good: the agent no longer sees it. The replies stay.
          */
         delete: operations["delete_file_api_v1_coach_conversations__conversation_id__files__file_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload File
+         * @description Add an image, a PDF, a Word file, Markdown or text to this work; send it with a message's
+         *     ``file_ids``. One that is never sent is deleted after a day.
+         */
+        post: operations["upload_work_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read File
+         * @description One file with a signed link and the start of its text.
+         */
+        get: operations["read_file_api_v1_works__work_id__files__file_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete File
+         * @description Remove a file from this work for good: the agent no longer sees it. The answers stay.
+         */
+        delete: operations["delete_file_api_v1_works__work_id__files__file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1795,6 +1926,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Todos
+         * @description Your open lines, and those you ticked in the last day, oldest first.
+         */
+        get: operations["list_todos_api_v1_todos_get"];
+        put?: never;
+        /** Add Todo */
+        post: operations["add_todo_api_v1_todos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/todos/{todo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Todo */
+        delete: operations["delete_todo_api_v1_todos__todo_id__delete"];
+        options?: never;
+        head?: never;
+        /** Tick Todo */
+        patch: operations["tick_todo_api_v1_todos__todo_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/diary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Diary Pages
+         * @description Your pages, newest first.
+         */
+        get: operations["list_diary_pages_api_v1_diary_get"];
+        put?: never;
+        /**
+         * Write Diary Page
+         * @description Write a page, or write it again. Poll the page while its status is ``writing``.
+         */
+        post: operations["write_diary_page_api_v1_diary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diary/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Diary
+         * @description What the current day, week or month holds so far. No AI, nothing stored.
+         */
+        get: operations["preview_diary_api_v1_diary_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diary/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Diary Settings */
+        get: operations["read_diary_settings_api_v1_diary_settings_get"];
+        /** Save Diary Settings */
+        put: operations["save_diary_settings_api_v1_diary_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diary/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Diary Page */
+        get: operations["get_diary_page_api_v1_diary__page_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Diary Page */
+        delete: operations["delete_diary_page_api_v1_diary__page_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Diary Page */
+        patch: operations["edit_diary_page_api_v1_diary__page_id__patch"];
+        trace?: never;
+    };
     "/api/v1/works": {
         parameters: {
             query?: never;
@@ -1836,7 +2087,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Work
-         * @description Delete a work for good: its conversation, its sessions, their steps and quotes. 409
+         * @description Delete a work for good: its conversation, its files, its sessions, their steps and quotes. 409
          *     `session_running` while the agent still works on it.
          */
         delete: operations["delete_work_api_v1_works__work_id__delete"];
@@ -1844,8 +2095,8 @@ export interface paths {
         head?: never;
         /**
          * Set Scope
-         * @description Change the papers the agent searches, between two questions: the list replaces the old one
-         *     (empty = the whole library). Every id must be one of your library items (`scope_invalid`).
+         * @description Change where the agent searches, between two questions: the list replaces the old one
+         *     (empty = the whole library). Every id must be your own collection or item (`scope_invalid`).
          */
         patch: operations["set_scope_api_v1_works__work_id__patch"];
         trace?: never;
@@ -3931,6 +4182,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_work_file */
+        Body_upload_work_file: {
+            /** File */
+            file: string;
+        };
         /**
          * BoxOut
          * @description One printed line, as fractions (0-1) of the page, origin top-left.
@@ -4050,7 +4306,7 @@ export interface components {
         };
         /**
          * ChatFileOut
-         * @description A file of one chat (ADR 0073). ``mime`` is what we found in it, not what the browser said.
+         * @description A file of one chat (ADR 0073) or one work (ADR 0079). ``mime`` is what we found in it, not what the browser said.
          */
         ChatFileOut: {
             /**
@@ -4084,6 +4340,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ChatModelOut */
+        ChatModelOut: {
+            /**
+             * Id
+             * @description Sent back as ``model`` with a message.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fast" | "careful";
         };
         /** Citation */
         Citation: {
@@ -4190,6 +4461,16 @@ export interface components {
             name: string;
             /** Count */
             count: number;
+            /**
+             * Papers
+             * @description How many of its items are papers.
+             */
+            papers: number;
+            /**
+             * For Agents
+             * @description How many of its papers your agents may read.
+             */
+            for_agents: number;
         };
         /** CompanyInfo */
         CompanyInfo: {
@@ -4380,6 +4661,11 @@ export interface components {
              * @description A flow to chat with: its agents answer as a team. Not with ``agent_id``.
              */
             flow_id?: string | null;
+            /**
+             * Scope
+             * @description Where to search the library; null = as the flow does, else all of it.
+             */
+            scope?: string[] | null;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -4411,14 +4697,24 @@ export interface components {
              */
             started_at: string;
             focus?: components["schemas"]["FocusJob"] | null;
+            /**
+             * Scope
+             * @description Where this chat searches the library; empty = all of it.
+             */
+            scope: components["schemas"]["ScopeItem"][];
         };
-        /** ConversationPatch */
+        /**
+         * ConversationPatch
+         * @description Only what is sent changes.
+         */
         ConversationPatch: {
             /**
              * Job Id
              * @description The job to focus on (replaces the current one), or null to detach.
              */
-            job_id: string | null;
+            job_id?: string | null;
+            /** Scope */
+            scope?: string[] | null;
         };
         /** ConversationSummary */
         ConversationSummary: {
@@ -4553,6 +4849,242 @@ export interface components {
             /** Results */
             results: boolean;
         };
+        /** DiaryAccepted */
+        DiaryAccepted: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+        };
+        /** DiaryFact */
+        DiaryFact: {
+            /**
+             * Ref
+             * @description `<kind>:<source id>`; what a story line cites.
+             */
+            ref: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "todo" | "application" | "interview" | "job" | "letter" | "cv_review" | "fit" | "note" | "paper" | "work" | "flow_run" | "chat" | "event";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "done" | "open";
+            /** Title */
+            title: string;
+            /**
+             * Detail
+             * @description A code or a short value, e.g. the new application status.
+             */
+            detail?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Link
+             * @description A path of this app.
+             */
+            link?: string | null;
+        };
+        /** DiaryPageItem */
+        DiaryPageItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "writing" | "ready" | "quiet" | "failed";
+            /**
+             * Excerpt
+             * @description The first words of its summary.
+             */
+            excerpt?: string | null;
+        };
+        /** DiaryPageList */
+        DiaryPageList: {
+            /** Items */
+            items: components["schemas"]["DiaryPageItem"][];
+            /**
+             * Next Before
+             * @description Pass as `before` for more.
+             */
+            next_before?: string | null;
+        };
+        /** DiaryPageOut */
+        DiaryPageOut: {
+            /** Facts */
+            facts: components["schemas"]["DiaryFact"][];
+            /**
+             * Counts
+             * @description Done facts, all of them.
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Facts Left Out
+             * @default 0
+             */
+            facts_left_out: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "writing" | "ready" | "quiet" | "failed";
+            /**
+             * Excerpt
+             * @description The first words of its summary.
+             */
+            excerpt?: string | null;
+            story: components["schemas"]["Story"] | null;
+            /** Edited Summary */
+            edited_summary: string | null;
+            /** Own Words */
+            own_words: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Written At */
+            written_at: string | null;
+        };
+        /**
+         * DiaryPagePatch
+         * @description Only the fields sent change. ``edited_summary: null`` brings the written one back.
+         */
+        DiaryPagePatch: {
+            /** Edited Summary */
+            edited_summary?: string | null;
+            /** Own Words */
+            own_words?: string | null;
+        };
+        /**
+         * DiaryPreview
+         * @description What the current period holds so far: read live, no AI, nothing stored.
+         */
+        DiaryPreview: {
+            /** Facts */
+            facts: components["schemas"]["DiaryFact"][];
+            /**
+             * Counts
+             * @description Done facts, all of them.
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Facts Left Out
+             * @default 0
+             */
+            facts_left_out: number;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Page Id
+             * @description Its page, when one is written.
+             */
+            page_id?: string | null;
+        };
+        /** DiarySettings */
+        DiarySettings: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+            /**
+             * Full Days
+             * @default true
+             */
+            full_days: boolean;
+            /**
+             * Include Calendar
+             * @default false
+             */
+            include_calendar: boolean;
+            /**
+             * Include Chats
+             * @default false
+             */
+            include_chats: boolean;
+            /**
+             * Timezone
+             * @default Europe/Paris
+             */
+            timezone: string;
+        };
+        /** DiaryWrite */
+        DiaryWrite: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "day" | "week" | "month";
+            /**
+             * On
+             * Format: date
+             * @description Any day of the period; not in the future.
+             */
+            on: string;
+            /** Timezone */
+            timezone: string;
+        };
         /** Dimension */
         Dimension: {
             /** Score */
@@ -4645,6 +5177,8 @@ export interface components {
             to: string;
             /** Map */
             map: components["schemas"]["MapEntry"][];
+            /** To Side */
+            to_side?: ("top" | "bottom") | null;
         };
         /** End */
         End: {
@@ -4659,6 +5193,8 @@ export interface components {
              * @enum {string}
              */
             port: "out" | "true" | "false";
+            /** Side */
+            side?: ("top" | "bottom") | null;
         };
         /** EventOut */
         EventOut: {
@@ -5121,6 +5657,26 @@ export interface components {
              */
             flows: components["schemas"]["FlowFolder"][];
         };
+        /** ForAgentsIn */
+        ForAgentsIn: {
+            /** On */
+            on: boolean;
+            /** Document Ids */
+            document_ids?: string[] | null;
+            /**
+             * Collection Id
+             * @description Every paper that is in this collection now.
+             */
+            collection_id?: string | null;
+        };
+        /** ForAgentsOut */
+        ForAgentsOut: {
+            /**
+             * Changed
+             * @description Papers that were not in this state already.
+             */
+            changed: number;
+        };
         /**
          * Formation
          * @description Raw educational history
@@ -5228,6 +5784,34 @@ export interface components {
              * @default []
              */
             edges: components["schemas"]["Edge"][];
+            /**
+             * Scope
+             * @description Where the steps and agents search the library: collections and items, by id. Empty = the whole library.
+             * @default []
+             */
+            scope: string[];
+        };
+        /**
+         * GraphOut
+         * @description The graph: people, topics and ideas linked across your papers (built after the index).
+         */
+        GraphOut: {
+            /**
+             * Status
+             * @description `off` = not used here, `unavailable` = no answer from its service now, `tomorrow` = it goes on when your daily AI use starts again, `idle` = unfinished and nothing is working on it (POST starts it).
+             * @enum {string}
+             */
+            status: "off" | "unavailable" | "done" | "building" | "tomorrow" | "idle";
+            /**
+             * Papers
+             * @description Papers that can be in it.
+             */
+            papers: number;
+            /**
+             * Done
+             * @description Papers that are completely in it.
+             */
+            done: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5306,7 +5890,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "run_done" | "run_failed" | "reminder" | "review_needed";
+            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready";
             /**
              * Link
              * @description An app path, e.g. /automations/runs/{id}.
@@ -5320,6 +5904,37 @@ export interface components {
              * Format: uuid
              */
             task_id: string;
+        };
+        /**
+         * IndexOut
+         * @description How many of your papers are in each `search_state`.
+         */
+        IndexOut: {
+            /**
+             * Ready
+             * @default 0
+             */
+            ready: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * No Text
+             * @default 0
+             */
+            no_text: number;
+            /**
+             * Off
+             * @default 0
+             */
+            off: number;
         };
         /** InputField */
         InputField: {
@@ -5441,9 +6056,14 @@ export interface components {
             created_at: string;
             /**
              * Search State
-             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             * @description Whether agents can search this paper: `ready` = indexed, `pending` = waiting for its job, `failed` = not indexed and nothing is working on it (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
              */
-            search_state: ("ready" | "pending" | "no_text") | null;
+            search_state: ("ready" | "pending" | "failed" | "no_text" | "off") | null;
+            /**
+             * Search Error
+             * @description Why it `failed`: the code of its last job, if known.
+             */
+            search_error?: string | null;
             /** Links */
             links: string[];
             /** Collection Ids */
@@ -5475,9 +6095,14 @@ export interface components {
             created_at: string;
             /**
              * Search State
-             * @description Whether agents can search this paper: `pending` = not yet (POST /index tries again), `no_text` = a scan without readable text. Null for a saved web page.
+             * @description Whether agents can search this paper: `ready` = indexed, `pending` = waiting for its job, `failed` = not indexed and nothing is working on it (POST /index tries again), `no_text` = a scan without readable text, `off` = you switched it off (POST /library/for-agents). Null for a saved web page.
              */
-            search_state: ("ready" | "pending" | "no_text") | null;
+            search_state: ("ready" | "pending" | "failed" | "no_text" | "off") | null;
+            /**
+             * Search Error
+             * @description Why it `failed`: the code of its last job, if known.
+             */
+            search_error?: string | null;
         };
         /** ItemPatch */
         ItemPatch: {
@@ -5931,6 +6556,11 @@ export interface components {
              * @default true
              */
             email_reminders: boolean;
+            /**
+             * Index New Papers
+             * @default true
+             */
+            index_new_papers: boolean;
             /** Weekly Goal */
             weekly_goal?: number | null;
             /**
@@ -5946,6 +6576,8 @@ export interface components {
             job_views: {
                 [key: string]: string;
             }[];
+            /** Today Blocks */
+            today_blocks?: components["schemas"]["TodayBlock"][] | null;
             /**
              * Helpers Enabled
              * @default false
@@ -5962,6 +6594,11 @@ export interface components {
              */
             results_enabled: boolean;
             /**
+             * Diary Enabled
+             * @default false
+             */
+            diary_enabled: boolean;
+            /**
              * Flow Draft Enabled
              * @default false
              */
@@ -5971,6 +6608,12 @@ export interface components {
              * @default false
              */
             totp_enabled: boolean;
+            /**
+             * Chat Models
+             * @description Models the person may pick in a chat or a work.
+             * @default []
+             */
+            chat_models: components["schemas"]["ChatModelOut"][];
             session: components["schemas"]["SessionPolicyOut"];
         };
         /**
@@ -6007,6 +6650,11 @@ export interface components {
              * @description Files uploaded to this conversation, to send with the message.
              */
             file_ids?: string[];
+            /**
+             * Model
+             * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
+             */
+            model?: string | null;
         };
         /**
          * MessageMeta
@@ -6392,11 +7040,14 @@ export interface components {
         };
         /**
          * PreferencesIn
-         * @description Send only what changes; ``weekly_goal: null`` switches the goal off.
+         * @description Send only what changes; ``weekly_goal: null`` switches the goal off and
+         *     ``today_blocks: null`` brings the standard Today page back.
          */
         PreferencesIn: {
             /** Email Reminders */
             email_reminders?: boolean | null;
+            /** Index New Papers */
+            index_new_papers?: boolean | null;
             /** Weekly Goal */
             weekly_goal?: number | null;
             /** Language */
@@ -6405,6 +7056,8 @@ export interface components {
             job_views?: {
                 [key: string]: string;
             }[] | null;
+            /** Today Blocks */
+            today_blocks?: components["schemas"]["TodayBlock"][] | null;
         };
         /**
          * PreviewIn
@@ -6956,6 +7609,14 @@ export interface components {
              */
             relationship?: string | null;
         };
+        /** RegenerateIn */
+        RegenerateIn: {
+            /**
+             * Model
+             * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
+             */
+            model?: string | null;
+        };
         /** RenderAccepted */
         RenderAccepted: {
             /**
@@ -7335,12 +7996,18 @@ export interface components {
         /** ScopeItem */
         ScopeItem: {
             /**
-             * Document Id
+             * Id
              * Format: uuid
              */
-            document_id: string;
+            id: string;
             /** Title */
             title: string | null;
+            /**
+             * Kind
+             * @description `gone`: deleted since, so nothing is searched there.
+             * @enum {string}
+             */
+            kind: "collection" | "paper" | "web" | "gone";
         };
         /**
          * SearchJobIn
@@ -7357,8 +8024,21 @@ export interface components {
         };
         /** SessionIn */
         SessionIn: {
-            /** Message */
+            /**
+             * Message
+             * @default
+             */
             message: string;
+            /**
+             * File Ids
+             * @description Files uploaded to this work, to send with the message.
+             */
+            file_ids?: string[];
+            /**
+             * Model
+             * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
+             */
+            model?: string | null;
             /**
              * Agent Id
              * @description The agent that works on it; none = you, at level 3.
@@ -7824,6 +8504,27 @@ export interface components {
             /** Events */
             events: components["schemas"]["StepEvent"][];
         };
+        /** Story */
+        Story: {
+            /** Summary */
+            summary: components["schemas"]["StoryLine"][];
+            /** Highlights */
+            highlights: components["schemas"]["StoryLine"][];
+            /** Open */
+            open: components["schemas"]["StoryLine"][];
+            /** Ideas */
+            ideas: string[];
+        };
+        /** StoryLine */
+        StoryLine: {
+            /** Text */
+            text: string;
+            /**
+             * Facts
+             * @description The `ref`s this line rests on, never empty.
+             */
+            facts: string[];
+        };
         /** Strength */
         Strength: {
             /** Text */
@@ -7926,6 +8627,30 @@ export interface components {
             first: components["schemas"]["TidyItemOut"];
             second: components["schemas"]["TidyItemOut"];
         };
+        /**
+         * TodayBlock
+         * @description One block of the Today page (ADR 0074): a built-in one, or the latest result of a flow.
+         *     It only points at a flow; what it shows is read through the flow's own, org-scoped routes.
+         */
+        TodayBlock: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "calendar" | "checklist" | "needs" | "todo" | "running" | "results" | "flow" | "diary";
+            /**
+             * Column
+             * @enum {string}
+             */
+            column: "left" | "right";
+            /**
+             * Title
+             * @description The person's own name for it.
+             */
+            title?: string | null;
+            /** Flow Id */
+            flow_id?: string | null;
+        };
         /** TodayItem */
         TodayItem: {
             /**
@@ -7961,6 +8686,39 @@ export interface components {
             results: components["schemas"]["TodayItem"][];
             /** Calendar */
             calendar: components["schemas"]["TodayItem"][];
+        };
+        /** TodoDone */
+        TodoDone: {
+            /** Done */
+            done: boolean;
+        };
+        /** TodoIn */
+        TodoIn: {
+            /** Title */
+            title: string;
+            /** Link */
+            link?: string | null;
+            /**
+             * Source
+             * @description The line of another block it was taken from: the same one is not added twice.
+             */
+            source?: string | null;
+        };
+        /** TodoOut */
+        TodoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Link */
+            link: string | null;
+            /** Source */
+            source: string | null;
+            /** Done At */
+            done_at: string | null;
         };
         /**
          * TokenUse
@@ -8552,7 +9310,7 @@ export interface components {
             created_at: string;
             /**
              * Scope
-             * @description The library items its sessions search; empty = the whole library.
+             * @description Where its sessions search the library; empty = the whole library.
              */
             scope: components["schemas"]["ScopeItem"][];
             /**
@@ -8572,10 +9330,7 @@ export interface components {
             title: string;
             /** Group */
             group?: string | null;
-            /**
-             * Scope
-             * @description Library items the agent searches; none = the whole library.
-             */
+            /** Scope */
             scope?: string[] | null;
             /**
              * Message
@@ -8604,6 +9359,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Files
+             * @description Sent with the message (yours only).
+             * @default []
+             */
+            files: components["schemas"]["ChatFileOut"][];
         };
         /** WorkOut */
         WorkOut: {
@@ -8631,7 +9392,7 @@ export interface components {
         WorkScopeIn: {
             /**
              * Scope
-             * @description Library items the agent searches from now on (replaces the old list); empty = the whole library. An id that is not one of your library items is refused (`scope_invalid`).
+             * @description Where the library is searched: collections and single items, by id. A collection counts with what it holds when a search runs. Empty = the whole library.
              */
             scope: string[];
         };
@@ -9378,6 +10139,7 @@ export interface operations {
             query?: {
                 group?: string | null;
                 kind?: ("paper" | "web") | null;
+                state?: ("ready" | "pending" | "failed" | "no_text" | "off") | null;
                 q?: string | null;
                 cursor?: string | null;
                 limit?: number;
@@ -9511,6 +10273,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scope_items_api_v1_library_scope_get: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeItem"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -9783,6 +10588,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_status_api_v1_library_index_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graph_status_api_v1_library_graph_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    build_graph_api_v1_library_graph_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_for_agents_api_v1_library_for_agents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForAgentsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForAgentsOut"];
+                };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {
@@ -13277,7 +14261,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegenerateIn"] | null;
+            };
+        };
         responses: {
             /** @description Server-Sent Events, as for a new message; replaces the last reply. */
             200: {
@@ -13521,6 +14509,167 @@ export interface operations {
             };
             path: {
                 conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_work_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_work_file"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_works__work_id__files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileDetail"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_api_v1_works__work_id__files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
                 file_id: string;
             };
             cookie?: never;
@@ -15406,6 +16555,619 @@ export interface operations {
             };
         };
     };
+    list_todos_api_v1_todos_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodoOut"][];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_todo_api_v1_todos_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodoOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete_todo_api_v1_todos__todo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                todo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_todo_api_v1_todos__todo_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                todo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodoDone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_diary_pages_api_v1_diary_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPageList"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_diary_page_api_v1_diary_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiaryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryAccepted"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    preview_diary_api_v1_diary_now_get: {
+        parameters: {
+            query: {
+                timezone: string;
+                period?: "day" | "week" | "month";
+            };
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPreview"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_diary_settings_api_v1_diary_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiarySettings"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_diary_settings_api_v1_diary_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiarySettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiarySettings"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_diary_page_api_v1_diary__page_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPageOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_diary_page_api_v1_diary__page_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_diary_page_api_v1_diary__page_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiaryPagePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPageOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     list_works_api_v1_works_get: {
         parameters: {
             query?: {
@@ -15781,13 +17543,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The request could not be processed because some values are invalid. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

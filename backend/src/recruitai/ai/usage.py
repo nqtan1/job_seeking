@@ -247,6 +247,7 @@ async def finish_call(
     status: str,
     cached_tokens: int = 0,
     estimated: bool = False,
+    model: str | None = None,
 ) -> None:
     """Record the outcome (metadata only, never prompt/response content). Commits
     immediately: the call happened whether or not the caller's transaction later rolls back."""
@@ -261,6 +262,7 @@ async def finish_call(
             estimated=estimated,
             latency_ms=latency_ms,
             status=status,
+            **({"model": model} if model else {}),
         )
     )
     await session.commit()
@@ -349,9 +351,12 @@ async def tracked_call(
                 output_tokens=meter.output_tokens,
                 cached_tokens=meter.cached_tokens,
                 estimated=estimated,
-                units=units(
+                model=meter.model,
+                units=0
+                if meter.own
+                else units(
                     get_settings().token_weights,
-                    model,
+                    meter.model or model,
                     input=meter.input_tokens,
                     output=meter.output_tokens,
                     cached=meter.cached_tokens,

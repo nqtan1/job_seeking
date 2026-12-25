@@ -4,21 +4,34 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { useT } from '@/i18n'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
-import { useDeleteItem, useRetryIndex } from './api'
+import { useDeleteItem, useForAgents, useRetryIndex } from './api'
+import type { State } from './lib'
 import { useLibraryText } from './messages'
 
-export type ItemTarget = { id: string; title: string; search_state: string | null }
+export type ItemTarget = {
+  id: string
+  title: string
+  search_state: State | null
+  search_error?: string | null
+}
 
 /** Why the agents cannot search this paper, and the way out. Nothing for one they can. */
 export function SearchState({ item }: { item: ItemTarget }) {
   const t = useLibraryText()
+  const common = useT()
   const retry = useRetryIndex()
+  if (item.search_state === 'pending')
+    return <p className="t-note">{t('library.search.pending')}</p>
   if (item.search_state === 'no_text')
     return <p className="t-note">{t('library.search.no_text')}</p>
-  if (item.search_state !== 'pending') return null
+  if (item.search_state !== 'failed') return null
   return (
     <div className="flex flex-wrap items-center gap-x-2">
-      <p className="t-note">{t('library.search.pending')}</p>
+      <p className="t-note">
+        {item.search_error === 'quota_exceeded'
+          ? common('err.quota_exceeded')
+          : t('library.search.failed')}
+      </p>
       <Button
         variant="link"
         size="sm"
@@ -38,24 +51,29 @@ export function SearchState({ item }: { item: ItemTarget }) {
   )
 }
 
-/** Right-click on a library row: open it in the preview, copy its title, delete it. */
+/** Right-click on a library row: open it in the preview, rename it, let the agents read it or
+ *  not, copy its title, delete it. */
 export function ItemMenu({
   menu,
   onOpen,
+  onRename,
   onDeleted,
 }: {
   menu: ContextMenuApi<ItemTarget>
   onOpen: (id: string) => void
+  onRename: (id: string) => void
   onDeleted: (id: string) => void
 }) {
   const t = useT()
   const l = useLibraryText()
   const del = useDeleteItem()
   const retry = useRetryIndex()
+  const agents = useForAgents()
   const i = menu.state?.target
+  const off = i?.search_state === 'off'
   return (
     <>
-      <ErrorMessage error={del.error ?? retry.error} />
+      <ErrorMessage error={del.error ?? retry.error ?? agents.error} />
       <RowMenu
         menu={menu}
         onOpen={(x) => onOpen(x.id)}
@@ -65,11 +83,17 @@ export function ItemMenu({
           del.mutate(x.id, { onSuccess: () => toast(l('library.deleted')) })
         }}
         extra={only([
-          i?.search_state === 'pending' && {
+          i && { id: 'rename', label: l('library.rename'), onSelect: () => onRename(i.id) },
+          i?.search_state === 'failed' && {
             id: 'retry',
             label: l('library.search.retry'),
             onSelect: () =>
               retry.mutate(i.id, { onSuccess: () => toast(l('library.search.retrying')) }),
+          },
+          !!i?.search_state && {
+            id: 'agents',
+            label: l(off ? 'library.agents.let' : 'library.agents.stop'),
+            onSelect: () => agents.mutate({ document_ids: [i.id], on: off }),
           },
           i && {
             id: 'title',

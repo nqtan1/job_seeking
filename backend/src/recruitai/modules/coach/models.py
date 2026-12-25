@@ -56,6 +56,8 @@ class Conversation(Base):
     flow_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("flows.id", ondelete="SET NULL")
     )
+    # where the library is searched: ids of collections and items (ADR 0081); null = all of it
+    scope: Mapped[list[str] | None] = mapped_column(JSONB)
     # 'assistant': the inbox where run results and reminders land (ADR 0042, ``coach/inbox.py``)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="chat")
     started_at: Mapped[datetime] = mapped_column(
@@ -133,8 +135,8 @@ class CoachAction(Base):
 
 
 class ChatFile(Base):
-    """A file shared in one chat (ADR 0073): only that chat reads it, and it goes with it.
-    ``message_id`` null: uploaded, not sent yet (swept after a day). ``text``: what was read from
+    """A file shared in one chat (ADR 0073) or one work (ADR 0079): only that one reads it, and it
+    goes with it. No message (``sent_with``): uploaded, not sent yet (swept after a day). ``text``: what was read from
     it at upload, empty for an image or a scan. Row-level security (ADR 0055)."""
 
     __tablename__ = "chat_files"
@@ -143,22 +145,31 @@ class ChatFile(Base):
         CheckConstraint("pages >= 1", name="pages"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256"),
         CheckConstraint("char_length(text) <= 400000", name="text"),
+        CheckConstraint("num_nonnulls(conversation_id, work_id) = 1", name="home"),
         Index(
             "ix_chat_files_conversation_id_created_at", "conversation_id", "created_at"
         ),
         Index("ix_chat_files_org_id_created_at", "org_id", "created_at"),
         Index("ix_chat_files_message_id", "message_id"),
+        Index("ix_chat_files_work_id_created_at", "work_id", "created_at"),
+        Index("ix_chat_files_work_message_id", "work_message_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
     org_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
     )
-    conversation_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE")
     )
     message_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("messages.id", ondelete="SET NULL")
+    )
+    work_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("works.id", ondelete="CASCADE")
+    )
+    work_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("work_messages.id", ondelete="SET NULL")
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     mime: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -171,3 +182,7 @@ class ChatFile(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+    @property
+    def sent_with(self) -> uuid.UUID | None:
+        return self.message_id or self.work_message_id

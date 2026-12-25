@@ -19,6 +19,7 @@ import {
   useSetScheduleEnabled,
 } from './api'
 import { type Graph, MAX_INPUT_CHARS, type Specs, aiCalls, isBlank, MAX_SCHEDULES } from './graph'
+import { detectZone } from './lib'
 import { ChoiceCard, JobSelect } from './ui'
 
 const CADENCES = ['hourly', 'daily', 'weekly'] as const
@@ -42,14 +43,6 @@ const ZONES = [
   'Asia/Tokyo',
   'Australia/Sydney',
 ]
-
-const detectZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
-}
 
 /** "Europe/Paris" -> "Paris": people know their city, not the identifier. */
 const city = (zone: string) => (zone.split('/').pop() ?? zone).replaceAll('_', ' ')
@@ -228,7 +221,8 @@ function CadenceField({
   )
 }
 
-function TimeFields({
+/** The time and, for a weekly schedule, the day. */
+export function TimeFields({
   weekly,
   time,
   setTime,

@@ -201,6 +201,7 @@ export function templateGraph(
   })
   return {
     schema_version: 1,
+    scope: [],
     nodes: [
       { type: 'input', id: ids[0], position: { x: 0, y: mid }, fields: tpl.start.map(field) },
       ...steps.map((s, i) => ({
@@ -243,6 +244,7 @@ export function researchGraph(t: Translate): Graph {
   })
   return {
     schema_version: 1,
+    scope: [],
     nodes: [
       {
         type: 'input',
