@@ -5,6 +5,8 @@ callers needing history pass it in ``parts``.
 """
 
 import hashlib
+import json
+import re
 from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass, field
@@ -458,6 +460,11 @@ class FakeLLMGateway:
         feature: str,
         model: Literal["fast", "smart"] = "fast",
     ) -> T:
+        # Vertex refuses the whole request (400) for an empty choice; so does this double.
+        if '""' in re.findall(
+            r'"enum": \[(?:[^\]]*, )?("")', json.dumps(schema.model_json_schema())
+        ):
+            raise AssertionError(f"{schema.__name__} offers an empty choice")
         self.calls.append(
             RecordedCall(
                 schema=schema, system=system, parts=parts, feature=feature, model=model
