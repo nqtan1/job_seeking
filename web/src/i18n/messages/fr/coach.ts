@@ -119,6 +119,7 @@ export default {
   'coach.action.arg.when': 'Actuellement',
   'coach.action.arg.new_start': 'Nouveau début',
   'coach.action.arg.new_end': 'Nouvelle fin',
+  'coach.action.arg.color': 'Couleur',
   'coach.action.out.subject': 'Objet',
   'coach.action.out.score': 'Score',
   'coach.action.out.verdict': 'Verdict',
@@ -128,6 +129,7 @@ export default {
   'coach.action.out.reasons': 'Raisons',
   'coach.action.out.text': 'Résultat',
   'coach.action.out.count': 'Trouvées',
+  'coach.action.out.colored': 'Événements colorés',
   'coach.action.out.remaining': 'Restant à récupérer',
   'coach.action.code.routine_has_outside_steps':
     'Ce flux envoie des messages hors de l’app : lancez-le depuis Flux.',

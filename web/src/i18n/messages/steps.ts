@@ -81,7 +81,7 @@ export const steps = defineMessages({
     'helpers.tool.calendar_update_event.name': 'Change a calendar event',
     'helpers.tool.calendar_update_event.short': 'Edits an event',
     'helpers.tool.calendar_update_event.about':
-      'Renames or moves one event of your Google Calendar. You approve it first.',
+      'Renames or moves one event of your Google Calendar, or colors many at once. You approve it first.',
     'helpers.tool.calendar_delete_event.name': 'Delete a calendar event',
     'helpers.tool.calendar_delete_event.short': 'Deletes an event',
     'helpers.tool.calendar_delete_event.about':
@@ -269,7 +269,7 @@ export const steps = defineMessages({
     'helpers.tool.calendar_update_event.name': 'Modifier un événement',
     'helpers.tool.calendar_update_event.short': 'Modifie un événement',
     'helpers.tool.calendar_update_event.about':
-      'Renomme ou déplace un événement de votre Google Agenda. Vous l’approuvez d’abord.',
+      'Renomme ou déplace un événement de votre Google Agenda, ou en colore plusieurs à la fois. Vous l’approuvez d’abord.',
     'helpers.tool.calendar_delete_event.name': 'Supprimer un événement',
     'helpers.tool.calendar_delete_event.short': 'Supprime un événement',
     'helpers.tool.calendar_delete_event.about':
@@ -468,7 +468,7 @@ export const steps = defineMessages({
     'helpers.tool.calendar_update_event.name': 'Sửa sự kiện lịch',
     'helpers.tool.calendar_update_event.short': 'Sửa một sự kiện',
     'helpers.tool.calendar_update_event.about':
-      'Đổi tên hoặc dời một sự kiện trong Google Lịch. Bạn duyệt trước.',
+      'Đổi tên hoặc dời một sự kiện trong Google Lịch, hoặc tô màu nhiều sự kiện cùng lúc. Bạn duyệt trước.',
     'helpers.tool.calendar_delete_event.name': 'Xóa sự kiện lịch',
     'helpers.tool.calendar_delete_event.short': 'Xóa một sự kiện',
     'helpers.tool.calendar_delete_event.about':

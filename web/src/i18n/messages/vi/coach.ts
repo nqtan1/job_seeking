@@ -118,6 +118,7 @@ export default {
   'coach.action.arg.when': 'Hiện tại',
   'coach.action.arg.new_start': 'Bắt đầu mới',
   'coach.action.arg.new_end': 'Kết thúc mới',
+  'coach.action.arg.color': 'Màu',
   'coach.action.out.subject': 'Tiêu đề',
   'coach.action.out.score': 'Điểm',
   'coach.action.out.verdict': 'Đánh giá',
@@ -127,6 +128,7 @@ export default {
   'coach.action.out.reasons': 'Lý do',
   'coach.action.out.text': 'Kết quả',
   'coach.action.out.count': 'Đã tìm thấy',
+  'coach.action.out.colored': 'Sự kiện đã đổi màu',
   'coach.action.out.remaining': 'Còn lại',
   'coach.action.code.routine_has_outside_steps':
     'Quy trình này gửi tin nhắn ra ngoài ứng dụng: hãy chạy nó từ Quy trình.',

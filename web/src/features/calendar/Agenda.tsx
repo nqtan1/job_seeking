@@ -11,6 +11,7 @@ import {
   addDays,
   dayKey,
   daysOf,
+  eventColor,
   itemsOn,
   parseDay,
   rangeOf,
@@ -291,7 +292,13 @@ function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
       {items.map((i, n) => (
         <Fragment key={`${i.source}:${i.id}:${i.starts_at}`}>
           {n === at && during < 0 && line && <li>{line}</li>}
-          <li className="border-b border-rule py-1.5 last:border-b-0">
+          <li
+            style={eventColor(i.color)}
+            className={cn(
+              'my-1 rounded-(--control-radius) border-l-4 border-l-(--event) py-1.5 pl-2',
+              i.color && 'bg-(--event)/10',
+            )}
+          >
             <span className="block font-ui text-xs text-soft tabular-nums">
               {time(i.starts_at)}–{time(i.ends_at)}
             </span>
@@ -389,7 +396,8 @@ function Month({
             {own.slice(0, MONTH_CELL_ITEMS).map((i) => (
               <span
                 key={`${i.source}:${i.id}`}
-                className="hidden truncate text-xs text-ink sm:block"
+                style={eventColor(i.color)}
+                className="hidden truncate border-l-3 border-l-(--event) pl-1 text-xs text-ink sm:block"
               >
                 {time(i.starts_at)} {i.title}
               </span>

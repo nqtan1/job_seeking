@@ -4252,6 +4252,8 @@ export interface components {
              * @enum {string}
              */
             status: "busy" | "proposed" | "written";
+            /** Color */
+            color?: ("lavender" | "sage" | "grape" | "flamingo" | "banana" | "tangerine" | "peacock" | "graphite" | "blueberry" | "basil" | "tomato") | null;
         };
         /** CalendarOut */
         CalendarOut: {

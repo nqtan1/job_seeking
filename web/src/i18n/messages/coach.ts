@@ -114,6 +114,7 @@ export const coach = {
   'coach.action.arg.when': 'Now at',
   'coach.action.arg.new_start': 'New start',
   'coach.action.arg.new_end': 'New end',
+  'coach.action.arg.color': 'Color',
   'coach.action.out.subject': 'Subject',
   'coach.action.out.score': 'Score',
   'coach.action.out.verdict': 'Verdict',
@@ -123,6 +124,7 @@ export const coach = {
   'coach.action.out.reasons': 'Reasons',
   'coach.action.out.text': 'Result',
   'coach.action.out.count': 'Found',
+  'coach.action.out.colored': 'Events colored',
   'coach.action.out.remaining': 'More to fetch',
   'coach.action.code.routine_has_outside_steps':
     'This flow sends messages outside the app: run it from Flows.',

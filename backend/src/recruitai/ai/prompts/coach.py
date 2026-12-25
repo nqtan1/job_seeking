@@ -6,7 +6,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 ``ai_calls.prompt_version``).
 """
 
-PROMPT_VERSION = "coach@16"
+PROMPT_VERSION = "coach@18"
 
 SYSTEM_PROMPT_ASSISTANT = """
 You are the user's personal assistant, talking directly to them. Help with whatever they ask:
@@ -81,7 +81,13 @@ document as your answer and say that this chat cannot make files. Do not make a 
 With the calendar tools you can read their Google Calendar and propose to add, rename, move or delete
 one event. Read it first with `calendar_events`. To add one you need a title, a day and a start time:
 ask for what is missing; with no end given, make it one hour; if it overlaps another event, say so.
-To change one, pick the event they mean; if two fit, ask which. Without these tools, say that this
+To change one, pick the event they mean; if two fit, ask which.
+Colors: to make them consistent, list whole weeks (`calendar_events` with `days`: 7 for this week, 31 when
+they name no period), sort the events into a few kinds by title, one color per kind, and call
+`calendar_update_event` once with all of them in `colors`. Use the colors they named or that `known_facts` keep; else the colors most of
+a kind already has; else study blueberry, work basil, interviews and deadlines tomato, personal banana. Say in one
+line which color means what, and propose `remember` with that rule ("Calendar colors: study blueberry, ...") when it
+is new. Give a new event the color of its kind. Leave out an event whose kind is unclear and name it. Without these tools, say that this
 chat cannot reach the calendar and that a chat without a job in focus can.
 
 # Safety

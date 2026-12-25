@@ -241,6 +241,105 @@ async def write_blocks(
     return len(todo)
 
 
+# Google's eleven event colors, by the names its own calendar shows
+COLORS = {
+    "lavender": "1", "sage": "2", "grape": "3", "flamingo": "4", "banana": "5", "tangerine": "6",
+    "peacock": "7", "graphite": "8", "blueberry": "9", "basil": "10", "tomato": "11",
+}  # fmt: skip
+_COLOR_NAMES = {number: name for name, number in COLORS.items()}
+MAX_COLORED = 50  # events (a repeating one counts once) on one card
+
+
+class NothingToColor(ToolFailed):
+    status_code = 409
+    code = "nothing_to_change"
+    default_detail = "These events already have these colors."
+
+
+def _color(name: str) -> str:
+    name = name.strip().lower()
+    if name not in COLORS:
+        raise CalendarInvalid()
+    return name
+
+
+def color_plan(text: str) -> dict[str, str]:
+    """Event id -> color, from lines ``color | id, id``."""
+    plan: dict[str, str] = {}
+    for line in filter(str.strip, text.splitlines()):
+        name, _, ids = line.partition("|")
+        for event_id in ids.replace(",", " ").split():
+            if not _EVENT_ID.fullmatch(event_id):
+                raise CalendarInvalid()
+            plan[event_id] = _color(name)
+    if not plan:
+        raise CalendarInvalid()
+    return plan
+
+
+async def _color_args(
+    db: AsyncSession, org_id: UUID, user_id: UUID, calendar: str, colors: str
+) -> dict[str, str]:
+    """What a card asks the person to confirm (ADR 0088): each event as Google names it now, by its
+    new color (``events``); a repeating one once, for all its days. Those that have the color
+    already are left out. Reads only."""
+    plan = color_plan(colors)
+    found = await events_between(
+        db, org_id=org_id, user_id=user_id, start=datetime.now(UTC) - COLOR_PAST, end=None,
+        limit=RANGE_EVENTS,
+    )  # fmt: skip
+    if not found:
+        raise google.GoogleUnavailable()
+    known = {e["id"]: e for e in found}
+    if not plan.keys() <= known.keys():
+        raise google.EventGone()  # an id the model made up, or one deleted since
+    chosen: dict[str, tuple[str, dict[str, Any]]] = {}
+    for event_id, name in plan.items():
+        event = known[event_id]
+        if event["color"] != name:
+            chosen.setdefault(event["series"], (name, event))
+    if not chosen:
+        raise NothingToColor()
+    if len(chosen) > MAX_COLORED:
+        raise CalendarInvalid()
+    ids: dict[str, list[str]] = {}
+    lines = []
+    for series, (name, event) in sorted(
+        chosen.items(), key=lambda c: (int(COLORS[c[1][0]]), c[1][1]["starts_at"])
+    ):
+        ids.setdefault(name, []).append(series)
+        tz = zone(event["tz"])
+        when = span_text(
+            event["starts_at"].astimezone(tz), event["ends_at"].astimezone(tz)
+        )
+        repeats = " ↻" if series != event["id"] else ""
+        lines.append(f"{name} | {when}{repeats} | {event['title'][:80]}")
+    return {
+        "calendar_id": calendar,
+        "colors": "\n".join(f"{name} | {' '.join(i)}" for name, i in ids.items()),
+        "events": "\n".join(lines),
+    }
+
+
+async def set_colors(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, calendar_id: str, colors: str
+) -> tuple[int, int]:
+    """Color events of the person's own calendar; nothing else of them changes. (done, asked)"""
+    if calendar_id.strip() != await _calendar(db, org_id, user_id):
+        raise CalendarInvalid()  # only the calendar the person connected
+    plan = color_plan(colors)
+    if len(plan) > MAX_COLORED:
+        raise CalendarInvalid()
+    done = await google.calendar_patch_many(
+        db, org_id=org_id, user_id=user_id,
+        changes={i: {"colorId": COLORS[name]} for i, name in plan.items()},
+    )  # fmt: skip
+    _forget(user_id)
+    if not done:
+        raise google.GoogleUnavailable()
+    return done, len(plan)
+
+
 _EVENT_ID = re.compile(r"[A-Za-z0-9_]{5,1024}")  # Google's own alphabet, never a path
 
 
@@ -328,6 +427,10 @@ async def change_args(
     one is in the event's own zone). Reads only."""
     await bind_org(db, org_id)  # the sealed Google token is under row-level security
     calendar = await _calendar(db, org_id, user_id)
+    if "colors" in args:
+        return await _color_args(db, org_id, user_id, calendar, args["colors"])
+    if "event_id" not in args:
+        raise CalendarInvalid()
     title, first, last = await _event_now(
         db, org_id=org_id, user_id=user_id, event_id=args["event_id"]
     )
@@ -370,7 +473,7 @@ async def new_event_args(
         "title": title,
         "new_start": first.isoformat(),
         "new_end": last.isoformat(),
-    }
+    } | ({"color": _color(args["color"])} if args.get("color") else {})
 
 
 async def create_event(
@@ -383,6 +486,7 @@ async def create_event(
     start: str,
     end: str,
     tz_name: str,
+    color: str = "",
 ) -> str:
     """Add one event at the time asked for, also over another one (the person chose the time).
     No guests, so nobody else hears of it."""
@@ -400,7 +504,8 @@ async def create_event(
             "summary": summary,
             "start": {"dateTime": first.isoformat()},
             "end": {"dateTime": last.isoformat()},
-        },
+        }
+        | ({"colorId": COLORS[_color(color)]} if color else {}),
     )  # fmt: skip
     _forget(user_id)
     return "created"
@@ -471,6 +576,7 @@ _events: dict[
     tuple[UUID, str], tuple[float, list[dict[str, Any]]]
 ] = {}  # ponytail: per instance
 RANGE_MAX = timedelta(days=45)  # a month view with its edges
+COLOR_PAST = timedelta(days=7)  # this week from its Monday can be colored too
 RANGE_EVENTS = 250  # Google's page size; a month of one person's calendar fits
 
 
@@ -519,6 +625,10 @@ async def events_between(
                 "title": one_line(str(e.get("summary") or ""))[:200] or "(no title)",
                 "starts_at": _instant(a["dateTime"]),
                 "ends_at": _instant(b["dateTime"]),
+                "color": _COLOR_NAMES.get(
+                    str(e.get("colorId"))
+                ),  # None: the calendar's own
+                "series": str(e.get("recurringEventId") or e.get("id", "")),
                 "tz": str((data or {}).get("timeZone") or "UTC"),  # the calendar's own
             }
         )
@@ -551,8 +661,9 @@ async def calendar_range(
         db, org_id=org_id, user_id=user_id, start=start, end=end, limit=RANGE_EVENTS
     )
     written = {b.id.hex for b in blocks}
+    colors = {e["id"]: e["color"] for e in events}
     items = [
-        {"id": b.id.hex, "title": b.title, "starts_at": b.starts_at, "ends_at": b.ends_at, "source": "block", "status": b.status}
+        {"id": b.id.hex, "title": b.title, "starts_at": b.starts_at, "ends_at": b.ends_at, "source": "block", "status": b.status, "color": colors.get(b.id.hex)}
         for b in blocks
     ] + [
         {**e, "source": "google", "status": "busy"}
