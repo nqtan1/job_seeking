@@ -8,7 +8,7 @@ versioned prompt id (``cv_extract@3``): the full string is ``prompt_version``, t
 import asyncio
 import random
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, suppress
 from functools import partial
 from typing import Literal
 from uuid import UUID
@@ -117,6 +117,10 @@ def _count(call: Meter, usage: types.GenerateContentResponseUsageMetadata) -> No
     )
 
 
+# A step of a Work takes 5 to 40 s; some requests hang at Vertex before the first word (2026-12-25:
+# 3 of 12 for 45 s, one past 120 s). Only the worker's calls: a request has no time for a second one.
+STALLED_S = 60.0
+_STALLS = frozenset({"session"})
 # Calls that reason before they answer (the chat, agent sessions); the rest stay quick and cheap.
 _THINKS = frozenset({"coach", "helper", "helper_smart", "session"})
 
@@ -198,17 +202,26 @@ class GeminiGateway:
         model_name: str,
         contents: list[types.Part],
         config: types.GenerateContentConfig,
+        stalls: bool = False,
     ) -> types.GenerateContentResponse:
         return await self._retrying(
-            lambda: self._client.aio.models.generate_content(
+            stalls=stalls,
+            make=lambda: self._client.aio.models.generate_content(
                 model=model_name,
                 contents=contents,  # type: ignore[arg-type]  # list[Part] is a valid member of the SDK's contents union; mypy's list invariance rejects it anyway
                 config=config,
-            )
+            ),
         )
 
-    async def _retrying[R](self, make: Callable[[], Awaitable[R]]) -> R:
-        """One provider request with a timeout, retried with backoff on transient failures."""
+    async def _retrying[R](
+        self, make: Callable[[], Awaitable[R]], *, stalls: bool = False
+    ) -> R:
+        """One provider request with a timeout, retried with backoff on transient failures.
+        ``stalls``: a request still silent after ``STALLED_S`` is dropped and asked again, once."""
+        if stalls and self._settings.ai_call_timeout_s > STALLED_S:
+            with suppress(TimeoutError):
+                async with asyncio.timeout(STALLED_S):
+                    return await self._retrying(make)
         delay = 1.0
         for attempt in range(self._settings.ai_max_retries + 1):
             try:
@@ -266,6 +279,7 @@ class GeminiGateway:
                     model_name=model_name,
                     contents=[_to_genai_part(p) for p in parts],
                     config=config,
+                    stalls=feature.split("@")[0] in _STALLS,
                 )
             usage = response.usage_metadata
             if usage is not None:

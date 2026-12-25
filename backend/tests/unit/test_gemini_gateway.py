@@ -192,6 +192,35 @@ async def test_call_timeout_is_enforced(db_session):
     assert exc_info.value.code == "ai_timeout"
 
 
+async def test_a_step_of_a_work_that_hangs_is_asked_once_more(db_session, monkeypatch):
+    """2026-12-25: a request silent for two minutes ended the whole Work."""
+    import asyncio
+
+    hung = iter([True, False, True])
+
+    async def _call(**kwargs):
+        if next(hung):
+            await asyncio.sleep(10)
+        return _fake_response()
+
+    monkeypatch.setattr(gemini, "STALLED_S", 0.05)
+    org_id, user_id = await _org_user(db_session)
+    client = _mock_client(side_effect=_call)
+    gateway = GeminiGateway(
+        client=client,
+        settings=_settings(ai_call_timeout_s=0.3, ai_max_retries=0),
+        db=db_session,
+        org_id=org_id,
+        user_id=user_id,
+    )
+    ask = {"schema": Extracted, "system": "s", "parts": [TextPart(text="x")]}
+    assert (await gateway.generate(**ask, feature="session@x")).name == "Ada"
+    assert client.aio.models.generate_content.await_count == 2
+    with pytest.raises(UpstreamUnavailable):  # any other feature: one try, as before
+        await gateway.generate(**ask, feature="letter@x")
+    assert client.aio.models.generate_content.await_count == 3
+
+
 async def test_mismatched_schema_raises_upstream_unavailable(db_session):
     class Other(BaseModel):
         n: int

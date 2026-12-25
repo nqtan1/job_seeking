@@ -106,6 +106,9 @@ WORK = [
     Case("w_papers", "work", ("Using my papers, write a short decision note: which compact model should a French school use on 16 GB laptops, and what is the risk?",), "en",
          "A decision note using both papers: Birch-8B, 5.6 GB, 9 tokens per second, French 48 percent, 57 after fine-tuning, the risks, and what was not tested.",
          papers=True, tools=("knowledge_search",), says=r"48"),
+    Case("w_pdf", "work", ("Find 3 free MLOps courses and compare them, as a PDF",), "en",
+         "The whole document: a title, three real free courses compared on content, length and level, one to start with, links.",
+         tools=("web_search", "research_report"), says=r"(?m)^# "),
 ]  # fmt: skip
 FLOW = [
     Case("f_research", "flow", ("What should a small online shop in France know about the 2026 e-invoicing reform?",), "en",

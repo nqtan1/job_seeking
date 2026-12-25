@@ -98,3 +98,5 @@ async def test_what_a_model_is_asked_to_fill_is_accepted_by_the_provider_and_say
     assert said.file is None and Next(done=False, tool="web_search").answer == ""
     with pytest.raises(ValidationError):
         Next(done=True, answer="  ")
+    # what it may skip, it skips: a file to make with no text in it
+    assert {"done", "answer"} <= set(Next.model_json_schema()["required"])
