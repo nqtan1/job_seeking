@@ -33,7 +33,10 @@ export function ToolPanel({ tool }: { tool: Tool }) {
         <StateText state={state} />
       </div>
       <ReasonLine state={state} />
-      {state.tone === 'setup' && guideFor(tool.id) && <SetupGuideButton id={guideFor(tool.id)!} />}
+      {/* product_search works with no key and finds more shops with one: its guide is always there */}
+      {(state.tone === 'setup' || tool.id === 'product_search') && guideFor(tool.id) && (
+        <SetupGuideButton id={guideFor(tool.id)!} />
+      )}
       {toolText(tt, tool.id, 'about') && <p className="t-body">{toolText(tt, tool.id, 'about')}</p>}
       <Rule kind="ink" />
       <Kicker>{t('tools.settings')}</Kicker>
@@ -42,7 +45,9 @@ export function ToolPanel({ tool }: { tool: Tool }) {
       ) : !settings.data ? (
         <ListSkeleton rows={2} />
       ) : settings.data.fields.length === 0 ? (
-        <p className="t-note">{t('tools.no_settings')}</p>
+        <p className="t-note">
+          {t(tool.id === 'product_search' ? 'tools.optional_keys' : 'tools.no_settings')}
+        </p>
       ) : (
         <SpecForm
           key={settings.dataUpdatedAt} // a saved answer starts a clean form

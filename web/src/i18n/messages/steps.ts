@@ -43,6 +43,20 @@ export const steps = defineMessages({
     'helpers.tool.web_search.short': 'Google search',
     'helpers.tool.web_search.about':
       'Looks the question up on the web and gives back a short answer with its sources. Uses 1 AI use.',
+    'helpers.tool.product_search.name': 'Search shops',
+    'helpers.tool.product_search.short': 'Offers and prices',
+    'helpers.tool.product_search.about':
+      'Finds a product in online shops of France or Vietnam and gives back up to 15 offers, cheapest first, in euros or dong, with links. Offers far below the usual price are left out unless you set a lowest price. It never buys.',
+    'helpers.tool.deals_search.name': 'Find vouchers',
+    'helpers.tool.deals_search.short': 'Codes and promotions',
+    'helpers.tool.deals_search.about':
+      'Lists the vouchers running now at one shop in Vietnam, such as Shopee or Tiki, with the code and end date.',
+    'helpers.rerr.shopping_input':
+      'The shop search needs a product, a country (France or Vietnam) and prices in digits.',
+    'helpers.rerr.shops_unavailable': 'No shop search answered.',
+    'helpers.fix.shopping_input':
+      'Check the product, the country (FR or VN) and the prices, then run again.',
+    'helpers.fix.shops_unavailable': 'Try again later, or add a key in Tools to search more shops.',
     'helpers.tool.send_email.name': 'Send an email',
     'helpers.tool.send_email.short': 'Email',
     'helpers.tool.send_email.about':
@@ -229,6 +243,21 @@ export const steps = defineMessages({
     'helpers.tool.web_search.short': 'Recherche Google',
     'helpers.tool.web_search.about':
       'Cherche la question sur le web et renvoie une courte réponse avec ses sources. Utilise 1 usage d’IA.',
+    'helpers.tool.product_search.name': 'Chercher dans les boutiques',
+    'helpers.tool.product_search.short': 'Offres et prix',
+    'helpers.tool.product_search.about':
+      'Cherche un produit dans les boutiques en ligne de France ou du Vietnam et renvoie jusqu’à 15 offres, de la moins chère à la plus chère, en euros ou en dongs, avec les liens. Les offres très en dessous du prix habituel sont écartées sauf si vous fixez un prix minimum. N’achète jamais.',
+    'helpers.tool.deals_search.name': 'Trouver des bons de réduction',
+    'helpers.tool.deals_search.short': 'Codes et promotions',
+    'helpers.tool.deals_search.about':
+      'Liste les bons valables en ce moment dans une boutique du Vietnam, comme Shopee ou Tiki, avec le code et la date de fin.',
+    'helpers.rerr.shopping_input':
+      'La recherche a besoin d’un produit, d’un pays (France ou Vietnam) et de prix en chiffres.',
+    'helpers.rerr.shops_unavailable': 'Aucune recherche de boutique n’a répondu.',
+    'helpers.fix.shopping_input':
+      'Vérifiez le produit, le pays (FR ou VN) et les prix, puis relancez.',
+    'helpers.fix.shops_unavailable':
+      'Réessayez plus tard, ou ajoutez une clé dans Outils pour chercher dans plus de boutiques.',
     'helpers.tool.send_email.name': 'Envoyer un e-mail',
     'helpers.tool.send_email.short': 'E-mail',
     'helpers.tool.send_email.about':
@@ -429,6 +458,20 @@ export const steps = defineMessages({
     'helpers.tool.web_search.short': 'Tìm trên Google',
     'helpers.tool.web_search.about':
       'Tra cứu câu hỏi trên web và trả về câu trả lời ngắn kèm nguồn. Dùng 1 lượt AI.',
+    'helpers.tool.product_search.name': 'Tìm trong các shop',
+    'helpers.tool.product_search.short': 'Hàng và giá',
+    'helpers.tool.product_search.about':
+      'Tìm một món trong các shop trực tuyến ở Pháp hoặc Việt Nam và trả về tối đa 15 nơi bán, rẻ nhất trước, tính bằng euro hoặc đồng, kèm link. Hàng rẻ hơn hẳn mức thường gặp bị bỏ ra, trừ khi bạn đặt giá thấp nhất. Không bao giờ tự mua.',
+    'helpers.tool.deals_search.name': 'Tìm mã giảm giá',
+    'helpers.tool.deals_search.short': 'Mã và khuyến mãi',
+    'helpers.tool.deals_search.about':
+      'Liệt kê các mã đang có hiệu lực của một shop ở Việt Nam, như Shopee hoặc Tiki, kèm mã và ngày hết hạn.',
+    'helpers.rerr.shopping_input':
+      'Tìm hàng cần tên món, quốc gia (Pháp hoặc Việt Nam) và giá bằng chữ số.',
+    'helpers.rerr.shops_unavailable': 'Không nguồn tìm hàng nào trả lời.',
+    'helpers.fix.shopping_input': 'Kiểm tra tên món, quốc gia (FR hoặc VN) và giá, rồi chạy lại.',
+    'helpers.fix.shops_unavailable':
+      'Thử lại sau, hoặc thêm khóa trong Công cụ để tìm ở nhiều shop hơn.',
     'helpers.tool.send_email.name': 'Gửi email',
     'helpers.tool.send_email.short': 'Email',
     'helpers.tool.send_email.about':

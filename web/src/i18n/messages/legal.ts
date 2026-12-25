@@ -55,6 +55,8 @@ export const legal = defineMessages({
       'These terms are governed by French law. As a consumer, you keep the right to bring a claim before the courts of your place of residence.',
     'privacy.h_who': 'Who is responsible',
     'privacy.who': `The data controller is the publisher of ${APP_NAME}, a private individual (see the legal notice).`,
+    'privacy.shops':
+      'If you use the shopping tools, the product words and country you type are used to search shops: SerpApi (Google Shopping), Shopify and, for Vietnam, Accesstrade receive them, never your name or account.',
     'privacy.brevo':
       'Brevo (Sendinblue SAS, France, EU) sends our e-mails: account and contact confirmations, flow e-mails and job radar e-mails. It therefore receives the recipient’s e-mail address and the message.',
   },
@@ -110,6 +112,8 @@ export const legal = defineMessages({
       'Les présentes conditions sont régies par le droit français. En tant que consommateur, vous conservez le droit de saisir les juridictions de votre lieu de résidence.',
     'privacy.h_who': 'Responsable du traitement',
     'privacy.who': `Le responsable du traitement est l’éditeur de ${APP_NAME}, une personne physique (voir les mentions légales).`,
+    'privacy.shops':
+      'Si vous utilisez les outils d’achat, les mots du produit et le pays que vous saisissez servent à chercher dans les boutiques : SerpApi (Google Shopping), Shopify et, pour le Vietnam, Accesstrade les reçoivent, jamais votre nom ni votre compte.',
     'privacy.brevo':
       'Brevo (Sendinblue SAS, France, UE) envoie nos e-mails : confirmations de compte et de contact, e-mails des flux et du radar d’offres. Il reçoit donc l’adresse e-mail du destinataire et le message.',
   },
@@ -165,6 +169,8 @@ export const legal = defineMessages({
       'Điều khoản này tuân theo luật Pháp. Với tư cách người tiêu dùng, bạn vẫn có quyền khởi kiện tại tòa án nơi bạn cư trú.',
     'privacy.h_who': 'Ai chịu trách nhiệm',
     'privacy.who': `Bên kiểm soát dữ liệu là đơn vị phát hành ${APP_NAME}, một cá nhân (xem thông tin pháp lý).`,
+    'privacy.shops':
+      'Nếu bạn dùng công cụ mua sắm, tên món hàng và quốc gia bạn nhập được dùng để tìm trong các shop: SerpApi (Google Shopping), Shopify và, với Việt Nam, Accesstrade nhận các thông tin này, không bao giờ nhận tên hay tài khoản của bạn.',
     'privacy.brevo':
       'Brevo (Sendinblue SAS, Pháp, EU) gửi email của chúng tôi: xác nhận tài khoản và liên hệ, email của quy trình và của radar việc làm. Vì vậy Brevo nhận địa chỉ email người nhận và nội dung thư.',
   },

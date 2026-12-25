@@ -214,6 +214,14 @@ class Settings(BaseSettings):
     france_travail_client_secret: str | None = None
     france_travail_api_url: str | None = None
 
+    # Shopping tools (ADR 0085). A source without its key is skipped; a person may use their own key.
+    serpapi_api_key: str | None = None
+    accesstrade_access_key: str | None = None
+    # searches a day on the server's SerpApi key, everyone together (8 = its free 250 a month)
+    shopping_serpapi_daily: int = Field(8, ge=0)
+    # who we say we are to Shopify's catalog; its documentation's example until we host our own
+    shopify_agent_profile: str = "https://shopify.dev/ucp/agent-profiles/examples/2026-08-25/valid-with-capabilities.json"
+
     # The product name shown in e-mails and server-rendered copy (ADR 0053).
     app_name: str = "Assistant"
 
@@ -261,6 +269,8 @@ class Settings(BaseSettings):
     results_enabled: bool = False
     # Diary (ADR 0077): off = every /diary route answers 404, nothing is written, the page is hidden.
     diary_enabled: bool = False
+    # Shopping tools (ADR 0085): off = they are hidden everywhere and a step that uses one says so.
+    shopping_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
     coach_max_steps: int = Field(6, ge=1, le=8)

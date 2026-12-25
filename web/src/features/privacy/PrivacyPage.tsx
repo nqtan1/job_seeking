@@ -66,6 +66,7 @@ export function PrivacyPage() {
         <p>{t('privacy.sentry')}</p>
         <p>{t('privacy.posthog')}</p>
         <p>{t('privacy.brevo')}</p>
+        <p>{t('privacy.shops')}</p>
       </section>
 
       <section className="space-y-2">

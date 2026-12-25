@@ -29,6 +29,8 @@ OWN_KEYS = (
     "google_oauth_client_secret",
     "france_travail_client_id",
     "france_travail_client_secret",
+    "serpapi_api_key",
+    "accesstrade_access_key",
     "brevo_api_key",
     "email_sender_address",  # a sender the person verified at Brevo
     "telegram_bot_token",  # their own bot: their own channel

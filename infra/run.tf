@@ -29,7 +29,7 @@ locals {
   # unchanged by deploys. Never rename recruitai-tools.
   tools_base = "https://recruitai-tools-${data.google_project.this.number}.${var.region}.run.app"
   # env var -> Secret Manager id (all containers created in main.tf)
-  secret_env = merge(local.secret_env_base, var.connection_secrets_ready ? local.secret_env_connections : {})
+  secret_env = merge(local.secret_env_base, var.connection_secrets_ready ? local.secret_env_connections : {}, var.shopping_secrets_ready ? local.secret_env_shopping : {})
   secret_env_base = {
     DATABASE_URL                 = "recruitai-database-url"
     FRANCE_TRAVAIL_CLIENT_ID     = "recruitai-france-travail-client-id"
@@ -44,6 +44,10 @@ locals {
     GOOGLE_OAUTH_CLIENT_SECRET = "recruitai-google-oauth-client-secret"
     TELEGRAM_BOT_TOKEN         = "recruitai-telegram-bot-token"
     TELEGRAM_BOT_USERNAME      = "recruitai-telegram-bot-username"
+  }
+  secret_env_shopping = { # shop searches (ADR 0085)
+    SERPAPI_API_KEY        = "recruitai-serpapi-api-key"
+    ACCESSTRADE_ACCESS_KEY = "recruitai-accesstrade-access-key"
   }
   runners = toset(["api", "worker"])
   # Request-bound services (api, tools) answer within Cloud Run's 120 s: one AI call + one retry

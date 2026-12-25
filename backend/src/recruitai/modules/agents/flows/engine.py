@@ -101,7 +101,7 @@ async def execute(
     await db.commit()
     began = time.monotonic()
     try:
-        result = await _advance(
+        result, quiet = await _advance(
             db, llm, kit or tools.default_kit(), org_id=org_id, run_id=run_id
         )
     except _Stop:
@@ -128,15 +128,18 @@ async def execute(
     await flow_repo.finish_run(
         db, org_id=org_id, run_id=run_id, status="done", result=result
     )
-    await report(db, org_id=org_id, run_id=run_id)
+    await report(db, org_id=org_id, run_id=run_id, quiet=quiet)
     await db.commit()
     _log_end(run_id, began, "done")
 
 
-async def report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
-    """Call, in the same transaction, whenever a run ends: the run's own inbox line, then the
-    one about the runs a for_each started."""
-    await _report_run(db, org_id=org_id, run_id=run_id)
+async def report(
+    db: AsyncSession, *, org_id: UUID, run_id: UUID, quiet: bool = False
+) -> None:
+    """Call, in the same transaction, whenever a run ends: the run's own inbox line (not for a
+    ``quiet`` one), then the one about the runs a for_each started."""
+    if not quiet:
+        await _report_run(db, org_id=org_id, run_id=run_id)
     await _report_children(db, org_id=org_id, run_id=run_id)
 
 
@@ -255,7 +258,9 @@ async def _advance(
     *,
     org_id: UUID,
     run_id: UUID,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], bool]:
+    """The result, and whether the run has nothing to tell: a schedule started it and no branch
+    reached a Result ("only if the price is under 300", ADR 0085)."""
     run, graph, agents, steps, order = await _load_run(db, org_id=org_id, run_id=run_id)
     nodes = {n.id: n for n in graph.nodes}
     incoming: dict[UUID, list[g.Edge]] = {n: [] for n in nodes}
@@ -270,6 +275,7 @@ async def _advance(
     started = time.monotonic()
     budget = time_budget(nodes)
     result: dict[str, Any] = {}
+    scheduled = run.trigger == "schedule"
 
     for nid in order:
         node, step = nodes[nid], steps[nid]
@@ -338,7 +344,9 @@ async def _advance(
         status[nid], outputs[nid] = "done", output
         if isinstance(node, g.OutputNode):
             result = output
-    return result
+    ends = [nid for nid, n in nodes.items() if isinstance(n, g.OutputNode)]
+    quiet = bool(ends) and all(status[nid] == "skipped" for nid in ends)
+    return result, quiet and scheduled
 
 
 async def _load_run(

@@ -5,7 +5,8 @@ import { unwrap } from '@/lib/api/unwrap'
 import { isLive } from '@/lib/flowRun'
 import { useInvalidating } from '@/lib/query'
 import { useTools } from '@/lib/tools'
-import { type Graph, type Specs, type VersionSpec, setTools } from './graph'
+import { type Graph, type Specs, type VersionSpec, newId, setTools } from './graph'
+import { detectZone } from './lib'
 
 type S = components['schemas']
 export type Agent = S['AgentOut']
@@ -289,6 +290,46 @@ export const useCreateSchedule = () =>
         }),
       ),
     [SCHEDULES],
+  )
+
+/** A flow, its schedule and a first run, made from a small form. A refused schedule (the account's
+ *  cap) takes the flow away again: nothing half-made stays behind. */
+export const useScheduledFlow = () =>
+  useInvalidating(
+    async (v: {
+      name: string
+      graph: Graph
+      inputs: Record<string, string>
+      when: Pick<ScheduleIn, 'cadence' | 'at_time' | 'weekday'>
+    }) => {
+      const flow = unwrap(
+        await api.POST('/api/v1/flows', {
+          body: { name: v.name, description: '', graph: v.graph, note: '' },
+        }),
+      )
+      const path = { flow_id: flow.id }
+      try {
+        unwrap(
+          await api.POST('/api/v1/flows/{flow_id}/schedules', {
+            params: { path },
+            body: { ...v.when, timezone: detectZone(), inputs: v.inputs },
+          }),
+        )
+      } catch (e) {
+        await api.DELETE('/api/v1/flows/{flow_id}', { params: { path } })
+        throw e
+      }
+      // the first answer now, not at the next hour. Refused (two flows already run)? The flow is
+      // there with its Run button, and the schedule stands.
+      await api
+        .POST('/api/v1/flows/{flow_id}/runs', {
+          params: { path, header: { 'idempotency-key': newId() } },
+          body: { inputs: v.inputs },
+        })
+        .catch(() => undefined)
+      return flow.id
+    },
+    [FLOWS, SCHEDULES, ['today']],
   )
 
 export const useSetScheduleEnabled = () =>

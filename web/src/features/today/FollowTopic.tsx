@@ -5,12 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useScheduledFlow } from '@/features/helpers/api'
 import { type Graph, newId } from '@/features/helpers/graph'
-import { detectZone } from '@/features/helpers/lib'
 import { TimeFields } from '@/features/helpers/Schedules'
-import { api } from '@/lib/api/client'
-import { unwrap } from '@/lib/api/unwrap'
-import { useInvalidating } from '@/lib/query'
 import { useTodayText } from './messages'
 
 const COUNTS = [3, 5, 10]
@@ -71,80 +68,33 @@ function topicGraph(t: Text, daily: boolean): Graph {
   }
 }
 
-type Plan = {
-  topic: string
-  what: string
-  count: number
-  cadence: 'daily' | 'weekly'
-  time: string
-  weekday: number
-}
-
-/** The flow, its schedule and a first run. A refused schedule (the account's cap) takes the flow
- *  away again: nothing half-made stays behind. */
-const useFollow = (t: Text) =>
-  useInvalidating(
-    async (p: Plan) => {
-      const daily = p.cadence === 'daily'
-      const flow = unwrap(
-        await api.POST('/api/v1/flows', {
-          body: {
-            name: p.topic.slice(0, NAME_MAX),
-            description: '',
-            graph: topicGraph(t, daily),
-            note: '',
-          },
-        }),
-      )
-      const path = { flow_id: flow.id }
-      const inputs = { topic: p.topic, what: p.what, count: String(p.count) }
-      try {
-        unwrap(
-          await api.POST('/api/v1/flows/{flow_id}/schedules', {
-            params: { path },
-            body: {
-              cadence: p.cadence,
-              at_time: p.time,
-              weekday: daily ? null : p.weekday,
-              timezone: detectZone(),
-              inputs,
-            },
-          }),
-        )
-      } catch (e) {
-        await api.DELETE('/api/v1/flows/{flow_id}', { params: { path } })
-        throw e
-      }
-      // the first answer now, not next week. Refused (two flows already run)? The block is there
-      // with its Run button, and the schedule stands.
-      await api
-        .POST('/api/v1/flows/{flow_id}/runs', {
-          params: { path, header: { 'idempotency-key': newId() } },
-          body: { inputs },
-        })
-        .catch(() => undefined)
-      return flow.id
-    },
-    [['helper-flows'], ['helper-schedules'], ['today']],
-  )
-
 /** "5 new papers on a topic every week": says what to follow, and the block fills itself. */
 export function FollowTopic({ onMade }: { onMade: (flowId: string) => void }) {
   const t = useTodayText()
   const [topic, setTopic] = useState('')
   const [what, setWhat] = useState<(typeof WHATS)[number]>(WHATS[0])
   const [count, setCount] = useState(5)
-  const [cadence, setCadence] = useState<Plan['cadence']>('weekly')
+  const [cadence, setCadence] = useState<'daily' | 'weekly'>('weekly')
   const [time, setTime] = useState('08:00')
   const [weekday, setWeekday] = useState(0)
-  const follow = useFollow(t)
+  const follow = useScheduledFlow()
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault()
-        const plan = { topic: topic.trim(), what: t(what), count, cadence, time, weekday }
-        if (plan.topic) follow.mutate(plan, { onSuccess: onMade })
+        const said = topic.trim()
+        const daily = cadence === 'daily'
+        if (!said) return
+        follow.mutate(
+          {
+            name: said.slice(0, NAME_MAX),
+            graph: topicGraph(t, daily),
+            inputs: { topic: said, what: t(what), count: String(count) },
+            when: { cadence, at_time: time, weekday: daily ? null : weekday },
+          },
+          { onSuccess: onMade },
+        )
       }}
     >
       <div className="space-y-1.5">
