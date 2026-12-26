@@ -80,11 +80,11 @@ class Meter:
     def received(self, text: str) -> None:
         self._reply += text
 
-    def settle(self, *, ok: bool) -> bool:
+    def settle(self, *, ok: bool, left: bool = False) -> bool:
         """Fill what the provider did not say; True when any figure is an estimate. A call that
-        failed before any reply costs nothing."""
+        failed before any reply costs nothing; one the caller ``left`` costs its prompt."""
         replied = estimate_tokens(self._reply)
-        if not ok and not self.reported and not replied:
+        if not ok and not left and not self.reported and not replied:
             return False
         if not self.reported:
             self.input_tokens = self.input_tokens or self.prompt_estimate

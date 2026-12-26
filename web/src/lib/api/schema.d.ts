@@ -2086,6 +2086,46 @@ export interface paths {
         patch: operations["edit_diary_page_api_v1_diary__page_id__patch"];
         trace?: never;
     };
+    "/api/v1/voice/transcripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description What a short recording says (WAV, 16 kHz, mono, 16 bit, two minutes at most). The sound is not kept.
+         */
+        post: operations["transcribe_voice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speak
+         * @description Say a short text aloud, in the language it is written in.
+         */
+        post: operations["speak_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/works": {
         parameters: {
             query?: never;
@@ -4295,6 +4335,11 @@ export interface components {
         };
         /** Body_put_signature_api_v1_signature_put */
         Body_put_signature_api_v1_signature_put: {
+            /** File */
+            file: string;
+        };
+        /** Body_transcribe_voice */
+        Body_transcribe_voice: {
             /** File */
             file: string;
         };
@@ -6740,6 +6785,11 @@ export interface components {
              */
             diary_enabled: boolean;
             /**
+             * Voice Enabled
+             * @default false
+             */
+            voice_enabled: boolean;
+            /**
              * Flow Draft Enabled
              * @default false
              */
@@ -8566,6 +8616,11 @@ export interface components {
              */
             next: string | null;
         };
+        /** SpeechIn */
+        SpeechIn: {
+            /** Text */
+            text: string;
+        };
         /**
          * SpellIssue
          * @description A verified correction: ``text[start:end] == wrong`` for the text that was sent, with
@@ -9205,6 +9260,14 @@ export interface components {
              * @description What the agent stated from this step.
              */
             claims: components["schemas"]["TraceClaim"][];
+        };
+        /** TranscriptOut */
+        TranscriptOut: {
+            /**
+             * Text
+             * @description What was said; empty when nothing was heard.
+             */
+            text: string;
         };
         /** TransformNode */
         TransformNode: {
@@ -17471,6 +17534,134 @@ export interface operations {
             };
             /** @description The request could not be processed because some values are invalid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    transcribe_voice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe_voice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A service we depend on is temporarily unavailable. Please try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    speak_text: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechIn"];
+            };
+        };
+        responses: {
+            /** @description Raw sound as it is made: 16-bit little-endian PCM, 24 kHz, mono. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/l16;rate=24000;channels=1": unknown;
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A service we depend on is temporarily unavailable. Please try again. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

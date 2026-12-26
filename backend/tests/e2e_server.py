@@ -20,7 +20,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI
 
-from recruitai.ai.dependencies import get_lane, get_llm_gateway
+from recruitai.ai.dependencies import get_lane, get_llm_gateway, get_speech
 from recruitai.ai.gateway import (
     ChatEvent,
     FakeLLMGateway,
@@ -30,6 +30,7 @@ from recruitai.ai.gateway import (
     ToolCall,
     ToolCalls,
 )
+from recruitai.ai.speech import FakeSpeech
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import bind_org, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
@@ -273,6 +274,9 @@ def build_app() -> FastAPI:
     if os.environ.get("E2E_LIVE_LLM") != "1":
         app.dependency_overrides[get_llm_gateway] = lambda: CannedLLMGateway()
         app.dependency_overrides[get_lane] = canned_lane
+        app.dependency_overrides[get_speech] = lambda: FakeSpeech(
+            "What do I have today?"
+        )
     return app
 
 

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.gateway import Lane, LLMGateway
 from recruitai.ai.overrides import effective_settings
 from recruitai.ai.routing import RoutingGateway
+from recruitai.ai.speech import GeminiSpeech, Speech
 from recruitai.config import Provider, Settings, get_settings
 from recruitai.core.db import bind_org, get_db, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
@@ -85,6 +86,21 @@ async def get_llm_gateway(
     return build_llm_gateway(
         await effective_settings(settings, db),
         db,
+        org_id=ctx.org_id,
+        user_id=ctx.user_id,
+    )
+
+
+async def get_speech(
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Speech:
+    """Ears and mouth (ADR 0091), bound to the caller like the gateway."""
+    return GeminiSpeech(
+        client=_gemini_client(),
+        settings=await effective_settings(settings, db),
+        db=db,
         org_id=ctx.org_id,
         user_id=ctx.user_id,
     )

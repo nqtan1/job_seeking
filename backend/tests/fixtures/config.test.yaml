@@ -19,3 +19,5 @@ agents:
   flow_web_search: {provider: gemini}
   flow_draft: {provider: gemini}
   chief: {provider: gemini}
+  voice_listen: {provider: gemini}
+  voice_speak: {provider: gemini}

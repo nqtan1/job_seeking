@@ -2,6 +2,8 @@ import { cn } from 'cn'
 import { SendHorizontal, Sparkles, Square } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DictationRow, MicButton } from '@/features/voice/Dictate'
+import { useDictation } from '@/features/voice/lib'
 import { useT } from '@/i18n'
 import { sendsMessage } from '@/lib/keys'
 import type { ModelChoice } from '@/lib/useModelChoice'
@@ -90,6 +92,8 @@ export function MessageField(p: {
     setView('')
     pill.current?.focus() // the row that had the focus is gone
   }
+  const field = useRef<HTMLTextAreaElement>(null)
+  const mic = useDictation(p, field)
   const ready = !!p.text.trim() || draft.files.length > 0
   const send = () => {
     if (!ready || pending) return
@@ -105,7 +109,7 @@ export function MessageField(p: {
         e.preventDefault()
         send()
       }}
-      onKeyDown={(e) => e.key === 'Escape' && view && close()}
+      onKeyDown={(e) => e.key === 'Escape' && (view ? close() : mic.escape())}
     >
       <div
         {...drop.box}
@@ -115,9 +119,11 @@ export function MessageField(p: {
         )}
       >
         <DraftList draft={draft} disabled={pending} />
+        <DictationRow mic={mic} />
         <div className="flex shrink-0 items-end gap-1">
           <AttachButton draft={draft} disabled={pending} />
           <textarea
+            ref={field}
             aria-label={p.label}
             aria-describedby={hint}
             rows={1}
@@ -134,6 +140,7 @@ export function MessageField(p: {
             }}
             className="max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-base outline-none [field-sizing:content] pointer-coarse:min-h-11 pointer-coarse:py-2.5"
           />
+          <MicButton mic={mic} />
           <SendButton pending={pending} ready={ready} onStop={p.onStop} />
         </div>
         {options.length > 0 && (

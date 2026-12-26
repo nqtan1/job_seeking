@@ -78,6 +78,7 @@ async def read_me(
         cv_review_enabled=settings.cv_review_enabled,
         results_enabled=settings.results_enabled,
         diary_enabled=settings.diary_enabled,
+        voice_enabled=settings.voice_enabled,
         flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
         chief_enabled=settings.helpers_enabled and settings.chief_enabled,
         totp_enabled=settings.totp_enabled,

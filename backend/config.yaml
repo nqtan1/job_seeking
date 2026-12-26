@@ -22,6 +22,8 @@ demo_daily_cap: 200
 # The Results page (ADR 0046): read-only, nothing stored.
 results_enabled: true
 diary_enabled: true
+# Talk to the Assistant and hear it (ADR 0091).
+voice_enabled: true
 # Shopping tools (ADR 0085): on for dev machines.
 shopping_enabled: true
 # Draft a flow from a sentence (ADR 0048): one AI call, saved as a draft, never run or scheduled.
@@ -46,6 +48,9 @@ token_weights:
   gemini-4-hydrogen: {input: 1, output: 5, cached_input: 0.05}
   gemini-4-carbon: {input: 2.7, output: 13.4, cached_input: 0.14}
   gemini-embedding-001: {input: 0.1}
+  # sound: 25 tokens a second in and out
+  gemini-transcribe-1: {input: 0.76, output: 4.5}
+  gemini-3.8-flash-lite-tts: {input: 0.6, output: 7.3}
 
 agents:
   cv_extract: {provider: gemini, model: gemini-3.5-flash-lite}
@@ -72,6 +77,9 @@ agents:
   flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}
   # the Assistant with no job in focus, its plans and reports: give it the best model we have
   chief: {provider: gemini, model: gemini-3.8-flash}
+  # hears a recording; says a text aloud (ADR 0091). Both answer in "eu" (checked 2026-12-26)
+  voice_listen: {provider: gemini, model: gemini-transcribe-1}
+  voice_speak: {provider: gemini, model: gemini-3.8-flash-lite-tts}
 
 # Models a person may pick in a chat or a work (ADR 0079); without a pick the feature keeps its own above.
 chat_models:

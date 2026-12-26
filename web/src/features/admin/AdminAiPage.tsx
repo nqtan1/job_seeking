@@ -106,7 +106,8 @@ function FeatureRow({
         <NativeSelect
           aria-label={t('admin.ai.model_for', { feature: f.feature })}
           value={value}
-          disabled={setModel.isPending}
+          // a speech model is set in config.yaml: no text model can do its work
+          disabled={setModel.isPending || f.feature.startsWith('voice_')}
           onChange={(e) => {
             const [provider, ...rest] = e.target.value.split('/')
             setModel.mutate({ feature: f.feature, provider, model: rest.join('/') })

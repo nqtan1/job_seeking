@@ -144,6 +144,31 @@ def _thinking(
     )
 
 
+async def retrying[R](
+    settings: Settings, make: Callable[[], Awaitable[R]], *, stalls: bool = False
+) -> R:
+    """One provider request with a timeout, retried with backoff on transient failures.
+    ``stalls``: a request still silent after ``STALLED_S`` is dropped and asked again, once."""
+    if stalls and settings.ai_call_timeout_s > STALLED_S:
+        with suppress(TimeoutError):
+            async with asyncio.timeout(STALLED_S):
+                return await retrying(settings, make)
+    delay = 1.0
+    for attempt in range(settings.ai_max_retries + 1):
+        try:
+            return await asyncio.wait_for(make(), timeout=settings.ai_call_timeout_s)
+        except (ClientError, ServerError, httpx.TransportError) as exc:
+            # A dropped connection is as transient as a 503; both back off and retry.
+            retryable = (
+                isinstance(exc, httpx.TransportError) or exc.code in _RETRYABLE_CODES
+            )
+            if not retryable or attempt == settings.ai_max_retries:
+                raise
+            await asyncio.sleep(delay + random.uniform(0, 0.1))
+            delay *= 2
+    raise AssertionError("unreachable")  # the loop always returns or raises
+
+
 def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) -> str:
     """``text`` with [n] where Google says a passage rests on a source (offsets are in UTF-8 bytes).
     ``numbers``: Google's index of a source -> its number in our list."""
@@ -222,7 +247,8 @@ class GeminiGateway:
         config: types.GenerateContentConfig,
         stalls: bool = False,
     ) -> types.GenerateContentResponse:
-        return await self._retrying(
+        return await retrying(
+            self._settings,
             stalls=stalls,
             make=lambda: self._client.aio.models.generate_content(
                 model=model_name,
@@ -230,33 +256,6 @@ class GeminiGateway:
                 config=config,
             ),
         )
-
-    async def _retrying[R](
-        self, make: Callable[[], Awaitable[R]], *, stalls: bool = False
-    ) -> R:
-        """One provider request with a timeout, retried with backoff on transient failures.
-        ``stalls``: a request still silent after ``STALLED_S`` is dropped and asked again, once."""
-        if stalls and self._settings.ai_call_timeout_s > STALLED_S:
-            with suppress(TimeoutError):
-                async with asyncio.timeout(STALLED_S):
-                    return await self._retrying(make)
-        delay = 1.0
-        for attempt in range(self._settings.ai_max_retries + 1):
-            try:
-                return await asyncio.wait_for(
-                    make(), timeout=self._settings.ai_call_timeout_s
-                )
-            except (ClientError, ServerError, httpx.TransportError) as exc:
-                # A dropped connection is as transient as a 503; both back off and retry.
-                retryable = (
-                    isinstance(exc, httpx.TransportError)
-                    or exc.code in _RETRYABLE_CODES
-                )
-                if not retryable or attempt == self._settings.ai_max_retries:
-                    raise
-                await asyncio.sleep(delay + random.uniform(0, 0.1))
-                delay *= 2
-        raise AssertionError("unreachable")  # the loop always returns or raises
 
     def capabilities(self, feature: str | None = None) -> BackendCapabilities:
         return BackendCapabilities()  # function calling and Google Search grounding
@@ -328,13 +327,14 @@ class GeminiGateway:
             with provider_errors(*_SDK_ERRORS):
                 for i in range(0, len(texts), size):
                     batch: list[types.ContentUnion] = [*texts[i : i + size]]
-                    response = await self._retrying(
+                    response = await retrying(
+                        self._settings,
                         partial(
                             client.aio.models.embed_content,
                             model=model_name,
                             contents=batch,
                             config=config,
-                        )
+                        ),
                     )
                     for e in response.embeddings or []:
                         vectors.append(list(e.values or []))
