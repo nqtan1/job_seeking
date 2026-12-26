@@ -40,7 +40,7 @@ ORG_TABLES = (
     "mcp_servers", "tool_checks",
     "evidence", "claims",
     "skills", "skill_versions", "lessons",
-    "calendar_blocks", "chat_files", "todos", "diary_pages", "diary_settings", "answer_ratings",
+    "calendar_blocks", "chat_files", "todos", "diary_pages", "diary_settings", "answer_ratings", "flow_plans", "telegram_updates",
 )  # fmt: skip
 
 
@@ -293,6 +293,20 @@ async def _fill_account(
             text(
                 "INSERT INTO connections (id, org_id, user_id, provider, status, chat_id)"
                 " VALUES (gen_random_uuid(), :o, :u, 'telegram', 'active', floor(random() * 1e12))"
+            ),
+            {**org2, "u": me["user"]["id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO telegram_updates (id, org_id, user_id, update_id, kind)"
+                " VALUES (gen_random_uuid(), :o, :u, floor(random() * 1e12), 'message')"
+            ),
+            {**org2, "u": me["user"]["id"]},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO flow_plans (id, org_id, user_id, flow_id, goal, ai_per_day)"
+                " VALUES (gen_random_uuid(), :o, :u, :f, 'g', 1)"
             ),
             {**org2, "u": me["user"]["id"]},
         )

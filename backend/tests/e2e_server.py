@@ -20,7 +20,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI
 
-from recruitai.ai.dependencies import get_lane, get_llm_gateway
+from recruitai.ai.dependencies import get_lane, get_llm_gateway, get_speech
 from recruitai.ai.gateway import (
     ChatEvent,
     FakeLLMGateway,
@@ -30,10 +30,13 @@ from recruitai.ai.gateway import (
     ToolCall,
     ToolCalls,
 )
+from recruitai.ai.speech import FakeSpeech
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import bind_org, new_session
+from recruitai.core.errors import AiBlocked
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.main import create_app
+from recruitai.modules.agents.flows import plans
 from recruitai.modules.agents.helpers.runner import Plan, TextResult
 from recruitai.modules.candidates.schemas import (
     CVInformation,
@@ -145,6 +148,32 @@ CANNED: dict[str, Any] = {
 }
 
 
+# what the Assistant plans when asked to watch a price (ADR 0090)
+WATCH = plans.Plan.model_validate(
+    {
+        "kind": "steps",
+        "name": "Bike price watch",
+        "goal": "Watch the price of a gravel bike.",
+        "steps": [
+            {
+                "step": "web_search",
+                "title": "Find today's price",
+                "inputs": [{"name": "query", "value": "price of {{start.item}}"}],
+            },
+            {
+                "step": "save_note",
+                "title": "Keep it",
+                "inputs": [
+                    {"name": "title", "value": "Bike price"},
+                    {"name": "body", "value": "{{s1.answer}}"},
+                ],
+            },
+        ],
+        "start": [{"name": "item", "value": "gravel bike"}],
+        "cadence": "daily",
+        "at_time": "07:30",
+    }
+)
 PLAN = "# Study plan\n\n1. Read\n2. Write\n\n| Week | Work |\n|---|---|\n| 1 | Read |"
 
 
@@ -183,6 +212,8 @@ def _canned_field(annotation: Any) -> Any:
 
 class CannedLLMGateway(FakeLLMGateway):
     async def generate(self, *, schema: type, **_: object) -> Any:  # type: ignore[override]
+        if schema is plans.Plan:
+            return WATCH
         if schema.__name__ in CANNED:
             return CANNED[schema.__name__]
         # a helper's own result shape (a role's fields): a plain canned answer for each field
@@ -198,9 +229,15 @@ class CannedLLMGateway(FakeLLMGateway):
         """A flow's chat asks its first agent, then answers; asked for a PDF, a chat makes one; any
         other chat answers at once."""
         first = kwargs["turns"][0]
+        if "Refuse this" in first.text:  # what the vendor's safety filter does
+            raise AiBlocked()
         if len(kwargs["turns"]) == 1 and "my plan as a PDF" in first.text:
             args = {"title": "Study plan", "content": PLAN, "format": "pdf"}
             yield ToolCalls([ToolCall(MAKE, args)], None)
+            return
+        if len(kwargs["turns"]) == 1 and "Watch bike prices" in first.text:
+            args = {"request": "Watch the price of a gravel bike every morning"}
+            yield ToolCalls([ToolCall("make_plan", args)], None)
             return
         if "Lyon or Paris" in first.text and "offers" not in first.text:
             if len(kwargs["turns"]) == 1:
@@ -240,6 +277,9 @@ def build_app() -> FastAPI:
     if os.environ.get("E2E_LIVE_LLM") != "1":
         app.dependency_overrides[get_llm_gateway] = lambda: CannedLLMGateway()
         app.dependency_overrides[get_lane] = canned_lane
+        app.dependency_overrides[get_speech] = lambda: FakeSpeech(
+            "What do I have today?"
+        )
     return app
 
 

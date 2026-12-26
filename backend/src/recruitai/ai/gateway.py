@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import Settings
-from recruitai.core.errors import AppError, UpstreamUnavailable
+from recruitai.core.errors import AiBlocked, AppError, UpstreamUnavailable
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -254,7 +254,8 @@ Lane = Callable[[], AbstractAsyncContextManager[tuple[AsyncSession, LLMGateway]]
 def provider_errors(*sdk_errors: type[BaseException]) -> Iterator[None]:
     """Turn a provider's failures into the one clean error clients see: a timeout becomes
     ``ai_timeout`` and any of the SDK's own errors becomes ``ai_unavailable``. The message is
-    fixed (SDK text could echo request content) and the cause stays chained for debugging."""
+    fixed (SDK text could echo request content) and the cause stays chained for debugging.
+    A refusal by the provider's safety filter is ``AiBlocked``, not an outage."""
     try:
         yield
     except TimeoutError as exc:
@@ -262,6 +263,8 @@ def provider_errors(*sdk_errors: type[BaseException]) -> Iterator[None]:
             "The AI provider timed out.", code="ai_timeout"
         ) from exc
     except sdk_errors as exc:
+        if getattr(exc, "code", None) in ("content_filter", "data_inspection_failed"):
+            raise AiBlocked() from exc  # what OpenAI-compatible servers and Qwen answer
         raise UpstreamUnavailable(
             "The AI provider is unavailable.", code="ai_unavailable"
         ) from exc

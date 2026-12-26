@@ -43,7 +43,7 @@ from recruitai.ai.gateway import (
 from recruitai.ai.metering import Meter, estimate_prompt
 from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
-from recruitai.core.errors import UpstreamUnavailable, ValidationFailed
+from recruitai.core.errors import AiBlocked, UpstreamUnavailable, ValidationFailed
 
 
 def _sanitize_base_url(url: str | None) -> str | None:
@@ -414,6 +414,8 @@ class QwenGateway:
                     if chunk.usage is not None:
                         _count(call, chunk.usage)
                     delta = chunk.choices[0].delta if chunk.choices else None
+                    if delta and chunk.choices[0].finish_reason == "content_filter":
+                        raise AiBlocked()
                     for tc in (delta.tool_calls if delta else None) or []:
                         slot = pending.setdefault(
                             tc.index, {"id": "", "name": "", "arguments": ""}

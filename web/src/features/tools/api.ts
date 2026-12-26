@@ -65,6 +65,16 @@ export const useConnections = () =>
     queryFn: async () => unwrap(await api.GET('/api/v1/connections')),
   })
 
+/** What the linked Telegram is used for, saved at once. */
+export function useSaveTelegram() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: S['TelegramPatch']) =>
+      unwrap(await api.PATCH('/api/v1/connections/telegram', { body })),
+    onSuccess: (data) => qc.setQueryData(K.connections, data),
+  })
+}
+
 /** Start connecting Google: a recent sign-in, then off to Google's consent page. */
 export function useConnectGoogle() {
   const stepUp = useStepUp()

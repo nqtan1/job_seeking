@@ -33,6 +33,8 @@ export default {
   'err.reauth_required': 'Vui lòng đăng nhập lại để xác nhận đó là bạn.',
   'err.forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'err.not_found': 'Không tìm thấy mục này. Có thể nó đã bị xóa.',
+  'err.chat_busy': 'Trợ lý vẫn đang trả lời, có thể trên Telegram. Hãy thử lại sau giây lát.',
+  'err.plan_budget': 'Kế hoạch này đã dùng hết lượt AI của hôm nay.',
   'err.conflict': 'Thao tác xung đột với trạng thái hiện tại. Hãy tải lại và thử lại.',
   'err.run_live':
     'Lần chạy này, hoặc một lần chạy do nó khởi động, vẫn đang chạy. Hãy chờ nó kết thúc.',
@@ -41,6 +43,7 @@ export default {
   'err.quota_exceeded': 'Bạn đã đạt giới hạn thao tác AI hôm nay. Hãy thử lại vào ngày mai.',
   'err.ai_unavailable': 'Dịch vụ AI hiện không khả dụng. Vui lòng thử lại sau ít phút.',
   'err.ai_timeout': 'Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại.',
+  'err.ai_blocked': 'Lớp bảo vệ đã chặn yêu cầu này: có thể gây hại hoặc không được hỗ trợ.',
   'err.ai_response_invalid': 'Không thể dùng câu trả lời của AI. Vui lòng thử lại.',
   'err.upstream_unavailable':
     'Một dịch vụ chúng tôi phụ thuộc đang không khả dụng. Hãy thử lại sau.',

@@ -27,10 +27,14 @@ demo_daily_cap: 200
 results_enabled: true
 # Diary (ADR 0077): on for the owner's trial on dev.
 diary_enabled: true
+# Talk to the Assistant and hear it (ADR 0091). On for the trial on dev (owner, 2026-12-26).
+voice_enabled: true
 # Shopping tools (ADR 0085): off until the sources are checked with real keys.
 shopping_enabled: false
 # Draft a flow from a sentence (ADR 0048): on.
 flow_draft_enabled: true
+# The Assistant as chief: plans, reports, Telegram chat (ADR 0090). On for the trial on dev (owner, 2026-12-26).
+chief_enabled: true
 # Two-step sign-in in Settings: on once the project is upgraded to Identity Platform and TOTP MFA
 # is enabled (infra var totp_mfa, ADR 0050); dev is still plain Firebase Auth (2026-12-14).
 totp_enabled: false
@@ -60,6 +64,13 @@ agents:
   flow_web_search: {provider: gemini, model: gemini-3.8-flash}
   # a sentence -> a draft flow from existing blocks (one short structured call)
   flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}
+  # the Assistant with no job in focus, its plans and reports: give it the best model we have
+  chief: {provider: gemini, model: gemini-3.8-flash}
+  # hears a recording; says a text aloud (ADR 0091). Both answer in "eu" (checked 2026-12-26)
+  voice_listen: {provider: gemini, model: gemini-transcribe-1}
+  voice_speak: {provider: gemini, model: gemini-3.8-flash-lite-tts}
+  # who answers when the person talks (ADR 0093): the first word must come fast
+  talk: {provider: gemini, model: gemini-3.5-flash-lite}
 
 # Models a person may pick in a chat or a work (ADR 0079); without a pick the feature keeps its own above.
 chat_models:
@@ -81,3 +92,6 @@ token_weights:
   gemini-4-hydrogen: {input: 1, output: 5, cached_input: 0.05}
   gemini-4-carbon: {input: 2.7, output: 13.4, cached_input: 0.14}
   gemini-embedding-001: {input: 0.1}
+  # sound: 25 tokens a second in and out
+  gemini-transcribe-1: {input: 0.76, output: 4.5}
+  gemini-3.8-flash-lite-tts: {input: 0.6, output: 7.3}

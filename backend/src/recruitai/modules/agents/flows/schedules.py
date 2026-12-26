@@ -100,6 +100,43 @@ async def create_schedule(
     return schedule
 
 
+async def put(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, flow_id: UUID, data: ScheduleIn
+) -> FlowSchedule:
+    """The flow's one schedule: the first one is updated in place (and on again), else made."""
+    existing = await repo.list_schedules(db, org_id=org_id, flow_id=flow_id)
+    if not existing:
+        return await create_schedule(
+            db, org_id=org_id, user_id=user_id, flow_id=flow_id, data=data
+        )
+    s = existing[0]
+    await flow_runs.prepare_run(
+        db,
+        org_id=org_id,
+        flow_id=flow_id,
+        data=RunIn(inputs=data.inputs, job_id=data.job_id),
+    )
+    values: dict[str, object] = {
+        "cadence": data.cadence,
+        "at_time": data.at_time,
+        "weekday": data.weekday,
+        "inputs": dict(data.inputs),
+        "enabled": True,
+        "paused_reason": None,
+        "consecutive_failures": 0,
+        "next_run_at": next_run(
+            data.cadence,
+            data.at_time,
+            data.weekday,
+            data.timezone,
+            datetime.now(UTC),
+        ),
+    }
+    await repo.update_schedule(db, org_id=org_id, schedule_id=s.id, values=values)
+    await db.commit()
+    return s
+
+
 async def list_schedules(
     db: AsyncSession, *, org_id: UUID, flow_id: UUID
 ) -> list[FlowSchedule]:
@@ -304,6 +341,14 @@ async def _start(db: AsyncSession, c: _Claim, now: datetime) -> int:
             db, org_id=c.org_id, schedule_id=c.id, values={"next_run_at": now}
         )
         await db.commit()
+    except (
+        flow_runs.PlanBudget
+    ) as exc:  # the plan's day is spent: a skip, not a failure
+        await db.rollback()
+        logger.info(
+            "scheduled run skipped",
+            extra={"schedule_id": str(c.id), "code": exc.code},
+        )
     except AppError as exc:
         await db.rollback()
         logger.info(

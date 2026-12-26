@@ -8,6 +8,7 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  Workflow,
 } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -20,10 +21,16 @@ import { companyOf } from '@/features/job-search/label'
 import { useLibraryText } from '@/features/library/messages'
 import { ScopePicker, type ScopeBar } from '@/features/library/ScopeBar'
 import { useT, type Key } from '@/i18n'
+import { useMe } from '@/lib/me'
 import type { ModelChoice } from '@/lib/useModelChoice'
+import { useChiefText } from './chiefText'
 import { useDeleteConversation, type Citation } from './api'
 import { plainBlocks } from './blocks'
 import type { DraftFiles } from './files'
+import { TalkBar, TalkButton, TalkNote } from '@/features/voice/Talk'
+import { useVoiceText } from '@/features/voice/messages'
+import { useTalk } from '@/features/voice/conversation'
+import type { Hearer, Reply } from './turn'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
 import { MessageField } from './MessageField'
@@ -112,9 +119,18 @@ export function Bubble({
   )
 }
 
-/** A new chat: a greeting and four starters, as ruled rows. */
-export function ChatHome({ send }: { send: (content: string) => Promise<void> }) {
+/** A new chat: a greeting and starters, as ruled rows. `chief`: the Assistant's own chat, which
+ *  can also set things up. */
+export function ChatHome({
+  send,
+  chief,
+}: {
+  send: (content: string) => Promise<void>
+  chief?: boolean
+}) {
   const t = useT()
+  const text = useChiefText()
+  const setsUp = !!useMe().data?.chief_enabled && chief
   return (
     <section className="space-y-4 pt-4 sm:pt-10">
       <div className="space-y-1">
@@ -122,6 +138,13 @@ export function ChatHome({ send }: { send: (content: string) => Promise<void> })
         <h2 className="font-display text-3xl leading-tight">{t('coach.home')}</h2>
       </div>
       <div className="divide-y divide-rule border-y border-rule">
+        {setsUp &&
+          (['watch', 'news'] as const).map((key) => (
+            <button key={key} className={row} onClick={() => void send(text(`start.${key}.send`))}>
+              <Workflow className="size-4 shrink-0 text-vermilion" aria-hidden />
+              {text(`start.${key}`)}
+            </button>
+          ))}
         {PROMPTS.map(({ icon: Icon, key }) => (
           <button
             key={key}
@@ -214,19 +237,37 @@ export function Composer(props: {
   draft: DraftFiles
   pending: boolean
   send: (content: string) => Promise<void>
+  /** The open chat, and how a spoken message is sent to it (ADR 0093). */
+  chat: string | undefined
+  /** The agent or flow a new chat will be with. */
+  who?: string | null
+  say: (content: string, hearer: Hearer) => Promise<Reply>
   onStop: () => void
   focus: Focus
   choice: ModelChoice
   scope?: Scope
 }) {
   const t = useT()
-  const { focus, send, scope, ...box } = props
+  const { focus, send, scope, chat, who, say, ...box } = props
+  const v = useVoiceText()
+  const talk = useTalk({
+    id: chat,
+    about: `${who ?? ''} ${focus.jobId ?? ''}`,
+    busy: props.pending,
+    say,
+    stop: props.onStop,
+    says: { table: v('voice.table'), math: v('voice.math'), formula: v('voice.formula') },
+  })
+  const enabled = useMe().data?.voice_enabled && !!navigator.mediaDevices?.getUserMedia
   const job = useJobOption(focus)
   const where = useScopeOption(scope)
+  if (talk.step !== 'off') return <TalkBar view={talk} />
   return (
     <>
+      <TalkNote view={talk} />
       <MessageField
         {...box}
+        talk={enabled && <TalkButton />}
         label={t('coach.message_aria')}
         placeholder={t('coach.placeholder')}
         maxLength={MAX_MESSAGE}

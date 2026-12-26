@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from weakref import WeakKeyDictionary
 
+import anyio
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -36,10 +37,12 @@ from recruitai.ai.gateway import QuotaExceeded
 from recruitai.ai.metering import Meter, units
 from recruitai.config import get_settings
 from recruitai.core.db import Base
+from recruitai.core.errors import Forbidden
 from recruitai.core.ids import new_id
 from recruitai.modules.identity.models import User
 
 NO_LIMIT = 1_000_000  # the "quota" of a follow-up call: counted, never refused
+LISTEN, SPEAK = "voice_listen", "voice_speak"  # ADR 0091
 
 
 class AiCall(Base):
@@ -89,16 +92,29 @@ class AiCall(Base):
     )
 
 
+# Voice has its own daily limits, in the tokens of what is bounded: (setting, what it counts).
+_VOICE_LIMITS = {
+    LISTEN: ("voice_daily_listen_tokens", AiCall.input_tokens),
+    SPEAK: ("voice_daily_speak_tokens", AiCall.output_tokens),
+}
+_VOICE_RESERVE = 3_000  # held while a voice call runs: two minutes of sound
+
+
+def _today_start() -> datetime:
+    today = datetime.now(UTC).date()
+    return datetime.combine(today, datetime.min.time(), tzinfo=UTC)
+
+
 async def used_today(
     session: AsyncSession, *, user_id: uuid.UUID | None = None
 ) -> tuple[int, int]:
     """(calls, token units) of one user, or (no ``user_id``) everyone. "Today" is UTC midnight,
-    matching ``created_at``'s timezone. Calls still running count their reservation."""
-    today = datetime.now(UTC).date()
-    today_start = datetime.combine(today, datetime.min.time(), tzinfo=UTC)
+    matching ``created_at``'s timezone. Calls still running count their reservation. Voice calls
+    weigh their units but are not in the number of calls (ADR 0091)."""
     query = select(
-        func.count(AiCall.id), func.coalesce(func.sum(AiCall.units), 0)
-    ).where(AiCall.created_at >= today_start)
+        func.count(AiCall.id).filter(AiCall.feature.not_in(_VOICE_LIMITS)),
+        func.coalesce(func.sum(AiCall.units), 0),
+    ).where(AiCall.created_at >= _today_start())
     if user_id is not None:
         query = query.where(AiCall.user_id == user_id)
     calls, spent = (await session.execute(query)).one()
@@ -179,6 +195,35 @@ async def _platform_used_up(session: AsyncSession) -> bool:
     )
 
 
+async def _voice_used_up(
+    session: AsyncSession, *, user_id: uuid.UUID, feature: str
+) -> bool:
+    """A voice call: the shared token budgets and its own daily limit, never the number of calls."""
+    verified, high = await _standing(session, user_id)
+    if not verified:
+        await session.rollback()
+        raise Forbidden(
+            "Confirm your e-mail address to use voice.", code="email_unverified"
+        )
+    _, spent = await used_today(session, user_id=user_id)
+    if spent >= await effective_token_quota(session, user_id=user_id):
+        return True
+    if high:
+        return False
+    settings = get_settings()
+    if (await used_today(session))[1] >= settings.ai_daily_tokens_global:
+        return True
+    limit, column = _VOICE_LIMITS[feature]
+    used = await session.scalar(
+        select(func.coalesce(func.sum(column), 0)).where(
+            AiCall.user_id == user_id,
+            AiCall.feature == feature,
+            AiCall.created_at >= _today_start(),
+        )
+    )
+    return int(used or 0) >= int(getattr(settings, limit))
+
+
 async def check_quota(session: AsyncSession, *, user_id: uuid.UUID, quota: int) -> None:
     """Refuse up front (``QuotaExceeded``) work a task would run later, when today's calls or
     tokens are already used up. ``reserve_call`` still decides for each call."""
@@ -203,27 +248,33 @@ async def reserve_call(
     ``ai_call_reserve_tokens`` and ``status='error'``: if the process dies mid-call it stays
     counted, which is the safe side for cost. ``finish_call`` fills in the real outcome.
     Commits, which also releases the lock and keeps a transaction from sitting idle during the
-    model call. ``quota >= NO_LIMIT`` (a follow-up of a started turn) is never refused."""
+    model call. ``quota >= NO_LIMIT`` (a follow-up of a started turn) is never refused.
+    A voice feature has its own rules and ignores ``quota`` (``_voice_used_up``)."""
     await session.execute(
         select(func.pg_advisory_xact_lock(func.hashtextextended(str(user_id), 0)))
     )
-    if quota < NO_LIMIT and (
-        (
-            not (await _standing(session, user_id))[1]
-            and await _platform_used_up(session)
+    if feature in _VOICE_LIMITS:
+        refused = await _voice_used_up(session, user_id=user_id, feature=feature)
+    else:
+        refused = quota < NO_LIMIT and (
+            (
+                not (await _standing(session, user_id))[1]
+                and await _platform_used_up(session)
+            )
+            or await _used_up(session, user_id=user_id, quota=quota)
         )
-        or await _used_up(session, user_id=user_id, quota=quota)
-    ):
+    if refused:
         await session.rollback()
         raise QuotaExceeded()
+    held = _VOICE_RESERVE  # calls made side by side see each other
     call = AiCall(
         org_id=org_id,
         user_id=user_id,
         feature=feature,
         model=model,
         prompt_version=prompt_version,
-        input_tokens=0,
-        output_tokens=0,
+        input_tokens=held if feature == LISTEN else 0,
+        output_tokens=held if feature == SPEAK else 0,
         units=get_settings().ai_call_reserve_tokens,
         estimated=True,
         latency_ms=0,
@@ -337,33 +388,39 @@ async def tracked_call(
         )
     meter = Meter()
     started = time.perf_counter()
-    status = "error"
+    status, left = "error", False
     try:
         yield meter
         status = "ok"
+    except (asyncio.CancelledError, GeneratorExit):
+        left = True
+        raise
     finally:
-        estimated = meter.settle(ok=status == "ok")
-        async with _lock_for(session):
-            await finish_call(
-                session,
-                call_id,
-                input_tokens=meter.input_tokens,
-                output_tokens=meter.output_tokens,
-                cached_tokens=meter.cached_tokens,
-                estimated=estimated,
-                model=meter.model,
-                units=0
-                if meter.own
-                else units(
-                    get_settings().token_weights,
-                    meter.model or model,
-                    input=meter.input_tokens,
-                    output=meter.output_tokens,
-                    cached=meter.cached_tokens,
-                ),
-                latency_ms=int((time.perf_counter() - started) * 1000),
-                status=status,
-            )
+        # Shielded: a client that leaves a stream cancels this task's whole scope, and the row
+        # must still say what the call cost.
+        with anyio.CancelScope(shield=True):
+            estimated = meter.settle(ok=status == "ok", left=left)
+            async with _lock_for(session):
+                await finish_call(
+                    session,
+                    call_id,
+                    input_tokens=meter.input_tokens,
+                    output_tokens=meter.output_tokens,
+                    cached_tokens=meter.cached_tokens,
+                    estimated=estimated,
+                    model=meter.model,
+                    units=0
+                    if meter.own
+                    else units(
+                        get_settings().token_weights,
+                        meter.model or model,
+                        input=meter.input_tokens,
+                        output=meter.output_tokens,
+                        cached=meter.cached_tokens,
+                    ),
+                    latency_ms=int((time.perf_counter() - started) * 1000),
+                    status=status,
+                )
 
 
 async def usage_since(

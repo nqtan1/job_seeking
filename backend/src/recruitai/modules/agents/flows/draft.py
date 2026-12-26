@@ -6,7 +6,7 @@ only returned as a suggestion."""
 import re
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import Any
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -65,7 +65,13 @@ def _catalogue(blocks: dict[str, registry.Tool], agents: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
-def _schedule(plan: DraftPlan) -> DraftSchedule | None:
+class Timed(Protocol):
+    cadence: Literal["none", "hourly", "daily", "weekly"]
+    at_time: str
+    weekday: int | None
+
+
+def _schedule(plan: Timed) -> DraftSchedule | None:
     if plan.cadence == "none":
         return None
     if plan.cadence == "hourly":

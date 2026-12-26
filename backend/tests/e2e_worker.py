@@ -28,6 +28,7 @@ from recruitai.core.errors import UpstreamUnavailable
 from recruitai.modules.agents.blocks import tools as blocks
 from recruitai.modules.agents.blocks.research import ResearchQueries, ResearchText
 from recruitai.modules.agents.helpers.runner import TextResult
+from recruitai.modules.coach.reports import Report
 from recruitai.modules.cvreview.schemas import (
     BlockComment,
     LlmDimension,
@@ -128,6 +129,8 @@ class ScriptedFit(FakeLLMGateway):
             return cv_review(parts)
         if schema is LetterDraft:  # POST /letters runs in the worker
             return LETTER_DRAFT
+        if schema is Report:  # what a planned flow found (ADR 0090)
+            return Report(text="Best price today: 900 EUR.")
         if schema is DiaryDraft:  # POST /diary runs in the worker
             return DIARY_DRAFT
         score = fit_score(parts)

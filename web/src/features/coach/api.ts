@@ -8,12 +8,11 @@ import { unwrap } from '@/lib/api/unwrap'
 import { useInvalidating } from '@/lib/query'
 import { StreamCut } from './lib'
 
-/** The user's chats: every conversation but the Assistant inbox (Home shows that one). */
+/** The user's conversations, the Assistant one included (`ChatList` decides what shows). */
 export const useChats = () =>
   useQuery({
     queryKey: ['conversations'],
     queryFn: async () => unwrap(await api.GET('/api/v1/coach/conversations')),
-    select: (list) => list.filter((c) => c.kind !== 'assistant'),
   })
 
 export const useConversation = (id: string | undefined) =>
@@ -59,7 +58,8 @@ export function useDeleteConversation() {
 export const fetchMessages = async (id: string) =>
   unwrap(
     await api.GET('/api/v1/coach/conversations/{conversation_id}/messages', {
-      params: { path: { conversation_id: id } },
+      // the newest ones: the Assistant conversation grows for ever
+      params: { path: { conversation_id: id }, query: { latest: true } },
     }),
   )
 
@@ -144,10 +144,11 @@ export const streamMessage = (
   signal?: AbortSignal,
   fileIds: string[] = [],
   model?: string,
+  spoken = false,
 ) =>
   stream(
     `/api/v1/coach/conversations/${conversationId}/messages`,
-    { content, file_ids: fileIds, model },
+    { content, file_ids: fileIds, model, spoken },
     onEvent,
     signal,
   ).then(() => track('chat_sent'))

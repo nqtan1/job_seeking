@@ -35,6 +35,9 @@ export default {
   'err.reauth_required': 'Veuillez vous reconnecter pour confirmer votre identité.',
   'err.forbidden': 'Vous n’avez pas le droit d’effectuer cette action.',
   'err.not_found': 'Impossible de trouver cet élément. Il a peut-être été supprimé.',
+  'err.chat_busy':
+    'L’Assistant est encore en train de répondre, peut-être sur Telegram. Réessayez dans un instant.',
+  'err.plan_budget': 'Ce plan a utilisé ses utilisations de l’IA pour aujourd’hui.',
   'err.conflict': 'Cela entre en conflit avec l’état actuel. Rechargez et réessayez.',
   'err.run_live':
     'Cette exécution, ou une qu’elle a lancée, est encore en cours. Attendez qu’elle se termine.',
@@ -43,6 +46,8 @@ export default {
   'err.quota_exceeded': 'Vous avez atteint la limite quotidienne d’actions IA. Réessayez demain.',
   'err.ai_unavailable': 'Le service d’IA est indisponible pour le moment. Réessayez bientôt.',
   'err.ai_timeout': 'Le service d’IA a mis trop de temps à répondre. Veuillez réessayer.',
+  'err.ai_blocked':
+    'Le garde-fou a bloqué cette demande : elle peut être dangereuse ou n’est pas prise en charge.',
   'err.ai_response_invalid': 'La réponse de l’IA n’a pas pu être utilisée. Veuillez réessayer.',
   'err.upstream_unavailable': 'Un service dont nous dépendons est indisponible. Réessayez bientôt.',
   'err.consent_required': 'Votre consentement est d’abord nécessaire.',

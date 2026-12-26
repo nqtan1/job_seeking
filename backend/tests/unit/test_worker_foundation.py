@@ -26,11 +26,12 @@ def test_batch_tasks_have_low_priority() -> None:
 
 async def test_stalled_paid_step_is_failed_not_retried() -> None:
     calls: list[tuple[object, Status]] = []
+    asked: list[object] = []
 
     class Manager:
         async def get_stalled_jobs(self, **kw: object) -> list[object]:
-            assert kw["task_name"] == NEVER_RETRY
-            return ["job"]
+            asked.append(kw["task_name"])
+            return ["job"] if kw["task_name"] == NEVER_RETRY else []
 
         async def finish_job(
             self, job: object, status: Status, delete_job: bool
@@ -39,6 +40,8 @@ async def test_stalled_paid_step_is_failed_not_retried() -> None:
 
     assert await fail_stalled_steps(Manager()) == 1
     assert calls == [("job", Status.FAILED)]
+    # also the jobs that hold a lock: a killed worker must not keep Telegram silent for good
+    assert asked == [NEVER_RETRY, "coach:telegram_turn", "agents:poll_telegram"]
 
 
 def test_pdfium_lock_gives_up_instead_of_waiting(

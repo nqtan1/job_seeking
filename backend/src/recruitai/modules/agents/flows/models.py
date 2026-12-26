@@ -139,6 +139,34 @@ class FlowSchedule(Base):
     )
 
 
+class FlowPlan(Base):
+    """A flow the Assistant set up from a plan the person confirmed (ADR 0090): what they asked for and
+    how many AI calls its runs may take a day. Row-level security (0080)."""
+
+    __tablename__ = "flow_plans"
+    __table_args__ = (
+        CheckConstraint("ai_per_day >= 0", name="ai_per_day"),
+        UniqueConstraint("flow_id"),
+        Index("ix_flow_plans_org_id", "org_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    flow_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("flows.id", ondelete="CASCADE"), nullable=False
+    )
+    goal: Mapped[str] = mapped_column(String(1000), nullable=False)
+    ai_per_day: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class FlowRun(Base):
     __tablename__ = "flow_runs"
     __table_args__ = (

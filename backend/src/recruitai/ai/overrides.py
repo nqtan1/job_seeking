@@ -13,6 +13,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, String, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from recruitai.ai.usage import LISTEN, SPEAK
 from recruitai.config import AGENTS, AgentLLM, Provider, Settings
 from recruitai.core.db import Base
 from recruitai.core.errors import NotFound, ValidationFailed
@@ -120,6 +121,8 @@ def allowed_models(settings: Settings) -> dict[Provider, list[str]]:
 def _validate(settings: Settings, feature: str, provider: str, model: str) -> None:
     if feature not in AGENTS:
         raise NotFound("Unknown AI feature.")
+    if feature in (LISTEN, SPEAK):  # a speech model: none of the text models can do it
+        raise ValidationFailed("The model of this feature is set in config.yaml only.")
     allowed: dict[str, list[str]] = {k: v for k, v in allowed_models(settings).items()}
     if model not in allowed.get(provider, []):
         raise ValidationFailed("That provider and model are not allowed here.")

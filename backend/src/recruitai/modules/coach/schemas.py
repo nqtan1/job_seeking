@@ -71,6 +71,9 @@ class MessageIn(BaseModel):
         description="Files uploaded to this conversation, to send with the message.",
     )
     model: ModelChoice = None
+    spoken: bool = Field(
+        False, description="Said aloud, and the answer will be: a short, fast one."
+    )
 
     @model_validator(mode="after")
     def _says_something(self) -> "MessageIn":
@@ -233,7 +236,7 @@ class MessageMeta(BaseModel):
     degraded: list[str] = Field(
         default_factory=list,
         description="Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, "
-        "check_failed, file_not_shown.",
+        "check_failed, file_not_shown, sensitive_hidden, blocked.",
     )
     actions: list[ProposalMeta] = Field(
         default_factory=list,

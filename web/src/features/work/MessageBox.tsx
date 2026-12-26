@@ -24,7 +24,8 @@ export function MessageBox({ workId }: { workId: string }) {
       { message: text.trim(), files: draft.files, model: choice.model },
       {
         onSuccess: () => {
-          setText('')
+          // words dictated while it was on its way stay for the next message
+          setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now))
           draft.reset()
         },
       },

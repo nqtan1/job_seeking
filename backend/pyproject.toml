@@ -175,6 +175,13 @@ type = "forbidden"
 source_modules = ["recruitai.modules.documents"]
 forbidden_modules = ["recruitai.modules.work.context", "recruitai.modules.work.evidence", "recruitai.modules.work.loop", "recruitai.modules.work.models", "recruitai.modules.work.repository", "recruitai.modules.work.review", "recruitai.modules.work.router", "recruitai.modules.work.schemas", "recruitai.modules.work.tasks"]
 allow_indirect_imports = true
+[[tool.importlinter.contracts]]
+name = "ai.speech does not import the modules (ADR 0089, 0091)"
+type = "forbidden"
+source_modules = ["recruitai.ai.speech"]
+forbidden_modules = ["recruitai.modules"]
+# ai.usage reads the User model (an older debt): only direct imports count
+allow_indirect_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

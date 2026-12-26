@@ -6,7 +6,10 @@ import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { useConnectGoogle, useConnections, useDisconnectGoogle } from './api'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Switch } from '@/components/ui/switch'
+import { useMe } from '@/lib/me'
+import { useConnectGoogle, useConnections, useDisconnectGoogle, useSaveTelegram } from './api'
 import { type ToolsKey, useToolsText } from './messages'
 import { SetupGuideButton } from './SetupGuide'
 
@@ -96,11 +99,60 @@ export function TelegramPanel() {
   const t = useToolsText()
   return (
     <AccountPanel provider="telegram" lead="tools.telegram_lead">
-      {() => (
-        <Link to="/accounts" className={buttonVariants({ variant: 'outline' })}>
-          {t('tools.manage_telegram')}
-        </Link>
+      {(status) => (
+        <div className="space-y-3">
+          {status === 'active' && <TelegramChoices />}
+          <Link to="/accounts" className={buttonVariants({ variant: 'outline' })}>
+            {t('tools.manage_telegram')}
+          </Link>
+        </div>
       )}
     </AccountPanel>
+  )
+}
+
+const REPORTS = ['all', 'problems', 'none'] as const
+
+/** The chief on Telegram (ADR 0090): may the person chat there, and what is sent there. */
+function TelegramChoices() {
+  const t = useToolsText()
+  const chief = !!useMe().data?.chief_enabled
+  const linked = useConnections().data?.items.find((c) => c.provider === 'telegram')
+  const save = useSaveTelegram()
+  if (!chief || !linked) return null
+  // what is being saved shows at once
+  const chat = save.isPending
+    ? (save.variables.chat_enabled ?? linked.chat_enabled)
+    : linked.chat_enabled
+  const reports = save.isPending ? (save.variables.reports ?? linked.reports) : linked.reports
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <span id="tg-chat" className="t-body min-w-0 flex-1">
+          {t('tools.tg.chat')}
+        </span>
+        <Switch
+          aria-labelledby="tg-chat"
+          on={chat}
+          disabled={save.isPending}
+          onChange={(on) => save.mutate({ chat_enabled: on })}
+        />
+      </div>
+      <label className="t-body flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1">{t('tools.tg.reports')}</span>
+        <NativeSelect
+          size="sm"
+          value={reports}
+          onChange={(e) => save.mutate({ reports: e.target.value as (typeof REPORTS)[number] })}
+        >
+          {REPORTS.map((r) => (
+            <NativeSelectOption key={r} value={r}>
+              {t(`tools.tg.${r}`)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </label>
+      <ErrorMessage error={save.error} />
+    </div>
   )
 }

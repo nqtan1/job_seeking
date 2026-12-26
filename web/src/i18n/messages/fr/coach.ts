@@ -78,6 +78,10 @@ export default {
   'coach.files.too_many': 'non ajouté, {max} fichiers au plus par message.',
   'coach.tool.make_file': 'Préparation d’un fichier',
   'coach.tool.read_chat_file': 'Lecture d’un fichier',
+  'coach.guardrail': 'Garde-fou',
+  'coach.notice.blocked': 'Bloqué par le garde-fou',
+  'coach.notice.sensitive_hidden':
+    'Des données sensibles (numéro de carte, de compte ou d’identité, mot de passe ou clé) ont été retirées de votre message. L’IA ne les a pas vues et elles n’ont pas été enregistrées.',
   'coach.notice.file_not_shown':
     'Un fichier n’a pas pu être montré à ce modèle. Envoyez moins de fichiers à la fois, ou du texte.',
   'coach.ctx.files_one': 'Fichiers · {count} dans cette discussion',
@@ -138,6 +142,16 @@ export default {
   'coach.action.code.tool_off': 'Cet outil est désactivé.',
   'coach.action.code.decided': 'Cette proposition a déjà été traitée.',
   'coach.action.code.generic': 'Cela n’a pas fonctionné. Rien n’a été modifié.',
+  'coach.action.code.schedule_limit':
+    'Vous avez le nombre maximal de planifications : arrêtez-en ou supprimez-en une d’abord.',
+  'coach.action.code.routine_not_scheduled': 'Ce flux n’a pas de planification.',
+  'coach.action.code.plan_too_complex':
+    'Ce flux contient des conditions ou des étapes particulières. Modifiez-le dans Automatiser.',
+  'coach.action.code.plan_invalid': 'Ce plan n’a pas pu être préparé. Redites-le un peu autrement.',
+  'coach.action.code.plan_budget':
+    'Cela dépasserait les utilisations de l’IA prévues pour aujourd’hui. Il reprendra demain.',
+  'coach.action.code.address_not_typed_by_user':
+    'Écrivez d’abord l’adresse vous-même dans le chat.',
   'coach.action.code.memory_full':
     'La mémoire est pleine : supprimez d’abord un élément dans les Paramètres.',
   'coach.action.schedule': 'Chaque jour à {time} · adéquation ≥ {fit}/100',

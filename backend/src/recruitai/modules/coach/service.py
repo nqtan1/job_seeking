@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -35,12 +35,19 @@ from recruitai.ai.gateway import (
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
-from recruitai.ai.routing import check_choice, with_model
+from recruitai.ai.prompts.spoken import SPOKEN_OVERLAY
+from recruitai.ai.routing import RoutingGateway, check_choice, with_model
 from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
-from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
+from recruitai.core.errors import (
+    AiBlocked,
+    NotFound,
+    UpstreamUnavailable,
+    ValidationFailed,
+)
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
+from recruitai.core.sensitive import hide
 from recruitai.core.storage import Storage
 from recruitai.core.tools import Tool
 from recruitai.modules.coach import (
@@ -51,16 +58,20 @@ from recruitai.modules.coach import (
     made_files,
     ratings,
     repository,
+    turns,
 )
 from recruitai.modules.coach import team as flow_chat
 from recruitai.modules.coach import tools as tools_module
 from recruitai.modules.coach.context import (
+    BLOCKED,
     HISTORY_MAX_MESSAGES,
     Prompt,
     build_prompt,
     helper_spec,
+    is_chief,
     profile_of,
     team_of,
+    unblocked,
     window,
 )
 from recruitai.modules.coach.effort import effort_of
@@ -408,14 +419,107 @@ async def stream_reply(
     file_ids: list[UUID] | None = None,
     storage: Storage | None = None,
     model: str | None = None,
+    spoken: bool = False,
 ) -> AsyncGenerator[Event]:
     """The coach's turn as events ``(name, data)``. Bounded tool loop (ADR 0023). Refusals and the
     first model call's errors raise before the first event (problem+json). ``replace_last`` regenerates.
     ``lane``: a session per agent, so those of a flow's chat work side by side (none: they are not offered).
     ``file_ids``: files of this chat sent with the message; ``storage``: where they are looked at
-    (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs."""
+    (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs.
+    ``spoken``: the person talks and hears the answer (ADR 0093): a fast model, a short reply."""
+    busy = await turns.claim(
+        db,
+        org_id=org_id,
+        conversation_id=conversation_id,
+        for_s=settings.coach_turn_timeout_s + settings.ai_call_timeout_s * 2,
+    )
+    try:
+        async with aclosing(
+            _reply(
+                db,
+                llm,
+                settings,
+                org_id=org_id,
+                conversation_id=conversation_id,
+                content=content,
+                replace_last=replace_last,
+                language=language,
+                user_id=user_id,
+                lane=lane,
+                file_ids=file_ids,
+                storage=storage,
+                model=model,
+                spoken=spoken,
+            )
+        ) as events:
+            async for event in events:
+                yield event
+    finally:
+        await turns.release(
+            db, org_id=org_id, conversation_id=conversation_id, until=busy
+        )
+
+
+_BLOCKED_REPLY: dict[Language, str] = {
+    "en": "**Blocked by the guardrail.** This request may be harmful, or is not something the "
+    "agents can help with, so nobody answered it. Your message stays in this chat. You can say it "
+    "another way, or ask something else.",
+    "fr": "**Bloqué par le garde-fou.** Cette demande peut être dangereuse, ou n’est pas prise en "
+    "charge par les agents : personne n’y a donc répondu. Votre message reste dans cette "
+    "discussion. Vous pouvez le reformuler ou demander autre chose.",
+    "vi": "**Đã bị lớp bảo vệ chặn.** Yêu cầu này có thể gây hại hoặc không được các agent hỗ trợ, "
+    "nên không có câu trả lời. Tin nhắn của bạn vẫn được giữ trong cuộc trò chuyện này. Bạn có thể "
+    "diễn đạt lại hoặc hỏi điều khác.",
+}
+
+
+async def _answer(
+    llm: LLMGateway,
+    speaker: LLMGateway,
+    settings: Settings,
+    prompt: Prompt,
+    tools: list[ToolSpec],
+    tool_ctx: tools_module.ToolContext,
+    state: _TurnState,
+    content: str,
+    language: Language,
+) -> AsyncGenerator[Event]:
+    """The model's answer in ``state``, or the guardrail's words when the provider refused."""
+    try:
+        async with aclosing(
+            _rounds(speaker, settings, prompt, tools, tool_ctx, state)
+        ) as events:
+            async for event in events:
+                yield event
+        async with aclosing(_check(llm, prompt, content, state)) as events:
+            async for event in events:
+                yield event
+    except AiBlocked:  # an answer, not a failure: the question stays in the chat
+        state.degraded.append(BLOCKED)
+        state.texts, state.thoughts = [_BLOCKED_REPLY[language]], []
+        yield "notice", {"code": BLOCKED}  # the page drops what it had shown
+        yield "token", {"text": state.texts[0]}
+
+
+async def _reply(
+    db: AsyncSession,
+    llm: LLMGateway,
+    settings: Settings,
+    *,
+    org_id: UUID,
+    conversation_id: UUID,
+    content: str | None,
+    replace_last: bool,
+    language: Language,
+    user_id: UUID | None,
+    lane: Lane | None,
+    file_ids: list[UUID] | None,
+    storage: Storage | None,
+    model: str | None,
+    spoken: bool,
+) -> AsyncGenerator[Event]:
+    """``stream_reply`` once the conversation is ours."""
     check_choice(settings, model)
-    speaker = with_model(llm, settings, PROMPT_VERSION, model)
     turn = await _turn_input(
         db,
         org_id=org_id,
@@ -424,8 +528,10 @@ async def stream_reply(
         replace_last=replace_last,
         file_ids=file_ids or [],
     )
-    conversation, recent, content = turn.conversation, turn.recent, turn.content
+    conversation, content = turn.conversation, turn.content
+    recent = unblocked(turn.recent)
     history = window(recent)
+    speaker = _speaker(llm, settings, conversation, model, spoken=spoken)
     caps = speaker.capabilities(PROMPT_VERSION)
     seen = await files.view(storage, turn.files, turn.own, caps)
     prompt = await build_prompt(
@@ -445,6 +551,8 @@ async def stream_reply(
         seen,
         {i: [f.name for f in fs] for i, fs in files.by_message(turn.files).items()},
     )
+    if spoken:
+        prompt = replace(prompt, system=prompt.system + SPOKEN_OVERLAY)
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language,
         user_id=user_id, lane=lane, message=content, seen=seen, caps=caps, history=history,
@@ -455,24 +563,21 @@ async def stream_reply(
         degraded.append("web_unavailable")  # said to the user, never a silent gap
     if seen.missing:
         degraded.append("file_not_shown")
-    # outsiders' text reached the model (a job ad, web results earlier in the chat, a file, a tool
-    # this turn): what it proposes after that is marked untrusted on its card (``actions.propose``)
-    outside = bool(turn.files) or bool(prompt.team and prompt.team.last)
-    read_untrusted = outside or any(
-        s.get("untrusted")
-        or ((t := tools_module.tool_of(s.get("tool", ""))) is not None and t.untrusted)
-        for m in history
-        for s in (m.meta or {}).get("steps", [])
+    if turn.hidden:
+        degraded.append("sensitive_hidden")
+    state = _TurnState(
+        degraded=degraded, read_untrusted=_read_untrusted(turn.files, prompt, history)
     )
-    state = _TurnState(degraded=degraded, read_untrusted=read_untrusted)
-    if settings.answer_effort_auto:
+    if spoken:
+        # never "low": the fast model then skips its thinking at times and says it aloud instead
+        state.effort = "medium"
+    elif settings.answer_effort_auto:
         state.effort = effort_of(content, files=bool(turn.own))
     async with aclosing(
-        _rounds(speaker, settings, prompt, tools, tool_ctx, state)
+        _answer(
+            llm, speaker, settings, prompt, tools, tool_ctx, state, content, language
+        )
     ) as events:
-        async for event in events:
-            yield event
-    async with aclosing(_check(llm, prompt, content, state)) as events:
         async for event in events:
             yield event
     async with aclosing(
@@ -492,6 +597,46 @@ async def stream_reply(
             yield event
 
 
+def _read_untrusted(
+    sent: list[ChatFile], prompt: Prompt, history: list[Message]
+) -> bool:
+    """Outsiders' text reached the model (a job ad, web results earlier in the chat, a file, a tool
+    this turn): what it proposes after that is marked untrusted on its card (``actions.propose``)."""
+    outside = bool(sent) or bool(prompt.team and prompt.team.last)
+    # a report (ADR 0090) carries what a run read from outsiders
+    reported = any(
+        ((m.meta or {}).get("inbox") or {}).get("kind") == "report" for m in history
+    )
+    return (outside or reported) or any(
+        s.get("untrusted")
+        or ((t := tools_module.tool_of(s.get("tool", ""))) is not None and t.untrusted)
+        for m in history
+        for s in (m.meta or {}).get("steps", [])
+    )
+
+
+def _speaker(
+    llm: LLMGateway,
+    settings: Settings,
+    conversation: Conversation,
+    model: str | None,
+    *,
+    spoken: bool,
+) -> LLMGateway:
+    """Who talks: the model the person picked, else a fast one when the answer is heard (ADR 0093),
+    else in the chief's chat its own (ADR 0090)."""
+    picked = with_model(llm, settings, PROMPT_VERSION, model)
+    own = settings.agents.get("talk" if spoken else "chief")
+    if (
+        picked is llm
+        and own is not None
+        and isinstance(llm, RoutingGateway)
+        and (spoken or is_chief(settings, conversation))
+    ):
+        return llm.with_model(PROMPT_VERSION, own)
+    return picked
+
+
 @dataclass
 class _TurnInput:
     conversation: Conversation
@@ -500,6 +645,7 @@ class _TurnInput:
     content: str
     files: list[ChatFile]  # every file the chat has shown, this message's included
     own: list[ChatFile]  # this message's
+    hidden: bool  # a card number or a password was taken out of it (ADR 0092)
 
 
 async def _turn_input(
@@ -541,7 +687,10 @@ async def _turn_input(
         raise ValidationFailed(
             f"A message must be 1 to {MAX_MESSAGE_CHARS} characters."
         )
-    return _TurnInput(conversation, recent, replaced, content, every, own)
+    safe = hide(content)  # neither the model nor the database gets the rest
+    return _TurnInput(
+        conversation, recent, replaced, safe, every, own, hidden=safe != content
+    )
 
 
 def _turn_tools(
@@ -619,7 +768,10 @@ async def _rounds(
     turns: list[Turn] = [UserTurn(prompt.text, tuple(tool_ctx.files.parts))]
     deadline = time.monotonic() + settings.coach_turn_timeout_s
     choice = [t for t in tools if t.name in flow_chat.CHOICE]
-    state.choosing = flow_chat.ASK in {t.name for t in choice}
+    # a flow's lead must choose who works first (ADR 0071); the chief is not made to
+    team = tool_ctx.team
+    lead = team is not None and team.flow_id is not None
+    state.choosing = lead and flow_chat.ASK in {t.name for t in choice}
     while True:
         state.pending = None
         offered = choice if state.choosing else tools
@@ -656,6 +808,7 @@ async def _model_round(
     state: _TurnState,
 ) -> AsyncGenerator[Event]:
     """One model call: its text streamed out, its tool calls (if any) left in ``state.pending``."""
+    between = True  # no text yet from this call
     # aclosing: if the client disconnects and this generator is closed, the gateway's stream
     # is closed *now* (it records the call's outcome in its ``finally``).
     async with aclosing(
@@ -679,8 +832,12 @@ async def _model_round(
                 for code in state.degraded:
                     yield "notice", {"code": code}
             if isinstance(event, TextDelta):
-                state.texts.append(event.text)
-                yield "token", {"text": event.text}
+                text = event.text
+                if between and state.texts and not state.texts[-1].endswith("\n"):
+                    text = f"\n\n{text}"  # what was said before a tool ran stands apart
+                between = False
+                state.texts.append(text)
+                yield "token", {"text": text}
             elif isinstance(event, ThoughtDelta):
                 state.thoughts.append(event.text)
                 yield "thought", {"text": event.text}
@@ -938,7 +1095,7 @@ async def _run_tool(
             )
         state.choosing = False
         return tools_module.ToolRun({"ok": True, "next": "Answer now."}, label)
-    if call.name == flow_chat.RUN and tool_ctx.team is not None:
+    if call.name == flow_chat.RUN and tool_ctx.team and tool_ctx.team.flow_id:
         state.choosing = False
         call, tool = flow_chat.run_call(call), tools_module.tool_of("run_routine")
         tools = [*tools, ToolSpec(call.name, "", {})]
@@ -1016,7 +1173,10 @@ async def _store_reply(
     used = state.used
     meta = MessageMeta(
         prompt_version=PROMPT_VERSION,
-        model=llm.model_name("smart", PROMPT_VERSION),
+        # the guardrail's own words are no model's, so they cannot be rated
+        model=""
+        if BLOCKED in state.degraded
+        else llm.model_name("smart", PROMPT_VERSION),
         job_ref=prompt.job_ref,
         context=prompt.counts,
         steps=state.steps,

@@ -15,6 +15,7 @@ from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.modules.agents import tool_settings, versioning
 from recruitai.modules.agents.blocks.errors import DailyLimit
+from recruitai.modules.agents.blocks.tools import MAX_FAN_OUT
 from recruitai.modules.agents.connections import repository as connections_repo
 from recruitai.modules.agents.contacts import repository as recipients_repo
 from recruitai.modules.agents.flows import engine
@@ -120,6 +121,40 @@ def ai_calls(graph: g.Graph) -> int:
         else 0
         for n in graph.nodes
     )
+
+
+async def leaves_app(
+    db: AsyncSession, org_id: UUID, graph: g.Graph, *, nested: bool = True
+) -> bool:
+    """A step that sends something out (e-mail, Telegram), here or in a flow it starts (one level
+    deep, like for_each): ADR 0042 keeps those out of chat."""
+    for n in graph.nodes:
+        if not isinstance(n, g.ToolNode):
+            continue
+        tool = registry.get(n.tool)
+        if tool.effect == "outside":
+            return True
+        if nested and tool.starts_runs and n.flow_id is not None:
+            try:
+                _, target = await get_detail(db, org_id=org_id, flow_id=n.flow_id)
+            except NotFound:
+                continue
+            if await leaves_app(db, org_id, graph_of(target), nested=False):
+                return True
+    return False
+
+
+async def run_cost(db: AsyncSession, *, org_id: UUID, graph: g.Graph) -> int:
+    """``ai_calls`` of a run and of the most runs its for_each steps may start."""
+    cost = ai_calls(graph)
+    for n in graph.nodes:
+        if isinstance(n, g.ToolNode) and n.flow_id and registry.get(n.tool).starts_runs:
+            try:
+                _, target = await get_detail(db, org_id=org_id, flow_id=n.flow_id)
+            except NotFound:
+                continue
+            cost += MAX_FAN_OUT * ai_calls(graph_of(target))
+    return cost
 
 
 async def check(
@@ -339,6 +374,7 @@ async def export_data(
         "flow_schedules": rows_as_dicts(
             await repo.schedules_for_org(db, org_id=org_id)
         ),
+        "flow_plans": rows_as_dicts(await repo.plans_for_org(db, org_id=org_id)),
         # the link secrets are not data about the person: never in the export
         "email_recipients": [
             {

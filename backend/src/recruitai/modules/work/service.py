@@ -14,6 +14,7 @@ from recruitai.core import tools as registry
 from recruitai.core.db import bind_org, end_bypass_rls
 from recruitai.core.errors import Conflict, Forbidden, NotFound
 from recruitai.core.export import rows_as_dicts
+from recruitai.core.sensitive import hide
 from recruitai.core.storage import Storage
 from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.coach import files
@@ -88,7 +89,12 @@ async def create_work(
     await bind_org(db, org_id)
     kept = await library.check_scope(db, org_id=org_id, ids=scope)
     work = await repo.add_work(
-        db, org_id=org_id, user_id=user_id, title=title, group=group, scope=kept
+        db,
+        org_id=org_id,
+        user_id=user_id,
+        title=hide(title)[:200],
+        group=group,
+        scope=kept,
     )
     if message is not None:
         await _start(db, org_id, user_id, work.id, message, None)
@@ -147,7 +153,7 @@ async def _start(
     )  # fmt: skip
     said = await repo.add_message(
         db, org_id=org_id, work_id=work_id, session_id=session.id, role="person",
-        text=message,
+        text=hide(message),
     )  # fmt: skip
     if file_ids:
         await files.attach(

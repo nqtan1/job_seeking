@@ -41,7 +41,7 @@ from recruitai.core import inbox, run_events, tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
-from recruitai.core.errors import AppError, ValidationFailed
+from recruitai.core.errors import AiBlocked, AppError, ValidationFailed
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
@@ -59,7 +59,7 @@ from recruitai.modules.work.context import (
     split_window,
     step_line,
 )
-from recruitai.modules.work.models import SessionStep, WorkSession
+from recruitai.modules.work.models import SessionStep, WorkMessage, WorkSession
 
 STEP_TASK = "work:session_step"  # registered by the worker (namespace "work")
 STEP_KIND = "work.session_step"
@@ -293,6 +293,18 @@ async def step(
     return await _act(db, llm, session, current, plan)
 
 
+async def _readable(db: AsyncSession, session: WorkSession) -> list[WorkMessage]:
+    """What was said in this work, without the questions the guardrail blocked: one of them would
+    have this session blocked too (ADR 0092)."""
+    of = {"org_id": session.org_id, "work_id": session.work_id}
+    refused = {
+        s.id
+        for s in await repo.sessions_of(db, **of, limit=repo.MESSAGES_READ)
+        if s.reason == AiBlocked.code
+    }
+    return [m for m in await repo.messages(db, **of) if m.session_id not in refused]
+
+
 async def _plan(
     db: AsyncSession,
     llm: LLMGateway,
@@ -305,7 +317,7 @@ async def _plan(
     before the tool runs."""
     org = session.org_id
     work = await repo.get_work(db, org_id=org, work_id=session.work_id)
-    said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    said = await _readable(db, session)
     earlier = await repo.steps(db, org_id=org, session_id=session.id)
     skills, lessons = await helpers.guidance(
         db, org_id=org, agent_id=session.agent_id, work_id=session.work_id

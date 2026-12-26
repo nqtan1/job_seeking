@@ -71,6 +71,8 @@ function StillToDo() {
 export function Detail({ item, onDone }: { item: Item; onDone: () => void }) {
   const t = useInboxText()
   const link = item.source === 'line' ? appPath(item.link) : null
+  const report = item.source === 'line' && item.report
+  const [first, ...rest] = item.title.split('\n')
   return (
     <article
       aria-labelledby="inbox-item"
@@ -80,8 +82,9 @@ export function Detail({ item, onDone }: { item: Item; onDone: () => void }) {
         {t(`inbox.kind.${item.kind}`)} · {t(`inbox.from.${item.source}`)} · <Ago iso={item.at} />
       </Kicker>
       <h2 id="inbox-item" className="t-display-m break-words">
-        {item.kind === 'reminder' ? item.title.split('\n')[0] : item.title}
+        {item.kind === 'reminder' || report ? first : item.title}
       </h2>
+      {report && <p className="t-body break-words whitespace-pre-wrap">{rest.join('\n').trim()}</p>}
       {item.kind === 'reminder' && <StillToDo />}
       {item.source === 'flow' && <FlowReviewDetail runId={item.runId} onDone={onDone} />}
       {item.source === 'session' && (

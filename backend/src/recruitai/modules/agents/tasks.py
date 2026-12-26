@@ -63,14 +63,19 @@ async def run_due_schedules(timestamp: int) -> None:
 
 
 @blueprint.periodic(cron="* * * * *")
-@blueprint.task(name="poll_telegram")
+@blueprint.task(
+    name="poll_telegram", lock="telegram_poll", queueing_lock="telegram_poll"
+)
 async def poll_telegram(timestamp: int) -> None:
-    """Finish the Telegram links people started (ADR 0036). Nothing happens without a bot."""
+    """Finish the Telegram links people started (ADR 0036); with the chief on, also listen to
+    linked chats for most of the minute (ADR 0090). Nothing happens without a bot."""
     from datetime import UTC, datetime
 
     from recruitai.config import get_settings
+    from recruitai.core.db import ensure_db
     from recruitai.core.telegram import get_telegram
     from recruitai.modules.agents.connections import service as connections
+    from recruitai.modules.agents.connections import updates
     from recruitai.worker import session_factory
 
     settings = get_settings()
@@ -78,7 +83,11 @@ async def poll_telegram(timestamp: int) -> None:
     if bot is None or not settings.helpers_enabled:
         return
     async with session_factory() as session:
-        await connections.poll_telegram(session, bot, now=datetime.now(UTC))
+        if settings.chief_enabled:
+            ensure_db(settings)  # the per-person limit is counted in the database
+            await updates.listen(session, bot)
+        else:
+            await connections.poll_telegram(session, bot, now=datetime.now(UTC))
 
 
 @blueprint.task(name="run_flow")

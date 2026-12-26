@@ -101,7 +101,9 @@ class MeResponse(BaseModel):
     cv_review_enabled: bool = False
     results_enabled: bool = False
     diary_enabled: bool = False
+    voice_enabled: bool = False
     flow_draft_enabled: bool = False
+    chief_enabled: bool = False
     totp_enabled: bool = False
     chat_models: list[ChatModelOut] = Field(
         default=[], description="Models the person may pick in a chat or a work."

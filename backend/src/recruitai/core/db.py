@@ -120,6 +120,13 @@ def init_db(settings: Settings) -> None:
     _session_factory = create_session_factory(_engine)
 
 
+def ensure_db(settings: Settings) -> None:
+    """For a worker job that needs ``new_session`` or a shared rate limit: the worker process has no
+    app lifespan to call ``init_db``."""
+    if _session_factory is None:
+        init_db(settings)
+
+
 async def close_db() -> None:
     global _engine, _session_factory
     if _engine is not None:

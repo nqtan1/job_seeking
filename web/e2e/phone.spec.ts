@@ -7,7 +7,8 @@ test.use({ hasTouch: true })
 async function expectDocked(page: Page, floor: number) {
   // the layout follows a resize a moment later: it must settle there, not be there at once
   await expect(async () => {
-    const send = page.getByRole('button', { name: 'Send', exact: true })
+    // an empty box offers Talk in the place of Send
+    const send = page.getByRole('button', { name: /^(Send|Talk)$/ })
     const box = (await page.locator('form', { has: send }).boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(floor)
@@ -37,7 +38,9 @@ test('a foldable phone: one screen to chat, the box stays, the chats stand besid
   await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}/, { timeout: 60_000 })
   await box.fill('And a second question, long enough. '.repeat(20))
   await send.click()
-  await expect(page.getByText('Votre profil est solide.')).toHaveCount(2, { timeout: 60_000 })
+  // both answers, without the hidden line that says the last one to a screen reader
+  const answers = page.getByText('Votre profil est solide.').and(page.locator(':not([role=log])'))
+  await expect(answers).toHaveCount(2, { timeout: 60_000 })
   await expectDocked(page, bar) // a long chat scrolls behind it
   await expectNoA11yViolations(page)
 

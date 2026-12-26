@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -36,6 +37,7 @@ class Connection(Base):
     __table_args__ = (
         CheckConstraint("provider IN ('telegram', 'google', 'mcp')", name="provider"),
         CheckConstraint("status IN ('pending', 'active', 'expired')", name="status"),
+        CheckConstraint("reports IN ('all', 'problems', 'none')", name="reports"),
         UniqueConstraint("user_id", "provider"),
         Index("ix_connections_org_id", "org_id"),
         Index("ix_connections_link_hash", "link_hash"),
@@ -65,10 +67,48 @@ class Connection(Base):
     calendar_id: Mapped[str | None] = mapped_column(
         String(255)
     )  # Google: the one calendar
+    # Telegram only (ADR 0090): may the person chat with the Assistant there, and which reports go there
+    chat_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
+    reports: Mapped[str] = mapped_column(
+        String(8), nullable=False, server_default="all"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TelegramUpdate(Base):
+    """A message or a button press a linked person sent the platform's bot (ADR 0090), waiting for its
+    job. ``update_id`` is Telegram's own: the same update is never handled twice. ``body`` is cleared
+    once handled; the row goes after two days. Row-level security (0080)."""
+
+    __tablename__ = "telegram_updates"
+    __table_args__ = (
+        CheckConstraint("kind IN ('message', 'button')", name="kind"),
+        UniqueConstraint("update_id"),
+        Index("ix_telegram_updates_org_id", "org_id"),
+        Index("ix_telegram_updates_created_at", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    org_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    update_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    body: Mapped[str | None] = mapped_column(Text)
+    # the bot's message whose button was pressed
+    message_id: Mapped[int | None] = mapped_column(BigInteger)
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class McpServer(Base):

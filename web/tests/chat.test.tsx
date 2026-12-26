@@ -64,6 +64,7 @@ vi.mock('@/features/coach/api', () => ({
   fetchMessages: vi.fn(),
   createConversation: vi.fn(async () => ({ id: 'c1' })),
   regenerateReply: vi.fn(),
+  useRateAnswer: () => ({ mutate: vi.fn(), isPending: false }),
   decideAction: vi.fn(async (_c: string, _a: string, d: string) => ({
     status: d === 'confirm' ? 'done' : 'cancelled',
     code: null,
@@ -262,6 +263,28 @@ test('after a reload the cards come back from meta.actions with their stored sta
   expect(run).toHaveTextContent('No flow has that name.')
   expect(within(run).queryByRole('button')).toBeNull()
   mocks.messages = undefined
+})
+
+test('what the guardrail blocked or hid is said in its own box, the message still there', () => {
+  const meta = { steps: [], citations: [], actions: [], degraded: ['blocked'], model: '' }
+  mocks.messages = [
+    { id: 'm1', role: 'user', content: 'Something awful', meta: null, created_at: '' },
+    { id: 'm2', role: 'assistant', content: 'Nobody answered it.', meta, created_at: '' },
+    { id: 'm3', role: 'user', content: 'My password is [PASSWORD]', meta: null, created_at: '' },
+    {
+      id: 'm4',
+      role: 'assistant',
+      content: 'How can I help?',
+      meta: { ...meta, degraded: ['sensitive_hidden'], model: 'x' },
+      created_at: '',
+    },
+  ] as never
+  renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:id' })
+  expect(screen.getByText('Something awful')).toBeVisible()
+  const [blocked, hidden] = screen.getAllByText('Guardrail').map((e) => e.closest('[role=note]')!)
+  expect(blocked).toHaveTextContent('Nobody answered it.')
+  expect(hidden).toHaveTextContent('Sensitive data')
+  expect(hidden).not.toHaveTextContent('How can I help?')
 })
 
 test('an inbox message renders as a row with its link, not a reply', () => {

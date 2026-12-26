@@ -3,6 +3,7 @@ inside the turn: the turn stores a pending action and the web shows a card the s
 user's click (``decide``) runs the registry handler, once, with the tool's flag, the daily cap shared
 with flows and the AI quota checked at that moment. The model never sees this path."""
 
+import json
 import logging
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
@@ -13,6 +14,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway, ToolCall
+from recruitai.ai.text import addresses
 from recruitai.config import Settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
@@ -95,6 +97,31 @@ _SUMMARY: dict[str, dict[Language, str]] = {
         "fr": "Lancer {name} maintenant",
         "vi": "Chạy {name} ngay",
     },
+    "make_plan": {
+        "en": "Set up “{name}”: {goal}",
+        "fr": "Mettre en place « {name} » : {goal}",
+        "vi": "Thiết lập “{name}”: {goal}",
+    },
+    "manage_flow:run": {
+        "en": "Run {name} now",
+        "fr": "Lancer {name} maintenant",
+        "vi": "Chạy {name} ngay",
+    },
+    "manage_flow:pause": {
+        "en": "Pause {name}",
+        "fr": "Mettre {name} en pause",
+        "vi": "Tạm dừng {name}",
+    },
+    "manage_flow:resume": {
+        "en": "Resume {name}",
+        "fr": "Reprendre {name}",
+        "vi": "Tiếp tục {name}",
+    },
+    "manage_flow:stop": {
+        "en": "Stop {name}: pause it and cancel what is running",
+        "fr": "Arrêter {name} : le mettre en pause et annuler ce qui tourne",
+        "vi": "Dừng {name}: tạm dừng và hủy phần đang chạy",
+    },
     "calendar_create_event": {
         "en": "Add “{title}” to your calendar: {span}",
         "fr": "Ajouter « {title} » à votre agenda : {span}",
@@ -171,7 +198,8 @@ def summary(
             *map(datetime.fromisoformat, (args["new_start"], args["new_end"]))
         )
     fields["change"] = ", ".join(x for x in (fields["title"], fields["span"]) if x)
-    said = _COLORS if "colors" in args else _SUMMARY.get(tool_id, _ANY)
+    one = _SUMMARY.get(f"{tool_id}:{args.get('action')}")
+    said = _COLORS if "colors" in args else one or _SUMMARY.get(tool_id, _ANY)
     return said[language].format_map(fields)[:300]
 
 
@@ -198,6 +226,41 @@ async def _routine(ctx: ToolContext, args: dict[str, str]) -> Prepared:
         )
     except AppError as exc:  # not found, ambiguous, sends messages
         return exc.code
+
+
+_SEARCHES = {"web_search", "research_report", "product_search", "deals_search"}
+
+
+async def _plan(ctx: ToolContext, args: dict[str, str]) -> Prepared:
+    if ctx.user_id is None:
+        return "tool_failed"
+    try:
+        card = await chat_tools.plan_args(
+            ctx.db,
+            ctx.llm,
+            org_id=ctx.org_id,
+            user_id=ctx.user_id,
+            values=args,
+            typed=ctx.given | addresses(ctx.message),
+        )
+    except AppError as exc:  # no such flow, a plan that does not hold, no AI left
+        return exc.code
+    # a planned search leaves the app too: never with the person's identity in it
+    found = [s["with"] for s in json.loads(card["steps"]) if s["who"] in _SEARCHES]
+    if found:
+        found += [str(v) for v in json.loads(card["inputs"]).values()]
+    info = ctx.profile.get("personal_info")
+    if any(guard.query_problem(t, info) == "personal_data" for t in found):
+        return "personal_data"
+    return card
+
+
+async def _manage(ctx: ToolContext, args: dict[str, str]) -> Prepared:
+    try:
+        card = await chat_tools.manage_args(ctx.db, ctx.org_id, args, said=ctx.message)
+    except AppError as exc:
+        return exc.code
+    return "invalid_arguments" if card is None else card
 
 
 async def _tracker(ctx: ToolContext, args: dict[str, str]) -> Prepared:
@@ -234,6 +297,8 @@ _PREPARE: dict[str, Callable[[ToolContext, dict[str, str]], Awaitable[Prepared]]
     "add_to_tracker": _tracker,
     "set_up_job_hunter": _hunter,
     "run_routine": _routine,
+    "make_plan": _plan,
+    "manage_flow": _manage,
     "calendar_create_event": _new_event,
     "calendar_update_event": _event,
     "calendar_delete_event": _event,
@@ -252,7 +317,7 @@ async def _prepare(
             return prepared
         clean = prepared
     # a search leaves the app: never with the candidate's identity in it (as web_research)
-    if "query" in clean and (
+    if clean.get("query") and (
         problem := guard.query_problem(clean["query"], ctx.profile.get("personal_info"))
     ):
         return problem

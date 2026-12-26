@@ -46,7 +46,7 @@ from recruitai.ai.gateway import (
 from recruitai.ai.metering import Meter, estimate_prompt
 from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
-from recruitai.core.errors import UpstreamUnavailable
+from recruitai.core.errors import AiBlocked, UpstreamUnavailable
 
 _RETRYABLE_CODES = frozenset({429, 500, 502, 503, 504})
 # What this SDK (and its HTTP layer) raises: all of it becomes a clean ``ai_unavailable``.
@@ -144,6 +144,31 @@ def _thinking(
     )
 
 
+async def retrying[R](
+    settings: Settings, make: Callable[[], Awaitable[R]], *, stalls: bool = False
+) -> R:
+    """One provider request with a timeout, retried with backoff on transient failures.
+    ``stalls``: a request still silent after ``STALLED_S`` is dropped and asked again, once."""
+    if stalls and settings.ai_call_timeout_s > STALLED_S:
+        with suppress(TimeoutError):
+            async with asyncio.timeout(STALLED_S):
+                return await retrying(settings, make)
+    delay = 1.0
+    for attempt in range(settings.ai_max_retries + 1):
+        try:
+            return await asyncio.wait_for(make(), timeout=settings.ai_call_timeout_s)
+        except (ClientError, ServerError, httpx.TransportError) as exc:
+            # A dropped connection is as transient as a 503; both back off and retry.
+            retryable = (
+                isinstance(exc, httpx.TransportError) or exc.code in _RETRYABLE_CODES
+            )
+            if not retryable or attempt == settings.ai_max_retries:
+                raise
+            await asyncio.sleep(delay + random.uniform(0, 0.1))
+            delay *= 2
+    raise AssertionError("unreachable")  # the loop always returns or raises
+
+
 def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) -> str:
     """``text`` with [n] where Google says a passage rests on a source (offsets are in UTF-8 bytes).
     ``numbers``: Google's index of a source -> its number in our list."""
@@ -160,6 +185,21 @@ def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) ->
         mark = "".join(f"[{n}]" for n in sorted(marks[end]))
         raw = raw[:end] + mark.encode() + raw[end:]
     return raw.decode(errors="ignore")
+
+
+# Why Google's safety filter stops an answer; the other reasons are limits and faults.
+_BLOCKED = frozenset({"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"})
+
+
+def _blocked(response: types.GenerateContentResponse) -> bool:
+    """Whether the filter refused the question, or cut its answer."""
+    feedback = response.prompt_feedback
+    if feedback and isinstance(feedback.block_reason, types.BlockedReason):
+        return True
+    return any(
+        c.finish_reason and c.finish_reason.name in _BLOCKED
+        for c in response.candidates or []
+    )
 
 
 def _said(meta: types.GroundingMetadata | None) -> dict[int, str]:
@@ -222,7 +262,8 @@ class GeminiGateway:
         config: types.GenerateContentConfig,
         stalls: bool = False,
     ) -> types.GenerateContentResponse:
-        return await self._retrying(
+        return await retrying(
+            self._settings,
             stalls=stalls,
             make=lambda: self._client.aio.models.generate_content(
                 model=model_name,
@@ -230,33 +271,6 @@ class GeminiGateway:
                 config=config,
             ),
         )
-
-    async def _retrying[R](
-        self, make: Callable[[], Awaitable[R]], *, stalls: bool = False
-    ) -> R:
-        """One provider request with a timeout, retried with backoff on transient failures.
-        ``stalls``: a request still silent after ``STALLED_S`` is dropped and asked again, once."""
-        if stalls and self._settings.ai_call_timeout_s > STALLED_S:
-            with suppress(TimeoutError):
-                async with asyncio.timeout(STALLED_S):
-                    return await self._retrying(make)
-        delay = 1.0
-        for attempt in range(self._settings.ai_max_retries + 1):
-            try:
-                return await asyncio.wait_for(
-                    make(), timeout=self._settings.ai_call_timeout_s
-                )
-            except (ClientError, ServerError, httpx.TransportError) as exc:
-                # A dropped connection is as transient as a 503; both back off and retry.
-                retryable = (
-                    isinstance(exc, httpx.TransportError)
-                    or exc.code in _RETRYABLE_CODES
-                )
-                if not retryable or attempt == self._settings.ai_max_retries:
-                    raise
-                await asyncio.sleep(delay + random.uniform(0, 0.1))
-                delay *= 2
-        raise AssertionError("unreachable")  # the loop always returns or raises
 
     def capabilities(self, feature: str | None = None) -> BackendCapabilities:
         return BackendCapabilities()  # function calling and Google Search grounding
@@ -304,6 +318,8 @@ class GeminiGateway:
                 _count(call, usage)
             else:
                 call.received(response.text or "")
+            if _blocked(response):
+                raise AiBlocked()
             parsed = response.parsed
             if not isinstance(parsed, schema):
                 # The model failed to honor response_schema: an upstream failure, not a
@@ -328,13 +344,14 @@ class GeminiGateway:
             with provider_errors(*_SDK_ERRORS):
                 for i in range(0, len(texts), size):
                     batch: list[types.ContentUnion] = [*texts[i : i + size]]
-                    response = await self._retrying(
+                    response = await retrying(
+                        self._settings,
                         partial(
                             client.aio.models.embed_content,
                             model=model_name,
                             contents=batch,
                             config=config,
-                        )
+                        ),
                     )
                     for e in response.embeddings or []:
                         vectors.append(list(e.values or []))
@@ -384,6 +401,8 @@ class GeminiGateway:
                     if chunk.text:
                         call.received(chunk.text)
                         yield chunk.text
+                    if _blocked(chunk):
+                        raise AiBlocked()
 
     async def converse(
         self,
@@ -448,6 +467,7 @@ class GeminiGateway:
                 parts: list[types.Part] = []
                 calls: list[ToolCall] = []
                 counted: tuple[int, int, int] | None = None
+                blocked = False
                 while True:
                     try:
                         chunk = await asyncio.wait_for(
@@ -458,6 +478,7 @@ class GeminiGateway:
                     if chunk.usage_metadata is not None:
                         counted = _counted(chunk.usage_metadata)
                         _count(call, chunk.usage_metadata)
+                    blocked = blocked or _blocked(chunk)
                     candidate = chunk.candidates[0] if chunk.candidates else None
                     for part in (
                         (candidate.content.parts or [])
@@ -479,6 +500,8 @@ class GeminiGateway:
                             yield TextDelta(part.text)
         if counted:
             yield Usage(*counted[:2], thinking=counted[2])
+        if blocked:
+            raise AiBlocked()
         if calls:
             yield ToolCalls(calls=calls, raw=types.Content(role="model", parts=parts))
 

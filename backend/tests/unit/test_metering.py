@@ -33,6 +33,9 @@ def test_the_provider_count_wins_and_silence_is_estimated():
 
     refused = Meter(prompt_estimate=30)  # failed before any reply: free
     assert refused.settle(ok=False) is False
+    stopped = Meter(prompt_estimate=40)  # by the person, before the first word
+    assert stopped.settle(ok=False, left=True) is True
+    assert (stopped.input_tokens, stopped.output_tokens) == (40, 0)
     assert (refused.input_tokens, refused.output_tokens) == (0, 0)
 
 

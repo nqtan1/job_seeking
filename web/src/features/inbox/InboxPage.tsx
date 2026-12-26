@@ -21,10 +21,10 @@ const KEYS = ['show', 'item'] as const
 export function InboxPage() {
   const me = useMe()
   if (me.isPending) return null
-  return <Board studio={!!me.data?.helpers_enabled} />
+  return <Board studio={!!me.data?.helpers_enabled} chief={!!me.data?.chief_enabled} />
 }
 
-function Board({ studio }: { studio: boolean }) {
+function Board({ studio, chief }: { studio: boolean; chief: boolean }) {
   const t = useInboxText()
   const [s, set] = useSearchState(KEYS)
   const [notice, setNotice] = useState(false)
@@ -49,6 +49,7 @@ function Board({ studio }: { studio: boolean }) {
         <h1 className="t-display-m">{t('inbox.title')}</h1>
         <p className="t-note">{t('inbox.lead')}</p>
         {studio && <TelegramNote />}
+        {chief && lines.id && <ChatLink id={lines.id} />}
       </header>
       <Rule kind="double" className="shrink-0" />
       <Split cols="lg:grid-cols-[10rem_minmax(0,5fr)_minmax(0,6fr)]">
@@ -117,6 +118,19 @@ function Board({ studio }: { studio: boolean }) {
         </div>
       </Split>
     </Workspace>
+  )
+}
+
+/** The same conversation as a chat (ADR 0090): it can be continued there. */
+function ChatLink({ id }: { id: string }) {
+  const t = useInboxText()
+  return (
+    <Link
+      to={`/chat/${id}`}
+      className={cn('t-ui text-vermilion underline underline-offset-2', FOCUS)}
+    >
+      {t('inbox.chat')}
+    </Link>
   )
 }
 

@@ -243,6 +243,8 @@ def test_registry_alone_registers_every_table_in_a_fresh_interpreter():
         "calendar_blocks",
         "chat_files",
         "answer_ratings",
+        "flow_plans",
+        "telegram_updates",
         "todos",
         "diary_pages",
         "diary_settings",
@@ -531,7 +533,7 @@ def test_coach_tables_constraints_and_downgrade(scratch_migration_db):
         insp = inspect(engine)
         assert {c["name"] for c in insp.get_columns("conversations")} == {
             "id", "org_id", "candidate_id", "job_id", "agent_id", "flow_id", "scope", "kind",
-            "started_at",
+            "started_at", "busy_until",
         }  # fmt: skip
         assert {c["name"] for c in insp.get_columns("messages")} == {
             "id", "conversation_id", "org_id", "role", "content", "created_at", "meta",

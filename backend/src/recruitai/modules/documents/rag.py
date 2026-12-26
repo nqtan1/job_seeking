@@ -3,6 +3,7 @@ the one job that keeps it in step with the library: it compares the two and does
 work, so a new paper, an old library, a deletion, a changed model and a failure need no code of
 their own. No FastAPI imports."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from recruitai.ai.metering import Meter
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.errors import UpstreamUnavailable
+from recruitai.core.sensitive import hide
 from recruitai.core.tasks import BATCH, enqueue, find_queued
 from recruitai.core.tool_calls import service_token
 from recruitai.modules.documents import knowledge_repository as repo
@@ -215,7 +217,8 @@ async def sync(db: AsyncSession, *, org_id: UUID, tries: int = 0) -> Next:
 async def _send(db: AsyncSession, org_id: UUID, doc: UUID, sha: str) -> None:
     pages = await repo.page_texts(db, org_id=org_id, sha256=sha)
     await db.commit()
-    body = {"version": sha, "pages": [{"n": n, "text": t} for n, t in pages]}
+    safe = await asyncio.to_thread(lambda: [(n, hide(t)) for n, t in pages])
+    body = {"version": sha, "pages": [{"n": n, "text": t} for n, t in safe]}
     await _call("PUT", f"/orgs/{org_id}/documents/{doc}", body, timeout=60)
     # deleted while it was on its way (the whole account, whose jobs go too): nothing would
     # ever take it out again
@@ -262,7 +265,7 @@ async def search(
     try:
         own = await _own_models(db, org_id)
         body = {
-            "query": query, "k": k, "models": own,
+            "query": hide(query), "k": k, "models": own,
             "document_ids": [str(i) for i, _, _ in papers],
         }  # fmt: skip
         async with _paid(db, org_id, user_id, "rag_search") as meter:

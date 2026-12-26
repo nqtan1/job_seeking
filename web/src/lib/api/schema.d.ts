@@ -2086,6 +2086,46 @@ export interface paths {
         patch: operations["edit_diary_page_api_v1_diary__page_id__patch"];
         trace?: never;
     };
+    "/api/v1/voice/transcripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description What a short recording says (WAV, 16 kHz, mono, 16 bit, two minutes at most). The sound is not kept.
+         */
+        post: operations["transcribe_voice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speak
+         * @description Say a short text aloud, in the language it is written in.
+         */
+        post: operations["speak_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/works": {
         parameters: {
             query?: never;
@@ -2897,7 +2937,12 @@ export interface paths {
         delete: operations["disconnect_telegram_api_v1_connections_telegram_delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Patch Telegram
+         * @description What the linked Telegram is used for: chatting with the Assistant, and which messages it gets
+         *     (all, only problems and reviews, none).
+         */
+        patch: operations["patch_telegram_api_v1_connections_telegram_patch"];
         trace?: never;
     };
     "/api/v1/connections/google/authorize": {
@@ -4293,6 +4338,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_transcribe_voice */
+        Body_transcribe_voice: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_chat_file */
         Body_upload_chat_file: {
             /** File */
@@ -4704,6 +4754,17 @@ export interface components {
             connected_at: string | null;
             /** Fix */
             fix?: string | null;
+            /**
+             * Chat Enabled
+             * @default true
+             */
+            chat_enabled: boolean;
+            /**
+             * Reports
+             * @default all
+             * @enum {string}
+             */
+            reports: "all" | "problems" | "none";
         };
         /** ConnectionsOut */
         ConnectionsOut: {
@@ -6015,7 +6076,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready";
+            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready" | "report";
             /**
              * Link
              * @description An app path, e.g. /automations/runs/{id}.
@@ -6724,10 +6785,20 @@ export interface components {
              */
             diary_enabled: boolean;
             /**
+             * Voice Enabled
+             * @default false
+             */
+            voice_enabled: boolean;
+            /**
              * Flow Draft Enabled
              * @default false
              */
             flow_draft_enabled: boolean;
+            /**
+             * Chief Enabled
+             * @default false
+             */
+            chief_enabled: boolean;
             /**
              * Totp Enabled
              * @default false
@@ -6780,6 +6851,12 @@ export interface components {
              * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
              */
             model?: string | null;
+            /**
+             * Spoken
+             * @description Said aloud, and the answer will be: a short, fast one.
+             * @default false
+             */
+            spoken: boolean;
         };
         /**
          * MessageMeta
@@ -6824,7 +6901,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown.
+             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown, sensitive_hidden, blocked.
              */
             degraded?: string[];
             /**
@@ -8545,6 +8622,11 @@ export interface components {
              */
             next: string | null;
         };
+        /** SpeechIn */
+        SpeechIn: {
+            /** Text */
+            text: string;
+        };
         /**
          * SpellIssue
          * @description A verified correction: ``text[start:end] == wrong`` for the text that was sent, with
@@ -8783,6 +8865,13 @@ export interface components {
              * @default
              */
             quote: string;
+        };
+        /** TelegramPatch */
+        TelegramPatch: {
+            /** Chat Enabled */
+            chat_enabled?: boolean | null;
+            /** Reports */
+            reports?: ("all" | "problems" | "none") | null;
         };
         /** TidyItemOut */
         TidyItemOut: {
@@ -9177,6 +9266,14 @@ export interface components {
              * @description What the agent stated from this step.
              */
             claims: components["schemas"]["TraceClaim"][];
+        };
+        /** TranscriptOut */
+        TranscriptOut: {
+            /**
+             * Text
+             * @description What was said; empty when nothing was heard.
+             */
+            text: string;
         };
         /** TransformNode */
         TransformNode: {
@@ -17452,6 +17549,134 @@ export interface operations {
             };
         };
     };
+    transcribe_voice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe_voice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A service we depend on is temporarily unavailable. Please try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    speak_text: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechIn"];
+            };
+        };
+        responses: {
+            /** @description Raw sound as it is made: 16-bit little-endian PCM, 24 kHz, mono. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/l16;rate=24000;channels=1": unknown;
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request could not be processed because some values are invalid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A service we depend on is temporarily unavailable. Please try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     list_works_api_v1_works_get: {
         parameters: {
             query?: {
@@ -20377,6 +20602,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_telegram_api_v1_connections_telegram_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsOut"];
+                };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {

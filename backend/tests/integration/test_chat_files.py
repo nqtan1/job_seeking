@@ -22,7 +22,7 @@ from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.ai.prompts.flow_team import CHECK_FEATURE
 from recruitai.ai.prompts.session import FEATURE as STEP
 from recruitai.ai.routing import RoutingGateway
-from recruitai.config import ChatModel, get_settings
+from recruitai.config import AgentLLM, ChatModel, get_settings
 from recruitai.modules.agents.helpers.runner import TextResult
 from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
 from recruitai.modules.coach import files, made_files
@@ -186,6 +186,26 @@ async def test_a_model_that_sees_no_file_gets_text_and_says_what_it_misses(
     assert "you cannot see it now" in prompt
     stored = (await client.get(f"{CHAT}/{chat}/messages", headers=ada)).json()
     assert stored[1]["meta"]["degraded"] == ["file_not_shown"]
+
+
+async def test_a_password_in_a_message_is_neither_read_nor_kept(
+    client, fake_llm, task_app, ada
+):
+    """ADR 0092: typed in a chat or a work, it is taken out before anything is stored."""
+    chat = await _chat(client, ada)
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Noted.")])
+    say = {"content": "My password is hunter2! Keep it."}
+    r = await client.post(f"{CHAT}/{chat}/messages", headers=ada, json=say)
+    assert "event: notice" in r.text and "sensitive_hidden" in r.text
+    assert "hunter2" not in fake_llm.converse_calls[-1]["turns"][0].text
+    asked, reply = (await client.get(f"{CHAT}/{chat}/messages", headers=ada)).json()
+    assert asked["content"] == "My password is [PASSWORD] Keep it."
+    assert reply["meta"]["degraded"] == ["sensitive_hidden"]
+
+    work = await _work(client, ada)
+    await _ask(client, ada, work, message="Card 4111 1111 1111 1111")
+    kept = (await client.get(f"{WORKS}/{work}", headers=ada)).json()["messages"]
+    assert [m["text"] for m in kept] == ["Card [CARD_NUMBER]"]
 
 
 async def test_a_file_stays_in_its_chat(client, fake_llm, ada, bob):
@@ -431,6 +451,24 @@ async def test_the_picked_model_talks_and_the_rest_keeps_its_own(
     fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hi again.")])
     r = await client.post(f"{CHAT}/{chat}/regenerate", headers=ada)  # no pick
     assert "event: done" in r.text and used[-1]["coach"] != "lite-1"
+
+    # said aloud: the fast model and the spoken rules, unless the person picked a model (ADR 0093)
+    for flag, body, talks in (
+        (True, {"spoken": True}, "talk"),
+        (True, {"spoken": True, "model": "lite-1"}, "lite-1"),
+        (False, {"spoken": True}, None),
+    ):
+        monkeypatch.setattr(get_settings(), "voice_enabled", flag)
+        monkeypatch.setitem(
+            get_settings().agents, "talk", AgentLLM(provider="gemini", model="talk")
+        )
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hi.")])
+        body = {"content": "Hello", **body}
+        r = await client.post(f"{CHAT}/{chat}/messages", headers=ada, json=body)
+        assert "event: done" in r.text, r.text
+        system = fake_llm.converse_calls[-1]["system"]
+        assert ("This turn is spoken" in system) is flag
+        assert (used[-1]["coach"] == talks) is flag
 
     org, work = await org_of(client, ada), await _work(client, ada)
     sid = UUID(

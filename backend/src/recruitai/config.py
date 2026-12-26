@@ -31,6 +31,10 @@ AGENTS = (
     "summarise",
     "flow_web_search",
     "flow_draft",
+    "chief",
+    "voice_listen",
+    "voice_speak",
+    "talk",
 )
 
 
@@ -278,8 +282,17 @@ class Settings(BaseSettings):
     diary_enabled: bool = False
     # Shopping tools (ADR 0085): off = they are hidden everywhere and a step that uses one says so.
     shopping_enabled: bool = False
+    # Voice (ADR 0091): off = both /voice routes answer 404 and the buttons are hidden. Tokens a person
+    # may use per UTC day, 25 of them a second of sound: 90 000 = about 30 minutes of long dictations or
+    # 300 short turns (each call adds some), 22 500 = 15 minutes spoken.
+    voice_enabled: bool = False
+    voice_daily_listen_tokens: int = Field(90_000, ge=0)
+    voice_daily_speak_tokens: int = Field(22_500, ge=0)
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
+    # The Assistant as chief (ADR 0090): plans from the chat, reports, agents asked in any chat, and
+    # chatting from Telegram. Needs ``helpers_enabled``.
+    chief_enabled: bool = False
     coach_max_steps: int = Field(6, ge=1, le=8)
     # Agent sessions on a piece of work (modules/work): checked before every step; the first one
     # reached stops the session with its reason.
