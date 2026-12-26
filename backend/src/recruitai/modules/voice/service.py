@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.speech import Speech
 from recruitai.core.errors import ValidationFailed
+from recruitai.core.language import Language
 from recruitai.core.sensitive import hide
 from recruitai.core.tools import one_line, visible
 from recruitai.modules.coach.schemas import MAX_MESSAGE_CHARS
@@ -18,7 +19,7 @@ from recruitai.modules.jobs import service as jobs_service
 RATE, WIDTH = 16_000, 2  # mono, 16 bit
 MAX_SECONDS = 121  # two minutes, and one second for the recorder's rounding
 MAX_BYTES = MAX_SECONDS * RATE * WIDTH + 4096  # the header and its extra blocks
-JOBS_FOR_TERMS = 50  # a company and a title each: 100 terms at most
+JOBS_FOR_TERMS = 50  # a company each
 TERM_CHARS = 80
 
 
@@ -47,22 +48,19 @@ def _check_wav(data: bytes) -> None:
 
 
 async def _terms(db: AsyncSession, *, org_id: UUID) -> list[str]:
-    """Companies and titles of the newest saved jobs: names a listener would otherwise guess."""
+    """Companies of the newest saved jobs: names a listener would otherwise guess. Not the titles:
+    they are ordinary words, and fifty in French pull another language towards French."""
     jobs = await jobs_service.list_jobs(db, org_id=org_id, limit=JOBS_FOR_TERMS)
-    names = (
-        visible(one_line(name))[:TERM_CHARS]
-        for job in jobs
-        for name in (job.company, job.title)
-    )
+    names = (visible(one_line(job.company))[:TERM_CHARS] for job in jobs)
     return list(dict.fromkeys(n for n in names if n))
 
 
 async def transcribe(
-    db: AsyncSession, speech: Speech, *, org_id: UUID, data: bytes
+    db: AsyncSession, speech: Speech, *, org_id: UUID, language: Language, data: bytes
 ) -> str:
     await asyncio.to_thread(_check_wav, data)  # a hostile file can take half a second
     terms = await _terms(db, org_id=org_id)
-    text = await speech.transcribe(data, terms=terms)
+    text = await speech.transcribe(data, terms=terms, language=language)
     return hide(text.replace("\x00", "").strip())[:MAX_MESSAGE_CHARS]
 
 

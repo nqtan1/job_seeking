@@ -46,21 +46,30 @@ async def test_the_recording_goes_with_the_persons_words_and_silence_is_empty(
     stub = StubVoice(heard=None)
     speech = await _speech(db_session, stub)
 
-    assert await speech.transcribe(b"RIFF", terms=["Dassault Systèmes"]) == ""
-    await speech.transcribe(b"RIFF", terms=[])
+    assert (
+        await speech.transcribe(b"RIFF", terms=["Dassault Systèmes"], language="vi")
+        == ""
+    )
+    await speech.transcribe(b"RIFF", terms=[], language="en")
 
     with_terms, without = stub.asked
     body = with_terms["config"].http_options.extra_body
     assert body == {
         "generationConfig": {
             "audioTranscriptionConfig": {
-                "mode": "SMART",
+                "mode": "VERBATIM",
+                "languageCodes": ["vi-VN", "en-US", "fr-FR"],  # theirs first
                 "customVocabulary": ["Dassault Systèmes"],
             }
         }
     }
     assert without["config"].http_options.extra_body == {
-        "generationConfig": {"audioTranscriptionConfig": {"mode": "SMART"}}
+        "generationConfig": {
+            "audioTranscriptionConfig": {
+                "mode": "VERBATIM",
+                "languageCodes": ["en-US", "fr-FR", "vi-VN"],
+            }
+        }
     }
     part = with_terms["contents"][0].inline_data
     assert (part.data, part.mime_type) == (b"RIFF", "audio/wav")

@@ -18,6 +18,7 @@ from recruitai.ai.metering import Meter, estimate_tokens
 from recruitai.ai.usage import LISTEN, SPEAK, tracked_call
 from recruitai.config import Settings
 from recruitai.core.errors import UpstreamUnavailable
+from recruitai.core.language import Language
 
 if TYPE_CHECKING:
     from google import genai
@@ -25,14 +26,19 @@ if TYPE_CHECKING:
 LISTEN_MODEL = "gemini-transcribe-1"
 SPEAK_MODEL = "gemini-3.8-flash-lite-tts"
 VOICE_NAME = "Kore"
+# The languages a person may speak here, as the listener names them.
+_SPOKEN: dict[Language, str] = {"en": "en-US", "fr": "fr-FR", "vi": "vi-VN"}
 # Sound is 25 tokens a second: bytes per token of 16 kHz (in) and 24 kHz (out) 16-bit mono.
 _HEARD_BYTES_PER_TOKEN = 1280
 _SAID_BYTES_PER_TOKEN = 1920
 
 
 class Speech(Protocol):
-    async def transcribe(self, wav: bytes, *, terms: list[str]) -> str:
-        """What a WAV recording says, "" for silence. ``terms``: names it may hold."""
+    async def transcribe(
+        self, wav: bytes, *, terms: list[str], language: Language
+    ) -> str:
+        """What a WAV recording says, "" for silence, in the language it is said in. ``terms``:
+        names it may hold. ``language``: the person's own, the likeliest of the app's three."""
         ...
 
     def speak(self, text: str) -> AsyncGenerator[bytes]:
@@ -68,13 +74,21 @@ class GeminiSpeech:
             quota=self._settings.ai_daily_quota_per_user,  # voice has its own rules
         )
 
-    async def transcribe(self, wav: bytes, *, terms: list[str]) -> str:
+    async def transcribe(
+        self, wav: bytes, *, terms: list[str], language: Language
+    ) -> str:
         from google.genai import types
 
         from recruitai.ai import gemini
 
         model = self._settings.agent_model(LISTEN, LISTEN_MODEL)
-        options: dict[str, object] = {"mode": "SMART"}
+        # Word for word: "SMART" writes the sentence again, and Vietnamese came back in French
+        # (2026-12-26). The languages are hints, not a limit.
+        likely = sorted(_SPOKEN, key=lambda known: known != language)
+        options: dict[str, object] = {
+            "mode": "VERBATIM",
+            "languageCodes": [_SPOKEN[known] for known in likely],
+        }
         if terms:
             options["customVocabulary"] = terms
         # this SDK has no field for it; per-call options are merged over the client's own
@@ -179,7 +193,9 @@ class FakeSpeech:
     def __init__(self, text: str = "") -> None:
         self.text = text
 
-    async def transcribe(self, wav: bytes, *, terms: list[str]) -> str:
+    async def transcribe(
+        self, wav: bytes, *, terms: list[str], language: Language
+    ) -> str:
         return self.text
 
     async def speak(self, text: str) -> AsyncGenerator[bytes]:
