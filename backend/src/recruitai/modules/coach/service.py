@@ -39,7 +39,12 @@ from recruitai.ai.prompts.spoken import SPOKEN_OVERLAY
 from recruitai.ai.routing import RoutingGateway, check_choice, with_model
 from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
-from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
+from recruitai.core.errors import (
+    AiBlocked,
+    NotFound,
+    UpstreamUnavailable,
+    ValidationFailed,
+)
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
 from recruitai.core.sensitive import hide
@@ -58,6 +63,7 @@ from recruitai.modules.coach import (
 from recruitai.modules.coach import team as flow_chat
 from recruitai.modules.coach import tools as tools_module
 from recruitai.modules.coach.context import (
+    BLOCKED,
     HISTORY_MAX_MESSAGES,
     Prompt,
     build_prompt,
@@ -65,6 +71,7 @@ from recruitai.modules.coach.context import (
     is_chief,
     profile_of,
     team_of,
+    unblocked,
     window,
 )
 from recruitai.modules.coach.effort import effort_of
@@ -453,6 +460,47 @@ async def stream_reply(
         )
 
 
+_BLOCKED_REPLY: dict[Language, str] = {
+    "en": "**Blocked by the guardrail.** This request may be harmful, or is not something the "
+    "agents can help with, so nobody answered it. Your message stays in this chat. You can say it "
+    "another way, or ask something else.",
+    "fr": "**Bloqué par le garde-fou.** Cette demande peut être dangereuse, ou n’est pas prise en "
+    "charge par les agents : personne n’y a donc répondu. Votre message reste dans cette "
+    "discussion. Vous pouvez le reformuler ou demander autre chose.",
+    "vi": "**Đã bị lớp bảo vệ chặn.** Yêu cầu này có thể gây hại hoặc không được các agent hỗ trợ, "
+    "nên không có câu trả lời. Tin nhắn của bạn vẫn được giữ trong cuộc trò chuyện này. Bạn có thể "
+    "diễn đạt lại hoặc hỏi điều khác.",
+}
+
+
+async def _answer(
+    llm: LLMGateway,
+    speaker: LLMGateway,
+    settings: Settings,
+    prompt: Prompt,
+    tools: list[ToolSpec],
+    tool_ctx: tools_module.ToolContext,
+    state: _TurnState,
+    content: str,
+    language: Language,
+) -> AsyncGenerator[Event]:
+    """The model's answer in ``state``, or the guardrail's words when the provider refused."""
+    try:
+        async with aclosing(
+            _rounds(speaker, settings, prompt, tools, tool_ctx, state)
+        ) as events:
+            async for event in events:
+                yield event
+        async with aclosing(_check(llm, prompt, content, state)) as events:
+            async for event in events:
+                yield event
+    except AiBlocked:  # an answer, not a failure: the question stays in the chat
+        state.degraded.append(BLOCKED)
+        state.texts, state.thoughts = [_BLOCKED_REPLY[language]], []
+        yield "notice", {"code": BLOCKED}  # the page drops what it had shown
+        yield "token", {"text": state.texts[0]}
+
+
 async def _reply(
     db: AsyncSession,
     llm: LLMGateway,
@@ -480,7 +528,8 @@ async def _reply(
         replace_last=replace_last,
         file_ids=file_ids or [],
     )
-    conversation, recent, content = turn.conversation, turn.recent, turn.content
+    conversation, content = turn.conversation, turn.content
+    recent = unblocked(turn.recent)
     history = window(recent)
     speaker = _speaker(llm, settings, conversation, model, spoken=spoken)
     caps = speaker.capabilities(PROMPT_VERSION)
@@ -525,11 +574,10 @@ async def _reply(
     elif settings.answer_effort_auto:
         state.effort = effort_of(content, files=bool(turn.own))
     async with aclosing(
-        _rounds(speaker, settings, prompt, tools, tool_ctx, state)
+        _answer(
+            llm, speaker, settings, prompt, tools, tool_ctx, state, content, language
+        )
     ) as events:
-        async for event in events:
-            yield event
-    async with aclosing(_check(llm, prompt, content, state)) as events:
         async for event in events:
             yield event
     async with aclosing(
@@ -1125,7 +1173,10 @@ async def _store_reply(
     used = state.used
     meta = MessageMeta(
         prompt_version=PROMPT_VERSION,
-        model=llm.model_name("smart", PROMPT_VERSION),
+        # the guardrail's own words are no model's, so they cannot be rated
+        model=""
+        if BLOCKED in state.degraded
+        else llm.model_name("smart", PROMPT_VERSION),
         job_ref=prompt.job_ref,
         context=prompt.counts,
         steps=state.steps,

@@ -21,6 +21,8 @@ const reasons = defineMessages({
     'reason.too_large': 'The content is too large.',
     'reason.timeout': 'It took too long.',
     'reason.upstream_down': 'The other service is not responding.',
+    'reason.ai_blocked':
+      'Blocked by the guardrail: this may be harmful, or is not supported. Say it another way.',
   },
   fr: {
     'reason.ok': 'Fait.',
@@ -39,6 +41,8 @@ const reasons = defineMessages({
     'reason.too_large': 'Le contenu est trop volumineux.',
     'reason.timeout': 'Cela a pris trop de temps.',
     'reason.upstream_down': 'L’autre service ne répond pas.',
+    'reason.ai_blocked':
+      'Bloqué par le garde-fou : cela peut être dangereux ou n’est pas pris en charge. Reformulez.',
   },
   vi: {
     'reason.ok': 'Đã xong.',
@@ -57,6 +61,8 @@ const reasons = defineMessages({
     'reason.too_large': 'Nội dung quá lớn.',
     'reason.timeout': 'Mất quá nhiều thời gian.',
     'reason.upstream_down': 'Dịch vụ bên kia không phản hồi.',
+    'reason.ai_blocked':
+      'Đã bị lớp bảo vệ chặn: có thể gây hại hoặc không được hỗ trợ. Hãy diễn đạt lại.',
   },
 })
 registerMessages(reasons)

@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Listen } from '@/features/voice/Listen'
 import { useT } from '@/i18n'
 import type { useMessages } from './api'
-import { Activity, Sources } from './Activity'
+import { Activity, Guardrail, Sources } from './Activity'
 import { ActionCard, ActionCards, InboxRow } from './ActionCard'
 import { stepsFromMeta, type Context } from './activity'
 import { AnswerTools, Bubble } from './ChatParts'
@@ -70,14 +70,20 @@ export function Transcript({
             {m.role === 'user' && (
               <SentFiles files={m.files ?? []} onOpen={(id) => show({ pane: 'files', file: id })} />
             )}
-            {(m.content || m.role === 'assistant') && (
-              <Bubble
-                role={m.role}
-                cites={m.meta?.citations}
-                onCite={(i) => show({ msg: m.id, cite: String(i) })}
-              >
-                {m.content}
-              </Bubble>
+            {m.meta?.degraded?.includes('blocked') ? (
+              <Guardrail>
+                <Bubble role="assistant">{m.content}</Bubble>
+              </Guardrail>
+            ) : (
+              (m.content || m.role === 'assistant') && (
+                <Bubble
+                  role={m.role}
+                  cites={m.meta?.citations}
+                  onCite={(i) => show({ msg: m.id, cite: String(i) })}
+                >
+                  {m.content}
+                </Bubble>
+              )
             )}
             {m.role === 'assistant' && (
               <MadeFiles files={m.files ?? []} onOpen={(id) => show({ pane: 'files', file: id })} />
@@ -149,11 +155,16 @@ function Streaming({ pending }: { pending: Pending }) {
           citations={pending.citations}
           notices={pending.notices}
         />
-        {pending.assistant && (
-          <Bubble role="assistant" live>
-            {pending.assistant}
-          </Bubble>
-        )}
+        {pending.assistant &&
+          (pending.notices.includes('blocked') ? (
+            <Guardrail>
+              <Bubble role="assistant">{pending.assistant}</Bubble>
+            </Guardrail>
+          ) : (
+            <Bubble role="assistant" live>
+              {pending.assistant}
+            </Bubble>
+          ))}
         {pending.check && <TeamNote steps={[]} check={pending.check} />}
         {pending.proposals.map((c) => (
           <ActionCard key={c.action_id} card={c} />

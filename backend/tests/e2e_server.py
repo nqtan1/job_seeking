@@ -33,6 +33,7 @@ from recruitai.ai.gateway import (
 from recruitai.ai.speech import FakeSpeech
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import bind_org, new_session
+from recruitai.core.errors import AiBlocked
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.main import create_app
 from recruitai.modules.agents.flows import plans
@@ -228,6 +229,8 @@ class CannedLLMGateway(FakeLLMGateway):
         """A flow's chat asks its first agent, then answers; asked for a PDF, a chat makes one; any
         other chat answers at once."""
         first = kwargs["turns"][0]
+        if "Refuse this" in first.text:  # what the vendor's safety filter does
+            raise AiBlocked()
         if len(kwargs["turns"]) == 1 and "my plan as a PDF" in first.text:
             args = {"title": "Study plan", "content": PLAN, "format": "pdf"}
             yield ToolCalls([ToolCall(MAKE, args)], None)

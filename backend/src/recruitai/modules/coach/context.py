@@ -106,6 +106,23 @@ def _clip(message: str) -> str:
     return message if len(message) <= limit else message[:limit].rstrip() + " […]"
 
 
+BLOCKED = "blocked"  # the notice code of a reply the guardrail wrote (ADR 0092)
+
+
+def blocked(message: Message) -> bool:
+    return BLOCKED in ((message.meta or {}).get("degraded") or [])
+
+
+def unblocked(messages: list[Message]) -> list[Message]:
+    """Without the questions the guardrail blocked and its replies: the person sees them, but a model
+    that reads them again would have the next, harmless question blocked too."""
+    return [
+        m
+        for m, after in zip(messages, [*messages[1:], None])
+        if not blocked(m) and not (m.role == "user" and after and blocked(after))
+    ]
+
+
 def window(messages: list[Message]) -> list[Message]:
     """The newest messages that fit both limits (each clipped), oldest first."""
     return text.newest(

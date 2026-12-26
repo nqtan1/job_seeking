@@ -96,3 +96,27 @@ test('a password typed in a chat is taken out, and the person is told', async ({
   await expect(page.getByText('hunter2')).toHaveCount(0)
   await expectNoA11yViolations(page)
 })
+
+test('a blocked question stays in the chat with the reason, and the chat goes on', async ({
+  page,
+}) => {
+  await signUp(page, 'blocked')
+  await page.goto('/chat')
+  const box = page.getByRole('textbox', { name: 'Message' })
+  await box.fill('Refuse this question')
+  await box.press('Enter')
+  const said = page.getByRole('note').filter({ hasText: 'Blocked by the guardrail.' })
+  await expect(said).toBeVisible()
+  await expect(page).toHaveURL(/\/chat\/.+/)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expectNoA11yViolations(page)
+
+  await page.reload()
+  await expect(page.getByText('Refuse this question')).toBeVisible()
+  await expect(said).toBeVisible()
+
+  await page.getByRole('textbox', { name: 'Message' }).fill('Good morning')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Listen', exact: true })).toHaveCount(2)
+  await expect(said).toHaveCount(1)
+})

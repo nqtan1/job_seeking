@@ -1,4 +1,5 @@
-import { ChevronRight, CircleAlert, Loader2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ChevronRight, CircleAlert, Loader2, ShieldCheck } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { SearchSuggestions } from '@/components/SearchSuggestions'
 import { cn } from 'cn'
@@ -149,11 +150,34 @@ export function Activity({
           )}
         </div>
       </details>
-      {notices.map((code) => (
-        <p key={code} role="note" className="text-xs text-amber-600 dark:text-amber-400">
-          {noticeText(code, t)}
-        </p>
-      ))}
+      {notices.map((code) =>
+        code === 'sensitive_hidden' ? (
+          <Guardrail key={code}>
+            <p className="text-sm">{noticeText(code, t)}</p>
+          </Guardrail>
+        ) : (
+          // a blocked reply says so itself, in its own box (Transcript)
+          code !== 'blocked' && (
+            <p key={code} role="note" className="text-xs text-amber-600 dark:text-amber-400">
+              {noticeText(code, t)}
+            </p>
+          )
+        ),
+      )}
+    </div>
+  )
+}
+
+/** What the guardrail did, set apart from what the Assistant says (ADR 0092). */
+export function Guardrail({ children }: { children: ReactNode }) {
+  const { t } = useI18n()
+  return (
+    <div role="note" className="space-y-1 rounded-lg border border-amber-600/40 bg-amber-500/5 p-3">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden />
+        {t('coach.guardrail')}
+      </p>
+      {children}
     </div>
   )
 }

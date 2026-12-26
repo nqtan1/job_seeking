@@ -46,6 +46,8 @@ export default {
   'err.quota_exceeded': 'Vous avez atteint la limite quotidienne d’actions IA. Réessayez demain.',
   'err.ai_unavailable': 'Le service d’IA est indisponible pour le moment. Réessayez bientôt.',
   'err.ai_timeout': 'Le service d’IA a mis trop de temps à répondre. Veuillez réessayer.',
+  'err.ai_blocked':
+    'Le garde-fou a bloqué cette demande : elle peut être dangereuse ou n’est pas prise en charge.',
   'err.ai_response_invalid': 'La réponse de l’IA n’a pas pu être utilisée. Veuillez réessayer.',
   'err.upstream_unavailable': 'Un service dont nous dépendons est indisponible. Réessayez bientôt.',
   'err.consent_required': 'Votre consentement est d’abord nécessaire.',

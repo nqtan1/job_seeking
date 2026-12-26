@@ -39,6 +39,7 @@ export const common = {
   'err.quota_exceeded': 'You have reached today’s limit for AI actions. Try again tomorrow.',
   'err.ai_unavailable': 'The AI service is unavailable right now. Please try again shortly.',
   'err.ai_timeout': 'The AI service took too long to answer. Please try again.',
+  'err.ai_blocked': 'The guardrail blocked this request: it may be harmful, or is not supported.',
   'err.ai_response_invalid': 'The AI answer could not be used. Please try again.',
   'err.upstream_unavailable': 'A service we depend on is unavailable. Please try again shortly.',
   'err.consent_required': 'Your consent is required first.',

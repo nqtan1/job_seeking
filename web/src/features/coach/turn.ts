@@ -68,7 +68,11 @@ function applyEvent(p: Pending, name: string, data: StreamData): Pending {
     case 'suggestions':
       return { ...p, suggestions: String(data.html ?? '') }
     case 'notice':
-      return { ...p, notices: [...p.notices, String(data.code)] }
+      return {
+        ...p,
+        notices: [...p.notices, String(data.code)],
+        assistant: data.code === 'blocked' ? '' : p.assistant, // the guardrail's reply takes its place
+      }
     case 'proposal':
       return { ...p, proposals: [...p.proposals, cardFromEvent(data)] }
     case 'check':
@@ -236,6 +240,10 @@ function useRun(
         (name, data) => {
           if (name === 'proposal') cards.push(cardFromEvent(data))
           if (name === 'step') hearer?.onText('\n\n') // say what came before it now
+          if (name === 'notice' && data.code === 'blocked') {
+            answer = '' // the guardrail's reply takes the place of what had come
+            hearer?.onText('\n\n')
+          }
           if (name === 'done') messageId = String(data.message_id ?? '')
           if (name === 'token') {
             answer += String(data.text ?? '')

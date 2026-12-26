@@ -9,7 +9,7 @@ const CODES: Record<Exclude<Fix, 'general'>, string[]> = {
   connect: ['not_connected', 'secret_not_set', 'connector_unavailable'],
   sign_in: ['unauthorized', 'reauth_required'],
   cv: ['cv_required'],
-  input: ['validation_failed', 'skill_name_taken', 'calendar_invalid', 'shopping_input', 'scope_invalid', 'file_unsupported', 'file_too_large', 'file_unreadable', 'file_empty', 'file_scan_too_long'],
+  input: ['validation_failed', 'ai_blocked', 'skill_name_taken', 'calendar_invalid', 'shopping_input', 'scope_invalid', 'file_unsupported', 'file_too_large', 'file_unreadable', 'file_empty', 'file_scan_too_long'],
   reload: ['model_unavailable', 'conflict', 'not_found', 'event_gone', 'calendar_busy', 'action_decided', 'skill_stale'],
 } // prettier-ignore
 

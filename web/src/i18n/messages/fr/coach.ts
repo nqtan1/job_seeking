@@ -78,6 +78,8 @@ export default {
   'coach.files.too_many': 'non ajouté, {max} fichiers au plus par message.',
   'coach.tool.make_file': 'Préparation d’un fichier',
   'coach.tool.read_chat_file': 'Lecture d’un fichier',
+  'coach.guardrail': 'Garde-fou',
+  'coach.notice.blocked': 'Bloqué par le garde-fou',
   'coach.notice.sensitive_hidden':
     'Des données sensibles (numéro de carte, de compte ou d’identité, mot de passe ou clé) ont été retirées de votre message. L’IA ne les a pas vues et elles n’ont pas été enregistrées.',
   'coach.notice.file_not_shown':

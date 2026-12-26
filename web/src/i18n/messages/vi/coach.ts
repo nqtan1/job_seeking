@@ -77,6 +77,8 @@ export default {
   'coach.files.too_many': 'không được thêm, tối đa {max} tệp mỗi tin nhắn.',
   'coach.tool.make_file': 'Đã chuẩn bị tệp',
   'coach.tool.read_chat_file': 'Đã đọc một tệp',
+  'coach.guardrail': 'Lớp bảo vệ',
+  'coach.notice.blocked': 'Đã bị lớp bảo vệ chặn',
   'coach.notice.sensitive_hidden':
     'Dữ liệu nhạy cảm (số thẻ, số tài khoản, số giấy tờ, mật khẩu hoặc khóa truy cập) đã được xóa khỏi tin nhắn của bạn. AI không nhìn thấy và dữ liệu không được lưu.',
   'coach.notice.file_not_shown':
