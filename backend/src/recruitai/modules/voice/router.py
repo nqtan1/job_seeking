@@ -63,7 +63,9 @@ async def transcribe(
     """What a short recording says (WAV, 16 kHz, mono, 16 bit, two minutes at most). The sound is not kept."""
     # at most one byte over the limit: a huge upload is refused without being read into memory
     data = await file.read(service.MAX_BYTES + 1)
-    text = await service.transcribe(db, speech, org_id=ctx.org_id, data=data)
+    text = await service.transcribe(
+        db, speech, org_id=ctx.org_id, language=ctx.language, data=data
+    )
     return TranscriptOut(text=text)
 
 
