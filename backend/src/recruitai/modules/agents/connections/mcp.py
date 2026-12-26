@@ -1,6 +1,6 @@
 """People's own MCP servers (threat G4): we are the client, the server is a stranger.
 
-- Only hosts in ``Settings.mcp_allowed_hosts``; every request (redirects too) passes
+- Only the hosts of ``catalog.py`` and of ``Settings.mcp_allowed_hosts``; every request (redirects too) passes
   ``core.http_fetch.pin`` (https on 443, public addresses only, the connection pinned to the
   checked IP); one time limit and one answer size limit per call, both from Settings.
 - Read-only tools only: a tool whose annotations do not say ``readOnlyHint: true`` is listed but
@@ -33,10 +33,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.text import fence
 from recruitai.config import get_settings
 from recruitai.core import http_fetch
-from recruitai.core import secrets as sealed
 from recruitai.core import tools as registry
 from recruitai.core.db import bind_org
 from recruitai.core.tools import Call, Cap, Tool, ToolFailed, one_line, visible
+from recruitai.modules.agents.connections import catalog
 from recruitai.modules.agents.connections import repository as repo
 from recruitai.modules.agents.connections.models import McpServer
 
@@ -72,7 +72,10 @@ def secret_name(server_id: UUID) -> str:
 
 
 def _allowed_host(host: str) -> bool:
-    return host.lower() in {h.strip().lower() for h in get_settings().mcp_allowed_hosts}
+    settings = get_settings()
+    if settings.mcp_catalog_enabled and host.lower() in catalog.HOSTS:
+        return True
+    return host.lower() in {h.strip().lower() for h in settings.mcp_allowed_hosts}
 
 
 def allowed_url(url: str) -> None:
@@ -289,12 +292,6 @@ async def tools_for(db: AsyncSession, org_id: UUID) -> list[Tool]:
     return [t for s in await repo.servers(db, org_id=org_id) for t in as_tools(s)]
 
 
-async def token_of(db: AsyncSession, org_id: UUID, server_id: UUID) -> str | None:
-    if secret_name(server_id) not in await sealed.names(db, org_id, "mcp."):
-        return None
-    return await sealed.open_(db, org_id, secret_name(server_id))
-
-
 async def _call(
     db: AsyncSession, org_id: UUID, tool: str, values: dict[str, str]
 ) -> dict[str, str]:
@@ -313,7 +310,9 @@ async def _call(
         raise McpFailed("not_connected")
     server, spec = found
     url, name = server.url, tool.removeprefix(PREFIX).split(".", 1)[1]
-    token = await token_of(db, org_id, server.id)
+    from recruitai.modules.agents.connections import signin  # it builds on this module
+
+    token = await signin.bearer(db, org_id, server.id, url)
     await db.commit()  # nothing held open across the network
     names = {n for n, _ in spec.inputs}
     args = {k: v for k, v in values.items() if k in names}

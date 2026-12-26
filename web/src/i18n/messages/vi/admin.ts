@@ -64,4 +64,13 @@ export default {
   'admin.user_count_other': '{count} người dùng',
   'admin.previous': 'Trước',
   'admin.next': 'Sau',
+  'admin.ratings.title': 'Đánh giá câu trả lời (30 ngày)',
+  'admin.ratings.none': 'Chưa có đánh giá nào.',
+  'admin.ratings.up': 'Tốt',
+  'admin.ratings.down': 'Chưa tốt',
+  'admin.ratings.wrong': 'Sai',
+  'admin.ratings.too_long': 'Quá dài',
+  'admin.ratings.missed': 'Lạc câu hỏi',
+  'admin.ratings.bad_source': 'Nguồn không tốt',
+  'admin.ratings.other': 'Khác',
 } satisfies Record<keyof typeof admin, string>

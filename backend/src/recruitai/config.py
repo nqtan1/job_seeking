@@ -214,6 +214,14 @@ class Settings(BaseSettings):
     france_travail_client_secret: str | None = None
     france_travail_api_url: str | None = None
 
+    # Shopping tools (ADR 0085). A source without its key is skipped; a person may use their own key.
+    serpapi_api_key: str | None = None
+    accesstrade_access_key: str | None = None
+    # searches a day on the server's SerpApi key, everyone together (8 = its free 250 a month)
+    shopping_serpapi_daily: int = Field(8, ge=0)
+    # who we say we are to Shopify's catalog; its documentation's example until we host our own
+    shopify_agent_profile: str = "https://shopify.dev/ucp/agent-profiles/examples/2026-08-25/valid-with-capabilities.json"
+
     # The product name shown in e-mails and server-rendered copy (ADR 0053).
     app_name: str = "Assistant"
 
@@ -230,6 +238,9 @@ class Settings(BaseSettings):
     # People's own MCP servers (connections/mcp.py): only hosts listed here may be added (empty =
     # none); every call has this time limit and answer size limit.
     mcp_allowed_hosts: list[str] = []
+    mcp_catalog_enabled: bool = (
+        False  # the checked services of connections/catalog.py (ADR 0087)
+    )
     mcp_call_timeout_s: float = Field(10.0, gt=0, le=60)
     mcp_max_response_bytes: int = Field(512 * 1024, ge=1024)
     mcp_calls_per_day: int = Field(100, ge=1)  # per person, per MCP tool
@@ -250,6 +261,10 @@ class Settings(BaseSettings):
     # Job-focused coach (ADR 0023, docs/design/coach-job-focus.md). Off = one plain model call
     # per message, no tools. The turn deadline stays under Firebase Hosting's 60 s rewrite limit.
     coach_job_focus: bool = False
+    # Better answers (ADR 0086), both off until measured with tests/evals/quality: think less about a
+    # thank-you and more about a long request; let a web search read the pages it found.
+    answer_effort_auto: bool = False
+    page_reader_enabled: bool = False
     # Helpers and flows (ADR 0031): off = every /agents and /flows route answers 404 and the menu
     # entry is hidden; runs already queued still finish. The rollout switch, one per environment.
     helpers_enabled: bool = False
@@ -261,6 +276,8 @@ class Settings(BaseSettings):
     results_enabled: bool = False
     # Diary (ADR 0077): off = every /diary route answers 404, nothing is written, the page is hidden.
     diary_enabled: bool = False
+    # Shopping tools (ADR 0085): off = they are hidden everywhere and a step that uses one says so.
+    shopping_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
     coach_max_steps: int = Field(6, ge=1, le=8)

@@ -2,9 +2,10 @@
 (level 2); writing to Google leaves it (level 3: the person approves, ``target`` = the calendar).
 Both need an active Google connection, which the authority gate checks (``google.NEEDS``)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from recruitai.core.tools import Call, Cap, Tool, register, register_reader
 from recruitai.modules.agents.connections import google
@@ -38,6 +39,8 @@ async def _plan_week(c: Call) -> dict[str, str]:
 
 async def _events(c: Call) -> dict[str, str]:
     """The person's next Google events as text for an agent to reason about (ADR 0064)."""
+    if c.get("days"):
+        return await _overview(c)
     now = datetime.now(UTC)
     found = await service.upcoming_events(
         c.db, org_id=c.org_id, user_id=_user(c), now=now, limit=service.MAX_BLOCKS
@@ -51,8 +54,33 @@ async def _events(c: Call) -> dict[str, str]:
             else await service.calendar_zone(c.db, org_id=c.org_id, user_id=_user(c))
         )
     )
+    return await _listed(c, found, tz, now)
+
+
+async def _overview(c: Call) -> dict[str, str]:
+    """Whole weeks from this Monday, a repeating event once: what coloring a calendar needs."""
+    try:
+        days = min(max(int(c.get("days")), 1), service.RANGE_MAX.days)
+    except ValueError:
+        raise CalendarInvalid() from None
+    who = {"org_id": c.org_id, "user_id": _user(c)}
+    tz = service.zone(c.get("timezone") or await service.calendar_zone(c.db, **who))
+    now = datetime.now(UTC)
+    today = now.astimezone(tz).date()
+    monday = datetime.combine(today - timedelta(days=today.weekday()), time(), tz)
+    found = await service.events_between(
+        c.db, **who, start=monday, end=monday + timedelta(days=days), limit=service.RANGE_EVENTS
+    )  # fmt: skip
+    once = {e["series"]: e for e in reversed(found)}  # the first day of each
+    return await _listed(c, sorted(once.values(), key=lambda e: e["starts_at"]), tz, now)  # fmt: skip
+
+
+async def _listed(
+    c: Call, found: list[dict[str, Any]], tz: ZoneInfo, now: datetime
+) -> dict[str, str]:
     lines = [f"Now: {now.astimezone(tz):%a %d %b %Y %H:%M} ({tz.key})"] + [
-        f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']} [id {e['id']}]"
+        f"- {e['starts_at'].astimezone(tz):%a %d %b %H:%M}–{e['ends_at'].astimezone(tz):%H:%M} {e['title']}"
+        f"{' (repeats)' if e['series'] != e['id'] else ''} [id {e['id']}] [color {e['color'] or 'none'}]"
         for e in found
     ]
     calendar = await google.calendar_id(c.db, org_id=c.org_id, user_id=_user(c)) or ""
@@ -64,12 +92,18 @@ async def _create_event(c: Call) -> dict[str, str]:
     status = await service.create_event(
         c.db, org_id=c.org_id, user_id=_user(c), calendar_id=c.get("calendar_id"),
         title=c.get("title"), start=c.get("new_start"), end=c.get("new_end"),
-        tz_name=c.get("timezone"),
+        tz_name=c.get("timezone"), color=c.get("color"),
     )  # fmt: skip
     return {"status": status}
 
 
 async def _update_event(c: Call) -> dict[str, str]:
+    if c.get("colors"):
+        done, asked = await service.set_colors(
+            c.db, org_id=c.org_id, user_id=_user(c), calendar_id=c.get("calendar_id"),
+            colors=c.get("colors"),
+        )  # fmt: skip
+        return {"status": "updated", "colored": f"{done}/{asked}"}
     status = await service.change_event(
         c.db, org_id=c.org_id, user_id=_user(c), event_id=c.get("event_id"),
         calendar_id=c.get("calendar_id"), title=c.get("title"), start=c.get("new_start"),
@@ -133,6 +167,11 @@ register(
     _add_blocks,
 )
 
+_COLOR_LIST = (
+    "lavender, sage (light green), grape (purple), flamingo (pink), banana (yellow), tangerine "
+    "(orange), peacock (light blue), graphite (grey), blueberry (dark blue), basil (green), "
+    "tomato (red)"
+)
 _EVENT_HINTS = {
     "title": "The event's name as the person would write it.",
     "new_start": "An ISO date-time, e.g. 2027-01-15T14:00:00.",
@@ -150,6 +189,7 @@ register(
             ("new_end", True),
             ("calendar_id", True),
             ("timezone", False),
+            ("color", False),
         ),
         ("status",),
         effect="outside",
@@ -162,7 +202,8 @@ register(
             "calendar_events first: it says what day it is now and the calendar_id. new_start and "
             "new_end are ISO date-times."
         ),
-        hints=_EVENT_HINTS,
+        hints=_EVENT_HINTS
+        | {"color": f"One of: {_COLOR_LIST}. The one its kind of event already has."},
     ),
     _create_event,
 )
@@ -171,26 +212,33 @@ register(
         "calendar_update_event",
         "calendar",
         (
-            ("event_id", True),
             ("calendar_id", True),
+            ("event_id", False),  # the one to rename or move; not with ``colors``
             ("title", False),
             # not "start": that name only links flow steps, so the chat never offers it
             ("new_start", False),
             ("new_end", False),
             ("timezone", False),
+            ("colors", False),
         ),
-        ("status",),
+        ("status", "colored"),
         effect="outside",
         own_account=True,
         cap=Cap(20, once=False),  # a repeat sets the same values again: safe to resume
         target="calendar_id",
         needs=google.NEEDS,
         description=(
-            "Rename and/or move ONE existing event of the user's Google Calendar. event_id comes "
-            "from calendar_events ([id ...]); new_start and new_end are ISO date-times, given together."
+            "Change existing events of the user's Google Calendar, in one of two ways. Rename and/or "
+            "move ONE: event_id with title, or with new_start and new_end together. Color MANY at "
+            "once, on one card: only colors, after reading calendar_events with days; a repeating "
+            "event is colored on all its days, and nothing but the color changes."
         ),
         hints=_EVENT_HINTS
-        | {"event_id": "From calendar_events, without the brackets."},
+        | {
+            "event_id": "From calendar_events, without the brackets.",
+            "colors": "One line per color, 'color | event ids', e.g. 'peacock | abc123, def456'; "
+            f"at most {service.MAX_COLORED} events. Colors: {_COLOR_LIST}.",
+        },
     ),
     _update_event,
 )
@@ -252,15 +300,19 @@ register(
     Tool(
         "calendar_events",
         "calendar",
-        (("timezone", False),),
+        (("timezone", False), ("days", False)),
         ("text", "calendar_id"),
         chat=True,
         untrusted=True,  # event titles are written by whoever invited the person
         needs=google.NEEDS,
         description=(
-            "List the next timed events of the user's Google Calendar (title, day, hours), to "
+            "List the next timed events of the user's Google Calendar (title, day, hours, color), to "
             "check their agenda or find free time. Reads only; changes nothing."
         ),
+        hints={
+            "days": "Only for colors or an overview: whole weeks from this Monday, a repeating event "
+            "listed once. 7 = this week, 14 = with next week, at most 45."
+        },
     ),
     _events,
 )

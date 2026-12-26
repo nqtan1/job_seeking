@@ -21,7 +21,15 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI
 
 from recruitai.ai.dependencies import get_lane, get_llm_gateway
-from recruitai.ai.gateway import ChatEvent, FakeLLMGateway, ToolCall, ToolCalls
+from recruitai.ai.gateway import (
+    ChatEvent,
+    FakeLLMGateway,
+    GroundedAnswer,
+    Source,
+    TextDelta,
+    ToolCall,
+    ToolCalls,
+)
 from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import bind_org, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
@@ -140,6 +148,33 @@ CANNED: dict[str, Any] = {
 PLAN = "# Study plan\n\n1. Read\n2. Write\n\n| Week | Work |\n|---|---|\n| 1 | Read |"
 
 
+# every answer block (ADR 0086), after a search
+SHOWN = """```verdict
+Lyon keeps you 440 € a month better off [1].
+```
+
+| City | Rent | Net pay left |
+|---|---|---|
+| **Lyon** [1] | 780 € | 1,620 € [=] |
+| **Paris** [1] | 1,240 € | 1,180 € [=] |
+
+```chart
+{"type": "bar", "title": "Rent per month", "unit": "€", "labels": ["Lyon", "Paris", "Lille"], "series": [{"name": "2025", "values": [750, 1190, 660]}, {"name": "2026", "values": [780, 1240, 690]}]}
+```
+
+```chart
+{"type": "line", "title": "Rent in Lyon", "unit": "€", "labels": ["2022", "2023", "2024", "2025", "2026"], "series": [{"name": "Rent", "values": [620, 650, 690, 750, 780]}]}
+```
+
+```offers
+[{"title": "Studio near Part-Dieu", "shop": "Example homes", "price": "760 €", "url": "https://homes.example/1", "note": "charges not included"}]
+```
+
+- [ ] Ask the owner for the energy report [?]
+- [ ] Book two visits
+"""
+
+
 def _canned_field(annotation: Any) -> Any:
     if getattr(annotation, "__origin__", None) is list:
         return ["A canned item."]
@@ -167,12 +202,24 @@ class CannedLLMGateway(FakeLLMGateway):
             args = {"title": "Study plan", "content": PLAN, "format": "pdf"}
             yield ToolCalls([ToolCall(MAKE, args)], None)
             return
+        if "Lyon or Paris" in first.text and "offers" not in first.text:
+            if len(kwargs["turns"]) == 1:
+                args = {"query": "rent Lyon Paris", "purpose": "market"}
+                yield ToolCalls([ToolCall("web_research", args)], None)
+            else:
+                yield TextDelta(SHOWN)
+            return
         if len(kwargs["turns"]) == 1 and ASK in {t.name for t in kwargs["tools"]}:
             args = {"agent": "a1", "task": "Answer it.", "why": "It fits best."}
             yield ToolCalls([ToolCall(ASK, args)], None)
             return
         async for event in super().converse(**kwargs):
             yield event
+
+    async def ground(self, **_: object) -> GroundedAnswer:  # type: ignore[override]
+        said = "The median rent of a studio is 780 € in Lyon and 1,240 € in Paris."
+        page = Source("Rent observatory", "https://rents.example/2026", "rents.example", quote=said)  # fmt: skip
+        return GroundedAnswer(f"{said}[1]", [page], ["rent Lyon Paris"], "")
 
 
 def canned_lane(ctx: Annotated[OrgContext, Depends(get_org_context)]) -> Any:

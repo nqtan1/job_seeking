@@ -8,7 +8,7 @@ versioned prompt id (``cv_extract@3``): the full string is ``prompt_version``, t
 import asyncio
 import random
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, suppress
 from functools import partial
 from typing import Literal
 from uuid import UUID
@@ -23,6 +23,7 @@ from recruitai.ai.gateway import (
     EMBED_DIM,
     BackendCapabilities,
     ChatEvent,
+    Effort,
     FilePart,
     GroundedAnswer,
     Part,
@@ -106,29 +107,40 @@ def _counted(usage: types.GenerateContentResponseUsageMetadata) -> tuple[int, in
     )
 
 
-def _count(call: Meter, usage: types.GenerateContentResponseUsageMetadata) -> None:
-    # ``tool_use_prompt_token_count`` is left out: our only built-in tool is Google Search, whose
-    # retrieved text Google does not charge as input.
+def _count(
+    call: Meter,
+    usage: types.GenerateContentResponseUsageMetadata,
+    *,
+    pages: bool = False,
+) -> None:
+    # ``tool_use_prompt_token_count`` counts only with ``pages``: text Google read from pages is
+    # charged as input, what its search retrieved is not (both together: counted, to be safe).
     input_tokens, output_tokens, _ = _counted(usage)
     call.count(
-        input=input_tokens,
+        input=input_tokens + ((usage.tool_use_prompt_token_count or 0) if pages else 0),
         output=output_tokens,
         cached=usage.cached_content_token_count or 0,
     )
 
 
+# A step of a Work takes 5 to 40 s; some requests hang at Vertex before the first word (2026-12-25:
+# 3 of 12 for 45 s, one past 120 s). Only the worker's calls: a request has no time for a second one.
+STALLED_S = 60.0
+_STALLS = frozenset({"session"})
 # Calls that reason before they answer (the chat, agent sessions); the rest stay quick and cheap.
 _THINKS = frozenset({"coach", "helper", "helper_smart", "session"})
 
 
 def _thinking(
-    settings: Settings, feature: str, *, show: bool
+    settings: Settings, feature: str, *, show: bool, effort: Effort | None = None
 ) -> types.ThinkingConfig | None:
     if feature.split("@")[0] not in _THINKS:
         return None
     return types.ThinkingConfig(
         include_thoughts=show,
-        thinking_level=types.ThinkingLevel(settings.ai_thinking_level.upper()),
+        thinking_level=types.ThinkingLevel(
+            (effort or settings.ai_thinking_level).upper()
+        ),
     )
 
 
@@ -148,6 +160,16 @@ def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) ->
         mark = "".join(f"[{n}]" for n in sorted(marks[end]))
         raw = raw[:end] + mark.encode() + raw[end:]
     return raw.decode(errors="ignore")
+
+
+def _said(meta: types.GroundingMetadata | None) -> dict[int, str]:
+    """For each source (Google's index), the first sentence of the answer that rests on it."""
+    out: dict[int, str] = {}
+    for s in (meta.grounding_supports or []) if meta else []:
+        text = " ".join(((s.segment.text if s.segment else None) or "").split())
+        for i in s.grounding_chunk_indices or [] if text else []:
+            out.setdefault(i, text[:300])
+    return out
 
 
 def _to_genai_part(part: Part) -> types.Part:
@@ -198,17 +220,26 @@ class GeminiGateway:
         model_name: str,
         contents: list[types.Part],
         config: types.GenerateContentConfig,
+        stalls: bool = False,
     ) -> types.GenerateContentResponse:
         return await self._retrying(
-            lambda: self._client.aio.models.generate_content(
+            stalls=stalls,
+            make=lambda: self._client.aio.models.generate_content(
                 model=model_name,
                 contents=contents,  # type: ignore[arg-type]  # list[Part] is a valid member of the SDK's contents union; mypy's list invariance rejects it anyway
                 config=config,
-            )
+            ),
         )
 
-    async def _retrying[R](self, make: Callable[[], Awaitable[R]]) -> R:
-        """One provider request with a timeout, retried with backoff on transient failures."""
+    async def _retrying[R](
+        self, make: Callable[[], Awaitable[R]], *, stalls: bool = False
+    ) -> R:
+        """One provider request with a timeout, retried with backoff on transient failures.
+        ``stalls``: a request still silent after ``STALLED_S`` is dropped and asked again, once."""
+        if stalls and self._settings.ai_call_timeout_s > STALLED_S:
+            with suppress(TimeoutError):
+                async with asyncio.timeout(STALLED_S):
+                    return await self._retrying(make)
         delay = 1.0
         for attempt in range(self._settings.ai_max_retries + 1):
             try:
@@ -266,6 +297,7 @@ class GeminiGateway:
                     model_name=model_name,
                     contents=[_to_genai_part(p) for p in parts],
                     config=config,
+                    stalls=feature.split("@")[0] in _STALLS,
                 )
             usage = response.usage_metadata
             if usage is not None:
@@ -364,6 +396,7 @@ class GeminiGateway:
         allow_tools: bool = True,
         must_call: bool = False,
         continuation: bool = False,
+        effort: Effort | None = None,
     ) -> AsyncGenerator[ChatEvent]:
         model_name = _model_name(self._settings, model, feature)
         timeout = self._settings.ai_call_timeout_s
@@ -377,7 +410,9 @@ class GeminiGateway:
         ]
         config = types.GenerateContentConfig(
             system_instruction=system,
-            thinking_config=_thinking(self._settings, feature, show=True),
+            thinking_config=_thinking(
+                self._settings, feature, show=True, effort=effort
+            ),
             tools=[types.Tool(function_declarations=declarations)]
             if declarations
             else None,
@@ -451,9 +486,15 @@ class GeminiGateway:
         self, *, query: str, system: str, feature: str, continuation: bool = True
     ) -> GroundedAnswer:
         model_name = _model_name(self._settings, "smart", feature)
+        reads = (
+            self._settings.page_reader_enabled
+        )  # the pages it found, by Google (0086)
         config = types.GenerateContentConfig(
             system_instruction=system,
-            tools=[types.Tool(google_search=types.GoogleSearch())],
+            tools=[
+                types.Tool(google_search=types.GoogleSearch()),
+                *([types.Tool(url_context=types.UrlContext())] if reads else []),
+            ],
         )
         async with self._tracked(
             feature, model_name, continuation=continuation
@@ -467,13 +508,14 @@ class GeminiGateway:
                 )
             usage = response.usage_metadata
             if usage is not None:
-                _count(call, usage)
+                _count(call, usage, pages=reads)
             else:
                 call.received(response.text or "")
         candidate = response.candidates[0] if response.candidates else None
         meta = candidate.grounding_metadata if candidate else None
         sources: list[Source] = []
         numbers: dict[int, int] = {}
+        said = _said(meta)
         for i, chunk in enumerate((meta.grounding_chunks or []) if meta else []):
             web = chunk.web
             if (
@@ -486,6 +528,7 @@ class GeminiGateway:
                         title=web.title or web.domain or web.uri,
                         uri=web.uri,
                         domain=web.domain,
+                        quote=said.get(i),
                     )
                 )
                 numbers[i] = len(sources)

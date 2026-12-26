@@ -1,8 +1,13 @@
+import type { CSSProperties } from 'react'
 import type { components } from '@/lib/api/schema'
 
 export type CalendarItem = components['schemas']['CalendarItem']
 export type View = 'day' | 'week' | 'month'
 export const VIEWS: readonly View[] = ['day', 'week', 'month']
+
+/** `--event`: the event's colour at Google, else a quiet line (the calendar's own colour). */
+export const eventColor = (color: CalendarItem['color']) =>
+  ({ '--event': color ? `var(--cal-${color})` : 'var(--rule)' }) as CSSProperties
 
 const DAY_MS = 864e5
 

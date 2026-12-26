@@ -105,7 +105,8 @@ export const SKILL_FILE_MAX = 100_000 // bytes: a skill file is a few lines, nev
 export type SkillDraft = { name: string; instructions: string }
 export type SkillFileProblem = 'big' | 'binary' | 'empty'
 
-/** A `.md` file as a skill. Front matter (`---` lines with `name:` / `description:`, other keys ignored),
+/** A `.md` file as a skill, the open SKILL.md format included (agentskills.io; its scripts and
+ *  `allowed-tools` are never read). Front matter (`---` lines with `name:` / `description:`, other keys ignored),
  *  else the first `# Heading`, else the file name gives the name. The text stays plain text (untrusted). */
 export function parseSkillMd(raw: string, fileName: string): SkillDraft {
   const lines = raw.replace(/\r\n?/g, '\n').split('\n')
@@ -113,10 +114,16 @@ export function parseSkillMd(raw: string, fileName: string): SkillDraft {
   if (lines[0]?.trim() === '---') {
     const end = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
     if (end > 0) {
+      let key = ''
       for (const l of lines.splice(0, end + 1).slice(1, -1)) {
-        const m = /^\s*([\w-]+)\s*:\s*(.*)$/.exec(l)
-        if (m) meta[m[1].toLowerCase()] = m[2].trim().replace(/^(["'])(.*)\1$/, '$2')
+        const m = /^([\w-]+)\s*:\s*(.*)$/.exec(l)
+        if (m) {
+          key = m[1].toLowerCase()
+          // `>` or `|`: the value is the indented lines below
+          meta[key] = /^[>|][+-]?$/.test(m[2].trim()) ? '' : m[2].trim()
+        } else if (key && /^\s+\S/.test(l)) meta[key] = `${meta[key]} ${l.trim()}`.trim()
       }
+      for (const k in meta) meta[k] = meta[k].replace(/^(["'])(.*)\1$/, '$2')
     }
   }
   const h = lines.findIndex((l) => /^#\s+\S/.test(l))

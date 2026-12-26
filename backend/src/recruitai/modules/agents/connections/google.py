@@ -7,6 +7,7 @@ once: the answer is accepted only from the signed-in person who started it (the 
 sends them back to posts ``code`` and ``state`` with their token), so a link started by someone
 else cannot attach another person's calendar. No client id configured = the feature is off."""
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -309,6 +310,38 @@ async def calendar_call(
         logger.warning("google calendar refused", extra={"status": answer.status_code})
         raise GoogleUnavailable()
     return data
+
+
+async def calendar_patch_many(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, changes: dict[str, dict[str, Any]]
+) -> int:
+    """PATCH several events (Google's event id -> what changes), a few at a time with one token;
+    how many Google accepted. One it refuses (gone, read-only) does not stop the others."""
+    access, calendar = await access_token(db, org_id=org_id, user_id=user_id)
+    await db.commit()  # nothing held open while Google answers
+    few = asyncio.Semaphore(5)
+    async with http_client() as http:
+
+        async def patch(event_id: str, body: dict[str, Any]) -> int:
+            async with few:
+                try:
+                    answer = await http.patch(
+                        f"{CALENDAR_API}/calendars/{calendar}/events/{event_id}",
+                        json=body,
+                        headers={"Authorization": f"Bearer {access}"},
+                    )
+                except httpx.HTTPError:
+                    return 0
+                return answer.status_code
+
+        statuses = await asyncio.gather(*(patch(i, b) for i, b in changes.items()))
+    done = statuses.count(200)
+    if done < len(statuses):
+        logger.warning(
+            "google calendar refused some changes",
+            extra={"statuses": sorted(set(statuses)), "done": done},
+        )
+    return done
 
 
 async def _revoke(db: AsyncSession, org_id: UUID, user_id: UUID) -> None:

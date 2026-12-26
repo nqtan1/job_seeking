@@ -3,7 +3,8 @@ real chat, agent session and flow agent, on the MODELS OF ``config.yaml`` (never
 with the real web search. Run it on two versions of the code, then have somebody compare the answers without knowing which is which.
 
     QUALITY_OUT=/tmp/a QUALITY_LEDGER=/tmp/calls QUALITY_MAX=300 CONFIG_FILE=config.yaml \
-      RUN_LIVE_LLM=1 uv run pytest -m live -q tests/evals/quality     (QUALITY=id1,id2 for some)
+      RUN_LIVE_LLM=1 uv run pytest -m live -q tests/evals/quality     (QUALITY=id1,id2 for some;
+    QUALITY_MODEL=<model> to try another one where the app talks or thinks). ``compare.py`` mixes two runs
 
 One JSON file per case lands in ``QUALITY_OUT``. Every paid call is a line of ``QUALITY_LEDGER``: no
 case starts once ``QUALITY_MAX`` could be passed."""
@@ -23,7 +24,7 @@ from sqlalchemy import select, text
 
 from recruitai.ai import dependencies
 from recruitai.ai.usage import AiCall
-from recruitai.config import Settings
+from recruitai.config import AgentLLM, Settings
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.auth import CurrentUser
@@ -92,6 +93,8 @@ async def _work(db, llm, ctx, c: Case) -> dict[str, Any]:
     return {
         "turns": [{"ask": c.asks[0], "reply": reply}],
         "steps": [[s.tool_id, s.state, s.reason] for s in rows if s.tool_id],
+        # why a session ended without an answer
+        "stopped": [s.reason for s in rows if s.state == "failed" and not s.tool_id],
     }
 
 
@@ -128,11 +131,18 @@ def _spoken(reply: str) -> str:
 
 def _failures(c: Case, got: dict[str, Any]) -> list[str]:
     reply, used = got["turns"][-1]["reply"], {s[0] for s in got["steps"]}
-    out = []
+    out = [] if reply.strip() else ["no answer"]
     if len(reply) > 80 and (spoken := _spoken(reply)) != c.lang:
         out.append(f"language {spoken}, not {c.lang}")
     if c.tools and not used & set(c.tools):
         out.append(f"no tool of {c.tools}")
+    for body in re.findall(
+        r"^```(?:chart|offers)[ \t]*\n(.*?)^```", reply, re.MULTILINE | re.DOTALL
+    ):
+        try:
+            json.loads(body)
+        except ValueError:
+            out.append("a block that cannot be read")
     if c.says and not re.search(c.says, reply):
         out.append(f"does not say {c.says}")
     return out
@@ -146,6 +156,9 @@ async def test_quality(db_session, task_app, c: Case):
         pytest.skip(f"budget: {spent} calls spent")
     db = db_session
     settings = Settings(ai_daily_quota_per_user=1000)
+    if other := os.environ.get("QUALITY_MODEL"):
+        tried = AgentLLM(provider="gemini", model=other)
+        settings.agents |= dict.fromkeys(("coach", "session", "helper_smart"), tried)
     ctx = await get_org_context(
         CurrentUser(firebase_uid=f"uid-q-{uuid4().hex[:8]}", email="q@example.test", email_verified=True), db, x_org_id=None,
     )  # fmt: skip

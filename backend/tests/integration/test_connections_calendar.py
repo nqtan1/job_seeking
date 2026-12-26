@@ -630,3 +630,107 @@ async def test_a_new_event_goes_only_to_the_connected_calendar_and_an_empty_one_
     assert fake_google.changes[0][2]["start"] == {
         "dateTime": "2030-01-05T15:00:00+01:00"
     }
+
+
+async def test_the_chat_colors_many_events_on_one_card(
+    app, client, db_session, fake_llm, task_app, fake_google, ada
+):
+    """ADR 0088: one card names every event by its new color, a repeating one once; an event that
+    has the color already is left out; the click sends the color and nothing else; the agenda and
+    the agent then read Google's color."""
+    app.dependency_overrides[get_settings] = with_tools
+    await connect(client, ada)
+    org, user = await state_of(client, ada)
+    conv = await coach.create_conversation(db_session, org_id=org, job_id=None)
+    cid = conv.id
+    first = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=5)
+
+    def event(id: str, title: str, days: int, **more: str) -> dict[str, Any]:
+        begin = first + timedelta(days=days)
+        return {
+            "id": id, "summary": title, **more,
+            "start": {"dateTime": begin.isoformat()},
+            "end": {"dateTime": (begin + timedelta(minutes=30)).isoformat()},
+        }  # fmt: skip
+
+    fake_google.agenda = [
+        event("maths_1", "Maths", 0, recurringEventId="maths"),
+        event("maths_2", "Maths", 1, recurringEventId="maths"),
+        event("call1", "Interview | Acme", 2, colorId="8"),
+        event("sport1", "Sport", 3, colorId="5"),
+        event("gone1", "Moved away", 4),
+    ]
+
+    async def turn(call: ToolCall) -> tuple[list[dict], dict]:
+        fake_llm.queue_turn(PROMPT_VERSION, [ToolCalls([call], raw=None)])
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Confirmez la carte.")])
+        got = [
+            e
+            async for e in coach.stream_reply(
+                db_session, fake_llm, with_tools(), org_id=org, user_id=user,
+                conversation_id=cid, content="Mets des couleurs",
+            )
+        ]  # fmt: skip
+        heard = fake_llm.converse_calls[-1]["turns"][-1].results[0].result
+        return [d for n, d in got if n == "proposal"], heard
+
+    async def color(colors: str) -> tuple[list[dict], dict]:
+        return await turn(
+            ToolCall("calendar_update_event", {"calendar_id": "x", "colors": colors})
+        )
+
+    _, heard = await turn(ToolCall("calendar_events", {"days": "45"}))
+    listed = str(heard)
+    assert "Maths (repeats) [id maths_1] [color none]" in listed
+    assert "maths_2" not in listed and "[color graphite]" in listed
+
+    for bad, code in (
+        ("pink | call1", "calendar_invalid"),
+        ("tomato | ../call1", "calendar_invalid"),
+        ("tomato | made_up", "event_gone"),
+        ("banana | sport1", "nothing_to_change"),
+    ):
+        cards, heard = await color(bad)
+        assert (cards, heard["error"]) == ([], code)
+
+    cards, _ = await color(
+        "Blueberry | maths_1, maths_2\ntomato | call1, gone1\nbanana | sport1"
+    )
+    (card,) = cards
+    assert card["summary"] == "Change event colors in your calendar (3)"
+    lines = [x.split(" | ", 2) for x in card["args"]["events"].splitlines()]
+    assert [(c, t) for c, _, t in lines] == [
+        ("blueberry", "Maths"),
+        ("tomato", "Interview | Acme"),
+        ("tomato", "Moved away"),
+    ]
+    assert lines[0][1].endswith("↻") and not lines[1][1].endswith("↻")
+    assert fake_google.changes == []  # nothing before the click
+
+    path = f"/api/v1/coach/conversations/{cid}/actions/{card['action_id']}"
+    done = (await client.post(path, headers=ada, json={"decision": "confirm"})).json()
+    assert done["status"] == "done"
+    assert done["result"]["colored"] == "2/3"  # the one gone meanwhile stops nothing
+    assert sorted(fake_google.changes) == [
+        ("PATCH", "call1", {"colorId": "11"}),
+        ("PATCH", "maths", {"colorId": "9"}),
+    ]
+
+    span = {
+        "start": (first - timedelta(hours=1)).isoformat(),
+        "end": (first + timedelta(days=5)).isoformat(),
+    }
+    items = (await client.get("/api/v1/calendar", headers=ada, params=span)).json()
+    colors = {i["id"]: i["color"] for i in items["items"]}
+    assert (colors["call1"], colors["maths_1"]) == ("graphite", None)
+
+    # a new event takes the color of its kind
+    new = {
+        "title": "Physics", "calendar_id": "x", "color": "blueberry",
+        "new_start": "2030-07-06T15:00", "new_end": "2030-07-06T16:00",
+    }  # fmt: skip
+    fake_google.changes.clear()
+    (card,), _ = await turn(ToolCall("calendar_create_event", new))
+    path = f"/api/v1/coach/conversations/{cid}/actions/{card['action_id']}"
+    await client.post(path, headers=ada, json={"decision": "confirm"})
+    assert fake_google.changes[0][2]["colorId"] == "9"

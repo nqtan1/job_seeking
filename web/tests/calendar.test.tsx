@@ -13,6 +13,7 @@ const ITEMS = [
   {
     id: 'e1',
     title: 'Dentist',
+    color: 'tomato',
     source: 'google',
     status: 'busy',
     starts_at: at('2026-12-21', '09:00'),
@@ -65,6 +66,7 @@ test('day, week and month change in place from one read; a day of the month open
   open('?date=2026-12-21')
   expect(await screen.findByText('Dentist')).toBeInTheDocument()
   expect(screen.queryByText(/Write report/)).not.toBeInTheDocument() // the 23rd is not today's view
+  expect(screen.getByText('Dentist').closest('li')).toHaveStyle({ '--event': 'var(--cal-tomato)' })
   expect(asked()).toBe(42) // the month's six weeks hold the day and the week
 
   await user.click(screen.getByRole('button', { name: 'Week' }))

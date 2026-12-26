@@ -9,7 +9,7 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react'
-import { useState, type ComponentProps } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
@@ -22,6 +22,7 @@ import { ScopePicker, type ScopeBar } from '@/features/library/ScopeBar'
 import { useT, type Key } from '@/i18n'
 import type { ModelChoice } from '@/lib/useModelChoice'
 import { useDeleteConversation, type Citation } from './api'
+import { plainBlocks } from './blocks'
 import type { DraftFiles } from './files'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
@@ -41,18 +42,26 @@ const LINKS = [
 const row =
   'flex w-full items-center gap-3 px-1 py-3 text-left text-base transition-colors hover:text-vermilion focus-visible:outline-2 focus-visible:outline-ring'
 
-/** Under an answer: Copy, and Regenerate on the last one; one quiet row. */
-export function AnswerTools({ text, onRegenerate }: { text: string; onRegenerate?: () => void }) {
+/** Under an answer: Copy, Regenerate on the last one, and what the person thinks of it. */
+export function AnswerTools({
+  text,
+  onRegenerate,
+  children,
+}: {
+  text: string
+  onRegenerate?: () => void
+  children?: ReactNode
+}) {
   const t = useT()
   const [done, setDone] = useState(false)
   return (
-    <div className="flex gap-1 text-muted-foreground">
+    <div className="flex flex-wrap gap-1 text-muted-foreground">
       <Button
         size="xs"
         variant="ghost"
         aria-label={t('coach.copy_aria')}
         onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => {
+          void navigator.clipboard?.writeText(plainBlocks(text)).then(() => {
             setDone(true)
             setTimeout(() => setDone(false), 1500)
           })
@@ -67,6 +76,7 @@ export function AnswerTools({ text, onRegenerate }: { text: string; onRegenerate
           {t('coach.regenerate')}
         </Button>
       )}
+      {children}
     </div>
   )
 }
@@ -77,11 +87,13 @@ export function Bubble({
   children,
   cites,
   onCite,
+  live,
 }: {
   role: 'user' | 'assistant'
   children: string
   cites?: Citation[]
   onCite?: (i: number) => void
+  live?: boolean
 }) {
   if (role === 'user')
     return (
@@ -93,7 +105,7 @@ export function Bubble({
     )
   return (
     <div className="text-base leading-relaxed break-words">
-      <Markdown cites={cites} onCite={onCite}>
+      <Markdown cites={cites} onCite={onCite} live={live}>
         {children}
       </Markdown>
     </div>

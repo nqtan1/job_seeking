@@ -124,6 +124,12 @@ variable "connection_secrets_ready" {
   default     = false
 }
 
+variable "shopping_secrets_ready" {
+  description = "Set true after adding a value to the SerpApi and Accesstrade secrets (ADR 0085): mounts them on the api, worker and tools. False: people use keys typed in the app."
+  type        = bool
+  default     = false
+}
+
 variable "deploy_rag" {
   description = "Create the library's GraphRAG service (rag.tf, ADR 0078) and start building its index. Needs its image pushed and ./create_extensions.sh run; see infra/README.md."
   type        = bool

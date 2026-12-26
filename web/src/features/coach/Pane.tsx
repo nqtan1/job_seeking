@@ -36,6 +36,12 @@ function CitationView({ c }: { c: Citation }) {
     <figure className="space-y-2 border-l-2 border-vermilion pl-3">
       <figcaption className="t-ui font-semibold text-ink">{c.title}</figcaption>
       {c.domain && <p className="t-note">{c.domain}</p>}
+      {c.quote && (
+        <blockquote className="t-body">
+          <span className="t-ui block text-soft">{t('coach.cite.found')}</span>
+          {c.quote}
+        </blockquote>
+      )}
       {link && (
         <a href={link} target="_blank" rel="noopener noreferrer" className={LINK}>
           {t('coach.pane.open_page')} <ExternalLink className="size-3.5" aria-hidden />

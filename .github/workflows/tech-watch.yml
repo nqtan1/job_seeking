@@ -1,0 +1,27 @@
+name: Tech watch
+
+# Once a week: what changed at Google (models, prices, shutdowns), in MCP and in our key packages, as one
+# issue (ADR 0087). Official pages only; no model call, no secret, nothing is changed by it.
+# GitHub runs a schedule from the default branch only.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write the report
+        run: python3 .github/scripts/tech_watch.py > report.md
+      - name: File it as an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "Tech watch, week of $(date +%F)" --body-file report.md

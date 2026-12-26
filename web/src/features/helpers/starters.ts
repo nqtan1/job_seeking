@@ -90,6 +90,29 @@ export const STARTERS: Starter[] = [
       output: text,
     },
   },
+  {
+    id: 'bestbuy',
+    name: 'helpers.pages.tpl.shop.best',
+    inputLabels: [
+      'helpers.pages.tpl.shop.product',
+      'helpers.pages.tpl.shop.budget',
+      'helpers.pages.tpl.shop.country',
+    ],
+    spec: {
+      role: 'custom',
+      instructions: `Help me choose what to buy. Search the shops of my country with product_search, inside my budget; search again with other words if the offers are not the product I asked for. In Vietnam also look for vouchers with deals_search. Check what tests and buyers say with web_search. Then recommend at most 3 offers, the best one first: name, shop, price, link, why, and one weak point. Copy prices and links exactly as the tools gave them, say when shipping is not included, and say which shops could not be searched. If nothing fits, say so and tell me what would. ${LANG}`,
+      model_tier: 'smart',
+      run_tools: true,
+      tools: ['product_search', 'deals_search', 'web_search', 'read_page'],
+      inputs: [
+        { name: 'product', label: 'What I want to buy', required: true },
+        { name: 'budget', label: 'Budget', required: false },
+        { name: 'country', label: 'Country (France or Vietnam)', required: true },
+      ],
+      context_sources: [],
+      output: text,
+    },
+  },
 ]
 
 const BLANK_SPEC: VersionSpec = {
@@ -184,6 +207,31 @@ export const TEMPLATES: Template[] = [
     ],
   },
 ]
+
+/** Listed only where the shopping tools are on (ADR 0085). */
+export const BEST_BUY: Template = {
+  id: 'bestbuy',
+  name: 'helpers.pages.tpl.shop.best',
+  helpers: ['bestbuy'],
+  start: [
+    { name: 'product', label: 'helpers.pages.tpl.shop.product', required: true },
+    { name: 'budget', label: 'helpers.pages.tpl.shop.budget', required: false },
+    { name: 'country', label: 'helpers.pages.tpl.shop.country', required: true },
+  ],
+  result: [{ name: 'choice', label: 'helpers.pages.tpl.shop.choice' }],
+  links: [
+    [
+      0,
+      1,
+      [
+        ['product', '{{product}}'],
+        ['budget', '{{budget}}'],
+        ['country', '{{country}}'],
+      ],
+    ],
+    [1, 2, [['choice', '{{text}}']]],
+  ],
+}
 
 /** The graph of a template, once its helpers exist: `steps` are those helpers, in order. */
 export function templateGraph(

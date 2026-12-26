@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.gateway import (
     BackendCapabilities,
     ChatEvent,
+    Effort,
     FilePart,
     GroundedAnswer,
     Part,
@@ -363,6 +364,7 @@ class QwenGateway:
         allow_tools: bool = True,
         must_call: bool = False,  # ponytail: not forced here, "required" is unproven on Qwen
         continuation: bool = False,
+        effort: Effort | None = None,  # not offered by this server
     ) -> AsyncGenerator[ChatEvent]:
         client, model_name = self._client, self.model_name(model, feature)
         if any(isinstance(t, UserTurn) and t.parts for t in turns):

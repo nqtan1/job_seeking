@@ -148,6 +148,9 @@ class ToolCalls:
 ChatEvent = TextDelta | ThoughtDelta | ToolCalls | Usage
 
 
+Effort = Literal["low", "medium", "high"]  # how hard a model thinks before it answers
+
+
 @dataclass(frozen=True)
 class Source:
     title: str
@@ -187,11 +190,13 @@ class LLMGateway(Protocol):
         allow_tools: bool = True,
         must_call: bool = False,
         continuation: bool = False,
+        effort: Effort | None = None,
     ) -> AsyncGenerator[ChatEvent]:
         """One model call of the coach's tool loop, streamed. ``allow_tools=False`` forces a
         plain answer; ``must_call=True`` asks for a tool call and no answer yet (a backend that cannot
         force one leaves the choice to the model). ``continuation`` marks a follow-up call of the same user turn: it is
-        metered in ``ai_calls`` but not refused by the daily quota mid-turn."""
+        metered in ``ai_calls`` but not refused by the daily quota mid-turn. ``effort``: how hard to
+        think (None: the backend's usual; one that cannot choose ignores it)."""
         ...
 
     async def ground(
@@ -368,6 +373,7 @@ class FakeLLMGateway:
         allow_tools: bool = True,
         must_call: bool = False,
         continuation: bool = False,
+        effort: Effort | None = None,
     ) -> AsyncGenerator[ChatEvent]:
         self.converse_calls.append(
             {
@@ -377,6 +383,7 @@ class FakeLLMGateway:
                 "must_call": must_call,
                 "system": system,
                 "continuation": continuation,
+                "effort": effort,
             }
         )
         queued = self._turns.get(feature)

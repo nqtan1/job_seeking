@@ -61,4 +61,13 @@ export const admin = {
   'admin.user_count_other': '{count} users',
   'admin.previous': 'Previous',
   'admin.next': 'Next',
+  'admin.ratings.title': 'What people think of the answers (30 days)',
+  'admin.ratings.none': 'No rating yet.',
+  'admin.ratings.up': 'Good',
+  'admin.ratings.down': 'Bad',
+  'admin.ratings.wrong': 'Wrong',
+  'admin.ratings.too_long': 'Too long',
+  'admin.ratings.missed': 'Missed the question',
+  'admin.ratings.bad_source': 'Bad source',
+  'admin.ratings.other': 'Other',
 } as const

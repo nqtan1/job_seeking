@@ -21,10 +21,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import get_settings
 from recruitai.core import http_fetch, tool_calls
+from recruitai.core import secrets as sealed
 from recruitai.core.authority import Actor, Denied, tool_level
 from recruitai.core.errors import Conflict
 from recruitai.core.tools import Call, Tool
-from recruitai.modules.agents.connections import google, mcp, servers
+from recruitai.modules.agents.connections import catalog, google, mcp, servers, signin
 from recruitai.modules.agents.connections.models import McpServer
 from recruitai.modules.work import loop as work_loop
 from tests.integration.test_flows import BASE, org_of
@@ -292,6 +293,72 @@ async def test_google_links_once_for_its_starter_and_an_expired_token_says_not_c
     assert (await db_session.execute(text("SELECT count(*) FROM secrets"))).scalar_one() == 0  # fmt: skip
     gone = await client.delete(f"{connections}/google", headers=ada)
     assert gone.status_code == 204
+
+
+async def test_signing_in_with_a_service_keeps_and_renews_its_tokens(
+    client, app, ada, bob, db_session: AsyncSession, allow, monkeypatch
+):
+    settings = get_settings().model_copy(update={"mcp_catalog_enabled": True})
+    for module in (mcp, signin):
+        monkeypatch.setattr(module, "get_settings", lambda: settings)
+    service = catalog.Service("notion", "Notion", URL, catalog._own(f"https://{HOST}"))
+    monkeypatch.setattr(catalog, "SERVICES", (service,))
+    monkeypatch.setattr(catalog, "HOSTS", frozenset({HOST}))
+    sent: list[dict[str, list[str]]] = []
+    answers = [
+        httpx.Response(201, json={"client_id": "cid"}),
+        httpx.Response(200, json={"access_token": "a1", "refresh_token": "r1", "expires_in": 30}),
+        httpx.Response(200, json={"access_token": "a2", "expires_in": 3600}),
+    ]  # fmt: skip
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == HOST
+        if request.url.path == "/token":
+            sent.append(parse_qs(request.content.decode()))
+        return answers.pop(0)
+
+    monkeypatch.setattr(
+        signin, "http_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    )  # fmt: skip
+    app.dependency_overrides[get_settings] = lambda: settings
+    base = f"{BASE}/connections/services"
+    listed = (await client.get(base, headers=ada)).json()
+    assert listed == [{"id": "notion", "name": "Notion", "url": URL, "sign_in": True}]
+    assert (await client.post(f"{base}/nope/authorize", headers=ada)).status_code == 404
+
+    url = urlsplit((await client.post(f"{base}/notion/authorize", headers=ada)).json()["url"])  # fmt: skip
+    query = parse_qs(url.query)
+    assert (url.netloc, query["code_challenge_method"]) == (HOST, ["S256"])
+    good = {"code": "c1", "state": query["state"][0], "iss": f"https://{HOST}"}
+    async with fake_mcp(monkeypatch):
+        for who, answer in ((bob, good), (ada, {**good, "state": "guess"})):
+            refused = await client.post(f"{base}/callback", headers=who, json=answer)
+            assert refused.json()["code"] == "expired"
+        done = await client.post(f"{base}/callback", headers=ada, json=good)
+        assert (done.status_code, done.json()["name"]) == (200, "Notion")
+        again = await client.post(f"{base}/callback", headers=ada, json=good)
+        assert again.json()["code"] == "expired"  # it works once
+    digest = hashlib.sha256(sent[0]["code_verifier"][0].encode()).digest()
+    assert query["code_challenge"] == [base64.urlsafe_b64encode(digest).decode().rstrip("=")]  # fmt: skip
+
+    org, server = await org_of(client, ada), UUID(done.json()["id"])
+    for _ in range(2):  # renewed once (it had 30 s left), then kept
+        assert await signin.bearer(db_session, org, server, URL) == "a2"
+    assert sent[1]["refresh_token"] == ["r1"] and not answers
+    blobs = (await db_session.execute(text("SELECT ciphertext FROM secrets"))).scalars()
+    assert not any(b"a2" in bytes(b) or b"r1" in bytes(b) for b in blobs)
+
+    # another service's answer (mix-up) and a service that refuses the renewal
+    answers[:] = [httpx.Response(201, json={"client_id": "cid"})]
+    url = urlsplit((await client.post(f"{base}/notion/authorize", headers=ada)).json()["url"])  # fmt: skip
+    mixed = {"code": "c", "state": parse_qs(url.query)["state"][0], "iss": "https://evil.example"}  # fmt: skip
+    assert (await client.post(f"{base}/callback", headers=ada, json=mixed)).json()["code"] == "expired"  # fmt: skip
+    old = signin._kept("cid", {"access_token": "a", "refresh_token": "r", "expires_in": 0})  # fmt: skip
+    await sealed.seal(db_session, org, mcp.secret_name(server), old)
+    answers[:] = [httpx.Response(400, json={"error": "invalid_grant"})]
+    with pytest.raises(mcp.McpFailed) as gone:
+        await signin.bearer(db_session, org, server, URL)
+    assert gone.value.reason == "not_connected"
 
 
 async def test_one_org_never_sees_or_removes_anothers_server(

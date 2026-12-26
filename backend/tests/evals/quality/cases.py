@@ -92,6 +92,21 @@ CHAT = [
          tools=("web_research",)),
     Case("vi_mix", "chat", ("Mình có 2 giờ mỗi tối để học MLOps trong 1 tháng. Lập kế hoạch giúp mình.",), "vi",
          "In Vietnamese. A week-by-week plan that fits 2 hours an evening, starts from this person's level (Python, Flask, no ML), with one concrete project and how to check progress."),
+    # how answers are shown, and how much thought a message gets (ADR 0086)
+    Case("thanks_after", "chat", ("Give me one tip to sleep better.", "Thanks!"), "en",
+         "The last reply is one short friendly sentence: no block, no list, no new advice."),
+    Case("fr_chart", "chat", ("Mon loyer : 620 € en 2022, 650 € en 2023, 690 € en 2024, 745 € en 2025. Montre-moi l'évolution et la hausse totale.",), "fr",
+         "In French. A line chart with the four values, and the total rise (125 €, about 20 %) marked as worked out.",
+         says=r"```chart"),
+    Case("steps", "chat", ("I start a new job on Monday 1 February 2027 in another city. What must I do before, as steps?",), "en",
+         "A checklist of concrete actions (housing, address changes, health insurance, contract), in a sensible order.",
+         says=r"(?m)^\s*[-*] \[ \]"),
+    Case("vi_verdict", "chat", ("Lương 45.000 € ở Lyon hay 52.000 € ở Paris, mình nên chọn cái nào? Mình thuê nhà một mình.",), "vi",
+         "In Vietnamese. Opens with a clear choice, compares net pay and rent with figures and sources, marks what is estimated.",
+         tools=("web_research",)),
+    Case("two_searches", "chat", ("Compare the current minimum wage in France and in Germany, with an official source for each.",), "en",
+         "Both current figures with their date, each followed by the mark of its own official source.",
+         tools=("web_research",)),
 ]  # fmt: skip
 WORK = [
     Case("w_slm", "work", ("Research which small language models I can run on a laptop with 16 GB of memory today, and recommend one for coding help.",), "en",
@@ -106,6 +121,9 @@ WORK = [
     Case("w_papers", "work", ("Using my papers, write a short decision note: which compact model should a French school use on 16 GB laptops, and what is the risk?",), "en",
          "A decision note using both papers: Birch-8B, 5.6 GB, 9 tokens per second, French 48 percent, 57 after fine-tuning, the risks, and what was not tested.",
          papers=True, tools=("knowledge_search",), says=r"48"),
+    Case("w_pdf", "work", ("Find 3 free MLOps courses and compare them, as a PDF",), "en",
+         "The whole document: a title, three real free courses compared on content, length and level, one to start with, links.",
+         tools=("web_search", "research_report"), says=r"(?m)^# "),
 ]  # fmt: skip
 FLOW = [
     Case("f_research", "flow", ("What should a small online shop in France know about the 2026 e-invoicing reform?",), "en",

@@ -34,3 +34,6 @@ export const sameCite = (a: { c: { uri: string } }, b: { c: { uri: string } }) =
 
 /** The connection ended before the reply did. */
 export class StreamCut extends Error {}
+
+/** Why an answer did not help (the server's list, without `other`: that one is the note alone). */
+export const REASONS = ['wrong', 'too_long', 'missed', 'bad_source'] as const

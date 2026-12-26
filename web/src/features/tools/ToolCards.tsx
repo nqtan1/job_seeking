@@ -11,7 +11,9 @@ import {
   Plug,
   Search,
   Send,
+  ShoppingCart,
   StickyNote,
+  Tag,
   Target,
   type LucideIcon,
 } from 'lucide-react'
@@ -30,6 +32,7 @@ const PACK_ICON: Record<string, LucideIcon> = {
   calendar: CalendarDays,
   messages: Send,
   web: Globe,
+  shopping: ShoppingCart,
 }
 /** A tool with its own picture; the others wear their pack's. */
 const TOOL_ICON: Record<string, LucideIcon> = {
@@ -44,8 +47,9 @@ const TOOL_ICON: Record<string, LucideIcon> = {
   letter_draft: PenLine,
   fit_check: Target,
   fit_read: Target,
+  deals_search: Tag,
 }
-const PACKS = ['career', 'calendar', 'messages', 'web'] as const
+const PACKS = ['career', 'calendar', 'messages', 'web', 'shopping'] as const
 
 const CARD =
   'flex min-h-24 w-full flex-col items-start gap-2 rounded-(--control-radius) border border-rule p-3 text-left outline-offset-2 hover:bg-sheet focus-visible:outline-2 focus-visible:outline-vermilion'

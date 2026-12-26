@@ -6,6 +6,8 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { catalogs, useI18n, type Key } from '@/i18n'
 import { cn } from 'cn'
+import { ColorList } from '@/features/calendar/ColorList'
+import { useCalendarText } from '@/features/calendar/messages'
 import { decideAction, type InboxMeta } from './api'
 import {
   INBOX_KIND,
@@ -91,6 +93,7 @@ function Values({
   open?: boolean
 }) {
   const { t, locale } = useI18n()
+  const color = useCalendarText()
   if (values.length === 0) return null
   const label = (name: string) => {
     const k = name.replace(/^input_/, '') // a flow's own input, as its Start step names it
@@ -108,7 +111,7 @@ function Values({
           <div key={k} className="contents">
             <dt>{label(k)}</dt>
             <dd className="min-w-0 break-words whitespace-pre-wrap text-foreground">
-              {argValue(t, locale, k, v)}
+              {k === 'color' ? color(`c.color.${v}` as 'c.color.sage') : argValue(t, locale, k, v)}
             </dd>
           </div>
         ))}
@@ -122,7 +125,7 @@ function Values({
  *  `status` is a machine code the badge already says. */
 function Details({ card }: { card: ActionCardData }) {
   const { t } = useI18n()
-  const hidden = card.tool === 'set_up_job_hunter' ? ['hour', 'min_fit'] : []
+  const hidden = card.tool === 'set_up_job_hunter' ? ['hour', 'min_fit'] : ['events', 'colors'] // said above
   const shown = (values: Record<string, string>, skip: string[]) =>
     Object.entries(values).filter(
       ([k]) => (k.startsWith('input_') || !k.endsWith('_id')) && !skip.includes(k),
@@ -210,6 +213,7 @@ export function ActionCard({
         </p>
       )}
       {when && <p className="text-muted-foreground">{when}</p>}
+      {card.args.events && <ColorList events={card.args.events} />}
       <Details card={card} />
       {why && <p className="text-muted-foreground">{why}</p>}
       {card.status === 'pending' && (

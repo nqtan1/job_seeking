@@ -8,6 +8,7 @@ import { AnswerTools, Bubble } from './ChatParts'
 import { MadeFiles, SentFiles } from './Files'
 import { TeamNote } from './FlowTeam'
 import type { PaneSet } from './lib'
+import { Rating } from './Rating'
 import type { Pending } from './turn'
 
 /** The visible transcript is not live (streamed tokens and a reload of the history would be read
@@ -112,7 +113,9 @@ export function Transcript({
                     ? () => regenerate(lastUser)
                     : undefined
                 }
-              />
+              >
+                {m.meta?.model && <Rating conversationId={conversationId} message={m} />}
+              </AnswerTools>
             )}
           </div>
         ),
@@ -138,7 +141,11 @@ function Streaming({ pending }: { pending: Pending }) {
           citations={pending.citations}
           notices={pending.notices}
         />
-        {pending.assistant && <Bubble role="assistant">{pending.assistant}</Bubble>}
+        {pending.assistant && (
+          <Bubble role="assistant" live>
+            {pending.assistant}
+          </Bubble>
+        )}
         {pending.check && <TeamNote steps={[]} check={pending.check} />}
         {pending.proposals.map((c) => (
           <ActionCard key={c.action_id} card={c} />

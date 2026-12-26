@@ -111,10 +111,16 @@ const shellPages: RouteObject[] = [
   {
     path: '/connections/google', // Google's return: the loader clears code/state from the URL first
     lazy: () =>
-      Promise.all([
-        import('@/features/tools/GoogleReturnPage'),
-        import('@/features/tools/lib'),
-      ]).then(([m, l]) => ({ Component: m.GoogleReturnPage, loader: l.takeGoogleAnswer })),
+      Promise.all([import('@/features/tools/ReturnPage'), import('@/features/tools/lib')]).then(
+        ([m, l]) => ({ Component: m.GoogleReturnPage, loader: l.takeAnswer }),
+      ),
+  },
+  {
+    path: '/connections/app', // the same for a service of the catalogue (ADR 0087)
+    lazy: () =>
+      Promise.all([import('@/features/tools/ReturnPage'), import('@/features/tools/lib')]).then(
+        ([m, l]) => ({ Component: m.ServiceReturnPage, loader: l.takeAnswer }),
+      ),
   },
   {
     path: '/accounts',

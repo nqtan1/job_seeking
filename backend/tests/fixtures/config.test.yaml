@@ -1,6 +1,7 @@
 helpers_enabled: true
 cv_review_enabled: true
 notes_enabled: true
+shopping_enabled: true
 agents:
   cv_extract: {provider: gemini}
   job_extract: {provider: gemini}

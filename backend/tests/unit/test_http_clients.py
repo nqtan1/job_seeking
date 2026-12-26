@@ -16,9 +16,12 @@ ALLOWED = {
     "modules/agents/blocks/tools.py",  # read_page's kit
     "modules/agents/connections/google.py",
     "modules/agents/connections/mcp.py",  # outside MCP servers, behind the guard
+    "modules/agents/connections/signin.py",  # the catalogue's fixed sign-in addresses (ADR 0087)
     "modules/documents/rag.py",  # our GraphRAG service, at the operator's address (ADR 0078)
     "modules/jobs/providers/factory.py",  # France Travail
     "modules/jobs/providers/france_travail.py",
+    "modules/shopping/sources.py",  # shop searches, fixed addresses (ADR 0085)
+    "modules/shopping/tools.py",  # only to catch its errors
 }
 
 

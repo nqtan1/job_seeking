@@ -24,6 +24,14 @@ class CalendarItem(BaseModel):
         "google", "block"
     ]  # their own Google event, or a block planned here
     status: Literal["busy", "proposed", "written"]
+    # its color at Google, by Google's own name; null: the calendar's own color
+    color: (
+        Literal[
+            "lavender", "sage", "grape", "flamingo", "banana", "tangerine",
+            "peacock", "graphite", "blueberry", "basil", "tomato",
+        ]
+        | None
+    ) = None  # fmt: skip
 
 
 class CalendarOut(BaseModel):

@@ -1,5 +1,5 @@
 import '@/features/helpers/lib'
-import { Search, Sparkles, Target } from 'lucide-react'
+import { Search, Sparkles, Tag, Target } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { cn } from 'cn'
@@ -7,7 +7,9 @@ import { useI18n, useT } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/Modal'
 import { Page } from '@/components/Page'
+import { useTools } from '@/lib/tools'
 import {
   useAgents,
   useCreateAgent,
@@ -19,7 +21,9 @@ import { AgentAvatar } from '@/components/agent/AgentAvatar'
 import { LIFT, PANEL } from '@/lib/ui'
 import { PALETTES, avatarFromSeed } from '@/components/agent/lib'
 import { MAX_HELPERS } from './graph'
+import { WatchPrice } from './WatchPrice'
 import {
+  BEST_BUY,
   STARTERS,
   TEMPLATES,
   type Template,
@@ -93,6 +97,38 @@ function ResearchTile() {
       }
     >
       <ErrorMessage error={create.error} />
+    </Tile>
+  )
+}
+
+/** Watch a price: a small form here, then an ordinary flow that runs every day. */
+function WatchTile() {
+  const t = useT()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const name = t('helpers.pages.tpl.shop.watch')
+  return (
+    <Tile
+      icon={
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Tag className="size-5" aria-hidden />
+        </span>
+      }
+      name={name}
+      busy={false}
+      busyLabel=""
+      disabled={false}
+      onUse={() => setOpen(true)}
+    >
+      <Modal open={open} label={name} onClose={() => setOpen(false)}>
+        <div className="space-y-4 p-4 sm:p-6">
+          <h2 className="t-display-m">{name}</h2>
+          <WatchPrice onMade={(id) => navigate(`/automations/${id}`)} />
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            {t('helpers.cancel')}
+          </Button>
+        </div>
+      </Modal>
     </Tile>
   )
 }
@@ -215,6 +251,7 @@ function TemplateError({ error }: { error: BuildError }) {
 export function ReadyMadePage() {
   const { t } = useI18n()
   const { busy, error, build } = useBuildTemplate()
+  const shops = !!useTools().data?.some((x) => x.id === 'product_search')
   return (
     <Page title={t('helpers.pages.tpl.title')} back={{ to: '/automate', label: t('nav.flows') }}>
       <ul
@@ -223,7 +260,8 @@ export function ReadyMadePage() {
       >
         <ResearchTile />
         <JobHunterTile />
-        {TEMPLATES.map((tpl) => (
+        {shops && <WatchTile />}
+        {[...(shops ? [BEST_BUY] : []), ...TEMPLATES].map((tpl) => (
           <Tile
             key={tpl.id}
             icon={<AvatarChip seed={tpl.helpers[0]} />}

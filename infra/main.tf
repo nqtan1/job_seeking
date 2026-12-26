@@ -135,6 +135,8 @@ resource "google_secret_manager_secret" "app" {
     "recruitai-google-oauth-client-secret",
     "recruitai-telegram-bot-token",
     "recruitai-telegram-bot-username",
+    "recruitai-serpapi-api-key",
+    "recruitai-accesstrade-access-key",
   ])
   secret_id = each.key
   labels    = local.labels

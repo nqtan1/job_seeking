@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Self, cast
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.compress import fit
@@ -95,6 +95,12 @@ class Arg(BaseModel):
 
 class Next(BaseModel):
     """The model's answer for one step (stored on the step with ``schema_version``)."""
+
+    # What the model must always write, empty or not: it left out an ``answer`` it could skip, and
+    # said "done" with a file to make and no text to put in it (2026-12-25).
+    model_config = ConfigDict(
+        json_schema_extra={"required": ["thought", "done", "tool", "answer"]}
+    )
 
     thought: str = Field(
         "", max_length=1_200

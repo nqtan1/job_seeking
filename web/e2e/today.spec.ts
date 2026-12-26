@@ -52,6 +52,7 @@ const EVENTS = [
     title: 'Deep work',
     source: 'google',
     status: 'busy',
+    color: 'banana',
     starts_at: at,
     ends_at: new Date(Date.now() + 6e4).toISOString(),
   },

@@ -1,6 +1,6 @@
 import type { ToolsKey } from './messages'
 
-export type GuideId = 'google' | 'telegram' | 'email' | 'jobs'
+export type GuideId = 'google' | 'telegram' | 'email' | 'jobs' | 'shop'
 
 /** A key the person types in the app (sealed on the server, used instead of the server's). */
 export type OwnKey = { key: string; secret: boolean }
@@ -36,6 +36,10 @@ export const GUIDES: Record<GuideId, Guide> = {
     own: [text('france_travail_client_id'), secret('france_travail_client_secret')],
     steps: steps('jobs', 3),
   },
+  shop: {
+    own: [secret('serpapi_api_key'), secret('accesstrade_access_key')],
+    steps: steps('shop', 3),
+  },
 }
 
 /** The registry tools that depend on an outside account or key, and their guide. */
@@ -43,6 +47,7 @@ export function guideFor(toolId: string): GuideId | undefined {
   if (toolId.startsWith('calendar')) return 'google'
   if (toolId === 'send_email') return 'email'
   if (toolId === 'job_search') return 'jobs'
+  if (toolId === 'product_search' || toolId === 'deals_search') return 'shop'
   if (toolId.startsWith('telegram')) return 'telegram'
   return undefined
 }

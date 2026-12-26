@@ -111,6 +111,12 @@ _SUMMARY: dict[str, dict[Language, str]] = {
         "vi": "Xóa “{event}” ({when}) khỏi lịch của bạn",
     },
 }
+# the same tool, given ``colors``: the card lists the events
+_COLORS: dict[Language, str] = {
+    "en": "Change event colors in your calendar ({count})",
+    "fr": "Changer les couleurs des événements de votre agenda ({count})",
+    "vi": "Đổi màu sự kiện trong lịch của bạn ({count})",
+}
 _ANY: dict[Language, str] = {
     "en": "Run {tool}",
     "fr": "Lancer {tool}",
@@ -159,12 +165,14 @@ def summary(
     fields["what"] = " @ ".join(x for x in (fields["title"], fields["company"]) if x)
     fields["job"] = registry.one_line(job_title)[:SHOWN_CHARS] or _THIS_JOB[language]
     fields["tool"] = tool_id
+    fields["count"] = str(len(args.get("events", "").splitlines()))
     if "new_start" in args:  # a calendar event's times
         fields["span"] = calendar.span_text(
             *map(datetime.fromisoformat, (args["new_start"], args["new_end"]))
         )
     fields["change"] = ", ".join(x for x in (fields["title"], fields["span"]) if x)
-    return _SUMMARY.get(tool_id, _ANY)[language].format_map(fields)[:300]
+    said = _COLORS if "colors" in args else _SUMMARY.get(tool_id, _ANY)
+    return said[language].format_map(fields)[:300]
 
 
 Prepared = dict[str, str] | str  # the args the handler will get, or a fixed code

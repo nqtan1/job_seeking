@@ -32,6 +32,10 @@ GEMINI_MODELS = (
     "gemini-3.6-flash",
     "gemini-3.7-flash",
     "gemini-3.8-flash",
+    # 2026-12-25: they answer in "eu", but a project under Google's first spending tier is refused
+    # (429) after a few calls. gemini-helium is a 404 in "eu" (global only).
+    "gemini-4-hydrogen",
+    "gemini-4-carbon",
 )
 
 

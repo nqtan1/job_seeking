@@ -236,15 +236,26 @@ test('after a reload the cards come back from meta.actions with their stored sta
             ...card('a3', 'done', 'fit_check'),
             result: { score: '72', gaps: '- Kubernetes', analysis_id: 'x1' },
           },
+          card('a4', 'pending', 'calendar_update_event', {
+            colors: 'tomato | ev1',
+            events:
+              'blueberry | 2030-01-02 09:00–10:00 ↻ | Maths\ntomato | 2030-01-03 09:00–10:00 | Call | Acme',
+          }),
         ],
       },
     },
   ]
   renderWithApp(<ChatPage />, { at: '/chat/c1', path: '/chat/:conversationId' })
-  const [hunter, run, fit] = screen.getAllByRole('region', { name: /^Suggested action/ })
+  const [hunter, run, fit, colors] = screen.getAllByRole('region', { name: /^Suggested action/ })
   // what a confirmed action gave back stays on its card; ids are not shown
   expect(fit).toHaveTextContent('Score72Gaps- Kubernetes')
   expect(fit).not.toHaveTextContent('x1')
+  // every event under its new color, and no ids
+  expect(colors).toHaveTextContent(
+    'Blueberry (dark blue) (1)Maths 2030-01-02 09:00–10:00 · every time it repeats',
+  )
+  expect(colors).toHaveTextContent('Tomato (red) (1)Call | Acme')
+  expect(colors).not.toHaveTextContent('ev1')
   expect(hunter).toHaveTextContent('Every day at 07:00 · fit ≥ 60/100')
   expect(hunter).toHaveTextContent('Searchdata engineer') // the details list, hour left to the line above
   expect(within(hunter).getByRole('button', { name: 'Confirm' })).toBeInTheDocument()

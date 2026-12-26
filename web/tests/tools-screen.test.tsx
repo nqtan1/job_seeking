@@ -3,8 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { SpecForm } from '@/components/forms/SpecForm'
-import { GoogleReturnPage } from '@/features/tools/GoogleReturnPage'
-import { takeGoogleAnswer } from '@/features/tools/lib'
+import { GoogleReturnPage } from '@/features/tools/ReturnPage'
+import { takeAnswer } from '@/features/tools/lib'
 import { ToolsPage } from '@/features/tools/ToolsPage'
 import { renderWithApp } from './utils'
 
@@ -135,7 +135,7 @@ test('the Google return page clears code and state from the URL before it posts 
   })
   const router = createMemoryRouter(
     [
-      { path: '/connections/google', loader: takeGoogleAnswer, Component: GoogleReturnPage },
+      { path: '/connections/google', loader: takeAnswer, Component: GoogleReturnPage },
       { path: '/tools', element: <p>tools screen</p> },
     ],
     { initialEntries: ['/connections/google?code=c1&state=s1'] },

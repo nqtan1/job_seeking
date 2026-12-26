@@ -10,10 +10,26 @@
   --rule: #d9d3c5;
   --vermilion: #b8402b;
   --mark: #fceba0;
+  /* Google Calendar's eleven event colours, by Google's names: a bar or a dot, never text */
+  --cal-lavender: #7986cb;
+  --cal-sage: #33b679;
+  --cal-grape: #8e24aa;
+  --cal-flamingo: #e67c73;
+  --cal-banana: #e0a800;
+  --cal-tangerine: #f4511e;
+  --cal-peacock: #039be5;
+  --cal-graphite: #616161;
+  --cal-blueberry: #3f51b5;
+  --cal-basil: #0b8043;
+  --cal-tomato: #d50000;
   --group-research: #6d4fc2;
   --group-job: #0f766e;
   --group-personal: #8f6410;
   --group-learning: #2d5fc4;
+  /* chart series, in this order: checked for colour blindness and contrast on the sheet, light and dark */
+  --series-1: #b8402b;
+  --series-2: #2d5fc4;
+  --series-3: #8f6410;
 
   --display-font: 'Instrument Serif', 'Source Serif 4 Variable', Georgia, serif;
   --serif-font: 'Source Serif 4 Variable', Georgia, serif;
@@ -33,9 +49,17 @@
   --paper: #18171b;
   --sheet: #201f23;
   --ink: #e6e3db;
+  --cal-grape: #b65fce;
+  --cal-graphite: #9a9a9a;
+  --cal-blueberry: #7282e0;
+  --cal-basil: #2fa567;
+  --cal-tomato: #f0524f;
   --soft: #a8a39a;
   --rule: #34322f;
   --vermilion: #e8705a;
+  --series-1: #e8705a;
+  --series-2: #5b8def;
+  --series-3: #b98a2e;
 }
 
 /* Vietnamese lacks glyphs in Instrument Serif: display titles fall back to Source Serif 600. */

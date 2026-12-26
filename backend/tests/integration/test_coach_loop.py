@@ -136,6 +136,32 @@ async def test_web_research_returns_sources_and_the_suggestion_chip(
     assert meta.queries == ["doctolib culture"] and meta.search_suggestions_html
 
 
+async def test_two_searches_share_one_numbering_and_effort_follows_the_message(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway
+):
+    """Each search numbers its sources from 1: before, the second search's [1] opened the first's
+    page, and a number with no kept source opened nothing."""
+    org, conv = await _setup(db_session)
+    a, b, c = (Source(f"{x}.fr", f"https://{x}.example/1", f"{x}.fr") for x in "abc")
+    for text, sources in (("A[1] B[2]", [a, b]), ("C[1] B[2] gone[9]", [c, b])):
+        fake_llm.queue_turn(
+            PROMPT_VERSION, [_call("web_research", query="q", purpose="market")]
+        )
+        fake_llm.queue_ground(
+            GroundedAnswer(text=text, sources=sources, queries=[], suggestions_html="")
+        )
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("C says so [3].")])
+
+    on = with_tools().model_copy(update={"answer_effort_auto": True})
+    got = dict(await _run(db_session, fake_llm, org, conv, settings=on, content="Compare them."))  # fmt: skip
+
+    assert [i["title"] for i in got["citations"]["items"]] == ["a.fr", "b.fr", "c.fr"]
+    result = fake_llm.converse_calls[-1]["turns"][-1].results[0].result
+    assert result["web_result"] == "C[3] B[2] gone"
+    assert result["sources"] == [{"n": 3, "title": "c.fr"}, {"n": 2, "title": "b.fr"}]
+    assert {c["effort"] for c in fake_llm.converse_calls} == {"high"}
+
+
 async def test_a_search_with_the_candidates_identity_never_runs(
     db_session: AsyncSession, fake_llm: FakeLLMGateway
 ):
