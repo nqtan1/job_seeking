@@ -27,14 +27,14 @@ demo_daily_cap: 200
 results_enabled: true
 # Diary (ADR 0077): on for the owner's trial on dev.
 diary_enabled: true
-# Talk to the Assistant and hear it (ADR 0091).
-voice_enabled: false
+# Talk to the Assistant and hear it (ADR 0091). On for the trial on dev (owner, 2026-12-26).
+voice_enabled: true
 # Shopping tools (ADR 0085): off until the sources are checked with real keys.
 shopping_enabled: false
 # Draft a flow from a sentence (ADR 0048): on.
 flow_draft_enabled: true
-# The Assistant as chief: plans, reports, Telegram chat (ADR 0090): off until tried on dev.
-chief_enabled: false
+# The Assistant as chief: plans, reports, Telegram chat (ADR 0090). On for the trial on dev (owner, 2026-12-26).
+chief_enabled: true
 # Two-step sign-in in Settings: on once the project is upgraded to Identity Platform and TOTP MFA
 # is enabled (infra var totp_mfa, ADR 0050); dev is still plain Firebase Auth (2026-12-14).
 totp_enabled: false
