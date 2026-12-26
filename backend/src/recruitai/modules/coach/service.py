@@ -35,7 +35,7 @@ from recruitai.ai.gateway import (
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
-from recruitai.ai.routing import check_choice, with_model
+from recruitai.ai.routing import RoutingGateway, check_choice, with_model
 from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
@@ -51,6 +51,7 @@ from recruitai.modules.coach import (
     made_files,
     ratings,
     repository,
+    turns,
 )
 from recruitai.modules.coach import team as flow_chat
 from recruitai.modules.coach import tools as tools_module
@@ -59,6 +60,7 @@ from recruitai.modules.coach.context import (
     Prompt,
     build_prompt,
     helper_spec,
+    is_chief,
     profile_of,
     team_of,
     window,
@@ -414,8 +416,56 @@ async def stream_reply(
     ``lane``: a session per agent, so those of a flow's chat work side by side (none: they are not offered).
     ``file_ids``: files of this chat sent with the message; ``storage``: where they are looked at
     (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs."""
+    busy = await turns.claim(
+        db,
+        org_id=org_id,
+        conversation_id=conversation_id,
+        for_s=settings.coach_turn_timeout_s + settings.ai_call_timeout_s * 2,
+    )
+    try:
+        async with aclosing(
+            _reply(
+                db,
+                llm,
+                settings,
+                org_id=org_id,
+                conversation_id=conversation_id,
+                content=content,
+                replace_last=replace_last,
+                language=language,
+                user_id=user_id,
+                lane=lane,
+                file_ids=file_ids,
+                storage=storage,
+                model=model,
+            )
+        ) as events:
+            async for event in events:
+                yield event
+    finally:
+        await turns.release(
+            db, org_id=org_id, conversation_id=conversation_id, until=busy
+        )
+
+
+async def _reply(
+    db: AsyncSession,
+    llm: LLMGateway,
+    settings: Settings,
+    *,
+    org_id: UUID,
+    conversation_id: UUID,
+    content: str | None,
+    replace_last: bool,
+    language: Language,
+    user_id: UUID | None,
+    lane: Lane | None,
+    file_ids: list[UUID] | None,
+    storage: Storage | None,
+    model: str | None,
+) -> AsyncGenerator[Event]:
+    """``stream_reply`` once the conversation is ours."""
     check_choice(settings, model)
-    speaker = with_model(llm, settings, PROMPT_VERSION, model)
     turn = await _turn_input(
         db,
         org_id=org_id,
@@ -426,6 +476,7 @@ async def stream_reply(
     )
     conversation, recent, content = turn.conversation, turn.recent, turn.content
     history = window(recent)
+    speaker = _speaker(llm, settings, conversation, model)
     caps = speaker.capabilities(PROMPT_VERSION)
     seen = await files.view(storage, turn.files, turn.own, caps)
     prompt = await build_prompt(
@@ -458,7 +509,11 @@ async def stream_reply(
     # outsiders' text reached the model (a job ad, web results earlier in the chat, a file, a tool
     # this turn): what it proposes after that is marked untrusted on its card (``actions.propose``)
     outside = bool(turn.files) or bool(prompt.team and prompt.team.last)
-    read_untrusted = outside or any(
+    # a report (ADR 0090) carries what a run read from outsiders
+    reported = any(
+        ((m.meta or {}).get("inbox") or {}).get("kind") == "report" for m in history
+    )
+    read_untrusted = (outside or reported) or any(
         s.get("untrusted")
         or ((t := tools_module.tool_of(s.get("tool", ""))) is not None and t.untrusted)
         for m in history
@@ -490,6 +545,25 @@ async def stream_reply(
     ) as events:
         async for event in events:
             yield event
+
+
+def _speaker(
+    llm: LLMGateway,
+    settings: Settings,
+    conversation: Conversation,
+    model: str | None,
+) -> LLMGateway:
+    """Who talks: the model the person picked, else in the chief's chat its own (ADR 0090)."""
+    picked = with_model(llm, settings, PROMPT_VERSION, model)
+    own = settings.agents.get("chief")
+    if (
+        picked is llm
+        and own is not None
+        and isinstance(llm, RoutingGateway)
+        and is_chief(settings, conversation)
+    ):
+        return llm.with_model(PROMPT_VERSION, own)
+    return picked
 
 
 @dataclass
@@ -619,7 +693,10 @@ async def _rounds(
     turns: list[Turn] = [UserTurn(prompt.text, tuple(tool_ctx.files.parts))]
     deadline = time.monotonic() + settings.coach_turn_timeout_s
     choice = [t for t in tools if t.name in flow_chat.CHOICE]
-    state.choosing = flow_chat.ASK in {t.name for t in choice}
+    # a flow's lead must choose who works first (ADR 0071); the chief is not made to
+    team = tool_ctx.team
+    lead = team is not None and team.flow_id is not None
+    state.choosing = lead and flow_chat.ASK in {t.name for t in choice}
     while True:
         state.pending = None
         offered = choice if state.choosing else tools
@@ -938,7 +1015,7 @@ async def _run_tool(
             )
         state.choosing = False
         return tools_module.ToolRun({"ok": True, "next": "Answer now."}, label)
-    if call.name == flow_chat.RUN and tool_ctx.team is not None:
+    if call.name == flow_chat.RUN and tool_ctx.team and tool_ctx.team.flow_id:
         state.choosing = False
         call, tool = flow_chat.run_call(call), tools_module.tool_of("run_routine")
         tools = [*tools, ToolSpec(call.name, "", {})]

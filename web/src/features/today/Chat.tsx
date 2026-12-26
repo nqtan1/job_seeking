@@ -95,7 +95,7 @@ function ChatColumn(p: {
         {history.isError && <ErrorMessage error={history.error} />}
         {!p.id && !pending && (
           <div className="flow:hidden">
-            <ChatHome send={chat.send} />
+            <ChatHome chief={!job.draft} send={chat.send} />
           </div>
         )}
         <Transcript

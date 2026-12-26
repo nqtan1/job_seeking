@@ -60,6 +60,8 @@ class Conversation(Base):
     )
     # where the library is searched: ids of collections and items (ADR 0081); null = all of it
     scope: Mapped[list[str] | None] = mapped_column(JSONB)
+    # a turn is being answered, on the web or on Telegram: no other starts before this (ADR 0090)
+    busy_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # 'assistant': the inbox where run results and reminders land (ADR 0042, ``coach/inbox.py``)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="chat")
     started_at: Mapped[datetime] = mapped_column(

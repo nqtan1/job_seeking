@@ -8,6 +8,7 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  Workflow,
 } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -20,7 +21,9 @@ import { companyOf } from '@/features/job-search/label'
 import { useLibraryText } from '@/features/library/messages'
 import { ScopePicker, type ScopeBar } from '@/features/library/ScopeBar'
 import { useT, type Key } from '@/i18n'
+import { useMe } from '@/lib/me'
 import type { ModelChoice } from '@/lib/useModelChoice'
+import { useChiefText } from './chiefText'
 import { useDeleteConversation, type Citation } from './api'
 import { plainBlocks } from './blocks'
 import type { DraftFiles } from './files'
@@ -112,9 +115,18 @@ export function Bubble({
   )
 }
 
-/** A new chat: a greeting and four starters, as ruled rows. */
-export function ChatHome({ send }: { send: (content: string) => Promise<void> }) {
+/** A new chat: a greeting and starters, as ruled rows. `chief`: the Assistant's own chat, which
+ *  can also set things up. */
+export function ChatHome({
+  send,
+  chief,
+}: {
+  send: (content: string) => Promise<void>
+  chief?: boolean
+}) {
   const t = useT()
+  const text = useChiefText()
+  const setsUp = !!useMe().data?.chief_enabled && chief
   return (
     <section className="space-y-4 pt-4 sm:pt-10">
       <div className="space-y-1">
@@ -122,6 +134,13 @@ export function ChatHome({ send }: { send: (content: string) => Promise<void> })
         <h2 className="font-display text-3xl leading-tight">{t('coach.home')}</h2>
       </div>
       <div className="divide-y divide-rule border-y border-rule">
+        {setsUp &&
+          (['watch', 'news'] as const).map((key) => (
+            <button key={key} className={row} onClick={() => void send(text(`start.${key}.send`))}>
+              <Workflow className="size-4 shrink-0 text-vermilion" aria-hidden />
+              {text(`start.${key}`)}
+            </button>
+          ))}
         {PROMPTS.map(({ icon: Icon, key }) => (
           <button
             key={key}

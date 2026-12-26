@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai import usage
-from recruitai.config import Settings
+from recruitai.config import Settings, get_settings
 from recruitai.core import inbox
 from recruitai.core import tools as registry
 from recruitai.core.db import bind_org
@@ -36,6 +36,7 @@ from recruitai.modules.agents.flows.service import (
     get_detail,
     get_flow,
     graph_of,
+    run_cost,
 )
 
 MAX_ACTIVE_RUNS = 2  # waiting runs do not count (accepted: they hold no worker)
@@ -48,6 +49,14 @@ REVIEW_TTL = timedelta(days=14)  # a review nobody does: the sweep cancels the r
 
 class OrgBusy(Conflict):
     """Too many live runs right now: transient, unlike an archived flow."""
+
+
+REPORT_CALLS = 1  # a planned run is told in one model call (ADR 0090)
+
+
+class PlanBudget(Conflict):
+    code = "plan_budget"
+    default_detail = "This flow used its AI calls for today. It can run again tomorrow."
 
 
 class RunLive(Conflict):
@@ -155,6 +164,8 @@ async def start_run(
         raise OrgBusy(
             "Too many started runs are still going. Resume this step shortly."
         )
+    if not child:
+        await _within_budget(db, org_id=org_id, flow_id=flow_id, graph=graph)
 
     try:
         run = await repo.create_run(
@@ -189,6 +200,27 @@ async def start_run(
     await _enqueue(db, org_id=org_id, user_id=user_id, run_id=run.id, lock=lock)
     await db.commit()
     return run, True
+
+
+async def _within_budget(
+    db: AsyncSession, *, org_id: UUID, flow_id: UUID, graph: g.Graph
+) -> None:
+    """A planned flow (ADR 0090): today's runs, this one too, times what a run costs, stay within
+    the plan's daily AI calls. Called under the org's run lock."""
+    if not get_settings().chief_enabled:
+        return
+    plan = await repo.get_plan(db, org_id=org_id, flow_id=flow_id)
+    if plan is None:
+        return
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    runs = await repo.count_top_runs_since(
+        db, org_id=org_id, flow_id=flow_id, since=today
+    )
+    if runs == 0:
+        return  # edited by hand to cost more than its day: it still runs once, never silently never
+    cost = await run_cost(db, org_id=org_id, graph=graph) + REPORT_CALLS
+    if (runs + 1) * cost > plan.ai_per_day:
+        raise PlanBudget()
 
 
 def _fan_key(parent_id: UUID, flow_id: UUID, inputs: dict[str, str]) -> str:
@@ -333,6 +365,24 @@ async def get_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> FlowRun:
     if run is None:
         raise NotFound("Run not found.")
     return run
+
+
+STARTED_CHARS = 250  # of each value of a started run, in its parent's report
+
+
+async def started_results(
+    db: AsyncSession, *, org_id: UUID, run_id: UUID
+) -> list[dict[str, str]]:
+    """What the runs a for_each of this run started were given and found, clipped, for its report."""
+    rows = await repo.started_runs(db, org_id=org_id, parent_id=run_id)
+    return [
+        {
+            k: str(v)[:STARTED_CHARS]
+            for k, v in {**inputs, "status": status, **(result or {})}.items()
+            if v
+        }
+        for inputs, status, result in rows
+    ]
 
 
 async def run_detail(

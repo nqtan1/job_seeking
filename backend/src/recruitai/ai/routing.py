@@ -22,7 +22,9 @@ class RoutingGateway:
         self._build = build
         self._gateways: dict[Provider, LLMGateway] = {}
 
-    def with_model(self, feature: str, choice: ChatModel) -> "RoutingGateway":
+    def with_model(
+        self, feature: str, choice: ChatModel | AgentLLM
+    ) -> "RoutingGateway":
         agent = AgentLLM(provider=choice.provider, model=choice.model)
         agents = {**self._settings.agents, feature.split("@")[0]: agent}
         return RoutingGateway(

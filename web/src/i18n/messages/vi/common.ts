@@ -33,6 +33,8 @@ export default {
   'err.reauth_required': 'Vui lòng đăng nhập lại để xác nhận đó là bạn.',
   'err.forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'err.not_found': 'Không tìm thấy mục này. Có thể nó đã bị xóa.',
+  'err.chat_busy': 'Trợ lý vẫn đang trả lời, có thể trên Telegram. Hãy thử lại sau giây lát.',
+  'err.plan_budget': 'Kế hoạch này đã dùng hết lượt AI của hôm nay.',
   'err.conflict': 'Thao tác xung đột với trạng thái hiện tại. Hãy tải lại và thử lại.',
   'err.run_live':
     'Lần chạy này, hoặc một lần chạy do nó khởi động, vẫn đang chạy. Hãy chờ nó kết thúc.',

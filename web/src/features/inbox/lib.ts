@@ -12,7 +12,7 @@ export type Kind = 'review' | 'result' | 'problem' | 'reminder'
 export type Item = { id: string; kind: Kind; title: string; at: string } & (
   | { source: 'flow'; runId: string }
   | { source: 'session'; sessionId: string }
-  | { source: 'line'; link: string | null }
+  | { source: 'line'; link: string | null; report: boolean }
 )
 
 const LINE_KIND = {
@@ -20,6 +20,7 @@ const LINE_KIND = {
   run_failed: 'problem',
   reminder: 'reminder',
   diary_ready: 'result',
+  report: 'result',
 } as const
 
 /** Reviews first (they need the person, soonest expiry first as `/today` sends them), then the
@@ -47,6 +48,7 @@ export function inboxItems(needs: TodayItem[], messages: Message[]): Item[] {
         at: m.created_at,
         source: 'line',
         link: inbox.link ?? null,
+        report: inbox.kind === 'report',
       },
     ]
   })

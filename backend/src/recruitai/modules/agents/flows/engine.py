@@ -16,6 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import LLMGateway
+from recruitai.config import get_settings
 from recruitai.core import inbox
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError
@@ -46,6 +47,7 @@ def time_budget(nodes: dict[UUID, Any]) -> float:
 
 
 RUN_TASK = "agents:run_flow"  # registered by the worker (worker.py, namespace "agents")
+REPORT_TASK = "coach:plan_report"
 
 
 class _Stop(Exception):
@@ -140,6 +142,7 @@ async def report(
     ``quiet`` one), then the one about the runs a for_each started."""
     if not quiet:
         await _report_run(db, org_id=org_id, run_id=run_id)
+        await _queue_report(db, org_id=org_id, run_id=run_id)
     await _report_children(db, org_id=org_id, run_id=run_id)
 
 
@@ -153,6 +156,8 @@ async def _report_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
     user_id, status, code, name = ended
     if user_id is None:
         return
+    if status == "done" and await _planned(db, org_id, run_id):
+        return  # ``_queue_report`` tells it, with what the runs it started found
     await inbox.post(
         db,
         org_id=org_id,
@@ -160,6 +165,42 @@ async def _report_run(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
         kind="run_done" if status == "done" else "run_failed",
         params={"name": name, "code": code or ""},
         link=f"/automations/runs/{run_id}",
+    )
+
+
+async def _planned(db: AsyncSession, org_id: UUID, run_id: UUID) -> bool:
+    if not get_settings().chief_enabled:
+        return False
+    run = await flow_repo.get_run(db, org_id=org_id, run_id=run_id)
+    return run is not None and (
+        await flow_repo.get_plan(db, org_id=org_id, flow_id=run.flow_id) is not None
+    )
+
+
+async def _queue_report(db: AsyncSession, *, org_id: UUID, run_id: UUID) -> None:
+    """A planned flow (ADR 0090) gets a short report instead of the "done" line, once its run and
+    every run it started have ended: a job of the coach's (by name: agents never import it), queued
+    in the caller's transaction, with ids only."""
+    if not get_settings().chief_enabled:
+        return
+    family = await flow_repo.ended_family(db, org_id=org_id, run_id=run_id)
+    if family is None:
+        return
+    top_id, user_id, flow_id = family
+    if user_id is None or not await flow_repo.get_plan(
+        db, org_id=org_id, flow_id=flow_id
+    ):
+        return
+    await enqueue(
+        db,
+        task=REPORT_TASK,
+        org_id=org_id,
+        kind="coach.plan_report",
+        task_kwargs={
+            "org_id": str(org_id),
+            "user_id": str(user_id),
+            "run_id": str(top_id),
+        },
     )
 
 

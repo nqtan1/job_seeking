@@ -11,6 +11,8 @@ import { ChatList } from './ChatList'
 import { ChatBar } from './ChatBar'
 import { FlowHome } from './FlowTeam'
 import { ChatHome, Composer } from './ChatParts'
+import { useFollowShared } from './shared'
+import { TelegramHint } from './TelegramHint'
 import { PANE_KEYS, useWide, type PaneSet, type PaneState } from './lib'
 import { ChatPane } from './Pane'
 import { useChatScope, useJobFocus } from './about'
@@ -20,7 +22,6 @@ import { useAskOnce, useChatTurn } from './turn'
 /** The assistant chat: the chats list | the open chat (top bar, transcript, message box). `/chat` starts a chat; `/chat/:conversationId`
  *  reopens one. */
 export function ChatPage() {
-  const t = useT()
   const { conversationId } = useParams()
   const history = useMessages(conversationId)
   const conversation = useConversation(conversationId)
@@ -47,6 +48,9 @@ export function ChatPage() {
       scope.draft,
     )
   useAskOnce(send, !conversationId)
+  const shared = useFollowShared(conversationId, conversation.data?.kind, !!pending)
+  // the chief's chat (ADR 0090): no job, agent or flow
+  const chief = !agentId && !flowId && !job.focus.jobId
 
   const { wide, pane, setPane, paneOpen, show } = usePane()
   // the chats list sits beside the chat when there is room and the pane does not take it; else it is
@@ -56,9 +60,6 @@ export function ChatPage() {
   const [drawer, setDrawer] = useState(false)
 
   const all = history.data ?? []
-  const shown = pending?.replacing ? all.slice(0, -2) : all
-  const lastUser = [...all].reverse().find((m) => m.role === 'user')?.content
-  const empty = shown.length === 0 && !pending && !history.isLoading
 
   return (
     <div className="flex h-full min-h-0 gap-5 lg:gap-8">
@@ -70,31 +71,17 @@ export function ChatPage() {
             agentId={agentId}
             flowId={flowId}
             conversationId={conversationId}
+            shared={shared}
             listOpen={beside ? column : drawer}
             onToggleList={() => (beside ? setColumn : setDrawer)((o) => !o)}
             paneOpen={paneOpen}
             onTogglePane={() => setPane({ pane: paneOpen ? 'closed' : 'sources' })}
           />
-          <section
-            aria-label={t('coach.conversation')}
-            className="relative min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pb-4 lg:pr-2"
-          >
-            {history.isError && <ErrorMessage error={history.error} />}
-            {empty && <NewChat flowId={flowId} send={send} />}
-            <Transcript
-              conversationId={conversationId}
-              shown={shown}
-              pending={pending}
-              lastUser={lastUser}
-              regenerate={regenerate}
-              send={send}
-              show={show}
-            />
-            {all.at(-1)?.role === 'assistant' && !pending && <AiNote />}
-            {error != null && <ErrorMessage error={error} />}
-            <Announce said={said} />
-            <div ref={end} />
-          </section>
+          <ChatLog
+            {...{ conversationId, history, pending, error, said, end, flowId, chief }}
+            {...{ regenerate, send, show }}
+          />
+          {chief && <TelegramHint />}
           <Composer
             text={text}
             setText={setText}
@@ -120,6 +107,56 @@ export function ChatPage() {
   )
 }
 
+/** The messages of the open chat, or what a new one offers. */
+function ChatLog({
+  conversationId,
+  history,
+  pending,
+  error,
+  said,
+  end,
+  flowId,
+  chief,
+  regenerate,
+  send,
+  show,
+}: Pick<ReturnType<typeof useChatTurn>, 'pending' | 'error' | 'said' | 'end' | 'send'> & {
+  conversationId: string | undefined
+  history: ReturnType<typeof useMessages>
+  flowId: string | null
+  chief: boolean
+  regenerate: (userText: string) => void
+  show: PaneSet
+}) {
+  const t = useT()
+  const all = history.data ?? []
+  const shown = pending?.replacing ? all.slice(0, -2) : all
+  const lastUser = [...all].reverse().find((m) => m.role === 'user')?.content
+  const empty = shown.length === 0 && !pending && !history.isLoading
+  return (
+    <section
+      aria-label={t('coach.conversation')}
+      className="relative min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pb-4 lg:pr-2"
+    >
+      {history.isError && <ErrorMessage error={history.error} />}
+      {empty && <NewChat flowId={flowId} chief={chief} send={send} />}
+      <Transcript
+        conversationId={conversationId}
+        shown={shown}
+        pending={pending}
+        lastUser={lastUser}
+        regenerate={regenerate}
+        send={send}
+        show={show}
+      />
+      {all.at(-1)?.role === 'assistant' && !pending && <AiNote />}
+      {error != null && <ErrorMessage error={error} />}
+      <Announce said={said} />
+      <div ref={end} />
+    </section>
+  )
+}
+
 /** The pane (what the answer points to) is in the URL; from xl it is open unless closed, below it
  *  opens as a side panel on a click. */
 function usePane() {
@@ -131,13 +168,17 @@ function usePane() {
 }
 
 /** What a chat with no message yet shows. */
-function NewChat(p: { flowId: string | null; send: (content: string) => Promise<void> }) {
+function NewChat(p: {
+  flowId: string | null
+  chief: boolean
+  send: (content: string) => Promise<void>
+}) {
   const profile = useProfile()
   const noCv = !profile.data && !profile.isPending && !profile.isError
   if (p.flowId) return <FlowHome flowId={p.flowId} send={p.send} />
   return (
     <>
-      <ChatHome send={p.send} />
+      <ChatHome chief={p.chief} send={p.send} />
       {noCv && <CvHint />}
     </>
   )

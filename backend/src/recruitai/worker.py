@@ -19,7 +19,7 @@ from recruitai.core.tasks import (
 )
 from recruitai.modules.agents import tasks as agents_tasks
 from recruitai.modules.coach import inbox as coach_inbox
-from recruitai.modules.coach import made_files
+from recruitai.modules.coach import made_files, reports, telegram_chat
 from recruitai.modules.cvreview import tasks as cvreview_tasks
 from recruitai.modules.diary import tasks as diary_tasks
 from recruitai.modules.documents import tasks as documents_tasks
@@ -49,6 +49,8 @@ app.add_tasks_from(agents_tasks.blueprint, namespace="agents")
 app.add_tasks_from(cvreview_tasks.blueprint, namespace="cvreview")
 app.add_tasks_from(documents_tasks.blueprint, namespace="documents")
 app.add_tasks_from(coach_inbox.blueprint, namespace="coach")
+app.add_tasks_from(telegram_chat.blueprint, namespace="coach")
+app.add_tasks_from(reports.blueprint, namespace="coach")
 app.add_tasks_from(made_files.blueprint, namespace="chatfile")
 app.add_tasks_from(work_tasks.blueprint, namespace="work")
 app.add_tasks_from(diary_tasks.blueprint, namespace="diary")

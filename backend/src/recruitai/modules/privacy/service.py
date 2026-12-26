@@ -24,6 +24,7 @@ from recruitai.core.tasks import enqueue, find_queued
 from recruitai.modules.agents import tool_settings
 from recruitai.modules.agents.connections import google
 from recruitai.modules.agents.connections import servers as outside_tools
+from recruitai.modules.agents.connections import updates as telegram_updates
 from recruitai.modules.agents.flows import runs as agent_runs
 from recruitai.modules.agents.flows import service as agent_flows
 from recruitai.modules.agents.helpers import service as agents
@@ -104,6 +105,7 @@ async def build_export(
     data.update(await agent_flows.export_data(db, org_id=org_id))
     data.update(await tool_settings.export_data(db, org_id=org_id))
     data.update(await outside_tools.export_data(db, org_id=org_id))
+    data.update(await telegram_updates.export_data(db, org_id=org_id))
     for module in (
         candidates,
         jobs,
@@ -217,6 +219,7 @@ AUTHORITY_EVENTS_KEPT = timedelta(days=90)
 RUN_EVENTS_KEPT = timedelta(days=30)  # live run steps (ADR 0057)
 TOOL_CHECKS_KEPT = timedelta(days=7)  # health of outside tools (MCP servers, Google)
 SWEEP_BATCH = 200
+TELEGRAM_UPDATES_KEPT = timedelta(days=2)
 DIARY_IDLE = timedelta(days=60)  # no automatic page for an account left alone
 
 
@@ -275,6 +278,8 @@ async def sweep_exports(db: AsyncSession, storage: Storage, *, now: datetime) ->
     # chat uploads never sent ride this hourly tick, across every org (ADR 0055, 0073)
     await bypass_rls(db)
     await chat_files.sweep_unsent(db, storage, now=now)
+    await telegram_updates.sweep(db, cutoff=now - TELEGRAM_UPDATES_KEPT)
+    await db.commit()
     return await documents.sweep_older_than(
         db, storage, kind="export", cutoff=now - EXPORT_KEPT
     )

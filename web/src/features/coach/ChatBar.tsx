@@ -19,6 +19,7 @@ export function ChatBar({
   agentId,
   flowId,
   conversationId,
+  shared,
   listOpen,
   onToggleList,
   paneOpen,
@@ -27,6 +28,8 @@ export function ChatBar({
   agentId: string | null
   flowId: string | null
   conversationId: string | undefined
+  /** The Assistant conversation: it holds the inbox, so it is not deleted from here. */
+  shared?: boolean
   listOpen: boolean
   onToggleList: () => void
   paneOpen: boolean
@@ -89,7 +92,7 @@ export function ChatBar({
           <Link to="/chat" className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), ICON)}>
             <SquarePen /> <span className={WORD}>{t('nav.new_chat')}</span>
           </Link>
-          {conversationId && (
+          {conversationId && !shared && (
             <DeleteChatButton
               id={conversationId}
               onDeleted={() => navigate('/chat', { replace: true })}

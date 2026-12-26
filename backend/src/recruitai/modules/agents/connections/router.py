@@ -4,7 +4,7 @@ Calendar: authorize, then the web page Google returns to posts the answer back. 
 tool health live in ``mcp_router``, included here."""
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
@@ -37,11 +37,22 @@ limit_connections = rate_limit("connections", limit=30)
 Owner = Annotated[OrgContext, Depends(require_role("owner"))]
 
 
+Reports = Literal["all", "problems", "none"]
+
+
 class ConnectionOut(BaseModel):
     provider: str
     status: str  # pending | active | expired
     connected_at: datetime | None
     fix: str | None = None  # where to connect again when it no longer works
+    # Telegram (ADR 0090): may the person chat with the Assistant there; which messages go there
+    chat_enabled: bool = True
+    reports: Reports = "all"
+
+
+class TelegramPatch(BaseModel):
+    chat_enabled: bool | None = None
+    reports: Reports | None = None
 
 
 class ConnectionsOut(BaseModel):
@@ -97,6 +108,8 @@ async def _all(
                 fix=google.FIX
                 if (c.provider, c.status) == ("google", "expired")
                 else None,
+                chat_enabled=c.chat_enabled,
+                reports=cast(Reports, c.reports),
             )
             for c in await service.list_connections(db, ctx)
         ],
@@ -143,10 +156,31 @@ async def check_telegram(
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
     tg: Annotated[Telegram | None, Depends(bot)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ConnectionsOut:
     """Look for the code the person just sent the bot (anyone's: the answer is only their own list)."""
-    if tg is not None:
+    # the chief's worker listens to the platform's bot (ADR 0090): two readers would fight
+    listened = settings.chief_enabled and not await own_telegram(db, ctx.org_id)
+    if tg is not None and not listened:
         await service.poll_telegram(db, tg, now=datetime.now(UTC))
+    return await _all(db, ctx, tg)
+
+
+@router.patch(
+    "/telegram",
+    response_model=ConnectionsOut,
+    dependencies=[Depends(limit_connections)],
+    responses=problem_responses(Unauthorized, NotFound),
+)
+async def patch_telegram(
+    body: TelegramPatch,
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    tg: Annotated[Telegram | None, Depends(bot)],
+) -> ConnectionsOut:
+    """What the linked Telegram is used for: chatting with the Assistant, and which messages it gets
+    (all, only problems and reviews, none)."""
+    await service.set_telegram(db, ctx, changes=body.model_dump(exclude_none=True))
     return await _all(db, ctx, tg)
 
 

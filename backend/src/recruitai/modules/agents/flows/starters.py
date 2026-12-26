@@ -5,23 +5,21 @@ saves the new offers, and starts "Offer processor" for each: fit check, then (ab
 letter, interview preparation, CV advice and a tracker card. Everything is built from the same
 parts a user could assemble by hand, so it stays editable."""
 
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import NotFound
+from recruitai.modules.agents.blocks.tools import MAX_FAN_OUT
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import repository as repo
-from recruitai.modules.agents.flows import runs as flow_runs
 from recruitai.modules.agents.flows import schedules
 from recruitai.modules.agents.flows import service as flows
 from recruitai.modules.agents.flows.models import Flow, FlowSchedule, FlowVersion
 from recruitai.modules.agents.flows.schemas import (
     FlowCreate,
     FlowVersionCreate,
-    RunIn,
     ScheduleIn,
 )
 from recruitai.modules.agents.helpers import service
@@ -134,15 +132,31 @@ def _hunter(processor_id: UUID) -> g.Graph:
     return g.Graph.model_validate({"nodes": nodes, "edges": edges})
 
 
+def hunter_cost() -> int:
+    """What one run of a new hunter may cost, with the most offers it prepares (before it exists)."""
+    roles = {role: (uuid4(), uuid4()) for role, _, _ in ROLE_HELPERS}
+    each = flows.ai_calls(_processor(roles, MIN_FIT))
+    return flows.ai_calls(_hunter(uuid4())) + MAX_FAN_OUT * each
+
+
+async def installed(
+    db: AsyncSession, *, org_id: UUID
+) -> tuple[Flow, FlowVersion] | None:
+    """The job hunter this person already has."""
+    existing, versions = await flows.list_with_versions(db, org_id=org_id)
+    for f in existing:
+        if f.name == HUNTER and f.id in versions:
+            return f, versions[f.id]
+    return None
+
+
 async def install_job_hunter(
     db: AsyncSession, *, org_id: UUID, min_fit: int = MIN_FIT
 ) -> tuple[Flow, FlowVersion]:
     """Creates the three built-in helpers and the two automations. Asking twice returns the hunter
     that already exists instead of making a second set."""
-    existing, versions = await flows.list_with_versions(db, org_id=org_id)
-    for f in existing:
-        if f.name == HUNTER and f.id in versions:
-            return f, versions[f.id]
+    if hunter := await installed(db, org_id=org_id):
+        return hunter
     helpers: dict[str, tuple[UUID, UUID]] = {}
     for role, name, description in ROLE_HELPERS:
         agent, version = await service.create_agent(
@@ -223,7 +237,7 @@ async def set_min_fit(
     return True
 
 
-async def _zone(db: AsyncSession, org_id: UUID, user_id: UUID) -> str:
+async def zone(db: AsyncSession, org_id: UUID, user_id: UUID) -> str:
     """The time zone of the user's newest schedule (the web sends the browser's), else the default."""
     rows = await repo.schedules_for_org(db, org_id=org_id)
     mine = [s for s in rows if s.user_id == user_id]
@@ -241,35 +255,14 @@ async def daily(
 ) -> FlowSchedule:
     """One daily schedule of the hunter: the first one is updated in place, else one is made."""
     existing = await repo.list_schedules(db, org_id=org_id, flow_id=flow.id)
-    tz = existing[0].timezone if existing else await _zone(db, org_id, user_id)
     data = ScheduleIn(
         cadence="daily",
         at_time=f"{hour:02d}:00",
         weekday=None,
-        timezone=tz,
+        timezone=existing[0].timezone if existing else await zone(db, org_id, user_id),
         inputs={"query": query},
         job_id=None,
     )
-    if not existing:
-        return await schedules.create_schedule(
-            db, org_id=org_id, user_id=user_id, flow_id=flow.id, data=data
-        )
-    s = existing[0]
-    await flow_runs.prepare_run(
-        db, org_id=org_id, flow_id=flow.id, data=RunIn(inputs=data.inputs)
+    return await schedules.put(
+        db, org_id=org_id, user_id=user_id, flow_id=flow.id, data=data
     )
-    values: dict[str, Any] = {
-        "cadence": "daily",
-        "at_time": data.at_time,
-        "weekday": None,
-        "inputs": dict(data.inputs),
-        "enabled": True,
-        "paused_reason": None,
-        "consecutive_failures": 0,
-        "next_run_at": schedules.next_run(
-            "daily", data.at_time, None, tz, datetime.now(UTC)
-        ),
-    }
-    await repo.update_schedule(db, org_id=org_id, schedule_id=s.id, values=values)
-    await db.commit()
-    return s

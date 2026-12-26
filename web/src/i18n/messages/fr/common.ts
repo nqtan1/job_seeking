@@ -35,6 +35,9 @@ export default {
   'err.reauth_required': 'Veuillez vous reconnecter pour confirmer votre identité.',
   'err.forbidden': 'Vous n’avez pas le droit d’effectuer cette action.',
   'err.not_found': 'Impossible de trouver cet élément. Il a peut-être été supprimé.',
+  'err.chat_busy':
+    'L’Assistant est encore en train de répondre, peut-être sur Telegram. Réessayez dans un instant.',
+  'err.plan_budget': 'Ce plan a utilisé ses utilisations de l’IA pour aujourd’hui.',
   'err.conflict': 'Cela entre en conflit avec l’état actuel. Rechargez et réessayez.',
   'err.run_live':
     'Cette exécution, ou une qu’elle a lancée, est encore en cours. Attendez qu’elle se termine.',

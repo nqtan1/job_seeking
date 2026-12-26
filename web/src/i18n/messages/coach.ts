@@ -133,6 +133,16 @@ export const coach = {
   'coach.action.code.tool_off': 'This tool is turned off.',
   'coach.action.code.decided': 'This suggestion was already handled.',
   'coach.action.code.generic': 'That did not work. Nothing was changed.',
+  'coach.action.code.schedule_limit':
+    'You have the most schedules allowed: stop or delete one first.',
+  'coach.action.code.routine_not_scheduled': 'That flow has no schedule.',
+  'coach.action.code.plan_too_complex':
+    'This flow has conditions or special steps. Change it in Automate.',
+  'coach.action.code.plan_invalid':
+    'This plan could not be prepared. Say it again, a little differently.',
+  'coach.action.code.plan_budget':
+    'This would go past the plan’s AI uses for today. It runs again tomorrow.',
+  'coach.action.code.address_not_typed_by_user': 'Type the address yourself in the chat first.',
   'coach.action.code.memory_full': 'Memory is full: remove a fact in Settings first.',
   'coach.action.schedule': 'Every day at {time} · fit ≥ {fit}/100',
   'coach.action.open_run': 'See the run',

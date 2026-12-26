@@ -26,6 +26,8 @@ diary_enabled: true
 shopping_enabled: true
 # Draft a flow from a sentence (ADR 0048): one AI call, saved as a draft, never run or scheduled.
 flow_draft_enabled: true
+# The Assistant as chief: plans, reports, Telegram chat (ADR 0090).
+chief_enabled: true
 # Two-step sign-in in Settings: on once TOTP MFA is enabled in Identity Platform (ADR 0050).
 totp_enabled: false
 # Admins need a second factor: on only after totp_enabled and every admin has enrolled.
@@ -68,6 +70,8 @@ agents:
   flow_web_search: {provider: gemini, model: gemini-3.8-flash}
   # a sentence -> a draft flow from existing blocks (one short structured call)
   flow_draft: {provider: gemini, model: gemini-3.5-flash-lite}
+  # the Assistant with no job in focus, its plans and reports: give it the best model we have
+  chief: {provider: gemini, model: gemini-3.8-flash}
 
 # Models a person may pick in a chat or a work (ADR 0079); without a pick the feature keeps its own above.
 chat_models:

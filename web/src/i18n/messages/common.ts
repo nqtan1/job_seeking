@@ -30,6 +30,8 @@ export const common = {
   'err.reauth_required': 'Please sign in again to confirm it is you.',
   'err.forbidden': 'You are not allowed to do this.',
   'err.not_found': 'We could not find this item. It may have been deleted.',
+  'err.chat_busy': 'The Assistant is still answering, maybe on Telegram. Try again in a moment.',
+  'err.plan_budget': 'This plan has used its AI uses for today.',
   'err.conflict': 'This conflicts with the current state. Reload and try again.',
   'err.run_live': 'This run, or one it started, is still going. Wait for it to end.',
   'err.validation_failed': 'Some of the information is not valid. Check it and try again.',

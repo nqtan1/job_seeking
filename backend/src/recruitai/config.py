@@ -31,6 +31,7 @@ AGENTS = (
     "summarise",
     "flow_web_search",
     "flow_draft",
+    "chief",
 )
 
 
@@ -280,6 +281,9 @@ class Settings(BaseSettings):
     shopping_enabled: bool = False
     # Draft a flow from a sentence (ADR 0048): off = POST /flows/draft answers 404 and the box is hidden.
     flow_draft_enabled: bool = False
+    # The Assistant as chief (ADR 0090): plans from the chat, reports, agents asked in any chat, and
+    # chatting from Telegram. Needs ``helpers_enabled``.
+    chief_enabled: bool = False
     coach_max_steps: int = Field(6, ge=1, le=8)
     # Agent sessions on a piece of work (modules/work): checked before every step; the first one
     # reached stops the session with its reason.

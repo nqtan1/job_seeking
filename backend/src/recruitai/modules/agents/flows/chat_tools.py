@@ -1,4 +1,5 @@
-"""Routines from chat (ADR 0042, PA-07): two write tools the assistant proposes and the user confirms.
+"""Routines from chat (ADR 0042, PA-07): write tools the assistant proposes and the user confirms.
+The chief's two (ADR 0090): ``make_plan`` (``plans.py``) and ``manage_flow``.
 ``set_up_job_hunter`` fills the ready-made job hunter (ADR 0035) and its daily schedule;
 ``run_routine`` starts one of the user's flows, as "Run now" does. No graph is generated:
 both only fill what already exists. Chat only (``Tool.chat_only``): never a flow step.
@@ -10,16 +11,19 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.ai.gateway import LLMGateway
 from recruitai.ai.text import addresses
-from recruitai.core import tools as registry
-from recruitai.core.errors import NotFound, ValidationFailed
+from recruitai.core.errors import Conflict, NotFound, ValidationFailed
 from recruitai.core.tools import Call, Cap, Tool, ToolFailed, register, visible
-from recruitai.modules.agents.flows import graph as g
+from recruitai.modules.agents.flows import plans, schedules, starters
 from recruitai.modules.agents.flows import repository as repo
 from recruitai.modules.agents.flows import runs as flow_runs
 from recruitai.modules.agents.flows import service as flows
-from recruitai.modules.agents.flows import starters
 from recruitai.modules.agents.flows.models import Flow
+from recruitai.modules.agents.flows.plans import (
+    AddressNotTyped,
+    RoutineHasOutsideSteps,
+)
 from recruitai.modules.agents.flows.schemas import RunIn
 
 
@@ -38,14 +42,9 @@ class RoutineNeedsInput(ToolFailed):
     default_detail = "That flow needs an input: ask for it."
 
 
-class AddressNotTyped(ToolFailed):
-    code = "address_not_typed_by_user"
-    default_detail = "Write the web address in your message to use it."
-
-
-class RoutineHasOutsideSteps(ToolFailed):
-    code = "routine_has_outside_steps"
-    default_detail = "That flow sends messages: run it from its own page."
+class RoutineNotScheduled(ToolFailed):
+    code = "routine_not_scheduled"
+    default_detail = "That flow has no schedule."
 
 
 def _number(raw: str, default: int, low: int, high: int) -> int:
@@ -94,27 +93,6 @@ def match(flows_: list[Flow], name: str) -> Flow:
     raise RoutineNotFound()
 
 
-async def _leaves_app(
-    db: AsyncSession, org_id: UUID, graph: g.Graph, *, nested: bool = True
-) -> bool:
-    """A step that sends something out (e-mail, Telegram), here or in a flow it starts (one level
-    deep, like for_each): ADR 0042 keeps those out of chat."""
-    for n in graph.nodes:
-        if not isinstance(n, g.ToolNode):
-            continue
-        tool = registry.get(n.tool)
-        if tool.effect == "outside":
-            return True
-        if nested and tool.starts_runs and n.flow_id is not None:
-            try:
-                _, target = await flows.get_detail(db, org_id=org_id, flow_id=n.flow_id)
-            except NotFound:
-                continue
-            if await _leaves_app(db, org_id, flows.graph_of(target), nested=False):
-                return True
-    return False
-
-
 async def routine(db: AsyncSession, *, org_id: UUID, flow_id: str, name: str) -> Flow:
     """The flow ``run_routine`` starts: by id (the card's), else by the model's name. A live flow
     of this org with no outside step, else a fixed code."""
@@ -128,7 +106,7 @@ async def routine(db: AsyncSession, *, org_id: UUID, flow_id: str, name: str) ->
         raise RoutineNotFound() from None
     if flow.archived_at is not None:
         raise RoutineNotFound()
-    if await _leaves_app(db, org_id, flows.graph_of(version)):
+    if await flows.leaves_app(db, org_id, flows.graph_of(version)):
         raise RoutineHasOutsideSteps()
     return flow
 
@@ -217,6 +195,74 @@ async def _run_routine(c: Call) -> dict[str, str]:
     return {"run_id": str(run.id)}
 
 
+ACTIONS = ("run", "pause", "resume", "stop")
+
+
+async def plan_args(
+    db: AsyncSession,
+    llm: LLMGateway,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    values: dict[str, str],
+    typed: set[str],
+) -> dict[str, str]:
+    """A ``make_plan`` card: the flow named in ``flow`` is changed, else a new one is planned."""
+    target = None
+    if name := values.get("flow", "").strip():
+        target = match(await flows.list_flows(db, org_id=org_id), name)
+    return await plans.draft(
+        db,
+        llm,
+        org_id=org_id,
+        user_id=user_id,
+        request=values["request"],
+        target=target,
+        typed=typed,
+    )
+
+
+async def manage_args(
+    db: AsyncSession, org_id: UUID, values: dict[str, str], *, said: str
+) -> dict[str, str] | None:
+    """A ``manage_flow`` card (None: unknown action). Running follows ``run_routine``'s rules, and
+    so does resuming: the chat never sets going what sends messages (ADR 0042)."""
+    action = values.get("action", "").strip().lower()
+    if action not in ACTIONS:
+        return None
+    if action == "run":
+        return await routine_args(db, org_id, values, said=said) | {"action": action}
+    flow = match(await flows.list_flows(db, org_id=org_id), values.get("name", ""))
+    if action == "resume":
+        await routine(db, org_id=org_id, flow_id=str(flow.id), name="")
+    if action != "stop" and not await repo.list_schedules(
+        db, org_id=org_id, flow_id=flow.id
+    ):
+        raise RoutineNotScheduled()
+    return {"name": flow.name, "action": action, "flow_id": str(flow.id)}
+
+
+async def _manage_flow(c: Call) -> dict[str, str]:
+    action = c.get("action")
+    if action == "run":
+        return {"flow_id": c.get("flow_id"), **await _run_routine(c)}
+    if action == "resume":
+        await routine(c.db, org_id=c.org_id, flow_id=c.get("flow_id"), name="")
+    flow = await flows.get_flow(c.db, org_id=c.org_id, flow_id=UUID(c.get("flow_id")))
+    flow_id = flow.id
+    for s in await repo.list_schedules(c.db, org_id=c.org_id, flow_id=flow_id):
+        await schedules.set_enabled(
+            c.db, org_id=c.org_id, schedule_id=s.id, enabled=action == "resume"
+        )
+    if action == "stop":
+        for run_id in await repo.live_run_ids(c.db, org_id=c.org_id, flow_id=flow_id):
+            try:
+                await flow_runs.cancel_run(c.db, org_id=c.org_id, run_id=run_id)
+            except Conflict:
+                pass  # it ended meanwhile
+    return {"flow_id": str(flow_id)}
+
+
 for _tool, _handler in (
     (
         Tool(
@@ -248,6 +294,50 @@ for _tool, _handler in (
             flag="helpers_enabled",
         ),
         _run_routine,
+    ),
+    (
+        Tool(
+            "make_plan",
+            "core",
+            (("request", True), ("flow", False)),
+            ("flow_id", "schedule_id", "run_id"),
+            description="Plan an automation that does what the user wants (once or on a schedule), "
+            "or change one of their flows. Use it when they want something watched, repeated or "
+            "prepared for them; not for a question you can answer now. It sends nothing to anyone "
+            "else.",
+            hints={
+                "request": "The whole wish in their words: what, how often, at what time, and "
+                "any limit they gave.",
+                "flow": "Only to change a flow they already have: its name.",
+            },
+            effect="write",
+            cap=Cap(10),
+            ai_uses=1,
+            chat=True,
+            chat_only=True,
+            flag="chief_enabled",
+        ),
+        plans.apply,
+    ),
+    (
+        Tool(
+            "manage_flow",
+            "core",
+            (("name", True), ("action", True), ("inputs", False)),
+            ("flow_id", "run_id"),
+            description="Run now, pause, resume or stop one of the user's flows, by its name. "
+            "Stop also cancels what is running.",
+            hints={
+                "action": "run, pause, resume or stop.",
+                "inputs": "For run only: a JSON object with the values its Start step asks for.",
+            },
+            effect="write",
+            cap=Cap(20),
+            chat=True,
+            chat_only=True,
+            flag="chief_enabled",
+        ),
+        _manage_flow,
     ),
 ):
     register(_tool, _handler)

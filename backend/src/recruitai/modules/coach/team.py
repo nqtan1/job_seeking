@@ -82,17 +82,21 @@ class Asked:
 
 
 def block(team: Team) -> str:
-    """The flow and its agents for the lead's prompt (names and results are data: fenced)."""
-    lines = [f"name: {team.name}"]
-    if team.description:
-        lines.append(f"what it does: {team.description}")
-    lines.append("usual steps: " + (" -> ".join(team.steps) or "(none yet)"))
-    lines += [
+    """The flow and its agents for the lead's prompt (names and results are data: fenced). With no
+    flow (the chief's chat), the agents only."""
+    lines = [
         f"{e.key}: {one_line(e.name)}{' (in this flow)' if e.in_flow else ''}: "
         f"{one_line(e.does) or 'no description'}"
         f"{f' [can use: {", ".join(e.tools)}]' if e.tools else ''}"
         for e in team.experts
     ] or ["(no agent to ask: answer yourself)"]
+    if team.flow_id is None:
+        return "\n<agents>\n" + fence("\n".join(lines)) + "\n</agents>\n"
+    head = [f"name: {team.name}"]
+    if team.description:
+        head.append(f"what it does: {team.description}")
+    head.append("usual steps: " + (" -> ".join(team.steps) or "(none yet)"))
+    lines = head + lines
     out = "\n<flow>\n" + fence("\n".join(lines)) + "\n</flow>\n"
     if team.last:
         out += f"\n<flow_last_result>\n{fence(team.last)}\n</flow_last_result>\n"
@@ -119,6 +123,7 @@ def specs(team: Team) -> list[ToolSpec]:
     )
     if not team.experts:
         return [run]
+    own = team.flow_id is not None
     ask = ToolSpec(
         ASK,
         "Ask one agent of the team to do one task and get its answer. Call it several times in the "
@@ -149,7 +154,7 @@ def specs(team: Team) -> list[ToolSpec]:
             "required": ["reason"],
         },
     )
-    return [ask, run, direct]
+    return [ask, run, direct] if own else [ask]
 
 
 def expert_of(team: Team, call: ToolCall) -> tuple[Expert | None, str]:

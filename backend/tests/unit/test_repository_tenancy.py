@@ -37,6 +37,7 @@ EXEMPT = {
     "modules/agents/connections/repository.py:pending_by_hash": "one-time link code is the credential",
     "modules/agents/connections/repository.py:chat_is_linked": "Telegram chat id from the bot update, not a request",
     "modules/agents/connections/repository.py:delete_by_chat": "Telegram chat id from the bot update, not a request",
+    "modules/agents/connections/repository.py:by_chat": "Telegram chat id from the bot update, not a request",
     "modules/agents/contacts/repository.py:count_for_user": "scoped by user_id from the token",
     "modules/agents/contacts/repository.py:by_confirm_hash": "e-mailed confirm token is the credential",
     "modules/agents/contacts/repository.py:by_unsubscribe_token": "e-mailed unsubscribe token is the credential",

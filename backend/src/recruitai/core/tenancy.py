@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import Depends, Header
@@ -95,6 +95,24 @@ async def _touch_last_active(session: AsyncSession, user_id: UUID) -> None:
         )
         .values(last_active_at=func.now())
     )
+
+
+async def act_for(
+    session: AsyncSession, *, org_id: UUID, user_id: UUID
+) -> Language | None:
+    """A request that did not come through the web (a Telegram chat, ADR 0090): None for a blocked
+    account or one no longer in the org, else its language, and the account counts as active."""
+    row = (
+        await session.execute(
+            select(User.blocked_at, User.language)
+            .join(Membership, Membership.user_id == User.id)
+            .where(User.id == user_id, Membership.org_id == org_id)
+        )
+    ).one_or_none()
+    if row is None or row.blocked_at is not None:
+        return None
+    await _touch_last_active(session, user_id)
+    return cast(Language, row.language)
 
 
 def _refuse(

@@ -168,6 +168,39 @@ async def touch_run(session: AsyncSession, *, org_id: UUID, run_id: UUID) -> Non
     )
 
 
+async def count_top_runs_since(
+    session: AsyncSession, *, org_id: UUID, flow_id: UUID, since: datetime
+) -> int:
+    """Runs of this flow started since then, by a person or a schedule (not by a for_each)."""
+    return (
+        await session.execute(
+            select(func.count())
+            .select_from(FlowRun)
+            .where(
+                FlowRun.org_id == org_id,
+                FlowRun.flow_id == flow_id,
+                FlowRun.parent_run_id.is_(None),
+                FlowRun.created_at >= since,
+            )
+        )
+    ).scalar_one()
+
+
+async def live_run_ids(
+    session: AsyncSession, *, org_id: UUID, flow_id: UUID
+) -> list[UUID]:
+    """The flow's runs not ended yet, and those its for_each started."""
+    own = select(FlowRun.id).where(FlowRun.org_id == org_id, FlowRun.flow_id == flow_id)
+    rows = await session.scalars(
+        select(FlowRun.id).where(
+            FlowRun.org_id == org_id,
+            FlowRun.status.in_(LIVE),
+            or_(FlowRun.flow_id == flow_id, FlowRun.parent_run_id.in_(own)),
+        )
+    )
+    return list(rows)
+
+
 async def lock_org_runs(session: AsyncSession, *, org_id: UUID) -> None:
     """Serialize "count the live runs, then start one" per org (released at commit/rollback)."""
     await session.execute(
@@ -532,12 +565,9 @@ async def ended_top_run(
     return None if row is None else (row[0], row[1], row[2], row[3])
 
 
-async def failed_children(
-    session: AsyncSession, *, org_id: UUID, run_id: UUID
-) -> tuple[UUID, UUID, str, int, int] | None:
-    """(parent id, user id, parent flow name, failed, started) once a for_each parent and every
-    run it started have ended and some of those failed; else None. ``run_id`` is any of them.
-    The lock (released at commit) makes runs ending together look one after the other."""
+async def _family(session: AsyncSession, *, org_id: UUID, run_id: UUID) -> UUID:
+    """The top run of a run's family (itself, or the for_each parent that started it), locked until
+    commit: runs that end together look at the family one after the other."""
     parent_id = (
         await session.execute(
             select(func.coalesce(FlowRun.parent_run_id, FlowRun.id)).where(
@@ -548,6 +578,58 @@ async def failed_children(
     await session.execute(
         select(func.pg_advisory_xact_lock(func.hashtextextended(f"fan:{parent_id}", 0)))
     )
+    return parent_id
+
+
+async def ended_family(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID
+) -> tuple[UUID, UUID | None, UUID] | None:
+    """(top run, its user, its flow) once the top run is done and every run it started has ended,
+    at least one of them done; else None. ``run_id`` is any of them."""
+    parent_id = await _family(session, org_id=org_id, run_id=run_id)
+    child = FlowRun.parent_run_id == parent_id
+    live, done, total = (
+        await session.execute(
+            select(
+                func.count().filter(FlowRun.status.in_(LIVE)),
+                func.count().filter(FlowRun.status == "done"),
+                func.count(),
+            ).where(FlowRun.org_id == org_id, child)
+        )
+    ).one()
+    if live or (total and not done):
+        return None
+    row = (
+        await session.execute(
+            select(FlowRun.id, FlowRun.user_id, FlowRun.flow_id).where(
+                FlowRun.id == parent_id,
+                FlowRun.org_id == org_id,
+                FlowRun.status == "done",
+            )
+        )
+    ).one_or_none()
+    return None if row is None else (row[0], row[1], row[2])
+
+
+async def started_runs(
+    session: AsyncSession, *, org_id: UUID, parent_id: UUID
+) -> list[tuple[dict[str, Any], str, dict[str, Any] | None]]:
+    """(inputs, status, result) of each run a for_each started, in order."""
+    rows = await session.execute(
+        select(FlowRun.inputs, FlowRun.status, FlowRun.result)
+        .where(FlowRun.org_id == org_id, FlowRun.parent_run_id == parent_id)
+        .order_by(FlowRun.created_at, FlowRun.id)
+    )
+    return [(r[0], r[1], r[2]) for r in rows]
+
+
+async def failed_children(
+    session: AsyncSession, *, org_id: UUID, run_id: UUID
+) -> tuple[UUID, UUID, str, int, int] | None:
+    """(parent id, user id, parent flow name, failed, started) once a for_each parent and every
+    run it started have ended and some of those failed; else None. ``run_id`` is any of them.
+    The lock (released at commit) makes runs ending together look one after the other."""
+    parent_id = await _family(session, org_id=org_id, run_id=run_id)
     child = FlowRun.parent_run_id == parent_id
     live, failed, total = (
         await session.execute(

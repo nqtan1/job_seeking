@@ -79,6 +79,7 @@ async def read_me(
         results_enabled=settings.results_enabled,
         diary_enabled=settings.diary_enabled,
         flow_draft_enabled=settings.helpers_enabled and settings.flow_draft_enabled,
+        chief_enabled=settings.helpers_enabled and settings.chief_enabled,
         totp_enabled=settings.totp_enabled,
         chat_models=[
             ChatModelOut(id=m.model, name=m.name, kind=m.kind)

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useRef, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -9,6 +9,9 @@ import { cn } from 'cn'
 import { ColorList } from '@/features/calendar/ColorList'
 import { useCalendarText } from '@/features/calendar/messages'
 import { decideAction, type InboxMeta } from './api'
+import { useChiefText } from './chiefText'
+import { parsePlan } from './plan'
+import { PlanBody } from './PlanCard'
 import {
   INBOX_KIND,
   appPath,
@@ -42,14 +45,23 @@ function schedule(t: T, locale: string, card: ActionCardData) {
   return t('coach.action.schedule', { time, fit: card.args.min_fit ?? '60' })
 }
 
-/** Where a done flow action leads: the run it started, or the flow it set up. */
-function doneLink(card: ActionCardData) {
+/** Where a done flow action leads: the run it started, and the flow it set up. */
+function doneLinks(card: ActionCardData) {
   const r = card.status === 'done' ? card.result : null
-  if (card.tool === 'run_routine' && r?.run_id)
-    return { to: `/automations/runs/${encodeURIComponent(r.run_id)}`, key: 'coach.action.open_run' }
-  if (card.tool === 'set_up_job_hunter' && r?.flow_id)
-    return { to: `/automations/${encodeURIComponent(r.flow_id)}`, key: 'coach.action.open_flow' }
-  return null
+  const runs = ['run_routine', 'manage_flow', 'make_plan']
+  const flows = ['set_up_job_hunter', 'make_plan']
+  const links: { to: string; key: Key }[] = []
+  if (runs.includes(card.tool) && r?.run_id)
+    links.push({
+      to: `/automations/runs/${encodeURIComponent(r.run_id)}`,
+      key: 'coach.action.open_run',
+    })
+  if (flows.includes(card.tool) && r?.flow_id)
+    links.push({
+      to: `/automations/${encodeURIComponent(r.flow_id)}`,
+      key: 'coach.action.open_flow',
+    })
+  return links
 }
 
 /** What the side pane can show for a done action: the run it started, or the job it is about. */
@@ -120,24 +132,35 @@ function Values({
   )
 }
 
+/** Said elsewhere on the card, or for the program only. */
+const HIDDEN: Record<string, string[]> = {
+  set_up_job_hunter: ['hour', 'min_fit'],
+  make_plan: ['graph'],
+  manage_flow: ['name', 'action'],
+}
+
 /** Every value the action runs with, in full (the summary may be short; the schedule line already
  *  says a job hunter's hour and fit), then what it gave back. Ids are only used for links, and
  *  `status` is a machine code the badge already says. */
-function Details({ card }: { card: ActionCardData }) {
+function Details({ card, said }: { card: ActionCardData; said: boolean }) {
   const { t } = useI18n()
-  const hidden = card.tool === 'set_up_job_hunter' ? ['hour', 'min_fit'] : ['events', 'colors'] // said above
+  const hidden = HIDDEN[card.tool] ?? ['events', 'colors']
   const shown = (values: Record<string, string>, skip: string[]) =>
     Object.entries(values).filter(
       ([k]) => (k.startsWith('input_') || !k.endsWith('_id')) && !skip.includes(k),
     )
   return (
     <>
-      <Values
-        title={t('coach.action.details')}
-        kind="arg"
-        values={shown(card.args, hidden)}
-        open={Object.keys(card.args).some((k) => k.startsWith('input_'))}
-      />
+      {!said && (
+        <Values
+          title={t('coach.action.details')}
+          kind="arg"
+          values={shown(card.args, hidden)}
+          open={
+            card.tool === 'make_plan' || Object.keys(card.args).some((k) => k.startsWith('input_'))
+          }
+        />
+      )}
       {card.status === 'done' && (
         <Values
           title={t('coach.action.result')}
@@ -148,6 +171,76 @@ function Details({ card }: { card: ActionCardData }) {
       )}
     </>
   )
+}
+
+type Decision = 'confirm' | 'cancel'
+
+/** Confirm or cancel, then show what the server now has. */
+function useDecide(
+  card: ActionCardData,
+  box: RefObject<HTMLElement | null>,
+  conversationId: string | undefined,
+  messageId: string | undefined,
+) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (decision: Decision) => decideAction(conversationId!, card.action_id, decision),
+    onSuccess: async (next) => {
+      box.current?.focus() // the buttons leave with the decision
+      if (messageId) saveLiveActions(qc, conversationId!, messageId, [{ ...card, ...next }])
+      // a confirmed action adds a short "Done: …" reply on the server
+      await qc.invalidateQueries({ queryKey: ['messages', conversationId] })
+      if (card.tool.startsWith('calendar_')) {
+        void qc.invalidateQueries({ queryKey: ['calendar'] }) // the agenda beside the chat
+        void qc.invalidateQueries({ queryKey: ['today'] })
+      }
+      if (card.tool === 'make_plan' || card.tool === 'manage_flow')
+        for (const key of ['helper-flows', 'helper-schedules', 'helper-runs', 'today'])
+          void qc.invalidateQueries({ queryKey: [key] })
+    },
+    onError: () =>
+      messageId &&
+      saveLiveActions(qc, conversationId!, messageId, [{ ...card, status: 'failed', code: null }]),
+  })
+}
+
+/** The buttons of a waiting card; a plan says how to change it. */
+function Decide({
+  card,
+  ready,
+  running,
+  decide,
+}: {
+  card: ActionCardData
+  ready: boolean
+  running: boolean
+  decide: (d: Decision) => void
+}) {
+  const { t } = useI18n()
+  const text = useChiefText()
+  const plan = card.tool === 'make_plan'
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" loading={running} disabled={!ready} onClick={() => decide('confirm')}>
+          {plan ? text(card.args.flow_id ? 'plan.apply' : 'plan.start') : t('coach.action.confirm')}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={running || !ready}
+          onClick={() => decide('cancel')}
+        >
+          {t('coach.action.cancel')}
+        </Button>
+      </div>
+      {plan && <p className="text-muted-foreground">{text('plan.edit')}</p>}
+    </>
+  )
+}
+
+function Saved() {
+  return <p>{useChiefText()('plan.saved')}</p>
 }
 
 /** One suggested action: what it will do, a warning when outside content suggested it, and the
@@ -165,31 +258,24 @@ export function ActionCard({
 }) {
   const { t, locale } = useI18n()
   const id = useId()
-  const qc = useQueryClient()
-  const decide = useMutation({
-    mutationFn: (decision: 'confirm' | 'cancel') =>
-      decideAction(conversationId!, card.action_id, decision),
-    onSuccess: async (next) => {
-      if (messageId) saveLiveActions(qc, conversationId!, messageId, [{ ...card, ...next }])
-      // a confirmed action adds a short "Done: …" reply on the server
-      await qc.invalidateQueries({ queryKey: ['messages', conversationId] })
-      if (card.tool.startsWith('calendar_')) {
-        void qc.invalidateQueries({ queryKey: ['calendar'] }) // the agenda beside the chat
-        void qc.invalidateQueries({ queryKey: ['today'] })
-      }
-    },
-    onError: () =>
-      messageId &&
-      saveLiveActions(qc, conversationId!, messageId, [{ ...card, status: 'failed', code: null }]),
-  })
+  const box = useRef<HTMLElement>(null)
+  const plan = card.tool === 'make_plan' ? parsePlan(card.args) : null
+  const decide = useDecide(card, box, conversationId, messageId)
   const running = decide.isPending
   const ready = !!conversationId && !!messageId
   const why = reason(t, card)
   const when = schedule(t, locale, card)
-  const link = doneLink(card)
+  const links = doneLinks(card)
+  const saved =
+    card.tool === 'make_plan' &&
+    card.status === 'done' &&
+    !card.result?.run_id &&
+    card.result?.flow_id
   const show = card.status === 'done' && onShow ? shownIn(card) : null
   return (
     <section
+      ref={box}
+      tabIndex={-1}
       aria-labelledby={`${id}-kind ${id}-summary`}
       className="max-w-[85%] space-y-2 rounded-xl border bg-card p-3 text-sm shadow-xs"
     >
@@ -214,37 +300,30 @@ export function ActionCard({
       )}
       {when && <p className="text-muted-foreground">{when}</p>}
       {card.args.events && <ColorList events={card.args.events} />}
-      <Details card={card} />
+      {plan && <PlanBody args={card.args} plan={plan} summary={card.summary} />}
+      <Details card={card} said={!!plan} />
       {why && <p className="text-muted-foreground">{why}</p>}
       {card.status === 'pending' && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            loading={running}
-            disabled={!ready}
-            onClick={() => decide.mutate('confirm')}
-          >
-            {t('coach.action.confirm')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={running || !ready}
-            onClick={() => decide.mutate('cancel')}
-          >
-            {t('coach.action.cancel')}
-          </Button>
-        </div>
+        <Decide card={card} ready={ready} running={running} decide={decide.mutate} />
       )}
+      {saved && <Saved />}
       {show && (
         <Button size="sm" variant="outline" onClick={() => onShow?.(show)}>
           {t('coach.action.show_here')}
         </Button>
       )}
-      {link && (
-        <Link to={link.to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-          {t(link.key as Key)}
-        </Link>
+      {links.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {links.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              {t(link.key)}
+            </Link>
+          ))}
+        </div>
       )}
     </section>
   )
@@ -283,7 +362,15 @@ export function InboxRow({ inbox, text }: { inbox: InboxMeta; text: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
       <kind.icon className={cn('size-4', kind.color)} aria-hidden />
-      <p className="min-w-0 flex-1 break-words">{text}</p>
+      {inbox.kind === 'report' ? (
+        // real content, shown whole: the flow's name, then the report's lines
+        <div className="min-w-0 flex-1 break-words">
+          <p className="font-medium">{text.split('\n')[0]}</p>
+          <p className="whitespace-pre-wrap">{text.split('\n').slice(1).join('\n').trim()}</p>
+        </div>
+      ) : (
+        <p className="min-w-0 flex-1 break-words">{text}</p>
+      )}
       {link && (
         <Link to={link} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
           {t('coach.inbox.open')}

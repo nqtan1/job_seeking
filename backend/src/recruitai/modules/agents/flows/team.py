@@ -40,7 +40,9 @@ class Expert:
 
 @dataclass(frozen=True)
 class Team:
-    flow_id: UUID
+    flow_id: (
+        UUID | None
+    )  # none: the person's agents, asked in the chief's chat (ADR 0090)
     name: str
     description: str
     steps: list[str]
@@ -118,6 +120,34 @@ async def load(db: AsyncSession, *, org_id: UUID, flow_id: UUID) -> Team:
         last=compact_json(done)[:LAST_CHARS] if done else "",
         scope=tuple(map(str, graph.scope)),
     )
+
+
+async def mine(db: AsyncSession, *, org_id: UUID) -> Team | None:
+    """The person's active agents as a team with no flow (ADR 0090); None when they have none."""
+    experts = []
+    for i, (agent, tools) in enumerate(
+        (await helpers.list_agents(db, org_id=org_id))[:MAX_EXPERTS], 1
+    ):
+        does = agent.description
+        if not does:  # an agent nobody described is known by its instructions
+            version = await helpers.get_version(
+                db, org_id=org_id, agent_id=agent.id, version=agent.current_version
+            )
+            does = helpers.spec_of(version).instructions[:DOES_CHARS]
+        experts.append(
+            Expert(
+                key=f"a{i}",
+                agent_id=agent.id,
+                version=agent.current_version,
+                name=agent.name,
+                does=does,
+                in_flow=False,
+                tools=tools,
+            )
+        )
+    if not experts:
+        return None
+    return Team(None, "", "", [], [], experts, "")
 
 
 async def consult(

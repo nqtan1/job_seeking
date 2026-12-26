@@ -1,4 +1,5 @@
 import { currentLang, type Key, type Vars } from '@/i18n'
+import { toolText } from '@/lib/tools'
 
 export type Step = {
   id: string
@@ -44,12 +45,16 @@ const teamLabel = (tool: string | undefined, agent: string | null | undefined, t
     ? t(`coach.team.${TEAM[tool as keyof typeof TEAM]}`, { name: agent ?? '' })
     : null
 
+/** Any other step by the name its tool has everywhere, in the user's language. */
+const toolLabel = (tool: string, t: T) =>
+  (TOOLS as readonly string[]).includes(tool)
+    ? t(`coach.tool.${tool}` as Key)
+    : toolText(t, tool, 'name')
+
 /** A live step arrives with the server's English label; the tool name picks the translation. */
 export const stepLabel = (s: Step, t: T) =>
   teamLabel(s.tool, s.agent, t) ??
-  (currentLang() !== 'en' && s.tool && (TOOLS as readonly string[]).includes(s.tool)
-    ? t(`coach.tool.${s.tool}` as Key)
-    : s.label)
+  (currentLang() !== 'en' && s.tool ? toolLabel(s.tool, t) : s.label)
 export const stepsFromMeta = (
   meta:
     | { steps?: { tool: string; status: 'done' | 'error'; agent?: string | null }[] }
@@ -61,9 +66,7 @@ export const stepsFromMeta = (
     id: String(i),
     tool: s.tool in TEAM ? s.tool : undefined,
     agent: s.agent,
-    label: (TOOLS as readonly string[]).includes(s.tool)
-      ? t(`coach.tool.${s.tool}` as Key)
-      : s.tool,
+    label: toolLabel(s.tool, t),
     status: s.status,
   }))
 

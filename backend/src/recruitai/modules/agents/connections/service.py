@@ -134,46 +134,72 @@ async def poll_telegram(db: AsyncSession, tg: Telegram, *, now: datetime) -> int
     linked = 0
     try:
         updates = await tg.updates()
+        if updates:  # acknowledge them all, also those we ignore, so none comes back
+            await tg.updates(updates[-1].update_id + 1)
     except TelegramError:
         return 0
     for u in updates:
-        if (
-            u.text.strip() == "/stop"
-        ):  # whoever was linked by mistake can undo it; says nothing else
-            if await repo.delete_by_chat(db, provider="telegram", chat_id=u.chat_id):
-                await db.commit()
-                try:
-                    await tg.send(u.chat_id, STOPPED)
-                except TelegramError:
-                    pass
+        if u.kind != "message":
             continue
-        if not u.text.startswith(CODE_PREFIX):
-            continue
-        row = await repo.pending_by_hash(
-            db,
-            provider="telegram",
-            link_hash=_hash(u.text[len(CODE_PREFIX) :].strip()),
-            now=now,
-        )
-        if row is None or await repo.chat_is_linked(
-            db, provider="telegram", chat_id=u.chat_id
-        ):
-            continue  # an unknown, expired or already used code, or a chat linked elsewhere
-        # read before changing the row: a query would autoflush the change outside the try below
-        who = _who(await identity.verified_email_of(db, user_id=row.user_id))
-        row.status, row.chat_id, row.connected_at = "active", u.chat_id, now
-        row.link_hash = row.link_expires_at = None  # the code works once
-        try:
-            await db.commit()
-        except IntegrityError:  # a parallel poll linked this chat first
-            await db.rollback()
-            continue
-        linked += 1
-        try:
-            await tg.send(u.chat_id, WELCOME.format(who=who))
-        except TelegramError:
-            pass  # linked all the same
+        if u.text.strip() == "/stop":
+            await stop_telegram(db, tg, u.chat_id)
+        elif u.text.startswith(CODE_PREFIX):
+            linked += await finish_link(db, tg, u.chat_id, u.text, now=now)
     return linked
+
+
+async def stop_telegram(db: AsyncSession, tg: Telegram, chat_id: int) -> None:
+    """Whoever was linked by mistake can undo it; says nothing else."""
+    if await repo.delete_by_chat(db, provider="telegram", chat_id=chat_id):
+        await db.commit()
+        try:
+            await tg.send(chat_id, STOPPED)
+        except TelegramError:
+            pass
+
+
+async def finish_link(
+    db: AsyncSession, tg: Telegram, chat_id: int, text: str, *, now: datetime
+) -> bool:
+    """``/start <code>``: link the chat that sent it."""
+    row = await repo.pending_by_hash(
+        db,
+        provider="telegram",
+        link_hash=_hash(text[len(CODE_PREFIX) :].strip()),
+        now=now,
+    )
+    if row is None or await repo.chat_is_linked(
+        db, provider="telegram", chat_id=chat_id
+    ):
+        return False  # an unknown, expired or already used code, or a chat linked elsewhere
+    # read before changing the row: a query would autoflush the change outside the try below
+    who = _who(await identity.verified_email_of(db, user_id=row.user_id))
+    row.status, row.chat_id, row.connected_at = "active", chat_id, now
+    row.link_hash = row.link_expires_at = None  # the code works once
+    try:
+        await db.commit()
+    except IntegrityError:  # a parallel poll linked this chat first
+        await db.rollback()
+        return False
+    try:
+        await tg.send(chat_id, WELCOME.format(who=who))
+    except TelegramError:
+        pass  # linked all the same
+    return True
+
+
+async def set_telegram(
+    db: AsyncSession, ctx: OrgContext, *, changes: dict[str, bool | str]
+) -> None:
+    """``chat_enabled`` and ``reports`` of the person's linked Telegram (ADR 0090)."""
+    row = await repo.get(
+        db, org_id=ctx.org_id, user_id=ctx.user_id, provider="telegram"
+    )
+    if row is None or row.status != "active":
+        raise NotFound("Not found.")
+    for name, value in changes.items():
+        setattr(row, name, value)
+    await db.commit()
 
 
 async def disconnect(db: AsyncSession, ctx: OrgContext, provider: str) -> None:

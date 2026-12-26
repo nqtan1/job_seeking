@@ -2,15 +2,19 @@
 security: their callers bind the org first (``core.db.bind_org``)."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.ids import new_id
 from recruitai.modules.agents.connections.models import (
     Connection,
     McpServer,
+    TelegramUpdate,
     ToolCheck,
 )
 
@@ -66,6 +70,65 @@ async def chat_is_linked(session: AsyncSession, *, provider: str, chat_id: int) 
             )
         )
     ).first() is not None
+
+
+async def by_chat(
+    session: AsyncSession, *, provider: str, chat_id: int
+) -> Connection | None:
+    """Across organizations: the chat id is how an incoming message says who it is from."""
+    return (
+        await session.execute(
+            select(Connection).where(
+                Connection.provider == provider,
+                Connection.status == "active",
+                Connection.chat_id == chat_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def add_update(session: AsyncSession, **values: Any) -> UUID | None:
+    """None: this update was already stored."""
+    return await session.scalar(
+        pg_insert(TelegramUpdate)
+        .values(id=new_id(), **values)
+        .on_conflict_do_nothing(index_elements=["update_id"])
+        .returning(TelegramUpdate.id)
+    )
+
+
+async def lock_update(
+    session: AsyncSession, *, org_id: UUID, row_id: UUID
+) -> TelegramUpdate | None:
+    """The row, only while nobody has taken it."""
+    return await session.scalar(
+        select(TelegramUpdate)
+        .where(
+            TelegramUpdate.id == row_id,
+            TelegramUpdate.org_id == org_id,
+            TelegramUpdate.handled_at.is_(None),
+        )
+        .with_for_update()
+    )
+
+
+async def updates_for_org(
+    session: AsyncSession, *, org_id: UUID
+) -> list[TelegramUpdate]:
+    rows = await session.execute(
+        select(TelegramUpdate)
+        .where(TelegramUpdate.org_id == org_id)
+        .order_by(TelegramUpdate.created_at)
+    )
+    return list(rows.scalars())
+
+
+async def delete_updates_older_than(session: AsyncSession, *, cutoff: datetime) -> int:
+    """Across every org (the caller bypasses row-level security)."""
+    result = await session.execute(
+        delete(TelegramUpdate).where(TelegramUpdate.created_at < cutoff)
+    )
+    return int(getattr(result, "rowcount", 0))
 
 
 async def add(session: AsyncSession, connection: Connection) -> Connection:

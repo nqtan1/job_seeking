@@ -100,6 +100,13 @@ export const steps = defineMessages({
     'helpers.tool.calendar_delete_event.short': 'Deletes an event',
     'helpers.tool.calendar_delete_event.about':
       'Deletes one event of your Google Calendar. You approve it first.',
+    'helpers.tool.make_plan.name': 'Plan a flow',
+    'helpers.tool.make_plan.short': 'Plans a flow',
+    'helpers.tool.make_plan.about': 'Plans an automation from your request, for you to confirm.',
+    'helpers.tool.manage_flow.name': 'Manage a flow',
+    'helpers.tool.manage_flow.short': 'Manages a flow',
+    'helpers.tool.manage_flow.about':
+      'Runs, pauses, resumes or stops one of your flows, by its name.',
     'helpers.tool.run_routine.name': 'Run a flow',
     'helpers.tool.run_routine.short': 'Starts a flow',
     'helpers.tool.run_routine.about': 'Starts one of your flows now, by its name.',
@@ -303,6 +310,14 @@ export const steps = defineMessages({
     'helpers.tool.calendar_delete_event.short': 'Supprime un événement',
     'helpers.tool.calendar_delete_event.about':
       'Supprime un événement de votre Google Agenda. Vous l’approuvez d’abord.',
+    'helpers.tool.make_plan.name': 'Planifier un flux',
+    'helpers.tool.make_plan.short': 'Planifie un flux',
+    'helpers.tool.make_plan.about':
+      'Prépare une automatisation à partir de votre demande, à confirmer.',
+    'helpers.tool.manage_flow.name': 'Gérer un flux',
+    'helpers.tool.manage_flow.short': 'Gère un flux',
+    'helpers.tool.manage_flow.about':
+      'Lance, met en pause, reprend ou arrête un de vos flux, par son nom.',
     'helpers.tool.run_routine.name': 'Lancer un flux',
     'helpers.tool.run_routine.short': 'Lance un flux',
     'helpers.tool.run_routine.about': 'Lance maintenant un de vos flux, par son nom.',
@@ -516,6 +531,13 @@ export const steps = defineMessages({
     'helpers.tool.calendar_delete_event.short': 'Xóa một sự kiện',
     'helpers.tool.calendar_delete_event.about':
       'Xóa một sự kiện trong Google Lịch. Bạn duyệt trước.',
+    'helpers.tool.make_plan.name': 'Lập quy trình',
+    'helpers.tool.make_plan.short': 'Lập một quy trình',
+    'helpers.tool.make_plan.about': 'Lập quy trình tự động từ yêu cầu của bạn, để bạn xác nhận.',
+    'helpers.tool.manage_flow.name': 'Quản lý quy trình',
+    'helpers.tool.manage_flow.short': 'Quản lý quy trình',
+    'helpers.tool.manage_flow.about':
+      'Chạy, tạm dừng, tiếp tục hoặc dừng một quy trình của bạn, theo tên.',
     'helpers.tool.run_routine.name': 'Chạy một quy trình',
     'helpers.tool.run_routine.short': 'Bắt đầu quy trình',
     'helpers.tool.run_routine.about': 'Chạy ngay một trong các quy trình của bạn, theo tên.',

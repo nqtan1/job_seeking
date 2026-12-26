@@ -2897,7 +2897,12 @@ export interface paths {
         delete: operations["disconnect_telegram_api_v1_connections_telegram_delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Patch Telegram
+         * @description What the linked Telegram is used for: chatting with the Assistant, and which messages it gets
+         *     (all, only problems and reviews, none).
+         */
+        patch: operations["patch_telegram_api_v1_connections_telegram_patch"];
         trace?: never;
     };
     "/api/v1/connections/google/authorize": {
@@ -4704,6 +4709,17 @@ export interface components {
             connected_at: string | null;
             /** Fix */
             fix?: string | null;
+            /**
+             * Chat Enabled
+             * @default true
+             */
+            chat_enabled: boolean;
+            /**
+             * Reports
+             * @default all
+             * @enum {string}
+             */
+            reports: "all" | "problems" | "none";
         };
         /** ConnectionsOut */
         ConnectionsOut: {
@@ -6015,7 +6031,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready";
+            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready" | "report";
             /**
              * Link
              * @description An app path, e.g. /automations/runs/{id}.
@@ -6728,6 +6744,11 @@ export interface components {
              * @default false
              */
             flow_draft_enabled: boolean;
+            /**
+             * Chief Enabled
+             * @default false
+             */
+            chief_enabled: boolean;
             /**
              * Totp Enabled
              * @default false
@@ -8783,6 +8804,13 @@ export interface components {
              * @default
              */
             quote: string;
+        };
+        /** TelegramPatch */
+        TelegramPatch: {
+            /** Chat Enabled */
+            chat_enabled?: boolean | null;
+            /** Reports */
+            reports?: ("all" | "problems" | "none") | null;
         };
         /** TidyItemOut */
         TidyItemOut: {
@@ -20377,6 +20405,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_telegram_api_v1_connections_telegram_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsOut"];
+                };
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {

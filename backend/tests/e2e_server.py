@@ -34,6 +34,7 @@ from recruitai.core.app_check import verify_app_check
 from recruitai.core.db import bind_org, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.main import create_app
+from recruitai.modules.agents.flows import plans
 from recruitai.modules.agents.helpers.runner import Plan, TextResult
 from recruitai.modules.candidates.schemas import (
     CVInformation,
@@ -145,6 +146,32 @@ CANNED: dict[str, Any] = {
 }
 
 
+# what the Assistant plans when asked to watch a price (ADR 0090)
+WATCH = plans.Plan.model_validate(
+    {
+        "kind": "steps",
+        "name": "Bike price watch",
+        "goal": "Watch the price of a gravel bike.",
+        "steps": [
+            {
+                "step": "web_search",
+                "title": "Find today's price",
+                "inputs": [{"name": "query", "value": "price of {{start.item}}"}],
+            },
+            {
+                "step": "save_note",
+                "title": "Keep it",
+                "inputs": [
+                    {"name": "title", "value": "Bike price"},
+                    {"name": "body", "value": "{{s1.answer}}"},
+                ],
+            },
+        ],
+        "start": [{"name": "item", "value": "gravel bike"}],
+        "cadence": "daily",
+        "at_time": "07:30",
+    }
+)
 PLAN = "# Study plan\n\n1. Read\n2. Write\n\n| Week | Work |\n|---|---|\n| 1 | Read |"
 
 
@@ -183,6 +210,8 @@ def _canned_field(annotation: Any) -> Any:
 
 class CannedLLMGateway(FakeLLMGateway):
     async def generate(self, *, schema: type, **_: object) -> Any:  # type: ignore[override]
+        if schema is plans.Plan:
+            return WATCH
         if schema.__name__ in CANNED:
             return CANNED[schema.__name__]
         # a helper's own result shape (a role's fields): a plain canned answer for each field
@@ -201,6 +230,10 @@ class CannedLLMGateway(FakeLLMGateway):
         if len(kwargs["turns"]) == 1 and "my plan as a PDF" in first.text:
             args = {"title": "Study plan", "content": PLAN, "format": "pdf"}
             yield ToolCalls([ToolCall(MAKE, args)], None)
+            return
+        if len(kwargs["turns"]) == 1 and "Watch bike prices" in first.text:
+            args = {"request": "Watch the price of a gravel bike every morning"}
+            yield ToolCalls([ToolCall("make_plan", args)], None)
             return
         if "Lyon or Paris" in first.text and "offers" not in first.text:
             if len(kwargs["turns"]) == 1:

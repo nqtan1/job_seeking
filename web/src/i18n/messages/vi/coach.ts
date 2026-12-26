@@ -138,6 +138,16 @@ export default {
   'coach.action.code.tool_off': 'Công cụ này đang tắt.',
   'coach.action.code.decided': 'Đề xuất này đã được xử lý.',
   'coach.action.code.generic': 'Không thực hiện được. Không có gì bị thay đổi.',
+  'coach.action.code.schedule_limit':
+    'Bạn đã dùng hết số lịch chạy cho phép: hãy dừng hoặc xóa một lịch trước.',
+  'coach.action.code.routine_not_scheduled': 'Quy trình này chưa có lịch chạy.',
+  'coach.action.code.plan_too_complex':
+    'Quy trình này có điều kiện hoặc bước đặc biệt. Hãy sửa trong Tự động hóa.',
+  'coach.action.code.plan_invalid':
+    'Không lập được kế hoạch này. Hãy nói lại theo cách khác một chút.',
+  'coach.action.code.plan_budget':
+    'Việc này sẽ vượt số lượt AI của kế hoạch trong hôm nay. Ngày mai sẽ chạy lại.',
+  'coach.action.code.address_not_typed_by_user': 'Hãy tự gõ địa chỉ vào cuộc trò chuyện trước.',
   'coach.action.code.memory_full': 'Bộ nhớ đã đầy: hãy xóa một mục trong Cài đặt trước.',
   'coach.action.schedule': 'Mỗi ngày lúc {time} · mức phù hợp ≥ {fit}/100',
   'coach.action.open_run': 'Xem lần chạy',

@@ -70,20 +70,23 @@ class _IamConnection(psycopg.AsyncConnection):
 BATCH = -10  # priority of background batches: interactive jobs (0) are fetched first
 
 NEVER_RETRY = "work:session_step"  # a paid step: a killed worker fails it, the work sweep ends the session
+WORKER_CONCURRENCY = 6  # as Dockerfile.worker
+# jobs that hold a lock: left "doing" by a killed worker, they would hold it for good
+STALLED_FAIL = (NEVER_RETRY, "coach:telegram_turn", "agents:poll_telegram")
 
 
 async def fail_stalled_steps(manager: procrastinate.manager.JobManager) -> int:
-    """Fail the paid-step jobs a dead worker left 'doing' (Procrastinate's heartbeat decides)."""
-    jobs = list(
-        await manager.get_stalled_jobs(
-            task_name=NEVER_RETRY, seconds_since_heartbeat=60
-        )
-    )
-    for job in jobs:
-        await manager.finish_job(
-            job, procrastinate.jobs.Status.FAILED, delete_job=False
-        )
-    return len(jobs)
+    """Fail the jobs of ``STALLED_FAIL`` a dead worker left 'doing' (Procrastinate's heartbeat decides)."""
+    failed = 0
+    for name in STALLED_FAIL:
+        for job in await manager.get_stalled_jobs(
+            task_name=name, seconds_since_heartbeat=60
+        ):
+            await manager.finish_job(
+                job, procrastinate.jobs.Status.FAILED, delete_job=False
+            )
+            failed += 1
+    return failed
 
 
 def build_app(settings: Settings) -> procrastinate.App:
@@ -95,7 +98,10 @@ def build_app(settings: Settings) -> procrastinate.App:
     return procrastinate.App(
         connector=PsycopgConnector(
             conninfo=conninfo.render_as_string(hide_password=False), **extra
-        )
+        ),
+        # the Telegram listener keeps one job slot for itself (ADR 0090): with Procrastinate's
+        # default of one, a worker started without the flag would do nothing else
+        worker_defaults={"concurrency": WORKER_CONCURRENCY},
     )
 
 

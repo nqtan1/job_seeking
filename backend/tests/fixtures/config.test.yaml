@@ -18,3 +18,4 @@ agents:
   summarise: {provider: gemini}
   flow_web_search: {provider: gemini}
   flow_draft: {provider: gemini}
+  chief: {provider: gemini}
