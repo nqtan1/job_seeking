@@ -215,20 +215,6 @@ async def test_the_listener_is_told_the_persons_own_names_and_nobody_elses(
     assert sorted(terms) == ["Dassault Systèmes", "Long " + "x" * 75]  # no title
 
 
-async def test_the_listener_is_told_the_persons_language_first(
-    client, ada, db_session, voice
-):
-    user, _ = await _user(db_session, client, ada, "uid-ada")
-    user.language = "vi"
-    await db_session.commit()
-
-    await _listen(client, ada)
-
-    body = voice.asked[0]["config"].http_options.extra_body
-    config = body["generationConfig"]["audioTranscriptionConfig"]
-    assert config["languageCodes"] == ["vi-VN", "en-US", "fr-FR"]
-
-
 async def test_a_provider_that_fails_is_a_problem_before_the_sound_and_an_end_after(
     client, ada, db_session, voice, caplog
 ):

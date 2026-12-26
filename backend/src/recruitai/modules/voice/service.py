@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.speech import Speech
 from recruitai.core.errors import ValidationFailed
-from recruitai.core.language import Language
 from recruitai.core.sensitive import hide
 from recruitai.core.tools import one_line, visible
 from recruitai.modules.coach.schemas import MAX_MESSAGE_CHARS
@@ -56,11 +55,11 @@ async def _terms(db: AsyncSession, *, org_id: UUID) -> list[str]:
 
 
 async def transcribe(
-    db: AsyncSession, speech: Speech, *, org_id: UUID, language: Language, data: bytes
+    db: AsyncSession, speech: Speech, *, org_id: UUID, data: bytes
 ) -> str:
     await asyncio.to_thread(_check_wav, data)  # a hostile file can take half a second
     terms = await _terms(db, org_id=org_id)
-    text = await speech.transcribe(data, terms=terms, language=language)
+    text = await speech.transcribe(data, terms=terms)
     return hide(text.replace("\x00", "").strip())[:MAX_MESSAGE_CHARS]
 
 
