@@ -1,9 +1,11 @@
 """Which model answers a call: the one its feature is given in ``config.yaml`` (plus the admin's
-overrides), or the one the person picked for a chat or a work (ADR 0079). No FastAPI imports."""
+overrides), or the one the person picked for a chat or a work (ADR 0079). Every call goes through the
+guardrail on its way in and out (ADR 0092). No FastAPI imports."""
 
 from collections.abc import AsyncGenerator, Callable
 from typing import Any, Literal
 
+from recruitai.ai import guard
 from recruitai.ai.gateway import BackendCapabilities, LLMGateway, qwen_capabilities
 from recruitai.config import AgentLLM, ChatModel, Provider, Settings
 from recruitai.core.errors import ValidationFailed
@@ -49,10 +51,10 @@ class RoutingGateway:
         return BackendCapabilities()
 
     def converse(self, **kwargs: Any) -> AsyncGenerator[Any]:
-        return self._for(kwargs["feature"]).converse(**kwargs)
+        return guard.converse(self._for(kwargs["feature"]).converse, kwargs)
 
     async def ground(self, **kwargs: Any) -> Any:
-        return await self._for(kwargs["feature"]).ground(**kwargs)
+        return await guard.ground(self._for(kwargs["feature"]).ground, kwargs)
 
     def model_name(
         self, model: Literal["fast", "smart"] = "fast", feature: str | None = None
@@ -62,10 +64,10 @@ class RoutingGateway:
         return self._for(feature).model_name(model, feature)
 
     async def generate(self, **kwargs: Any) -> Any:
-        return await self._for(kwargs["feature"]).generate(**kwargs)
+        return await guard.generate(self._for(kwargs["feature"]).generate, kwargs)
 
     def stream(self, **kwargs: Any) -> AsyncGenerator[str]:
-        return self._for(kwargs["feature"]).stream(**kwargs)
+        return guard.stream(self._for(kwargs["feature"]).stream, kwargs)
 
     async def embed(
         self, texts: list[str], *, feature: str, model: str | None = None
@@ -73,7 +75,9 @@ class RoutingGateway:
         """Always Gemini, whatever the feature's provider: one embedding model per index."""
         if "gemini" not in self._gateways:
             self._gateways["gemini"] = self._build(self._settings, "gemini")
-        return await self._gateways["gemini"].embed(texts, feature=feature, model=model)
+        return await self._gateways["gemini"].embed(
+            guard.texts(texts, feature), feature=feature, model=model
+        )
 
 
 def check_choice(settings: Settings, model: str | None) -> None:

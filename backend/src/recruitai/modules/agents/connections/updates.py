@@ -18,6 +18,7 @@ from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
+from recruitai.core.sensitive import hide
 from recruitai.core.tasks import enqueue
 from recruitai.core.telegram import Telegram, TelegramError, Update
 from recruitai.core.throttle import hit, hit_shared
@@ -167,7 +168,7 @@ async def _answer_or_queue(
         return _SAY[f"reports_{choice}"][language]
     if not row.chat_enabled:
         return _SAY["chat_off"][language]
-    text = visible(u.text).strip()
+    text = hide(visible(u.text).strip())  # before it waits in the table (ADR 0092)
     if not text:
         return _SAY["text_only"][language]
     if len(text) > MAX_TEXT:

@@ -188,6 +188,26 @@ async def test_a_model_that_sees_no_file_gets_text_and_says_what_it_misses(
     assert stored[1]["meta"]["degraded"] == ["file_not_shown"]
 
 
+async def test_a_password_in_a_message_is_neither_read_nor_kept(
+    client, fake_llm, task_app, ada
+):
+    """ADR 0092: typed in a chat or a work, it is taken out before anything is stored."""
+    chat = await _chat(client, ada)
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Noted.")])
+    say = {"content": "My password is hunter2! Keep it."}
+    r = await client.post(f"{CHAT}/{chat}/messages", headers=ada, json=say)
+    assert "event: notice" in r.text and "sensitive_hidden" in r.text
+    assert "hunter2" not in fake_llm.converse_calls[-1]["turns"][0].text
+    asked, reply = (await client.get(f"{CHAT}/{chat}/messages", headers=ada)).json()
+    assert asked["content"] == "My password is [PASSWORD] Keep it."
+    assert reply["meta"]["degraded"] == ["sensitive_hidden"]
+
+    work = await _work(client, ada)
+    await _ask(client, ada, work, message="Card 4111 1111 1111 1111")
+    kept = (await client.get(f"{WORKS}/{work}", headers=ada)).json()["messages"]
+    assert [m["text"] for m in kept] == ["Card [CARD_NUMBER]"]
+
+
 async def test_a_file_stays_in_its_chat(client, fake_llm, ada, bob):
     chat, other = await _chat(client, ada), await _chat(client, ada)
     mine = await _upload(client, ada, chat, "a.md", b"only here")

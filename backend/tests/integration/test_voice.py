@@ -103,6 +103,15 @@ async def test_a_recording_is_heard_and_a_text_is_said_and_neither_is_kept_or_lo
     assert (await _say(client, ada, "   ")).status_code == 422
 
 
+async def test_a_password_said_or_to_be_said_is_hidden(client, ada, voice):
+    """ADR 0092: speech calls the provider beside the gateway, so it hides by itself."""
+    voice.heard = "My password is hunter2!"
+    assert (await _listen(client, ada)).json() == {"text": "My password is [PASSWORD]"}
+    await _say(client, ada, "Card 4111 1111 1111 1111")
+    assert "[CARD_NUMBER]" in str(voice.asked[-1]["contents"])
+    assert "4111" not in str(voice.asked[-1])
+
+
 async def test_switched_off_both_routes_are_not_there(client, ada, monkeypatch):
     monkeypatch.setattr(get_settings(), "voice_enabled", False)
     assert (await _listen(client, ada)).status_code == 404

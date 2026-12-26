@@ -6,6 +6,8 @@ import re
 import unicodedata
 from typing import Any
 
+from recruitai.core import sensitive
+
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _PHONE = re.compile(r"(?:\+?\d[\s().-]*){8,}")
 _YEAR = re.compile(r"(?:19|20)\d\d")
@@ -48,7 +50,7 @@ def query_problem(query: str, personal_info: dict[str, Any] | None) -> str | Non
         return "empty_query"
     if len(text) > MAX_QUERY_CHARS:
         return "query_too_long"
-    if _EMAIL.search(text) or _phone(text) or _URL.search(text):
+    if _EMAIL.search(text) or _phone(text) or _URL.search(text) or sensitive.find(text):
         return "personal_data"
     lowered = _fold(text)
     words = {_fold(w) for w in _WORD.findall(text)}

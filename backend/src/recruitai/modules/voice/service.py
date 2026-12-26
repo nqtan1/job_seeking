@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.speech import Speech
 from recruitai.core.errors import ValidationFailed
+from recruitai.core.sensitive import hide
 from recruitai.core.tools import one_line, visible
 from recruitai.modules.coach.schemas import MAX_MESSAGE_CHARS
 from recruitai.modules.jobs import service as jobs_service
@@ -62,12 +63,12 @@ async def transcribe(
     await asyncio.to_thread(_check_wav, data)  # a hostile file can take half a second
     terms = await _terms(db, org_id=org_id)
     text = await speech.transcribe(data, terms=terms)
-    return text.replace("\x00", "").strip()[:MAX_MESSAGE_CHARS]
+    return hide(text.replace("\x00", "").strip())[:MAX_MESSAGE_CHARS]
 
 
 async def speak(speech: Speech, text: str) -> tuple[bytes, AsyncGenerator[bytes]]:
     """The first piece of sound, and the rest as it is made."""
-    said = text.replace("\x00", "").strip()
+    said = hide(text.replace("\x00", "").strip())  # as every other call (ADR 0092)
     if not said:
         raise ValidationFailed("There is nothing to say.")
     sound = speech.speak(said)

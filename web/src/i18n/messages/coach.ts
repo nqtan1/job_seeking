@@ -74,6 +74,8 @@ export const coach = {
   'coach.files.too_many': 'not added, {max} files at most per message.',
   'coach.tool.make_file': 'Prepared a file',
   'coach.tool.read_chat_file': 'Read a file',
+  'coach.notice.sensitive_hidden':
+    'Sensitive data (a card, account or ID number, a password or a key) was removed from your message. The AI did not see it, and it was not saved.',
   'coach.notice.file_not_shown':
     'A file could not be shown to this model. Send fewer files at once, or as text.',
   'coach.ctx.files_one': 'Files · {count} in this chat',

@@ -6895,7 +6895,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown.
+             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown, sensitive_hidden.
              */
             degraded?: string[];
             /**

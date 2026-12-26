@@ -41,6 +41,7 @@ from recruitai.config import Settings, get_settings
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.language import Language
+from recruitai.core.sensitive import hide
 from recruitai.core.storage import Storage
 from recruitai.core.tools import Tool
 from recruitai.modules.coach import (
@@ -506,6 +507,8 @@ async def _reply(
         degraded.append("web_unavailable")  # said to the user, never a silent gap
     if seen.missing:
         degraded.append("file_not_shown")
+    if turn.hidden:
+        degraded.append("sensitive_hidden")
     # outsiders' text reached the model (a job ad, web results earlier in the chat, a file, a tool
     # this turn): what it proposes after that is marked untrusted on its card (``actions.propose``)
     outside = bool(turn.files) or bool(prompt.team and prompt.team.last)
@@ -574,6 +577,7 @@ class _TurnInput:
     content: str
     files: list[ChatFile]  # every file the chat has shown, this message's included
     own: list[ChatFile]  # this message's
+    hidden: bool  # a card number or a password was taken out of it (ADR 0092)
 
 
 async def _turn_input(
@@ -615,7 +619,10 @@ async def _turn_input(
         raise ValidationFailed(
             f"A message must be 1 to {MAX_MESSAGE_CHARS} characters."
         )
-    return _TurnInput(conversation, recent, replaced, content, every, own)
+    safe = hide(content)  # neither the model nor the database gets the rest
+    return _TurnInput(
+        conversation, recent, replaced, safe, every, own, hidden=safe != content
+    )
 
 
 def _turn_tools(

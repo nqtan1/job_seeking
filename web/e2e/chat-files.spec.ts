@@ -84,3 +84,15 @@ test('a chat makes the PDF it is asked for and shows it under its reply', async 
   expect((await made.body()).subarray(0, 5).toString()).toBe('%PDF-')
   await expectNoA11yViolations(page)
 })
+
+test('a password typed in a chat is taken out, and the person is told', async ({ page }) => {
+  await signUp(page, 'guardrail')
+  await page.goto('/chat')
+  await page.getByRole('textbox', { name: 'Message' }).fill('My password is hunter2! Help me.')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const told = page.getByText(/Sensitive data .* was removed from your message/)
+  await expect(told.first()).toBeVisible() // under the reply, and beside it on a wide screen
+  await expect(page.getByText('My password is [PASSWORD] Help me.').last()).toBeVisible()
+  await expect(page.getByText('hunter2')).toHaveCount(0)
+  await expectNoA11yViolations(page)
+})

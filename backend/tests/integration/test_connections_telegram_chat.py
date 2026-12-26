@@ -121,6 +121,13 @@ async def test_a_message_is_answered_once_in_the_assistant_conversation(
     assert await updates.sweep(db_session, cutoff=later - privacy.TELEGRAM_UPDATES_KEPT) == 1  # fmt: skip
 
 
+async def test_a_password_never_waits_in_the_table(client, db_session, task_app, ada):
+    person = await linked(client, db_session, ada)
+    await person.writes("My password is hunter2!")
+    row = (await db_session.scalars(select(TelegramUpdate))).one()
+    assert row.body == "My password is [PASSWORD]"  # ADR 0092
+
+
 async def test_the_bot_answers_commands_and_what_it_will_not_queue(
     client, db_session, task_app, ada
 ):
