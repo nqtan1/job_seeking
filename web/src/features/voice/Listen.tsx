@@ -32,8 +32,13 @@ export function Listen({ text }: { text: string }) {
     setOn(true)
     setError(null)
     const says = { table: t('voice.table'), math: t('voice.math'), formula: t('voice.formula') }
-    void import('./player')
-      .then((m) => m.play(ctx, text, says, abort.signal))
+    // two steps: chained to the import, a stopped sound counts as a file that did not load (built
+    // site only), and the page reloads (`lib/stale.ts`)
+    const say = async () => {
+      const { play } = await import('./player')
+      await play(ctx, text, says, abort.signal)
+    }
+    void say()
       .catch((e: unknown) => {
         if (!abort.signal.aborted) setError(e)
       })
