@@ -71,6 +71,9 @@ class MessageIn(BaseModel):
         description="Files uploaded to this conversation, to send with the message.",
     )
     model: ModelChoice = None
+    spoken: bool = Field(
+        False, description="Said aloud, and the answer will be: a short, fast one."
+    )
 
     @model_validator(mode="after")
     def _says_something(self) -> "MessageIn":

@@ -7,7 +7,8 @@ test.use({ hasTouch: true })
 async function expectDocked(page: Page, floor: number) {
   // the layout follows a resize a moment later: it must settle there, not be there at once
   await expect(async () => {
-    const send = page.getByRole('button', { name: 'Send', exact: true })
+    // an empty box offers Talk in the place of Send
+    const send = page.getByRole('button', { name: /^(Send|Talk)$/ })
     const box = (await page.locator('form', { has: send }).boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(floor)

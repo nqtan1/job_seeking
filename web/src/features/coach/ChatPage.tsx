@@ -36,7 +36,7 @@ export function ChatPage() {
   const first = params.get('scope')?.split(',')
   const scope = useChatScope(conversationId, { agentId, flowId, first })
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
-  const { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate } =
+  const { text, setText, draft, choice, pending, error, said, end, stop, send, say, regenerate } =
     useChatTurn(
       conversationId,
       job.draft,
@@ -90,6 +90,9 @@ export function ChatPage() {
             scope={scope.bar}
             pending={!!pending}
             send={send}
+            chat={conversationId}
+            who={agentId ?? flowId}
+            say={say}
             onStop={stop}
             focus={job.focus}
           />

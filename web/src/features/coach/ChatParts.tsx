@@ -27,6 +27,10 @@ import { useChiefText } from './chiefText'
 import { useDeleteConversation, type Citation } from './api'
 import { plainBlocks } from './blocks'
 import type { DraftFiles } from './files'
+import { TalkBar, TalkButton, TalkNote } from '@/features/voice/Talk'
+import { useVoiceText } from '@/features/voice/messages'
+import { useTalk } from '@/features/voice/conversation'
+import type { Hearer, Reply } from './turn'
 import { MAX_MESSAGE } from './link'
 import { Markdown } from './Markdown'
 import { MessageField } from './MessageField'
@@ -233,19 +237,37 @@ export function Composer(props: {
   draft: DraftFiles
   pending: boolean
   send: (content: string) => Promise<void>
+  /** The open chat, and how a spoken message is sent to it (ADR 0093). */
+  chat: string | undefined
+  /** The agent or flow a new chat will be with. */
+  who?: string | null
+  say: (content: string, hearer: Hearer) => Promise<Reply>
   onStop: () => void
   focus: Focus
   choice: ModelChoice
   scope?: Scope
 }) {
   const t = useT()
-  const { focus, send, scope, ...box } = props
+  const { focus, send, scope, chat, who, say, ...box } = props
+  const v = useVoiceText()
+  const talk = useTalk({
+    id: chat,
+    about: `${who ?? ''} ${focus.jobId ?? ''}`,
+    busy: props.pending,
+    say,
+    stop: props.onStop,
+    says: { table: v('voice.table'), math: v('voice.math'), formula: v('voice.formula') },
+  })
+  const enabled = useMe().data?.voice_enabled && !!navigator.mediaDevices?.getUserMedia
   const job = useJobOption(focus)
   const where = useScopeOption(scope)
+  if (talk.step !== 'off') return <TalkBar view={talk} />
   return (
     <>
+      <TalkNote view={talk} />
       <MessageField
         {...box}
+        talk={enabled && <TalkButton />}
         label={t('coach.message_aria')}
         placeholder={t('coach.placeholder')}
         maxLength={MAX_MESSAGE}

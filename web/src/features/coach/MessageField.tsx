@@ -1,6 +1,6 @@
 import { cn } from 'cn'
 import { SendHorizontal, Sparkles, Square } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DictationRow, MicButton } from '@/features/voice/Dictate'
 import { useDictation } from '@/features/voice/lib'
@@ -30,9 +30,15 @@ const modelOption = (choice: ModelChoice, t: ReturnType<typeof useT>): Option =>
   }
 }
 
-/** Send, or stop while a reply streams. */
-function SendButton(p: { pending: boolean; ready: boolean; onStop?: () => void }) {
+/** Send, or stop while a reply streams; `talk` in its place while there is nothing to send. */
+function SendButton(p: {
+  pending: boolean
+  ready: boolean
+  onStop?: () => void
+  talk?: ReactNode
+}) {
   const t = useT()
+  if (p.talk && !p.ready && !p.pending) return p.talk
   if (p.pending && p.onStop)
     return (
       <Button
@@ -76,6 +82,8 @@ export function MessageField(p: {
   onSend: () => void
   onStop?: () => void
   options?: Option[]
+  /** The chat can be talked with: shown in the place of Send while the box is empty. */
+  talk?: ReactNode
 }) {
   const t = useT()
   const hint = useId()
@@ -141,7 +149,7 @@ export function MessageField(p: {
             className="max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-base outline-none [field-sizing:content] pointer-coarse:min-h-11 pointer-coarse:py-2.5"
           />
           <MicButton mic={mic} />
-          <SendButton pending={pending} ready={ready} onStop={p.onStop} />
+          <SendButton pending={pending} ready={ready} onStop={p.onStop} talk={p.talk} />
         </div>
         {options.length > 0 && (
           <OptionPills options={options} view={view} panel={panel} disabled={pending} show={show} />

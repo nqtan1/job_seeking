@@ -21,3 +21,4 @@ agents:
   chief: {provider: gemini}
   voice_listen: {provider: gemini}
   voice_speak: {provider: gemini}
+  talk: {provider: gemini}

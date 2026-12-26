@@ -100,3 +100,45 @@ export function speakable(markdown: string, says: Says): string[] {
   if (now) pieces.push(now)
   return pieces
 }
+
+/** Where a reply still being written may be cut to be said now: after its last whole sentence or
+ *  paragraph, never inside a code block, a formula or a table. 0: nothing yet. */
+export function sayable(text: string): number {
+  const ends = [...text.matchAll(/[.!?…。]["')»”*]*(?=\s)|\n\s*\n/g)].map(
+    (m) => m.index + m[0].length,
+  )
+  const whole = (head: string) =>
+    (head.match(/^ *(```|~~~)/gm)?.length ?? 0) % 2 === 0 &&
+    (head.match(/\$\$/g)?.length ?? 0) % 2 === 0 &&
+    !head.slice(head.lastIndexOf('\n') + 1).includes('|') &&
+    !ABBREVIATION.test(head) &&
+    !/(^|\n)\s*\d{1,3}\.$/.test(head)
+  return ends.findLast((end) => whole(text.slice(0, end))) ?? 0
+}
+
+/** A reply said while it is written. */
+export class Telling {
+  private text = ''
+  private over = false
+  private wake = () => {}
+
+  add(words: string) {
+    this.text += words
+    this.wake()
+  }
+  end() {
+    this.over = true
+    this.wake()
+  }
+  /** All that can be said each time the voice is ready for more: few, long pieces sound best. */
+  async *pieces(says: Says) {
+    for (;;) {
+      const to = this.over ? this.text.length : sayable(this.text)
+      const now = this.text.slice(0, to)
+      this.text = this.text.slice(to)
+      yield* speakable(now, says)
+      if (this.over && !this.text) return
+      if (!to) await new Promise<void>((done) => (this.wake = done))
+    }
+  }
+}

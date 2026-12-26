@@ -6851,6 +6851,12 @@ export interface components {
              * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
              */
             model?: string | null;
+            /**
+             * Spoken
+             * @description Said aloud, and the answer will be: a short, fast one.
+             * @default false
+             */
+            spoken: boolean;
         };
         /**
          * MessageMeta

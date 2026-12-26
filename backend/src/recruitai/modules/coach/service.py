@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -35,6 +35,7 @@ from recruitai.ai.gateway import (
     UserTurn,
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
+from recruitai.ai.prompts.spoken import SPOKEN_OVERLAY
 from recruitai.ai.routing import RoutingGateway, check_choice, with_model
 from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
@@ -411,12 +412,14 @@ async def stream_reply(
     file_ids: list[UUID] | None = None,
     storage: Storage | None = None,
     model: str | None = None,
+    spoken: bool = False,
 ) -> AsyncGenerator[Event]:
     """The coach's turn as events ``(name, data)``. Bounded tool loop (ADR 0023). Refusals and the
     first model call's errors raise before the first event (problem+json). ``replace_last`` regenerates.
     ``lane``: a session per agent, so those of a flow's chat work side by side (none: they are not offered).
     ``file_ids``: files of this chat sent with the message; ``storage``: where they are looked at
-    (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs."""
+    (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs.
+    ``spoken``: the person talks and hears the answer (ADR 0093): a fast model, a short reply."""
     busy = await turns.claim(
         db,
         org_id=org_id,
@@ -439,6 +442,7 @@ async def stream_reply(
                 file_ids=file_ids,
                 storage=storage,
                 model=model,
+                spoken=spoken,
             )
         ) as events:
             async for event in events:
@@ -464,6 +468,7 @@ async def _reply(
     file_ids: list[UUID] | None,
     storage: Storage | None,
     model: str | None,
+    spoken: bool,
 ) -> AsyncGenerator[Event]:
     """``stream_reply`` once the conversation is ours."""
     check_choice(settings, model)
@@ -477,7 +482,7 @@ async def _reply(
     )
     conversation, recent, content = turn.conversation, turn.recent, turn.content
     history = window(recent)
-    speaker = _speaker(llm, settings, conversation, model)
+    speaker = _speaker(llm, settings, conversation, model, spoken=spoken)
     caps = speaker.capabilities(PROMPT_VERSION)
     seen = await files.view(storage, turn.files, turn.own, caps)
     prompt = await build_prompt(
@@ -497,6 +502,8 @@ async def _reply(
         seen,
         {i: [f.name for f in fs] for i, fs in files.by_message(turn.files).items()},
     )
+    if spoken:
+        prompt = replace(prompt, system=prompt.system + SPOKEN_OVERLAY)
     tools, tool_ctx, web = _turn_tools(
         db, llm, settings, prompt, conversation, language,
         user_id=user_id, lane=lane, message=content, seen=seen, caps=caps, history=history,
@@ -509,21 +516,13 @@ async def _reply(
         degraded.append("file_not_shown")
     if turn.hidden:
         degraded.append("sensitive_hidden")
-    # outsiders' text reached the model (a job ad, web results earlier in the chat, a file, a tool
-    # this turn): what it proposes after that is marked untrusted on its card (``actions.propose``)
-    outside = bool(turn.files) or bool(prompt.team and prompt.team.last)
-    # a report (ADR 0090) carries what a run read from outsiders
-    reported = any(
-        ((m.meta or {}).get("inbox") or {}).get("kind") == "report" for m in history
+    state = _TurnState(
+        degraded=degraded, read_untrusted=_read_untrusted(turn.files, prompt, history)
     )
-    read_untrusted = (outside or reported) or any(
-        s.get("untrusted")
-        or ((t := tools_module.tool_of(s.get("tool", ""))) is not None and t.untrusted)
-        for m in history
-        for s in (m.meta or {}).get("steps", [])
-    )
-    state = _TurnState(degraded=degraded, read_untrusted=read_untrusted)
-    if settings.answer_effort_auto:
+    if spoken:
+        # never "low": the fast model then skips its thinking at times and says it aloud instead
+        state.effort = "medium"
+    elif settings.answer_effort_auto:
         state.effort = effort_of(content, files=bool(turn.own))
     async with aclosing(
         _rounds(speaker, settings, prompt, tools, tool_ctx, state)
@@ -550,20 +549,41 @@ async def _reply(
             yield event
 
 
+def _read_untrusted(
+    sent: list[ChatFile], prompt: Prompt, history: list[Message]
+) -> bool:
+    """Outsiders' text reached the model (a job ad, web results earlier in the chat, a file, a tool
+    this turn): what it proposes after that is marked untrusted on its card (``actions.propose``)."""
+    outside = bool(sent) or bool(prompt.team and prompt.team.last)
+    # a report (ADR 0090) carries what a run read from outsiders
+    reported = any(
+        ((m.meta or {}).get("inbox") or {}).get("kind") == "report" for m in history
+    )
+    return (outside or reported) or any(
+        s.get("untrusted")
+        or ((t := tools_module.tool_of(s.get("tool", ""))) is not None and t.untrusted)
+        for m in history
+        for s in (m.meta or {}).get("steps", [])
+    )
+
+
 def _speaker(
     llm: LLMGateway,
     settings: Settings,
     conversation: Conversation,
     model: str | None,
+    *,
+    spoken: bool,
 ) -> LLMGateway:
-    """Who talks: the model the person picked, else in the chief's chat its own (ADR 0090)."""
+    """Who talks: the model the person picked, else a fast one when the answer is heard (ADR 0093),
+    else in the chief's chat its own (ADR 0090)."""
     picked = with_model(llm, settings, PROMPT_VERSION, model)
-    own = settings.agents.get("chief")
+    own = settings.agents.get("talk" if spoken else "chief")
     if (
         picked is llm
         and own is not None
         and isinstance(llm, RoutingGateway)
-        and is_chief(settings, conversation)
+        and (spoken or is_chief(settings, conversation))
     ):
         return llm.with_model(PROMPT_VERSION, own)
     return picked
@@ -740,6 +760,7 @@ async def _model_round(
     state: _TurnState,
 ) -> AsyncGenerator[Event]:
     """One model call: its text streamed out, its tool calls (if any) left in ``state.pending``."""
+    between = True  # no text yet from this call
     # aclosing: if the client disconnects and this generator is closed, the gateway's stream
     # is closed *now* (it records the call's outcome in its ``finally``).
     async with aclosing(
@@ -763,8 +784,12 @@ async def _model_round(
                 for code in state.degraded:
                     yield "notice", {"code": code}
             if isinstance(event, TextDelta):
-                state.texts.append(event.text)
-                yield "token", {"text": event.text}
+                text = event.text
+                if between and state.texts and not state.texts[-1].endswith("\n"):
+                    text = f"\n\n{text}"  # what was said before a tool ran stands apart
+                between = False
+                state.texts.append(text)
+                yield "token", {"text": text}
             elif isinstance(event, ThoughtDelta):
                 state.thoughts.append(event.text)
                 yield "thought", {"text": event.text}

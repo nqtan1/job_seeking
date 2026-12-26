@@ -8,7 +8,7 @@ Bump ``PROMPT_VERSION`` on any wording change (it is the gateway ``feature`` and
 
 from recruitai.ai.blocks import GUIDE
 
-PROMPT_VERSION = "coach@19"
+PROMPT_VERSION = "coach@20"
 
 SYSTEM_PROMPT_ASSISTANT = (
     """

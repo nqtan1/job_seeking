@@ -69,6 +69,8 @@ agents:
   # hears a recording; says a text aloud (ADR 0091). Both answer in "eu" (checked 2026-12-26)
   voice_listen: {provider: gemini, model: gemini-transcribe-1}
   voice_speak: {provider: gemini, model: gemini-3.8-flash-lite-tts}
+  # who answers when the person talks (ADR 0093): the first word must come fast
+  talk: {provider: gemini, model: gemini-3.5-flash-lite}
 
 # Models a person may pick in a chat or a work (ADR 0079); without a pick the feature keeps its own above.
 chat_models:

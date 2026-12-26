@@ -36,6 +36,7 @@ class FakeContext {
     const source = {
       buffer: null as null | { getChannelData: () => Float32Array },
       connect() {},
+      stop() {},
       start: () => {
         if (source.buffer?.getChannelData)
           played.push([...source.buffer.getChannelData()].map((v) => v * 32768))

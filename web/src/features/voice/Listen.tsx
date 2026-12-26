@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/lib/me'
 import { callProblem, playing } from './lib'
 import { useVoiceText } from './messages'
+import { speakable } from './speakable'
 
 /** Under an answer: hear it, or stop. */
 export function Listen({ text }: { text: string }) {
@@ -36,7 +37,7 @@ export function Listen({ text }: { text: string }) {
     // site only), and the page reloads (`lib/stale.ts`)
     const say = async () => {
       const { play } = await import('./player')
-      await play(ctx, text, says, abort.signal)
+      await play(ctx, speakable(text, says), abort.signal)
     }
     void say()
       .catch((e: unknown) => {
