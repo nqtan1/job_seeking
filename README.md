@@ -9,8 +9,23 @@ An AI companion for your job search. Upload your CV once, then let RecruitAI fin
 - **Fit analysis**: strengths, gaps and what is missing for a given job.
 - **Letters**: a tailored cover letter you edit block by block, rendered to PDF.
 - **Tracker**: applications from saved to offer, with interview reminders.
-- **Coach**: a chat grounded in your profile, the job and the fit analysis.
+- **Assistant**: a chat grounded in your profile, the job and the fit analysis. It can also plan work, run your automations and report back, in the app or on Telegram. Anything that changes your data waits for your tap.
+- **Voice**: dictate a message, listen to an answer, or talk with the Assistant hands free (see below).
+- **Sensitive data**: bank cards, bank accounts, identity numbers, passwords and access keys are hidden before any AI model reads a text.
 - **Privacy**: export all your data as a ZIP, or delete your account and everything with it, any time.
+
+## Talk with the Assistant
+
+1. Open **Chat** and leave the message box empty: the Send button becomes **Talk**. Tap it once and allow the microphone.
+2. Speak, then pause for a second. What you said is written down, answered and read aloud, then it listens again.
+3. Speak or tap to interrupt an answer. **End** stops the talk; so do leaving the chat and a minute of silence.
+
+- Speak English, French or Vietnamese, and change when you like: the answer follows the language of what you just said.
+- In a noisy place the end of a sentence can be missed: tap **Send now**, or use a headset.
+- A card (a calendar event, for example) is confirmed by a tap, never by a spoken yes.
+- Sound goes to Google (Vertex AI, in the EU) and is not kept. Each person has a daily limit: about 30 minutes of long dictations and 15 minutes of answers read aloud.
+
+It needs a verified e-mail address and HTTPS (or `localhost`). Settings, in `backend/config.yaml` and `backend/config.prod.yaml` (the deployed one): `voice_enabled` turns it on, `voice_listen`, `voice_speak` and `talk` under `agents` name the models. The daily limits are `voice_daily_listen_tokens` and `voice_daily_speak_tokens`.
 
 ## Layout
 

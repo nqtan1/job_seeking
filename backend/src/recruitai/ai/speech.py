@@ -25,6 +25,9 @@ if TYPE_CHECKING:
 LISTEN_MODEL = "gemini-transcribe-1"
 SPEAK_MODEL = "gemini-3.8-flash-lite-tts"
 VOICE_NAME = "Kore"
+# What a person may speak here, whatever the app's own language: many use it in French and speak
+# Vietnamese.
+_SPOKEN = ["vi-VN", "fr-FR", "en-US"]
 # Sound is 25 tokens a second: bytes per token of 16 kHz (in) and 24 kHz (out) 16-bit mono.
 _HEARD_BYTES_PER_TOKEN = 1280
 _SAID_BYTES_PER_TOKEN = 1920
@@ -32,7 +35,8 @@ _SAID_BYTES_PER_TOKEN = 1920
 
 class Speech(Protocol):
     async def transcribe(self, wav: bytes, *, terms: list[str]) -> str:
-        """What a WAV recording says, "" for silence. ``terms``: names it may hold."""
+        """What a WAV recording says, "" for silence, in the language it is said in. ``terms``:
+        names it may hold."""
         ...
 
     def speak(self, text: str) -> AsyncGenerator[bytes]:
@@ -74,7 +78,12 @@ class GeminiSpeech:
         from recruitai.ai import gemini
 
         model = self._settings.agent_model(LISTEN, LISTEN_MODEL)
-        options: dict[str, object] = {"mode": "SMART"}
+        # Word for word: "SMART" writes the sentence again, and Vietnamese came back in French
+        # (2026-12-26). The languages are hints, not a limit.
+        options: dict[str, object] = {
+            "mode": "VERBATIM",
+            "languageCodes": _SPOKEN,
+        }
         if terms:
             options["customVocabulary"] = terms
         # this SDK has no field for it; per-call options are merged over the client's own

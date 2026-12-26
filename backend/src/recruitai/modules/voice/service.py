@@ -18,7 +18,7 @@ from recruitai.modules.jobs import service as jobs_service
 RATE, WIDTH = 16_000, 2  # mono, 16 bit
 MAX_SECONDS = 121  # two minutes, and one second for the recorder's rounding
 MAX_BYTES = MAX_SECONDS * RATE * WIDTH + 4096  # the header and its extra blocks
-JOBS_FOR_TERMS = 50  # a company and a title each: 100 terms at most
+JOBS_FOR_TERMS = 50  # a company each
 TERM_CHARS = 80
 
 
@@ -47,13 +47,10 @@ def _check_wav(data: bytes) -> None:
 
 
 async def _terms(db: AsyncSession, *, org_id: UUID) -> list[str]:
-    """Companies and titles of the newest saved jobs: names a listener would otherwise guess."""
+    """Companies of the newest saved jobs: names a listener would otherwise guess. Not the titles:
+    they are ordinary words, and fifty in French pull another language towards French."""
     jobs = await jobs_service.list_jobs(db, org_id=org_id, limit=JOBS_FOR_TERMS)
-    names = (
-        visible(one_line(name))[:TERM_CHARS]
-        for job in jobs
-        for name in (job.company, job.title)
-    )
+    names = (visible(one_line(job.company))[:TERM_CHARS] for job in jobs)
     return list(dict.fromkeys(n for n in names if n))
 
 
