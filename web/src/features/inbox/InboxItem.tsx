@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Kicker } from '@/components/type/Kicker'
@@ -55,28 +56,28 @@ export function Row({ item, here, onOpen }: { item: Item; here: boolean; onOpen:
 /** An opened reminder lists what is still to do now, each with its next step: the message itself is
  *  the morning's picture. */
 function StillToDo() {
-  const t = useInboxText()
   const apps = useApplications()
   if (apps.error) return <ErrorMessage error={apps.error} />
   if (!apps.data) return null
-  const items = needsAttention(apps.data)
-  return items.length > 0 ? (
-    <AttentionList items={items} />
-  ) : (
-    <p className="t-note">{t('inbox.reminder_done')}</p>
-  )
+  return <AttentionList items={needsAttention(apps.data)} />
 }
 
 /** The chosen message: a review to decide, or a line to read with the page it points to. */
 export function Detail({ item, onDone }: { item: Item; onDone: () => void }) {
   const t = useInboxText()
+  const top = useRef<HTMLElement>(null)
+  // on a phone it opens above the list: a tap further down would seem to do nothing
+  useEffect(() => {
+    top.current?.scrollIntoView?.({ block: 'nearest' }) // may return a Promise: never return it
+  }, [])
   const link = item.source === 'line' ? appPath(item.link) : null
   const report = item.source === 'line' && item.report
   const [first, ...rest] = item.title.split('\n')
   return (
     <article
+      ref={top}
       aria-labelledby="inbox-item"
-      className="space-y-3 border-t-[3px] border-double border-ink pt-3"
+      className="scroll-mt-4 space-y-3 border-t-[3px] border-double border-ink pt-3"
     >
       <Kicker className={KIND_COLOUR[item.kind]}>
         {t(`inbox.kind.${item.kind}`)} · {t(`inbox.from.${item.source}`)} · <Ago iso={item.at} />

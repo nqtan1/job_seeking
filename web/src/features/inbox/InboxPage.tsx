@@ -5,6 +5,8 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Kicker } from '@/components/type/Kicker'
 import { Rule } from '@/components/type/Rule'
+import { useApplications } from '@/features/tracker/api'
+import { needsAttention } from '@/features/tracker/attention'
 import { useMe } from '@/lib/me'
 import { useAssistantLines, useToday } from '@/lib/inbox'
 import { useSearchState } from '@/lib/useSearchState'
@@ -30,9 +32,12 @@ function Board({ studio, chief }: { studio: boolean; chief: boolean }) {
   const [notice, setNotice] = useState(false)
   const needs = useToday((today) => today.needs_you)
   const lines = useAssistantLines()
-  const loading = needs.isPending || lines.isPending
+  const apps = useApplications()
+  const loading = needs.isPending || lines.isPending || apps.isPending
   const error = needs.error ?? lines.error
-  const items = inboxItems(needs.data ?? [], lines.data ?? [])
+  // applications that could not be read: the reminder stays
+  const todo = !apps.data || needsAttention(apps.data).length > 0
+  const items = inboxItems(needs.data ?? [], lines.data ?? [], todo)
   const filter: Filter = (FILTERS as readonly string[]).includes(s.show)
     ? (s.show as Filter)
     : 'all'
