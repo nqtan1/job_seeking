@@ -38,7 +38,9 @@ test('a foldable phone: one screen to chat, the box stays, the chats stand besid
   await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}/, { timeout: 60_000 })
   await box.fill('And a second question, long enough. '.repeat(20))
   await send.click()
-  await expect(page.getByText('Votre profil est solide.')).toHaveCount(2, { timeout: 60_000 })
+  // both answers, without the hidden line that says the last one to a screen reader
+  const answers = page.getByText('Votre profil est solide.').and(page.locator(':not([role=log])'))
+  await expect(answers).toHaveCount(2, { timeout: 60_000 })
   await expectDocked(page, bar) // a long chat scrolls behind it
   await expectNoA11yViolations(page)
 
