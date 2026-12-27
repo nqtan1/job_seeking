@@ -76,7 +76,13 @@ variable "api_min_instances" {
 variable "api_max_instances" {
   type        = number
   default     = 3
-  description = "Upper bound on API instances: also the cost ceiling under an unauthenticated flood. Each instance opens up to 10 DB connections (db_pool_size + db_max_overflow), so instances x 10 + the worker's 10 must stay under the Cloud SQL max_connections of the chosen sql_tier."
+  description = "Upper bound on API instances, and on tools instances: also the cost ceiling under an unauthenticated flood. The database budget is in infra/README.md, \"Capacity\"."
+}
+
+variable "sql_max_connections" {
+  type        = number
+  default     = null
+  description = "Postgres max_connections. Null: Cloud SQL picks it from the memory (25 on db-f1-micro). Free, but each connection takes a few MB; changing it restarts the database."
 }
 
 variable "sentry_dsn" {

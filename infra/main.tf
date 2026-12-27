@@ -99,6 +99,13 @@ resource "google_sql_database_instance" "main" {
       name  = "cloudsql.iam_authentication"
       value = "on"
     }
+    dynamic "database_flags" {
+      for_each = var.sql_max_connections == null ? [] : [var.sql_max_connections]
+      content {
+        name  = "max_connections"
+        value = tostring(database_flags.value)
+      }
+    }
 
     ip_configuration {
       ipv4_enabled    = false

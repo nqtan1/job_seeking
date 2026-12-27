@@ -82,8 +82,10 @@ newest images (`main.tf`), so the target must be among the last 10 deploys.
 - Traffic reaches Cloud Run through Firebase Hosting rewrites, not a load balancer, so Cloud Armor cannot be attached
   without changing that architecture. The protections are: App Check, per-user and global limits in the app,
   `api_max_instances` (cost ceiling under a flood) and Hosting's own edge.
-- Connection budget: `api_max_instances x 10 + 10` (worker) must stay under the Cloud SQL `max_connections` of `sql_tier`.
-  `db-f1-micro` is the tightest; raise `sql_tier` before raising `api_max_instances` or the worker's `--concurrency`.
+- Connection budget: `api_max_instances x 20` (api and tools, 10 each) `+ 15` (worker: 10, its queue 4, its listener 1) `+ 8` (rag, 2 x 4)
+  must stay under `max_connections - 5` (3 kept for superusers, 2 used by Cloud SQL). Over it, requests fail with a 500.
+  Dev: 2 x 20 + 23 = 63 under `sql_max_connections = 70` on `db-f1-micro`, which had 75% of its memory free (2026-12-27).
+  Count again before raising `api_max_instances` or the worker's `--concurrency`; the next step up is a bigger `sql_tier`.
 - Suggested prod values (plan only, by hand): `api_min_instances = 1`, `sql_tier` one step above `db-f1-micro`.
 
 ## Traps and scans
