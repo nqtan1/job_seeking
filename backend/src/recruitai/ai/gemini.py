@@ -46,7 +46,7 @@ from recruitai.ai.gateway import (
 from recruitai.ai.metering import Meter, estimate_prompt
 from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
-from recruitai.core.errors import UpstreamUnavailable
+from recruitai.core.errors import AiBlocked, UpstreamUnavailable
 
 _RETRYABLE_CODES = frozenset({429, 500, 502, 503, 504})
 # What this SDK (and its HTTP layer) raises: all of it becomes a clean ``ai_unavailable``.
@@ -187,6 +187,21 @@ def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) ->
     return raw.decode(errors="ignore")
 
 
+# Why Google's safety filter stops an answer; the other reasons are limits and faults.
+_BLOCKED = frozenset({"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"})
+
+
+def _blocked(response: types.GenerateContentResponse) -> bool:
+    """Whether the filter refused the question, or cut its answer."""
+    feedback = response.prompt_feedback
+    if feedback and isinstance(feedback.block_reason, types.BlockedReason):
+        return True
+    return any(
+        c.finish_reason and c.finish_reason.name in _BLOCKED
+        for c in response.candidates or []
+    )
+
+
 def _said(meta: types.GroundingMetadata | None) -> dict[int, str]:
     """For each source (Google's index), the first sentence of the answer that rests on it."""
     out: dict[int, str] = {}
@@ -303,6 +318,8 @@ class GeminiGateway:
                 _count(call, usage)
             else:
                 call.received(response.text or "")
+            if _blocked(response):
+                raise AiBlocked()
             parsed = response.parsed
             if not isinstance(parsed, schema):
                 # The model failed to honor response_schema: an upstream failure, not a
@@ -384,6 +401,8 @@ class GeminiGateway:
                     if chunk.text:
                         call.received(chunk.text)
                         yield chunk.text
+                    if _blocked(chunk):
+                        raise AiBlocked()
 
     async def converse(
         self,
@@ -448,6 +467,7 @@ class GeminiGateway:
                 parts: list[types.Part] = []
                 calls: list[ToolCall] = []
                 counted: tuple[int, int, int] | None = None
+                blocked = False
                 while True:
                     try:
                         chunk = await asyncio.wait_for(
@@ -458,6 +478,7 @@ class GeminiGateway:
                     if chunk.usage_metadata is not None:
                         counted = _counted(chunk.usage_metadata)
                         _count(call, chunk.usage_metadata)
+                    blocked = blocked or _blocked(chunk)
                     candidate = chunk.candidates[0] if chunk.candidates else None
                     for part in (
                         (candidate.content.parts or [])
@@ -479,6 +500,8 @@ class GeminiGateway:
                             yield TextDelta(part.text)
         if counted:
             yield Usage(*counted[:2], thinking=counted[2])
+        if blocked:
+            raise AiBlocked()
         if calls:
             yield ToolCalls(calls=calls, raw=types.Content(role="model", parts=parts))
 

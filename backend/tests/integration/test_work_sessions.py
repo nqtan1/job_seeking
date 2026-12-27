@@ -17,6 +17,7 @@ from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
+from recruitai.core.errors import AiBlocked
 from recruitai.modules.agents.blocks import tools
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import knowledge
@@ -918,3 +919,36 @@ async def test_a_work_is_deleted_with_everything_on_it_but_not_while_its_agent_w
     assert await db_session.scalar(left, ids) == 0
     again = await client.delete(f"{BASE}/works/{work}", headers=ada)
     assert again.status_code == 404
+
+
+async def test_a_blocked_question_ends_its_session_and_is_not_read_again(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
+):
+    org, sid = await start(client, ada, "Something awful")
+
+    async def refuse(**_):
+        raise AiBlocked()
+
+    with monkeypatch.context() as m:
+        m.setattr(fake_llm, "generate", refuse)
+        await run(db_session, fake_llm, org, sid)
+    assert (await state(db_session, sid))[0][:2] == ("failed", "ai_blocked")
+
+    work_id = await db_session.scalar(
+        text("SELECT work_id FROM sessions WHERE id = :s"), {"s": sid}
+    )
+    url = f"{BASE}/works/{work_id}"
+    sent = await client.post(
+        f"{url}/messages", headers=ada, json={"message": "Good morning"}
+    )
+    assert sent.is_success, sent.text
+    detail = (await client.get(url, headers=ada)).json()
+    assert [m["text"] for m in detail["messages"]] == [
+        "Something awful",
+        "Good morning",
+    ]
+    second = next(s["id"] for s in detail["sessions"] if s["id"] != str(sid))
+    fake_llm.queue(FEATURE, answer("Hello."))
+    await run(db_session, fake_llm, org, UUID(second))
+    read = repr(fake_llm.calls[-1].parts)
+    assert "Good morning" in read and "Something awful" not in read

@@ -1,6 +1,5 @@
 import { getAppCheckHeaders } from '@/lib/app-check'
 import { getAuthHeaders } from '@/lib/auth'
-import { speakable, type Says } from './speakable'
 
 const RATE = 24_000
 
@@ -36,12 +35,19 @@ function toBuffer(ctx: AudioContext, bytes: Uint8Array, samples: number) {
   return buffer
 }
 
-/** Say an answer, piece after piece without holes. The next piece is asked for only once the one
+/** Say pieces of text one after the other without holes. `onPiece`: this one starts. The next piece is asked for only once the one
  *  before has started to play: each piece costs money. */
-export async function play(ctx: AudioContext, text: string, says: Says, signal: AbortSignal) {
+export async function play(
+  ctx: AudioContext,
+  pieces: Iterable<string> | AsyncIterable<string>,
+  signal: AbortSignal,
+  onPiece?: (piece: string) => void,
+) {
+  const sounds = new Set<AudioBufferSourceNode>()
+  signal.addEventListener('abort', () => sounds.forEach((s) => s.stop()), { once: true })
   let end = 0 // when what is scheduled ends
   let began = 0 // when the piece before starts
-  for (const piece of speakable(text, says)) {
+  for await (const piece of pieces) {
     await until(ctx, began, signal)
     const reader = await ask(piece, signal)
     let odd = new Uint8Array() // half a sample, when a chunk ends in the middle of one
@@ -61,7 +67,12 @@ export async function play(ctx: AudioContext, text: string, says: Says, signal: 
       source.connect(ctx.destination)
       const at = Math.max(end, ctx.currentTime)
       source.start(at)
-      if (first) began = at
+      sounds.add(source)
+      source.onended = () => sounds.delete(source)
+      if (first) {
+        began = at
+        onPiece?.(piece)
+      }
       first = false
       end = at + source.buffer.duration
     }

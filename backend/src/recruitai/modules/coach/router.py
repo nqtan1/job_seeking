@@ -355,6 +355,7 @@ async def send_message(
             content=body.content,
             file_ids=body.file_ids,
             model=body.model,
+            spoken=body.spoken and settings.voice_enabled,
             language=ctx.language,
             user_id=ctx.user_id,
             lane=lane,

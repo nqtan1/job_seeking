@@ -82,6 +82,12 @@ test('a chat makes the PDF it is asked for and shows it under its reply', async 
   const link = page.getByRole('link', { name: 'Open the file' })
   const made = await page.request.get((await link.getAttribute('href'))!)
   expect((await made.body()).subarray(0, 5).toString()).toBe('%PDF-')
+  // drawn by the app, not by the browser's own viewer: a phone has none inside a page
+  const shown = page.getByRole('group', { name: 'Study plan.pdf' })
+  await expect(shown.locator('canvas').first()).toBeVisible()
+  await expect(shown.locator('[data-page="1"] span').first()).toBeAttached() // its text, to select
+  const spill = `document.documentElement.scrollWidth - document.documentElement.clientWidth`
+  expect(await page.evaluate(spill)).toBeLessThanOrEqual(0)
   await expectNoA11yViolations(page)
 })
 
@@ -95,4 +101,28 @@ test('a password typed in a chat is taken out, and the person is told', async ({
   await expect(page.getByText('My password is [PASSWORD] Help me.').last()).toBeVisible()
   await expect(page.getByText('hunter2')).toHaveCount(0)
   await expectNoA11yViolations(page)
+})
+
+test('a blocked question stays in the chat with the reason, and the chat goes on', async ({
+  page,
+}) => {
+  await signUp(page, 'blocked')
+  await page.goto('/chat')
+  const box = page.getByRole('textbox', { name: 'Message' })
+  await box.fill('Refuse this question')
+  await box.press('Enter')
+  const said = page.getByRole('note').filter({ hasText: 'Blocked by the guardrail.' })
+  await expect(said).toBeVisible()
+  await expect(page).toHaveURL(/\/chat\/.+/)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expectNoA11yViolations(page)
+
+  await page.reload()
+  await expect(page.getByText('Refuse this question')).toBeVisible()
+  await expect(said).toBeVisible()
+
+  await page.getByRole('textbox', { name: 'Message' }).fill('Good morning')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Listen', exact: true })).toHaveCount(2)
+  await expect(said).toHaveCount(1)
 })

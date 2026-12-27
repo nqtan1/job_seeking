@@ -238,7 +238,7 @@ export function ChatPane({
   )
   return (
     <aside aria-label={t('coach.pane.aria')} className="min-w-0 space-y-4">
-      <div className="flex items-center gap-6 border-b border-rule">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rule">
         {tab('sources', t('coach.activity.sources_title'))}
         {tab('steps', t('coach.pane.how'))}
         {(files.length > 0 || view === 'files') && tab('files', t('coach.files.title'))}

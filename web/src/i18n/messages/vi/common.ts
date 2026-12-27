@@ -43,6 +43,7 @@ export default {
   'err.quota_exceeded': 'Bạn đã đạt giới hạn thao tác AI hôm nay. Hãy thử lại vào ngày mai.',
   'err.ai_unavailable': 'Dịch vụ AI hiện không khả dụng. Vui lòng thử lại sau ít phút.',
   'err.ai_timeout': 'Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại.',
+  'err.ai_blocked': 'Lớp bảo vệ đã chặn yêu cầu này: có thể gây hại hoặc không được hỗ trợ.',
   'err.ai_response_invalid': 'Không thể dùng câu trả lời của AI. Vui lòng thử lại.',
   'err.upstream_unavailable':
     'Một dịch vụ chúng tôi phụ thuộc đang không khả dụng. Hãy thử lại sau.',

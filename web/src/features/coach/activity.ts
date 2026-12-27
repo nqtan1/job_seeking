@@ -78,6 +78,7 @@ const NOTICES = [
   'check_failed',
   'file_not_shown',
   'sensitive_hidden',
+  'blocked',
 ]
 
 /** The text of a notice code from the server; an unknown code is shown as it is. */

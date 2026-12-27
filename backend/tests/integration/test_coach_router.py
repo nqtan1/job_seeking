@@ -16,7 +16,7 @@ from recruitai.ai.gateway import (
 )
 from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.core.app_check import verify_app_check
-from recruitai.core.errors import UpstreamUnavailable
+from recruitai.core.errors import AiBlocked, UpstreamUnavailable
 from tests.integration.test_matching_router import _add_job, _add_profile
 
 BASE = "/api/v1/coach/conversations"
@@ -897,3 +897,30 @@ async def test_a_disconnect_mid_reply_still_stores_it_after_the_request_session_
             )
         )
     assert leaked == 0
+
+
+async def test_a_blocked_request_is_answered_and_kept_but_not_read_again(
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada
+):
+    """The provider's safety filter refused, before a word or half-way: the person is told so, their
+    message stays, and the next question goes without it (else it would be blocked too)."""
+    conv_id = await _conversation(client, fake_llm, ada)
+    url = f"{BASE}/{conv_id}/messages"
+    for said in ([], [TextDelta("First, take")]):
+        fake_llm.queue_turn(PROMPT_VERSION, said, error=AiBlocked())
+        resp = await client.post(url, headers=ada, json={"content": "Something awful"})
+        events = parse_sse(resp.text)
+        assert resp.status_code == 200 and events[-1][0] == "done"
+        assert ("notice", {"code": "blocked"}) in events
+
+    stored = (await client.get(url, headers=ada)).json()
+    assert [m["role"] for m in stored] == ["user", "assistant"] * 2
+    for m in stored[1::2]:
+        assert "guardrail" in m["content"] and "First, take" not in m["content"]
+        assert m["meta"]["degraded"] == ["blocked"] and m["meta"]["model"] == ""
+
+    fake_llm.queue_stream(PROMPT_VERSION, ["Hello."])
+    await client.post(url, headers=ada, json={"content": "Good morning"})
+    sent = repr(fake_llm.converse_calls[-1]["turns"])
+    assert "Good morning" in sent
+    assert "Something awful" not in sent and "guardrail" not in sent

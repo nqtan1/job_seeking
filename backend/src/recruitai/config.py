@@ -34,6 +34,7 @@ AGENTS = (
     "chief",
     "voice_listen",
     "voice_speak",
+    "talk",
 )
 
 

@@ -22,7 +22,7 @@ from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.ai.prompts.flow_team import CHECK_FEATURE
 from recruitai.ai.prompts.session import FEATURE as STEP
 from recruitai.ai.routing import RoutingGateway
-from recruitai.config import ChatModel, get_settings
+from recruitai.config import AgentLLM, ChatModel, get_settings
 from recruitai.modules.agents.helpers.runner import TextResult
 from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
 from recruitai.modules.coach import files, made_files
@@ -451,6 +451,24 @@ async def test_the_picked_model_talks_and_the_rest_keeps_its_own(
     fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hi again.")])
     r = await client.post(f"{CHAT}/{chat}/regenerate", headers=ada)  # no pick
     assert "event: done" in r.text and used[-1]["coach"] != "lite-1"
+
+    # said aloud: the fast model and the spoken rules, unless the person picked a model (ADR 0093)
+    for flag, body, talks in (
+        (True, {"spoken": True}, "talk"),
+        (True, {"spoken": True, "model": "lite-1"}, "lite-1"),
+        (False, {"spoken": True}, None),
+    ):
+        monkeypatch.setattr(get_settings(), "voice_enabled", flag)
+        monkeypatch.setitem(
+            get_settings().agents, "talk", AgentLLM(provider="gemini", model="talk")
+        )
+        fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Hi.")])
+        body = {"content": "Hello", **body}
+        r = await client.post(f"{CHAT}/{chat}/messages", headers=ada, json=body)
+        assert "event: done" in r.text, r.text
+        system = fake_llm.converse_calls[-1]["system"]
+        assert ("This turn is spoken" in system) is flag
+        assert (used[-1]["coach"] == talks) is flag
 
     org, work = await org_of(client, ada), await _work(client, ada)
     sid = UUID(

@@ -6851,6 +6851,12 @@ export interface components {
              * @description One of ``chat_models`` of ``/me``; none = the app chooses (ADR 0079).
              */
             model?: string | null;
+            /**
+             * Spoken
+             * @description Said aloud, and the answer will be: a short, fast one.
+             * @default false
+             */
+            spoken: boolean;
         };
         /**
          * MessageMeta
@@ -6895,7 +6901,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown, sensitive_hidden.
+             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown, sensitive_hidden, blocked.
              */
             degraded?: string[];
             /**

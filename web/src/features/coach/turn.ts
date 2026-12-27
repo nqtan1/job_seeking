@@ -68,7 +68,11 @@ function applyEvent(p: Pending, name: string, data: StreamData): Pending {
     case 'suggestions':
       return { ...p, suggestions: String(data.html ?? '') }
     case 'notice':
-      return { ...p, notices: [...p.notices, String(data.code)] }
+      return {
+        ...p,
+        notices: [...p.notices, String(data.code)],
+        assistant: data.code === 'blocked' ? '' : p.assistant, // the guardrail's reply takes its place
+      }
     case 'proposal':
       return { ...p, proposals: [...p.proposals, cardFromEvent(data)] }
     case 'check':
@@ -131,6 +135,10 @@ async function storedReply(
   return undefined
 }
 
+/** Who hears a spoken turn (ADR 0093): its chat, its words as they come, then how it ended. */
+export type Hearer = { onChat: (id: string) => void; onText: (text: string) => void }
+export type Reply = { cards: number; error?: unknown }
+
 type Start = (id: string, onEvent: OnEvent, signal: AbortSignal) => Promise<void>
 
 /** The files did not arrive, so the message was never sent: no reply to look for. */
@@ -186,31 +194,20 @@ function useEndInView(messages: unknown, pending: unknown) {
   return end
 }
 
-/** One streamed turn at a time, and what is typed in the box meanwhile. `opened`: a new chat's first
- *  reply is stored (by default the page moves to `/chat/:id`). */
-export function useChatTurn(
+/** One streamed turn at a time. `back`: its text and files return to the box. */
+function useRun(
   conversationId: string | undefined,
-  draftJob: string | null,
-  agentId: string | null,
-  initialText: string,
-  messages: unknown,
-  flowId: string | null = null,
+  about: Parameters<typeof createConversation>[0],
+  back: (user: string, files: File[]) => void,
   opened?: (id: string, said: string) => void,
-  scope?: string[],
 ) {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [text, setText] = useState(initialText)
   const [pending, setPending] = useState<Pending>()
   const [error, setError] = useState<unknown>()
   const [said, setSaid] = useSaid()
-  const end = useEndInView(messages, pending)
   const abort = useRef<AbortController>(undefined)
-  const t = useT()
-  const draft = useDraftFiles()
-  const choice = useModelChoice()
   const opening = useOpening()
-  const about = { job_id: draftJob, agent_id: agentId, flow_id: flowId ?? undefined, scope }
 
   useEffect(() => () => abort.current?.abort(), [])
 
@@ -218,8 +215,14 @@ export function useChatTurn(
 
   /** Run one streamed turn. `start` posts to the right endpoint; nothing is stored unless the
    *  reply completes, so on a failure or a stop the user's text and files go back in the box. */
-  const run = async (user: string, files: File[], replacing: boolean, start: Start) => {
-    if (pending) return
+  const run = async (
+    user: string,
+    files: File[],
+    replacing: boolean,
+    start: Start,
+    hearer?: Hearer,
+  ): Promise<Reply> => {
+    if (pending) return { cards: 0 }
     setError(undefined)
     setPending(fresh(user, files, replacing))
     abort.current = new AbortController()
@@ -231,12 +234,21 @@ export function useChatTurn(
     try {
       const id = conversationId ?? (await opening.open(about))
       cid = id
+      hearer?.onChat(id)
       await start(
         id,
         (name, data) => {
           if (name === 'proposal') cards.push(cardFromEvent(data))
+          if (name === 'step') hearer?.onText('\n\n') // say what came before it now
+          if (name === 'notice' && data.code === 'blocked') {
+            answer = '' // the guardrail's reply takes the place of what had come
+            hearer?.onText('\n\n')
+          }
           if (name === 'done') messageId = String(data.message_id ?? '')
-          if (name === 'token') answer += String(data.text ?? '')
+          if (name === 'token') {
+            answer += String(data.text ?? '')
+            hearer?.onText(String(data.text ?? ''))
+          }
           setPending((p) => p && applyEvent(p, name, data))
         },
         abort.current.signal,
@@ -249,6 +261,7 @@ export function useChatTurn(
       setPending(undefined)
       setSaid(answer)
       if (!conversationId) land(id, answer)
+      return { cards: cards.length }
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
       if (stopped) opening.forget() // the server may still answer there
@@ -260,16 +273,47 @@ export function useChatTurn(
       setPending(undefined)
       if (stored) {
         setSaid(stored.content)
+        hearer?.onText(stored.content.slice(answer.length)) // what the cut line kept back
         if (!conversationId) land(cid!, stored.content)
-        return
+        return { cards: cards.length }
       }
-      if (!replacing) {
-        setText(user)
-        draft.reset(files)
+      // a spoken turn that is stopped goes on in the person's next words, not in the box
+      if (!replacing && !(hearer && stopped)) {
+        back(user, files)
       }
-      if (!stopped) setError(e instanceof UploadFailed ? e.cause : e)
+      const why = e instanceof UploadFailed ? e.cause : e
+      if (!stopped && !hearer) setError(why)
+      return { cards: 0, error: stopped ? undefined : why }
     }
   }
+
+  const stop = () => abort.current?.abort()
+  return { run, stop, pending, error, said }
+}
+
+/** A chat's turns, and what is typed in the box meanwhile. `opened`: a new chat's first
+ *  reply is stored (by default the page moves to `/chat/:id`). */
+export function useChatTurn(
+  conversationId: string | undefined,
+  draftJob: string | null,
+  agentId: string | null,
+  initialText: string,
+  messages: unknown,
+  flowId: string | null = null,
+  opened?: (id: string, said: string) => void,
+  scope?: string[],
+) {
+  const [text, setText] = useState(initialText)
+  const t = useT()
+  const draft = useDraftFiles()
+  const choice = useModelChoice()
+  const about = { job_id: draftJob, agent_id: agentId, flow_id: flowId ?? undefined, scope }
+  const back = (user: string, files: File[]) => {
+    setText(user)
+    draft.reset(files)
+  }
+  const { run, stop, pending, error, said } = useRun(conversationId, about, back, opened)
+  const end = useEndInView(messages, pending)
 
   const send = async (content: string) => {
     const files = draft.files
@@ -279,12 +323,23 @@ export function useChatTurn(
     await run(content, files, false, sendWithFiles(content, files, choice.model, t))
   }
 
+  /** What the person said aloud: the answer is short, and heard as it is written. */
+  const say = (content: string, hearer: Hearer) => {
+    setText('')
+    return run(
+      content,
+      [],
+      false,
+      (id, onEvent, signal) => streamMessage(id, content, onEvent, signal, [], choice.model, true),
+      hearer,
+    )
+  }
+
   const regenerate = (userText: string) =>
     conversationId &&
     void run(userText, [], true, (id, onEvent, signal) =>
       regenerateReply(id, onEvent, signal, choice.model),
     )
 
-  const stop = () => abort.current?.abort()
-  return { text, setText, draft, choice, pending, error, said, end, stop, send, regenerate }
+  return { text, setText, draft, choice, pending, error, said, end, stop, send, say, regenerate }
 }

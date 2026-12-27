@@ -589,3 +589,39 @@ def test_a_search_answer_marks_each_passage_with_its_source():
         "Le préavis est de 3 mois.[1] Un usage local peut jouer."
     )
     assert gemini._cited(text, types.GroundingMetadata(), {}) == text
+
+
+async def test_a_safety_refusal_is_blocked_not_an_outage(db_session):
+    from google.genai import types
+
+    from recruitai.ai.gateway import UserTurn, provider_errors
+    from recruitai.core.errors import AiBlocked
+
+    refused = types.GenerateContentResponse(
+        prompt_feedback=types.GenerateContentResponsePromptFeedback(
+            block_reason=types.BlockedReason.SAFETY
+        )
+    )
+    cut = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(finish_reason=types.FinishReason.PROHIBITED_CONTENT)
+        ]
+    )
+
+    async def answer(chunk):
+        yield chunk
+
+    org_id, user_id = await _org_user(db_session)
+    for chunk in (refused, cut):
+        gateway, _ = _stream_gateway(db_session, org_id, user_id, answer(chunk))
+        with pytest.raises(AiBlocked):
+            async for _ in gateway.converse(
+                system="s", turns=[UserTurn("hi")], tools=[], feature="coach@3"
+            ):
+                pass
+
+    class Refused(Exception):  # an OpenAI-compatible server says it in the error
+        code = "content_filter"
+
+    with pytest.raises(AiBlocked), provider_errors(Refused):
+        raise Refused

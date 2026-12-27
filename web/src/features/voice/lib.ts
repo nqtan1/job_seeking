@@ -6,20 +6,21 @@ import type { Recording } from './recorder'
 /** The one answer being said in the whole page, and how to stop it. */
 export const playing: { stop: (() => void) | null } = { stop: null }
 
-const OK = 'voice_ok'
-let agreed = false // also when storage is blocked: for this page only
+/** What the person was told once on this device: dictating, talking (that one sends by itself). */
+type Told = 'voice' | 'talk'
+const agreed = new Set<Told>() // also when storage is blocked: for this page only
 
-const hasAgreed = () => {
+export const hasAgreed = (to: Told) => {
   try {
-    return agreed || localStorage.getItem(OK) === '1'
+    return agreed.has(to) || localStorage.getItem(`${to}_ok`) === '1'
   } catch {
-    return agreed
+    return agreed.has(to)
   }
 }
-const agree = () => {
-  agreed = true
+export const agree = (to: Told) => {
+  agreed.add(to)
   try {
-    localStorage.setItem(OK, '1')
+    localStorage.setItem(`${to}_ok`, '1')
   } catch {
     /* see hasAgreed() */
   }
@@ -31,7 +32,7 @@ export type Dictating =
   // `key` is a sentence of ours, else `error` is shown; `sound` can be sent again
   | { step: 'problem'; key?: VoiceKey; error?: unknown; sound?: Blob }
 
-const micProblem = (error: unknown): VoiceKey => {
+export const micProblem = (error: unknown): VoiceKey => {
   const name = (error as { name?: string } | null)?.name
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'voice.refused'
   return name === 'NotFoundError' ? 'voice.no_mic' : 'voice.broken'
@@ -43,7 +44,8 @@ export const callProblem = (error: unknown): VoiceKey | undefined => {
   const code = (error as { code?: string } | null)?.code
   if (code === 'quota_exceeded') return 'voice.limit'
   if (code === 'email_unverified') return 'voice.unverified'
-  return code?.startsWith('voice_') ? 'voice.invalid' : undefined
+  // a browser's own error has a number there
+  return String(code).startsWith('voice_') ? 'voice.invalid' : undefined
 }
 
 /** A transcript refused. The recording is kept unless sending it again cannot help. */
@@ -145,11 +147,11 @@ export function useDictation(box: Box, fieldRef: RefObject<HTMLTextAreaElement |
     /** The mic button: the first time on this device, a note before the browser asks. */
     press() {
       if (state.step !== 'idle' && state.step !== 'problem') return
-      if (hasAgreed()) void start()
+      if (hasAgreed('voice')) void start()
       else setState({ step: 'note' })
     },
     ok() {
-      agree()
+      agree('voice')
       void start()
     },
     retry: (sound: Blob) => void write(sound, fresh()),

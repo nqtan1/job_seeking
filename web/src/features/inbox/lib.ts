@@ -25,8 +25,9 @@ const LINE_KIND = {
 
 /** Reviews first (they need the person, soonest expiry first as `/today` sends them), then the
  *  newest lines. A posted "waiting for your review" line is left out: the live review stands for it,
- *  and is gone once decided. Pure. */
-export function inboxItems(needs: TodayItem[], messages: Message[]): Item[] {
+ *  and is gone once decided. A reminder opens on what is still to do now, so only the newest one
+ *  stays, and it goes once nothing is (`todo` false). Pure. */
+export function inboxItems(needs: TodayItem[], messages: Message[], todo = true): Item[] {
   const reviews: Item[] = needs.flatMap((n): Item[] => {
     const { run_id, session_id } = n.link.ids
     const base = { kind: 'review' as const, title: n.title, at: n.at }
@@ -53,7 +54,9 @@ export function inboxItems(needs: TodayItem[], messages: Message[]): Item[] {
     ]
   })
   const newest = (a: Item, b: Item) => b.at.localeCompare(a.at)
-  return [...reviews, ...lines.sort(newest)]
+  lines.sort(newest)
+  const reminder = todo ? lines.find((i) => i.kind === 'reminder') : undefined
+  return [...reviews, ...lines.filter((i) => i.kind !== 'reminder' || i === reminder)]
 }
 
 /** Results show failures too: both are how a run ended. */

@@ -136,6 +136,15 @@ class UpstreamUnavailable(AppError):
         super().__init__(detail, code=code, headers=headers)
 
 
+class AiBlocked(UpstreamUnavailable):
+    """The AI provider's own safety filter refused the request or cut its answer (ADR 0092).
+    Asking again with the same words is refused again."""
+
+    status_code = HTTPStatus.UNPROCESSABLE_ENTITY
+    code = "ai_blocked"
+    default_detail = "The guardrail blocked this request."
+
+
 class ProblemDetail(BaseModel):
     """The exact shape ``core.error_handlers`` writes. Only for OpenAPI docs/codegen
     (``responses=`` on a route) — never used to build a real response body."""
