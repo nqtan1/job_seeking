@@ -392,6 +392,22 @@ async def test_consent_over_http_and_the_public_link(
         )  # no auth
         assert ok.status_code == 204 and ok.content == b""
         assert token not in caplog.text and "ada@example.com" not in caplog.text
+
+        async def stop(link: str) -> int:
+            sent = await client.post("/api/public/radar-link", json={"token": link})
+            return sent.status_code
+
+        # Replaying one link, or sending junk, never uses up another person's link.
+        assert [await stop(token) for _ in range(10)] == [204] * 9 + [429]
+        assert {await stop("junk") for _ in range(70)} == {422}
+        bob_me = (await client.get("/api/v1/me", headers=bob)).json()
+        other = service.withdraw_link(
+            secret,
+            org_id=UUID(bob_me["active_org_id"]),
+            user_id=UUID(bob_me["user"]["id"]),
+            ttl_s=60,
+        )
+        assert await stop(other) == 204
     finally:
         settings.radar_link_secret = None
     assert (await client.get(f"{BASE}/consent", headers=ada)).json()[

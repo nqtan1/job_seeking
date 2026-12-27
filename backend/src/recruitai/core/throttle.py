@@ -1,6 +1,6 @@
 """The windows behind every rate limit. ``hit_shared`` (authenticated, per user) counts in the
 ``rate_hits`` table, so the limit holds at any number of API instances (ADR 0041); ``hit`` is a
-sliding window in memory per instance, for the unauthenticated global limit and for processes
+sliding window in memory per instance, for e-mailed links (``limit_link``) and for processes
 without a database engine (unit tests). The DB-backed daily AI quotas (``ai/usage.py``) stay
 the real cost control. No imports from ``auth``: the auth dependency itself calls it."""
 
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from recruitai.config import get_settings
 from recruitai.core import db
 from recruitai.core.db import Base, rows_affected
+from recruitai.core.errors import RateLimited
 
 _MAX_KEYS = 10_000
 _hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
@@ -43,6 +44,13 @@ def hit(name: str, key: str, *, limit: int, per_s: float = 60.0) -> int | None:
         return max(1, int(window[0] + per_s - now) + 1)
     window.append(now)
     return None
+
+
+def limit_link(name: str, owner: str, *, limit: int = 10) -> None:
+    """Bounds the replay of one e-mailed link, per minute. Call it only after the token is known
+    to be real, with the id it belongs to: junk then uses up nobody's quota and adds no key."""
+    if (retry_after := hit(name, owner, limit=limit)) is not None:
+        raise RateLimited(headers={"Retry-After": str(retry_after)})
 
 
 # Fixed window on the DB clock, one atomic upsert: concurrent requests never lose a count.
