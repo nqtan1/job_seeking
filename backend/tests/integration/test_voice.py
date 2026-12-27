@@ -195,13 +195,13 @@ async def test_the_listener_is_told_the_persons_own_names_and_nobody_elses(
         (bob, "uid-bob", "Bob Secret SA"),
     ):
         _, org_id = await _user(db_session, client, who, uid)
-        for title in ("Data " + "x" * 100, "Dev"):
+        for name in (company, "Long " + "x" * 100):
             db_session.add(
                 JobPosting(
                     org_id=org_id,
                     source="manual",
-                    title=title,
-                    company=company,
+                    title="Ingénieur données",
+                    company=name,
                     data={},
                     schema_version=1,
                 )
@@ -212,7 +212,7 @@ async def test_the_listener_is_told_the_persons_own_names_and_nobody_elses(
 
     body = voice.asked[0]["config"].http_options.extra_body
     terms = body["generationConfig"]["audioTranscriptionConfig"]["customVocabulary"]
-    assert sorted(terms) == ["Dassault Systèmes", ("Data " + "x" * 75), "Dev"]
+    assert sorted(terms) == ["Dassault Systèmes", "Long " + "x" * 75]  # no title
 
 
 async def test_a_provider_that_fails_is_a_problem_before_the_sound_and_an_end_after(

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
 import { InboxPage } from '@/features/inbox/InboxPage'
+import { inboxItems } from '@/features/inbox/lib'
 import { quietApp, renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }))
@@ -100,6 +101,7 @@ test('approving a session review calls the approve route, then the work goes on 
 
 test('the filter lives in the URL: a link opens on it, a click changes it', async () => {
   const user = userEvent.setup()
+  apps = [quietApp]
   open('?show=reminder')
   const list = screen.getByRole('region', { name: 'Messages' })
   expect(await within(list).findByText(/Acme: no reply after 8 days/)).toBeInTheDocument()
@@ -111,7 +113,7 @@ test('the filter lives in the URL: a link opens on it, a click changes it', asyn
   expect(within(list).queryByText(/Your job search today/)).not.toBeInTheDocument()
 })
 
-test('an opened reminder lists what is still to do with its next step, or says all is done', async () => {
+test('an opened reminder lists what is still to do with its next step, and is gone once all is done', async () => {
   apps = [quietApp]
   const { unmount } = open('?item=m2')
   const detail = await screen.findByRole('article', { name: 'Your job search today: 1 to do.' })
@@ -121,5 +123,28 @@ test('an opened reminder lists what is still to do with its next step, or says a
 
   apps = [{ ...quietApp, status: 'in_review' }]
   open('?item=m2')
-  expect(await screen.findByText(/Nothing left to do/)).toBeInTheDocument()
+  expect(await screen.findByText(/no longer here/)).toBeInTheDocument()
+  expect(screen.queryByText(/Your job search today/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Reminders/ })).toHaveTextContent('Reminders0')
+})
+
+test('only the newest reminder stays: each would open on the same list', () => {
+  const day = (id: string, d: number) => ({
+    ...line(id, 'reminder', `Reminder ${id}`),
+    created_at: `2026-12-${d}T08:00:00Z`,
+  })
+  const lines = [day('old', 15), line('m1', 'run_done', 'Done.'), day('new', 18)] as Parameters<
+    typeof inboxItems
+  >[1]
+  expect(inboxItems([], lines).map((i) => i.id)).toEqual(['new', 'm1'])
+  expect(inboxItems([], lines, false).map((i) => i.id)).toEqual(['m1'])
+})
+
+test('opening a message far down the list brings it into view', async () => {
+  const seen = vi.fn()
+  Element.prototype.scrollIntoView = seen
+  open('')
+  await userEvent.setup().click(await screen.findByRole('button', { name: /Job radar: done/ }))
+  expect(await screen.findByRole('article', { name: 'Job radar: done.' })).toBeInTheDocument()
+  expect(seen.mock.contexts.at(-1)).toBe(screen.getByRole('article', { name: 'Job radar: done.' }))
 })

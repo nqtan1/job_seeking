@@ -16,6 +16,9 @@ import { renderWithApp } from './utils'
 
 const files = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: files }))
+vi.mock('@/components/reader/PdfPages', () => ({
+  PdfView: (p: { url: string; title: string }) => <p>{`${p.title} drawn from ${p.url}`}</p>,
+}))
 const mocks = vi.hoisted(() => ({
   profile: { data: { id: 'p' } as unknown, isPending: false },
   finish: () => {},
@@ -555,6 +558,6 @@ test('a file the assistant made is a card under its reply that opens it', async 
   expect(card).toHaveTextContent('PDF · 4 KB')
   await userEvent.click(card)
   const pane = await screen.findByRole('dialog')
-  expect(await within(pane).findByTitle('Plan.pdf')).toHaveAttribute('src', '/f')
+  expect(await within(pane).findByText('Plan.pdf drawn from /f')).toBeInTheDocument()
   mocks.messages = undefined
 })
