@@ -85,3 +85,11 @@ newest images (`main.tf`), so the target must be among the last 10 deploys.
 - Connection budget: `api_max_instances x 10 + 10` (worker) must stay under the Cloud SQL `max_connections` of `sql_tier`.
   `db-f1-micro` is the tightest; raise `sql_tier` before raising `api_max_instances` or the worker's `--concurrency`.
 - Suggested prod values (plan only, by hand): `api_min_instances = 1`, `sql_tier` one step above `db-f1-micro`.
+
+## Traps and scans
+- **Scan alert** (`recruitai_probe`): more than 10 requests a minute on the API for `.env`, `.git`, dumps or WordPress paths.
+  Nothing is blocked: many people share one IP, and a hostile page can make a visitor's browser request `/.env`.
+- **Decoy secret**: set `canary_secret_id` in the untracked `envs/<env>.tfvars` (never in git, this repo is public), apply, then
+  give it a fake value by hand: `openssl rand -base64 24 | gcloud secrets versions add <id> --data-file=- --project <project>`.
+  Any read, refused ones included, e-mails `alert_email`. Test it once: `gcloud secrets versions access latest --secret <id>`.
+  It catches a stolen account that goes through the project's secrets, not a break-in that stays inside the app.

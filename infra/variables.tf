@@ -147,3 +147,9 @@ variable "rag_model_servers" {
   type        = list(string)
   default     = []
 }
+
+variable "canary_secret_id" {
+  description = "Name of a decoy secret nothing uses; reading it e-mails alert_email. Pick a tempting name and keep it out of git. Empty = off."
+  type        = string
+  default     = ""
+}
