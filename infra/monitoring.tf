@@ -280,8 +280,9 @@ resource "google_monitoring_alert_policy" "worker_down" {
       filter   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.worker_heartbeat.name}\" AND resource.type=\"cloud_run_worker_pool\""
       duration = "7200s"
       aggregations {
-        alignment_period   = "3600s"
-        per_series_aligner = "ALIGN_SUM"
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM" # each deploy starts a new series: the old revision going quiet is not a dead worker
       }
     }
   }
