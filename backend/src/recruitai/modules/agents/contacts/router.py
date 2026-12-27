@@ -23,7 +23,7 @@ from recruitai.core.errors import (
     ValidationFailed,
     problem_responses,
 )
-from recruitai.core.ratelimit import limit_public, limit_sensitive
+from recruitai.core.ratelimit import limit_sensitive
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.agents.base import Strict
 from recruitai.modules.agents.contacts import service
@@ -133,12 +133,9 @@ def _page(
     return HTMLResponse(_PAGE.format(app=app, title=title, text=text, form=form))
 
 
-# Own buckets: a flood on the confirm page must never lock people out of unsubscribing.
-public = [Depends(limit_public("email_confirm", limit=120))]
-public_stop = [Depends(limit_public("email_unsubscribe", limit=600))]
-
-
-@public_router.get("/confirm", response_class=HTMLResponse, dependencies=public)
+# No shared limit on these pages: one visitor could use it up and lock everyone else out. The GETs
+# are static, a wrong token costs one indexed read, and a real token works once.
+@public_router.get("/confirm", response_class=HTMLResponse)
 async def confirm_page(t: Annotated[str, Query(max_length=100)]) -> HTMLResponse:
     return _page(
         "Confirm this address",
@@ -149,7 +146,7 @@ async def confirm_page(t: Annotated[str, Query(max_length=100)]) -> HTMLResponse
     )
 
 
-@public_router.post("/confirm", response_class=HTMLResponse, dependencies=public)
+@public_router.post("/confirm", response_class=HTMLResponse)
 async def confirm(
     t: Annotated[str, Query(max_length=100)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -163,9 +160,7 @@ async def confirm(
     )
 
 
-@public_router.get(
-    "/unsubscribe", response_class=HTMLResponse, dependencies=public_stop
-)
+@public_router.get("/unsubscribe", response_class=HTMLResponse)
 async def unsubscribe_page(t: Annotated[str, Query(max_length=100)]) -> HTMLResponse:
     return _page(
         "Stop these emails",
@@ -176,9 +171,7 @@ async def unsubscribe_page(t: Annotated[str, Query(max_length=100)]) -> HTMLResp
     )
 
 
-@public_router.post(
-    "/unsubscribe", response_class=HTMLResponse, dependencies=public_stop
-)
+@public_router.post("/unsubscribe", response_class=HTMLResponse)
 async def unsubscribe(
     t: Annotated[str, Query(max_length=100)],
     db: Annotated[AsyncSession, Depends(get_db)],

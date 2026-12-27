@@ -1341,6 +1341,11 @@ async def test_email_goes_only_to_confirmed_addresses_and_stops_when_asked(
     unsub = sent.context["unsubscribe_url"].split("/api/public", 1)[1]
     assert "Stop these emails" in (await client.get("/api/public" + unsub)).text
 
+    # a flood of wrong tokens never locks a real link out (there used to be one shared limit)
+    for _ in range(130):
+        flood = await client.post("/api/public/email/confirm?t=junk")
+        assert "not valid" in flood.text
+
     # the address asks to stop: blocked for everyone, gone from the list, cannot be added again
     assert "Done" in (await client.post("/api/public" + unsub)).text
     assert (await run("friend@example.com"))["error_code"] == "recipient_not_allowed"

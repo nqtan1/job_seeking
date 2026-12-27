@@ -11,9 +11,9 @@ PUBLIC = {
     "/ready": "readiness, no data",
     "/api/ping": "warm-up, no data",
     "/api/v1/demo/status": "two public feature flags for the landing page, no data",
-    "/api/public/radar-link": "HMAC-signed e-mailed link, rate-limited",
-    "/api/public/email/confirm": "one-time e-mailed token (hashed), rate-limited",
-    "/api/public/email/unsubscribe": "e-mailed unsubscribe token, rate-limited",
+    "/api/public/radar-link": "HMAC-signed e-mailed link, rate-limited per link",
+    "/api/public/email/confirm": "one-time e-mailed token (hashed)",
+    "/api/public/email/unsubscribe": "one-time e-mailed unsubscribe token",
     "/_dev/storage/{key:path}": "HMAC-signed link; mounted only with local storage (ENV=local)",
 }
 # Routes that check the token but skip the org context (so also its blocked-user check).

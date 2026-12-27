@@ -28,6 +28,17 @@ resource "google_logging_metric" "admin_action" {
   }
 }
 
+# Someone looks for leaked files on the API (.env, .git, dumps, WordPress). Lone bots do this all day,
+# so only a burst alerts. Paths outside /api/** are answered by Hosting and never reach this log.
+resource "google_logging_metric" "probe" {
+  name   = "recruitai_probe"
+  filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"recruitai-api\" AND jsonPayload.message=\"http_request\" AND jsonPayload.status=404 AND jsonPayload.path=~\"(?i)(/[.](env|git|aws|ssh|svn)|/wp-|/phpmyadmin|[.](sql|bak|php|pem)$)\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
 locals {
   run_api = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"recruitai-api\""
   alerts = {
@@ -78,6 +89,16 @@ locals {
         denominator = null
         aligner     = "ALIGN_SUM"
         threshold   = 5
+        duration    = "0s"
+      }
+    }
+    probe = {
+      name = "Scan for leaked files: more than 10 hits in a minute"
+      cond = {
+        filter      = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.probe.name}\" AND resource.type=\"cloud_run_revision\""
+        denominator = null
+        aligner     = "ALIGN_SUM"
+        threshold   = 10
         duration    = "0s"
       }
     }
@@ -263,5 +284,54 @@ resource "google_monitoring_alert_policy" "worker_down" {
         per_series_aligner = "ALIGN_SUM"
       }
     }
+  }
+}
+
+# A secret nothing uses: whoever reads it is somewhere they should not be. Its name lives only in the
+# untracked tfvars (this repo is public). Terraform never holds its value: refreshing a
+# secret_version reads it, so every plan would set the alarm off.
+resource "google_secret_manager_secret" "canary" {
+  count     = var.canary_secret_id == "" ? 0 : 1
+  secret_id = var.canary_secret_id
+  labels    = local.labels
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+  depends_on = [google_project_service.api]
+}
+
+# Reads of secrets are not logged by default. Also a record of who read the real ones.
+resource "google_project_iam_audit_config" "secrets" {
+  count   = var.canary_secret_id == "" ? 0 : 1
+  project = var.project_id
+  service = "secretmanager.googleapis.com"
+  audit_log_config {
+    log_type = "DATA_READ"
+  }
+}
+
+# Refused reads are logged too, so an attempt without the right is enough.
+resource "google_monitoring_alert_policy" "canary" {
+  count                 = var.canary_secret_id == "" ? 0 : 1
+  display_name          = "recruitai-${var.env}: Somebody read the decoy secret"
+  combiner              = "OR"
+  severity              = "CRITICAL"
+  notification_channels = [google_monitoring_notification_channel.email.id]
+  user_labels           = local.labels
+  conditions {
+    display_name = "decoy secret accessed"
+    condition_matched_log {
+      filter = "protoPayload.serviceName=\"secretmanager.googleapis.com\" AND protoPayload.methodName:\"AccessSecretVersion\" AND protoPayload.resourceName:\"/secrets/${var.canary_secret_id}/\""
+    }
+  }
+  alert_strategy {
+    notification_rate_limit { period = "300s" }
+  }
+  documentation {
+    content = "Nothing in RecruitAI reads this secret. Find the account in the log entry (protoPayload.authenticationInfo), disable it, then change every secret it could read."
   }
 }
