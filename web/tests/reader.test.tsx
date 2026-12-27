@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { PdfView } from '@/components/reader/PdfPages'
 import { Reader } from '@/components/reader/Reader'
 import { pagePx } from '@/components/reader/fit'
 import type { DocumentPages } from '@/components/reader/types'
@@ -13,12 +14,19 @@ const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 
 const getPage = vi.fn(async () => ({
-  getViewport: () => ({ width: 300, height: 424 }),
+  getViewport: () => ({
+    width: 300,
+    height: 400,
+    convertToViewportPoint: (x: number, y: number) => [x, 400 - y],
+  }),
+  getTextContent: async () => ({
+    items: [{ str: 'Bonjour', transform: [1, 0, 0, 1, 30, 300], width: 60, height: 20 }],
+  }),
   render: () => ({ cancel: vi.fn(), promise: Promise.resolve() }),
 }))
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
-  getDocument: () => ({ promise: Promise.resolve({ getPage }), destroy: vi.fn() }),
+  getDocument: () => ({ promise: Promise.resolve({ getPage, numPages: 2 }), destroy: vi.fn() }),
 }))
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.js' }))
 
@@ -180,6 +188,16 @@ describe('Reader', () => {
     expect(frame.getAttribute('srcdoc')).toContain('Saved page')
     expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('shows a file by its link alone: every page, its text in place, no iframe', async () => {
+    render(<PdfView url="https://files.example/plan.pdf" title="plan.pdf" />)
+    expect(await screen.findByRole('group', { name: 'plan.pdf' })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(2))
+    const word = pageEl(1).querySelector('span')!
+    expect(word).toHaveTextContent('Bonjour')
+    expect([word.style.left, word.style.top, word.style.width]).toEqual(['10%', '20%', '20%'])
+    expect(document.querySelector('iframe')).toBeNull()
   })
 
   it('keeps pdf.js out of the first-load bundle (only a lazy import inside the reader)', () => {

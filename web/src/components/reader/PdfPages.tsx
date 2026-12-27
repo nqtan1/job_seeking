@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
+import { Skeleton } from '@/components/Skeleton'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { HighlightLayer } from './HighlightLayer'
 import { boxStyle } from './fit'
+import { useReaderText } from './messages'
 import type { CitePoint, PageData } from './types'
 
 /** pdf.js and its worker load here, on first use: the first-page bundle never contains them.
@@ -110,21 +112,14 @@ function TextLayer({ page }: { page: PageData }) {
   )
 }
 
-export function PdfPages(p: {
-  pages: PageData[]
-  fileUrl: string
-  /** CSS width of one page. */
-  width: string
-  zoom: number
-  cite?: CitePoint
-  onMount: (n: number, el: HTMLElement | null) => void
-}) {
+/** The open file, or why it did not open. */
+function usePdf(url: string) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState<unknown>(null)
   useEffect(() => {
     let gone = false
     let task: PDFDocumentLoadingTask | undefined
-    openPdf(p.fileUrl)
+    openPdf(url)
       .then((t) => {
         task = t
         if (gone) void t.destroy()
@@ -138,7 +133,93 @@ export function PdfPages(p: {
       gone = true
       void task?.destroy()
     }
-  }, [p.fileUrl])
+  }, [url])
+  return { pdf, error }
+}
+
+/** A page's size and its text with where it stands, read from the file itself. */
+async function readPage(pdf: PDFDocumentProxy, n: number): Promise<PageData> {
+  const page = await pdf.getPage(n)
+  const view = page.getViewport({ scale: 1 })
+  const { width, height } = view
+  const { items } = await page.getTextContent()
+  const boxes = items.flatMap((i) => {
+    if (!('str' in i) || !i.str.trim()) return []
+    const [x, y] = [i.transform[4] as number, i.transform[5] as number]
+    const [x1, y1] = view.convertToViewportPoint(x, y)
+    const [x2, y2] = view.convertToViewportPoint(x + i.width, y + i.height)
+    return [
+      {
+        x: Math.min(x1, x2) / width,
+        y: Math.min(y1, y2) / height,
+        w: Math.abs(x2 - x1) / width,
+        h: Math.abs(y2 - y1) / height,
+        text: i.str,
+      },
+    ]
+  })
+  return { n, width, height, boxes, text: boxes.map((b) => b.text).join(' ') }
+}
+
+const ignore = () => {}
+
+/** A PDF by its link alone, drawn by us: a phone's browser often shows none in an iframe. */
+export function PdfView({ url, title }: { url: string; title: string }) {
+  const t = useReaderText()
+  const { pdf, error } = usePdf(url)
+  const [pages, setPages] = useState<PageData[]>([])
+  const [failed, setFailed] = useState<unknown>(null)
+  useEffect(() => {
+    if (!pdf) return
+    let gone = false
+    const read = async () => {
+      // one by one: the first page shows while a long file is still being read
+      for (let n = 1; n <= pdf.numPages && !gone; n++) {
+        const page = await readPage(pdf, n)
+        if (!gone) setPages((all) => [...all.slice(0, n - 1), page])
+      }
+    }
+    read().catch((e: unknown) => !gone && setFailed(e))
+    return () => {
+      gone = true
+    }
+  }, [pdf])
+  const wrong = error ?? failed
+  if (!pages.length && !wrong)
+    return (
+      <div role="status" aria-label={t('reader.loading')}>
+        <Skeleton className="h-60 w-full" />
+      </div>
+    )
+  return (
+    <>
+      <ErrorMessage error={wrong} />
+      {pages.length > 0 && (
+        <div
+          role="group"
+          aria-label={title}
+          tabIndex={0}
+          className="max-h-[70dvh] overflow-y-auto border border-rule bg-paper [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-vermilion"
+        >
+          {pages.map((page) => (
+            <Page key={page.n} page={page} pdf={pdf} width="100cqw" zoom={1.5} onMount={ignore} />
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function PdfPages(p: {
+  pages: PageData[]
+  fileUrl: string
+  /** CSS width of one page. */
+  width: string
+  zoom: number
+  cite?: CitePoint
+  onMount: (n: number, el: HTMLElement | null) => void
+}) {
+  const { pdf, error } = usePdf(p.fileUrl)
   return (
     <>
       <ErrorMessage error={error} />
