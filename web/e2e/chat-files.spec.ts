@@ -82,6 +82,12 @@ test('a chat makes the PDF it is asked for and shows it under its reply', async 
   const link = page.getByRole('link', { name: 'Open the file' })
   const made = await page.request.get((await link.getAttribute('href'))!)
   expect((await made.body()).subarray(0, 5).toString()).toBe('%PDF-')
+  // drawn by the app, not by the browser's own viewer: a phone has none inside a page
+  const shown = page.getByRole('group', { name: 'Study plan.pdf' })
+  await expect(shown.locator('canvas').first()).toBeVisible()
+  await expect(shown.locator('[data-page="1"] span').first()).toBeAttached() // its text, to select
+  const spill = `document.documentElement.scrollWidth - document.documentElement.clientWidth`
+  expect(await page.evaluate(spill)).toBeLessThanOrEqual(0)
   await expectNoA11yViolations(page)
 })
 
