@@ -6901,7 +6901,7 @@ export interface components {
             search_suggestions_html?: string | null;
             /**
              * Degraded
-             * @description Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, check_failed, file_not_shown, sensitive_hidden, blocked.
+             * @description Notice codes: web_unavailable, web_failed, step_limit, turn_timeout, tool_error, check_failed, file_not_shown, sensitive_hidden, blocked.
              */
             degraded?: string[];
             /**
@@ -14483,6 +14483,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 latest?: boolean;
+                /** @description The newest message you have (empty: none). Waits up to 20 s for a newer one: how a page whose stream was cut gets its answer. */
+                after?: string | null;
             };
             header?: {
                 "X-Org-Id"?: string | null;

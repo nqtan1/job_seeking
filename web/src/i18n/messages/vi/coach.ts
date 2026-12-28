@@ -166,6 +166,8 @@ export default {
   'coach.action.code.routine_ambiguous':
     'Có nhiều quy trình trùng tên này. Hãy nói rõ quy trình nào.',
   'coach.inbox.open': 'Mở',
+  'coach.notice.web_failed': 'Một lần tìm trên web bị lỗi nên câu trả lời có thể chưa đầy đủ.',
+  'coach.notice.line_lost': 'Mất kết nối. Đang lấy lại câu trả lời…',
   'coach.notice.web_unavailable': 'Mô hình này không hỗ trợ tìm kiếm trên web.',
   'coach.notice.step_limit': 'Đã đạt giới hạn số bước tìm kiếm: trả lời theo những gì tìm được.',
   'coach.notice.turn_timeout': 'Việc này mất quá nhiều thời gian: trả lời theo những gì tìm được.',

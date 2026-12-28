@@ -160,6 +160,8 @@ export const coach = {
   'coach.action.code.routine_not_found': 'No flow has that name.',
   'coach.action.code.routine_ambiguous': 'Several flows match that name. Say which one.',
   'coach.inbox.open': 'Open',
+  'coach.notice.web_failed': 'A web search failed, so this answer may be less complete.',
+  'coach.notice.line_lost': 'The connection dropped. Getting the answer back…',
   'coach.notice.web_unavailable': 'Web research is unavailable with this model.',
   'coach.notice.step_limit': 'Reached the research step limit: answered with what was found.',
   'coach.notice.turn_timeout': 'This took too long: answered with what was found.',

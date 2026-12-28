@@ -235,7 +235,7 @@ class MessageMeta(BaseModel):
     )
     degraded: list[str] = Field(
         default_factory=list,
-        description="Notice codes: web_unavailable, step_limit, turn_timeout, tool_error, "
+        description="Notice codes: web_unavailable, web_failed, step_limit, turn_timeout, tool_error, "
         "check_failed, file_not_shown, sensitive_hidden, blocked.",
     )
     actions: list[ProposalMeta] = Field(
