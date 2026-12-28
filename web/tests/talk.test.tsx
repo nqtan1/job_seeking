@@ -315,3 +315,25 @@ test('speech is told from the noise of the room, and from a click', () => {
   expect(feed(0.05, 900)).toEqual([])
   expect(feed(0.05, 200)).toEqual(['end'])
 })
+
+test('in a noisy room a turn still ends about a second after the last word', () => {
+  // the same noise every time: a room whose loudness jumps by a few decibels, as real ones do
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const jump = (db: number) => 10 ** (((random() + random() + random() - 1.5) * 2 * db) / 20)
+  const room = () => 0.01 * jump(3)
+  for (let talk = 0; talk < 20; talk++) {
+    const vad = new Vad()
+    for (let i = 0; i < 100; i++) vad.hear(room())
+    let early = 0
+    for (let word = 0; word < 12; word++) {
+      for (let i = 0; i < 7; i++) if (vad.hear(0.08 * jump(3)) === 'end') early++
+      for (let i = 0; i < 5; i++) if (vad.hear(room()) === 'end') early++
+    }
+    expect(vad.speaking).toBe(true)
+    expect(early).toBe(0) // the gaps between the words are not the end
+    let looks = 0
+    while (vad.hear(room()) !== 'end' && looks < 2000) looks++
+    expect(looks * 50).toBeLessThan(2000)
+  }
+})

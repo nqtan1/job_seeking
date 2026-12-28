@@ -22,7 +22,7 @@ An AI companion for your job search. Upload your CV once, then let RecruitAI fin
 3. Speak or tap to interrupt an answer. **End** stops the talk; so do leaving the chat and a minute of silence.
 
 - Speak English, French or Vietnamese, and change when you like: the answer follows the language of what you just said.
-- In a noisy place the end of a sentence can be missed: tap **Send now**, or use a headset.
+- In a very loud place the end of a sentence can be missed: tap **Send now**, or use a headset.
 - A card (a calendar event, for example) is confirmed by a tap, never by a spoken yes.
 - Sound goes to Google (Vertex AI, in the EU) and is not kept. Each person has a daily limit: about 30 minutes of long dictations and 15 minutes of answers read aloud.
 
