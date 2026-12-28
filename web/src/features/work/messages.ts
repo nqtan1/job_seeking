@@ -4,6 +4,8 @@ import { toolText } from '@/lib/tools'
 
 const work = defineMessages({
   en: {
+    'work.agents': 'The agents at work',
+    'work.step.split_work': 'Agents worked at the same time',
     'work.todo': 'To-do list: {done} of {all} done',
     'work.todo_label': 'To-do list',
     'work.todo.todo': 'to do',
@@ -91,6 +93,8 @@ const work = defineMessages({
     'work.read_s': '{s} s',
   },
   fr: {
+    'work.agents': 'Les agents au travail',
+    'work.step.split_work': 'Des agents ont travaillé en même temps',
     'work.todo': 'Liste des tâches : {done} sur {all} faites',
     'work.todo_label': 'Liste des tâches',
     'work.todo.todo': 'à faire',
@@ -180,6 +184,8 @@ const work = defineMessages({
     'work.read_s': '{s} s',
   },
   vi: {
+    'work.agents': 'Các agent đang làm',
+    'work.step.split_work': 'Các agent làm cùng lúc',
     'work.todo': 'Danh sách việc: xong {done}/{all}',
     'work.todo_label': 'Danh sách việc',
     'work.todo.todo': 'chưa làm',
@@ -288,11 +294,13 @@ export function useStepName() {
       ? t('work.step.plan')
       : title === 'answer'
         ? t('work.step.answer')
-        : (tool ?? title) === 'check_todo'
-          ? t('work.step.check_todo')
-          : (tool ?? title) === 'read_chat_file'
-            ? tt('coach.tool.read_chat_file')
-            : (tool ?? title) === 'make_file'
-              ? tt('coach.tool.make_file')
-              : toolText(tt, tool ?? title, 'name')
+        : (tool ?? title) === 'split_work'
+          ? t('work.step.split_work')
+          : (tool ?? title) === 'check_todo'
+            ? t('work.step.check_todo')
+            : (tool ?? title) === 'read_chat_file'
+              ? tt('coach.tool.read_chat_file')
+              : (tool ?? title) === 'make_file'
+                ? tt('coach.tool.make_file')
+                : toolText(tt, tool ?? title, 'name')
 }

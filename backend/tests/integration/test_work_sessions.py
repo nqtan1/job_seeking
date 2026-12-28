@@ -260,7 +260,7 @@ async def test_each_limit_and_a_refusal_stop_the_session_with_their_reason(
     org, sid = await start(client, ada)
     await db_session.execute(
         text(
-            "UPDATE sessions SET started_at = now() - interval '16 minutes' WHERE id = :s"
+            "UPDATE sessions SET started_at = now() - interval '21 minutes' WHERE id = :s"
         ),
         {"s": sid},
     )
@@ -1053,3 +1053,190 @@ async def test_an_unfinished_list_never_loses_the_answer(
     assert (await state(db_session, sid))[0][:2] == ("done", "ok")
     assert "You have 2 left" in fake_llm.calls[-1].parts[-1].text
     assert await _todo(client, ada, sid) == [(1, "todo", "")]  # shown as not done
+
+
+# --- agents that share a work -------------------------------------------------------------------
+
+
+async def work_off(db: AsyncSession, llm, org: UUID) -> int:
+    """Run every queued step of the org like the workers would, the oldest first."""
+    ran = 0
+    queued = text(
+        "SELECT session_id FROM session_steps WHERE org_id = :o AND state = 'queued' ORDER BY id"
+    )
+    while sids := list(await db.scalars(queued, {"o": org})):
+        for sid in sids:
+            await loop.step(db, llm, org_id=org, session_id=sid)
+            ran += 1
+    return ran
+
+
+def split(*tasks: str) -> Next:
+    plan = pick("split_work", **{f"part_{i}": t for i, t in enumerate(tasks, 1)})
+    return listed(plan, *(TodoItem(text=t, state="doing") for t in tasks))
+
+
+async def parts(db: AsyncSession, sid: UUID) -> list[tuple]:
+    rows = await db.execute(
+        text(
+            "SELECT id, status, reason, part, step_limit, ai_uses FROM sessions"
+            " WHERE parent_id = :s ORDER BY id"
+        ),
+        {"s": sid},
+    )
+    return [tuple(r) for r in rows]
+
+
+async def test_agents_share_a_work_each_with_its_own_context_and_the_session_writes_one_answer(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, bob
+):
+    org, sid = await start(client, ada, "Compare the rent in Lyon and in Porto")
+    found = "https://search.example.test/" + "r" * 200
+    for plan in (
+        split("Rent in Lyon", "Rent in Porto"),
+        pick("web_search", query="rent lyon"),  # the first agent
+        pick("echo_test", q="porto"),  # the second one, at the same time
+        answer(
+            "900 EUR ([s](https://sources.example/1), [x](https://made.example.test/up))"
+        ),
+        answer("1,000 EUR"),
+        listed(
+            answer("Lyon is cheaper ([s](https://sources.example/1))."),
+            TodoItem(n=1, state="done", note="900"),
+            TodoItem(n=2, state="done", note="1,000"),
+        ),
+    ):
+        fake_llm.queue(FEATURE, plan)
+    fake_llm.queue_ground(GroundedAnswer("900 EUR", [Source("s", found)], []))
+
+    assert await work_off(db_session, fake_llm, org) == 6
+    session, steps = await state(db_session, sid)
+    assert session == ("done", "ok", None, 7)  # 6 steps and a search, whoever made them
+    assert [s[:3] for s in steps] == [(1, "ok", "split_work"), (2, "ok", None)]
+    # each agent saw its own part, and nothing of the other's work
+    seen = [" ".join(p.text for p in c.parts) for c in fake_llm.calls]
+    systems = [c.system for c in fake_llm.calls]
+    assert "split_work" in seen[0] and "You do one part" not in systems[0]
+    for n, (mine, other) in {1: ("Lyon", "Porto"), 3: ("Lyon", "porto")}.items():
+        assert f'<data name="your part">\nRent in {mine}' in seen[n]
+        assert "You do one part" in systems[n]
+        assert "split_work:" not in seen[n] and '<data name="todo">' not in seen[n]
+        assert f"echo {other}" not in seen[n] and "Rent in Porto" not in seen[n]
+    # the session read both reports; the link nobody found is gone, the real one is short
+    assert "part_1" in seen[5] and "1,000 EUR" in seen[5]
+    assert "https://sources.example/1" in seen[5] and "made.example.test" not in seen[5]
+    work = (await client.get(f"{BASE}/works", headers=ada)).json()["items"][0]["id"]
+    detail = (await client.get(f"{BASE}/works/{work}", headers=ada)).json()
+    assert detail["messages"][-1]["text"] == f"Lyon is cheaper ([s]({found}))."
+    assert len(detail["messages"]) == 2  # the reports are not messages
+    assert [s["id"] for s in detail["sessions"]] == [
+        str(sid)
+    ]  # nor sessions of their own
+    assert await _told(db_session, "run_done") == ["Paper: done."]
+
+    # watched live on the session's own stream, then kept with its step
+    r = await client.get(f"{BASE}/runs/session/{sid}/events", headers=ada)
+    events = [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
+    shown = [e["step"]["agents"] for e in events if "agents" in e["step"]]
+    assert [a["title"] for a in shown[0]] == ["Rent in Lyon", "Rent in Porto"]
+    assert ("web_search", "running") in {(a["tool_id"], a["state"]) for a in shown[1]}
+    assert [a["state"] for a in shown[-1]] == ["done", "done"]
+    read = (await client.get(f"{BASE}/sessions/{sid}/steps", headers=ada)).json()
+    first = read[0]["agents"][0]
+    assert (first["title"], first["state"], first["steps"]) == (
+        "Rent in Lyon",
+        "done",
+        2,
+    )
+    url = f"{BASE}/sessions/{first['id']}/steps"
+    assert (await client.get(url, headers=ada)).json()[0]["tool_id"] == "web_search"
+    assert (await client.get(url, headers=bob)).status_code == 404
+
+
+async def test_an_agent_only_reads_never_waits_and_its_failure_does_not_stop_the_others(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+):
+    org, sid = await start(client, ada)
+    leak = "https://example.test/a?q=secret"
+    for plan in (
+        split("One", "Two"),
+        pick("send_test", to="x@example.test"),  # one: not a tool it has
+        pick("echo_test", q="x"),  # two: the same call again and again ends it
+        pick("read_page", url=leak),  # one: would wait for the person, it goes on without
+        pick("echo_test", q="x"),
+        answer("Report one."),
+        pick("echo_test", q="x"),
+        listed(answer("One only."), TodoItem(n=1, state="done"), TodoItem(n=2, state="skipped")),
+    ):  # fmt: skip
+        fake_llm.queue(FEATURE, plan)
+    await work_off(db_session, fake_llm, org)
+
+    assert sent == []
+    one, two = await parts(db_session, sid)
+    assert one[1:3] == ("done", "ok") and two[1:3] == ("failed", "repeat")
+    states = [s[1:] for s in (await state(db_session, one[0]))[1]]
+    assert states[0] == ("failed", "send_test", "not_configured")
+    assert states[1] == ("failed", "read_page", "needs_review")
+    assert (await state(db_session, sid))[0][:2] == ("done", "ok")
+    said = " ".join(p.text for p in fake_llm.calls[-1].parts)
+    assert "Report one." in said and "Not finished" in said
+    assert (
+        await _told(db_session, "run_failed") == []
+    )  # the person hears of the work only
+
+
+async def test_agents_share_what_is_left_of_the_budget(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "session_max_ai_uses", 12)  # 11 left: 4 each, 3 kept
+    org, sid = await start(client, ada)
+    fake_llm.queue(FEATURE, split("One", "Two", "Three"))
+    assert await run(db_session, fake_llm, org, sid) == 1
+    assert [(p[3], p[4]) for p in await parts(db_session, sid)] == [
+        ("One", 4),
+        ("Two", 4),
+    ]
+    for i in range(8):
+        fake_llm.queue(FEATURE, pick("echo_test", q=str(i)))
+    skipped = [TodoItem(n=n, state="skipped") for n in (1, 2, 3)]
+    fake_llm.queue(FEATURE, listed(answer("Best I have."), *skipped))
+    await work_off(db_session, fake_llm, org)
+    assert {p[1:3] for p in await parts(db_session, sid)} == {("failed", "cap_reached")}
+    session, steps = await state(db_session, sid)
+    assert session[3] == 10 and steps[0] == (1, "failed", "split_work", "parts_failed")
+    assert "split_work:" not in " ".join(p.text for p in fake_llm.calls[-1].parts)
+
+    # too little left for two agents: the tool is not offered, and refused if picked anyway
+    monkeypatch.setattr(settings, "session_max_ai_uses", 11)
+    org, sid = await start(client, ada)
+    fake_llm.queue(FEATURE, split("One", "Two"))
+    fake_llm.queue(FEATURE, listed(answer("Alone."), *skipped[:2]))
+    await run(db_session, fake_llm, org, sid)
+    first = " ".join(p.text for p in fake_llm.calls[-2].parts)
+    assert "split_work:" not in first
+    assert (await state(db_session, sid))[1][0][1:] == (
+        "failed",
+        "split_work",
+        "cap_reached",
+    )
+
+
+async def test_a_session_goes_on_when_an_agents_worker_dies(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await start(client, ada)
+    fake_llm.queue(FEATURE, split("One", "Two"))
+    await run(db_session, fake_llm, org, sid)
+    # a second delivery of the step that split the work changes nothing
+    assert await loop.step(db_session, fake_llm, org_id=org, session_id=sid) is False
+    assert (await state(db_session, sid))[1] == [(1, "acting", "split_work", None)]
+    one, two = await parts(db_session, sid)
+    fake_llm.queue(FEATURE, answer("Report two."))
+    await loop.step(db_session, fake_llm, org_id=org, session_id=two[0])
+    assert (await state(db_session, sid))[0][0] == "running"
+    await review.fail(db_session, org_id=org, session_id=one[0], code="session_failed")
+    fake_llm.queue(FEATURE, answer("Half."))
+    fake_llm.queue(FEATURE, answer("Half."))  # its list has open items: asked once more
+    await run(db_session, fake_llm, org, sid)
+    assert (await state(db_session, sid))[0][:2] == ("done", "ok")

@@ -449,3 +449,53 @@ test('a session that stopped shows what its list had left', async () => {
   renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
   expect(await screen.findByText('Rent in Porto')).toBeVisible()
 })
+
+test('agents that share a step show their part and what each does, then their steps', async () => {
+  const agent = (id: string, title: string, state: string, tool: string | null) => ({
+    id,
+    title,
+    state,
+    tool_id: tool,
+    steps: 1,
+  })
+  let push: (s: string) => void = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start: (c) => void (push = (s) => c.enqueue(new TextEncoder().encode(s))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+  const shared = (seq: number, state: 'running' | 'ok', agents?: object[]) => {
+    const e = ev(seq, 'step', 'a', 'split_work', state)
+    return { ...e, step: { ...e.step, ...(agents ? { agents } : {}) } } as RunEvent
+  }
+  db.messages = [msg('m1', 'person', 'Compare them')]
+  db.sessions = [session('running')]
+  const view = renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await screen.findByRole('region', { name: 'Live steps' })
+  const two = [
+    agent('p1', 'Rent in Lyon', 'running', 'web_search'),
+    agent('p2', 'Porto', 'done', null),
+  ]
+  act(() => push(sse(shared(1, 'running', two))))
+  const list = await screen.findByRole('list', { name: 'The agents at work' })
+  const [one, other] = within(list).getAllByRole('listitem')
+  expect(one).toHaveTextContent(/Rent in Lyon.*running/)
+  expect(one).toHaveTextContent(/web/i)
+  expect(other).toHaveTextContent('Portodone')
+  // the end of the step comes without them: they stay
+  act(() => push(sse(shared(2, 'ok'))))
+  expect(screen.getByRole('list', { name: 'The agents at work' })).toBeInTheDocument()
+  view.unmount()
+
+  db.sessions = [session('done')]
+  db.steps = [step('a', 1, 'split_work', 'ok', { agents: two })]
+  renderWithApp(<WorkPage />, { at: '/work/w1?pane=steps&session=s1', path: '/work/:id' })
+  const summary = await screen.findByText('Rent in Lyon')
+  const details = summary.closest('details')!
+  details.open = true
+  fireEvent(details, new Event('toggle'))
+  await waitFor(() =>
+    expect(mocks.GET).toHaveBeenCalledWith('/api/v1/sessions/{session_id}/steps', {
+      params: { path: { session_id: 'p1' } },
+    }),
+  )
+})

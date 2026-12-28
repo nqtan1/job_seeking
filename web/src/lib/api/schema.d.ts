@@ -8405,6 +8405,12 @@ export interface components {
              * @default []
              */
             todo: components["schemas"]["TodoItem"][];
+            /**
+             * Agents
+             * @description The agents that shared the step, when it split the work.
+             * @default []
+             */
+            agents: components["schemas"]["StepAgent"][];
         };
         /** SettingsIn */
         SettingsIn: {
@@ -8689,6 +8695,34 @@ export interface components {
             status: "to_apply" | "applied" | "in_review" | "interview" | "offer" | "rejected" | "ghosted";
             /** Note */
             note?: string | null;
+        };
+        /**
+         * StepAgent
+         * @description An agent that does a part of a step, in a session of its own (``/sessions/{id}/steps``).
+         */
+        StepAgent: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Title
+             * @description Its task, shortened.
+             */
+            title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "waiting" | "done" | "failed";
+            /**
+             * Tool Id
+             * @description The tool of its newest step.
+             */
+            tool_id: string | null;
+            /** Steps */
+            steps: number;
         };
         /** StepEvent */
         StepEvent: {

@@ -10,7 +10,7 @@ An AI companion for your job search. Upload your CV once, then let RecruitAI fin
 - **Letters**: a tailored cover letter you edit block by block, rendered to PDF.
 - **Tracker**: applications from saved to offer, with interview reminders.
 - **Assistant**: a chat grounded in your profile, the job and the fit analysis. It can also plan work, run your automations and report back, in the app or on Telegram. Anything that changes your data waits for your tap.
-- **Work**: hand over a bigger request. The agent works step by step; when the request has several parts it writes a to-do list, shows it as it moves on, and does not finish while a part is still open.
+- **Work**: hand over a bigger request. The agent works step by step; when the request has several parts it writes a to-do list, shows it as it moves on, and does not finish while a part is still open. Independent parts go to up to three agents that work at the same time, each with its own context; they only read, and the agent you talk to writes the answer. Give it a link and it reads the page, a PDF, and the pages of the same site that matter.
 - **Voice**: dictate a message, listen to an answer, or talk with the Assistant hands free (see below).
 - **Sensitive data**: bank cards, bank accounts, identity numbers, passwords and access keys are hidden before any AI model reads a text.
 - **Privacy**: export all your data as a ZIP, or delete your account and everything with it, any time.

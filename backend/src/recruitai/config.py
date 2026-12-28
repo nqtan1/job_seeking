@@ -297,9 +297,10 @@ class Settings(BaseSettings):
     # Agent sessions on a piece of work (modules/work): checked before every step; the first one
     # reached stops the session with its reason.
     session_max_steps: int = Field(20, ge=1)
-    session_max_ai_uses: int = Field(30, ge=1)
-    session_max_minutes: int = Field(15, ge=1)
-    session_max_eur: float = Field(0.50, gt=0)
+    # shared with the agents a session splits its work between (``work.agents``)
+    session_max_ai_uses: int = Field(45, ge=1)
+    session_max_minutes: int = Field(20, ge=1)
+    session_max_eur: float = Field(0.90, gt=0)
     coach_turn_timeout_s: float = Field(90.0, gt=0)
 
     # Session policy (ADR 0024). The server enforces the absolute lifetime and the step-up age

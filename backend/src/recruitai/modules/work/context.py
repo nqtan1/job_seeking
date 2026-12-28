@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from recruitai.ai.gateway import Part, TextPart
-from recruitai.ai.prompts.session import SYSTEM
+from recruitai.ai.prompts.session import PART, SYSTEM
 from recruitai.ai.text import compact_json, fence, newest, swap
 from recruitai.core.tools import Tool, menu_line
 from recruitai.modules.coach.files import View
@@ -90,13 +90,15 @@ def build_context(
     short: dict[str, str] | None = None,
     todo: str = "",
     left: int | None = None,
+    part: str | None = None,
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
     result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
     ``agents.helpers.service.guidance``. ``papers``: names of the work's chosen papers and collections. The newest messages and steps that fit are kept; older
     ones are left out. ``todo``: its list so far; ``left``: the steps it may still run, this one
-    included."""
+    included; ``part``: the task of an agent that does a part of it (``agents``)."""
+    system = SYSTEM + PART if part else SYSTEM
     said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
     said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)
     head = [
@@ -120,13 +122,15 @@ def build_context(
     if about:  # memory + situation, already fenced inside their own tags
         head.append(about.strip())
     head.append(_block("messages", "\n".join(said) or "(no messages)"))
+    if part:
+        head.append(_block("your part", part))
     if todo:
         head.append(_block("todo", clip(todo, TODO_CHARS)))
     if (
         digest
     ):  # the steps before the newest ones, condensed: facts, figures and sources kept
         head.append(_block("earlier steps (condensed)", digest))
-    room = max(CONTEXT_CHARS - len(SYSTEM) - sum(len(h) for h in head) - 200, STEPS_MIN)
+    room = max(CONTEXT_CHARS - len(system) - sum(len(h) for h in head) - 200, STEPS_MIN)
     done = newest(
         [step_line(s, short) for s in steps], len, max_items=len(steps), max_chars=room
     )
@@ -142,4 +146,4 @@ def build_context(
             if left < 2
             else f" You have {left} left, this one included; keep the last for the answer."
         )
-    return SYSTEM, [*parts, TextPart(ask)]
+    return system, [*parts, TextPart(ask)]

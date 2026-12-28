@@ -138,10 +138,13 @@ async def add_session(
     user_id: UUID,
     agent_id: UUID | None,
     model: str | None = None,
+    **part: Any,
 ) -> WorkSession:
+    """``part``: the columns of an agent that does a part of another session's step."""
     session = WorkSession(
-        org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id, model=model
-    )
+        org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id, model=model,
+        **part,
+    )  # fmt: skip
     db.add(session)
     await db.flush()
     await db.refresh(session)
@@ -162,15 +165,56 @@ async def get_session(
 async def sessions_of(
     db: AsyncSession, *, org_id: UUID, work_id: UUID, limit: int
 ) -> list[WorkSession]:
-    """Newest first."""
+    """Newest first, without the agents that did a part of one (``parts_of``)."""
     rows = await db.scalars(
         select(WorkSession)
-        .where(WorkSession.org_id == org_id, WorkSession.work_id == work_id)
+        .where(
+            WorkSession.org_id == org_id,
+            WorkSession.work_id == work_id,
+            WorkSession.parent_id.is_(None),
+        )
         .order_by(WorkSession.id.desc())
         .limit(limit)
         .execution_options(populate_existing=True)
     )
     return list(rows)
+
+
+async def parts_of(
+    db: AsyncSession, *, org_id: UUID, parent_id: UUID, n: int | None = None
+) -> list[tuple[WorkSession, SessionStep | None]]:
+    """The agents that share the session's step ``n`` (None: any of its steps), in the order they
+    were given their tasks, each with its newest step."""
+    newest = (
+        select(SessionStep.session_id, func.max(SessionStep.n).label("n"))
+        .where(SessionStep.org_id == org_id)
+        .group_by(SessionStep.session_id)
+        .subquery()
+    )
+    query = (
+        select(WorkSession, SessionStep)
+        .outerjoin(newest, newest.c.session_id == WorkSession.id)
+        .outerjoin(
+            SessionStep,
+            (SessionStep.session_id == newest.c.session_id)
+            & (SessionStep.n == newest.c.n),
+        )
+        .where(WorkSession.org_id == org_id, WorkSession.parent_id == parent_id)
+        .order_by(WorkSession.id)
+        .execution_options(populate_existing=True)
+    )
+    if n is not None:
+        query = query.where(WorkSession.parent_n == n)
+    return [(s, step) for s, step in (await db.execute(query)).all()]
+
+
+async def lock_session(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> None:
+    """Hold the session's row until commit: its agents end one after the other."""
+    await db.execute(
+        select(WorkSession.id)
+        .where(WorkSession.org_id == org_id, WorkSession.id == session_id)
+        .with_for_update()
+    )
 
 
 async def live_sessions(
@@ -202,6 +246,7 @@ async def live_sessions(
         .where(
             WorkSession.org_id == org_id,
             Work.org_id == org_id,
+            WorkSession.parent_id.is_(None),
             (WorkSession.status == "running") | waiting,
         )
         .order_by(WorkSession.id.desc())
@@ -369,9 +414,10 @@ async def proofs[P: (Evidence, Claim)](
     after: UUID | None,
     limit: int,
 ) -> list[tuple[P, UUID]]:
-    """The evidence or claims the work's sessions kept, with their session id, oldest first."""
+    """The evidence or claims the work's sessions kept, with their session id, oldest first; what an
+    agent kept for its part belongs to the session it worked for."""
     query = (
-        select(model, SessionStep.session_id)
+        select(model, func.coalesce(WorkSession.parent_id, WorkSession.id))
         .join(SessionStep, SessionStep.id == model.step_id)
         .join(WorkSession, WorkSession.id == SessionStep.session_id)
         .where(model.org_id == org_id, WorkSession.work_id == work_id)

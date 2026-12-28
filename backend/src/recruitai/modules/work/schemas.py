@@ -114,6 +114,16 @@ class WorkDetail(WorkOut):
     sessions: list[SessionOut] = Field(description="The newest sessions, newest first.")
 
 
+class StepAgent(BaseModel):
+    """An agent that does a part of a step, in a session of its own (``/sessions/{id}/steps``)."""
+
+    id: UUID
+    title: str = Field(description="Its task, shortened.")
+    state: Literal["running", "waiting", "done", "failed"]
+    tool_id: str | None = Field(description="The tool of its newest step.")
+    steps: int
+
+
 class SessionStepOut(BaseModel):
     """One step of a session, for "How I got this"."""
 
@@ -134,6 +144,10 @@ class SessionStepOut(BaseModel):
     )
     todo: list[TodoItem] = Field(
         default=[], description="The session's to-do list after this step."
+    )
+    agents: list[StepAgent] = Field(
+        default=[],
+        description="The agents that shared the step, when it split the work.",
     )
 
 

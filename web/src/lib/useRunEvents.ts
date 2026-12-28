@@ -6,6 +6,7 @@ import { getAppCheckHeaders } from '@/lib/app-check'
 import { getAuthHeaders } from '@/lib/auth'
 
 export type TodoItem = components['schemas']['TodoItem']
+export type StepAgent = components['schemas']['StepAgent']
 
 /** One run event (contracts §4). `step.id` is the run's own step id, not a graph node id. */
 export type RunEvent = {
@@ -21,6 +22,7 @@ export type RunEvent = {
     reason: string
     thought?: string // an agent session's reasoning for this step
     todo?: TodoItem[] // its whole to-do list, when this step changed it
+    agents?: StepAgent[] // those that share this step, with where each stands
   }
 }
 /** A step as last seen; `review` = it waits for the person's decision. While polling a flow, `id`
@@ -85,9 +87,12 @@ async function follow(kind: RunKind, id: string, signal: AbortSignal, set: Set) 
     todo = e.step.todo ?? todo
     if (e.type === 'done' || e.type === 'error') state = e.type === 'done' ? 'done' : 'failed'
     else {
-      // the reasoning came with an earlier event of this step: later ones do not erase it
-      const thought = e.step.thought ?? steps.get(e.step.id)?.thought
-      steps.set(e.step.id, { ...e.step, thought, review: e.type === 'review' })
+      // the reasoning and the agents came with an earlier event of this step: later ones do not
+      // erase them
+      const before = steps.get(e.step.id)
+      const thought = e.step.thought ?? before?.thought
+      const agents = e.step.agents ?? before?.agents
+      steps.set(e.step.id, { ...e.step, thought, agents, review: e.type === 'review' })
     }
     const list = [...steps.values()]
     if (e.type !== 'done' && e.type !== 'error')
@@ -186,6 +191,7 @@ function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
     tool_id: s.tool_id,
     reason: s.reason ?? 'ok',
     thought: s.thought,
+    agents: s.agents,
     review: s.state === 'waiting',
   }))
   const state: RunState =
