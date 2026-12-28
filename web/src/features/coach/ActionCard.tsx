@@ -61,6 +61,8 @@ function doneLinks(card: ActionCardData) {
       to: `/automations/${encodeURIComponent(r.flow_id)}`,
       key: 'coach.action.open_flow',
     })
+  if (card.tool === 'start_work' && r?.work_id)
+    links.push({ to: `/work/${encodeURIComponent(r.work_id)}`, key: 'coach.action.open_work' })
   return links
 }
 
@@ -137,6 +139,7 @@ const HIDDEN: Record<string, string[]> = {
   set_up_job_hunter: ['hour', 'min_fit'],
   make_plan: ['graph'],
   manage_flow: ['name', 'action'],
+  start_work: ['title'],
 }
 
 /** Every value the action runs with, in full (the summary may be short; the schedule line already
@@ -157,7 +160,8 @@ function Details({ card, said }: { card: ActionCardData; said: boolean }) {
           kind="arg"
           values={shown(card.args, hidden)}
           open={
-            card.tool === 'make_plan' || Object.keys(card.args).some((k) => k.startsWith('input_'))
+            ['make_plan', 'start_work'].includes(card.tool) ||
+            Object.keys(card.args).some((k) => k.startsWith('input_'))
           }
         />
       )}
@@ -194,6 +198,7 @@ function useDecide(
         void qc.invalidateQueries({ queryKey: ['calendar'] }) // the agenda beside the chat
         void qc.invalidateQueries({ queryKey: ['today'] })
       }
+      if (card.tool === 'start_work') void qc.invalidateQueries({ queryKey: ['works'] })
       if (card.tool === 'make_plan' || card.tool === 'manage_flow')
         for (const key of ['helper-flows', 'helper-schedules', 'helper-runs', 'today'])
           void qc.invalidateQueries({ queryKey: [key] })

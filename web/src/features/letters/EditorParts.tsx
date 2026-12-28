@@ -1,5 +1,6 @@
 import { FileText } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
+import { PdfPreview } from '@/components/reader/PdfPreview'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { describeError } from '@/lib/problem'
@@ -96,11 +97,7 @@ export function PreviewPane({
         </p>
       )}
       {pdf.url ? (
-        <iframe
-          title={t('letters.page.preview_title')}
-          src={pdf.url}
-          className="h-[70vh] w-full rounded-xl border bg-white shadow-xs"
-        />
+        <PdfPreview url={pdf.url} title={t('letters.page.preview_title')} />
       ) : (
         <EmptyState
           icon={FileText}

@@ -2,7 +2,9 @@ import { useI18n } from '@/i18n'
 import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
 import { cn } from 'cn'
+import { Agents } from './Agents'
 import { useStepName, useWorkText } from './messages'
+import { TodoList } from './TodoList'
 
 const STATE = {
   running: 'text-vermilion motion-safe:animate-pulse',
@@ -23,6 +25,7 @@ export function LiveSteps({ view }: { view: RunView }) {
   const code = (view.error as { code?: string } | null)?.code
   return (
     <section aria-label={t('work.live')} className="space-y-3 border-t border-rule pt-3">
+      <TodoList items={view.todo ?? []} />
       <p className="t-caps text-soft">{t('work.live')}</p>
       <ol className="space-y-1">
         {steps.map((s, i) => (
@@ -31,6 +34,11 @@ export function LiveSteps({ view }: { view: RunView }) {
             <span className="flex-1 text-ink">{name(s.title, s.tool_id)}</span>
             <span className={STATE[s.state]}>{t(`work.st.${s.state}`)}</span>
             {s.thought && <p className="basis-full pl-8 text-soft italic">{s.thought}</p>}
+            {!!s.agents?.length && (
+              <div className="mt-1 basis-full pl-8">
+                <Agents agents={s.agents} />
+              </div>
+            )}
           </li>
         ))}
       </ol>

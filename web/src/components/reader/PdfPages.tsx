@@ -199,7 +199,7 @@ export function PdfView({ url, title }: { url: string; title: string }) {
           role="group"
           aria-label={title}
           tabIndex={0}
-          className="max-h-[70dvh] overflow-y-auto border border-rule bg-paper [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-vermilion"
+          className="max-h-[70dvh] shrink-0 overflow-y-auto border border-rule bg-paper [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-vermilion"
         >
           {pages.map((page) => (
             <Page key={page.n} page={page} pdf={pdf} width="100cqw" zoom={1.5} onMount={ignore} />

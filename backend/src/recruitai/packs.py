@@ -18,3 +18,6 @@ from recruitai.modules.letters import tools as _letters  # noqa: F401  career
 from recruitai.modules.matching import tools as _matching  # noqa: F401  career
 from recruitai.modules.notes import tools as _notes  # noqa: F401  web (notes)
 from recruitai.modules.shopping import tools as _shopping  # noqa: F401  shopping
+from recruitai.modules.work import (
+    tools as _work,  # noqa: F401  the Assistant's hand-over
+)

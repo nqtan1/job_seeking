@@ -73,12 +73,18 @@ def step_payload(
     node: uuid.UUID | None = None,
     reason: str | None = None,
     thought: str = "",
+    todo: list[dict[str, Any]] | None = None,
+    agents: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """An event's ``step`` in the wire shape of the contract (01-contracts §4): ``step`` is the
     step's id (the run's for its end), ``node`` its graph node (a flow's only). ``thought``: the
-    model's reasoning for this step, only when it gave one (an agent session's)."""
+    model's reasoning for this step, only when it gave one (an agent session's). ``todo``: the
+    session's whole to-do list, only when this step changed it. ``agents``: those that
+    share the step, with where each stands."""
     return {
         **({"thought": thought} if thought else {}),
+        **({"todo": todo} if todo else {}),
+        **({"agents": agents} if agents else {}),
         "id": str(step),
         "node_id": None if node is None else str(node),
         "title": title,

@@ -4,6 +4,7 @@ A fixed window counted in Postgres, so it holds across API instances (ADR 0041).
 runaway client or script; the DB-backed daily AI quota (``ai/usage.py``) stays the real cost
 control. Unauthenticated floods are not limited here
 (no trusted client IP behind Hosting + Cloud Run); that belongs to Cloud Run's max instances.
+E-mailed links are counted per link, once their token is known to be real (``throttle.limit_link``).
 The window itself lives in ``core/throttle.py`` so the auth dependency can use it too.
 """
 
@@ -14,7 +15,7 @@ from fastapi import Depends
 
 from recruitai.core.auth import CurrentUser, get_current_user
 from recruitai.core.errors import RateLimited
-from recruitai.core.throttle import hit, hit_shared
+from recruitai.core.throttle import hit_shared
 
 
 def rate_limit(
@@ -34,14 +35,3 @@ def rate_limit(
 
 limit_ai = rate_limit("ai", limit=20)  # every AI route also costs a model call
 limit_sensitive = rate_limit("sensitive", limit=5)  # export, delete account
-
-
-def limit_public(name: str, *, limit: int, per_s: float = 60.0) -> Callable[[], None]:
-    """For unauthenticated routes: one *global* window per route. There is no trusted client IP
-    behind Hosting + Cloud Run, so this only bounds total abuse, per instance."""
-
-    def dependency() -> None:
-        if hit("public", name, limit=limit, per_s=per_s) is not None:
-            raise RateLimited(headers={"Retry-After": str(int(per_s))})
-
-    return dependency

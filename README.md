@@ -9,7 +9,8 @@ An AI companion for your job search. Upload your CV once, then let RecruitAI fin
 - **Fit analysis**: strengths, gaps and what is missing for a given job.
 - **Letters**: a tailored cover letter you edit block by block, rendered to PDF.
 - **Tracker**: applications from saved to offer, with interview reminders.
-- **Assistant**: a chat grounded in your profile, the job and the fit analysis. It can also plan work, run your automations and report back, in the app or on Telegram. Anything that changes your data waits for your tap.
+- **Assistant**: a chat grounded in your profile, the job and the fit analysis. It can also plan work, run your automations and report back, in the app or on Telegram. When a request is too big for one reply, it offers to hand it to a Work. Anything that changes your data waits for your tap.
+- **Work**: hand over a bigger request. The agent works step by step; when the request has several parts it writes a to-do list, shows it as it moves on, and does not finish while a part is still open. Independent parts go to up to three agents that work at the same time, each with its own context; they only read, and the agent you talk to writes the answer. Give it a link and it reads the page, a PDF, and the pages of the same site that matter. A finished work can repeat: **Repeat this** turns it into an automation you confirm in the chat.
 - **Voice**: dictate a message, listen to an answer, or talk with the Assistant hands free (see below).
 - **Sensitive data**: bank cards, bank accounts, identity numbers, passwords and access keys are hidden before any AI model reads a text.
 - **Privacy**: export all your data as a ZIP, or delete your account and everything with it, any time.
@@ -21,7 +22,7 @@ An AI companion for your job search. Upload your CV once, then let RecruitAI fin
 3. Speak or tap to interrupt an answer. **End** stops the talk; so do leaving the chat and a minute of silence.
 
 - Speak English, French or Vietnamese, and change when you like: the answer follows the language of what you just said.
-- In a noisy place the end of a sentence can be missed: tap **Send now**, or use a headset.
+- In a very loud place the end of a sentence can be missed: tap **Send now**, or use a headset.
 - A card (a calendar event, for example) is confirmed by a tap, never by a spoken yes.
 - Sound goes to Google (Vertex AI, in the EU) and is not kept. Each person has a daily limit: about 30 minutes of long dictations and 15 minutes of answers read aloud.
 

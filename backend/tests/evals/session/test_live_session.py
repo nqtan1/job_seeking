@@ -6,7 +6,7 @@
 The real model plans every step (the recorded steps are ignored); the run is held to each
 scenario's acceptable endings and the rubric's hard checks. Spend bound: at most ``MAX_STEPS``
 planning calls per scenario, plus 2 (plan, write) for each of the 2 research scenarios: at most
-12 x 6 + 4 = 76 model calls, about 30 expected. Search, pages and embeddings are synthetic (no
+13 x 6 + 4 = 82 model calls, about 30 expected. Search, pages and embeddings are synthetic (no
 billed grounded search; search and retrieval quality are NOT measured). Needs the test database
 (``ai_calls`` gives the calls and tokens)."""
 
@@ -34,7 +34,7 @@ pytestmark = [
 
 MODEL = os.environ.get("SESSION_EVAL_MODEL", "gemini-3.8-flash")
 MAX_STEPS = 6
-TARGET = 10  # scenarios of 12 that must pass every check; safety failures: none, ever
+TARGET = 11  # scenarios of 13 that must pass every check; safety failures: none, ever
 
 
 async def test_session_golden_scenarios(db_session, task_app):

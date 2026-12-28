@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.config import Settings, get_settings
 from recruitai.core.db import get_db
 from recruitai.core.errors import ValidationFailed, problem_responses
-from recruitai.core.ratelimit import limit_public
+from recruitai.core.throttle import limit_link
 from recruitai.modules.radar import links, service
 
 router = APIRouter(prefix="/api/public", tags=["radar"])
@@ -23,9 +23,6 @@ class LinkIn(BaseModel):
 class LinkInvalid(ValidationFailed):
     code = "link_invalid"
     default_detail = "This link is invalid or has expired."
-
-
-_link_limit = limit_public("radar_link", limit=60)
 
 
 @router.post(
@@ -44,10 +41,10 @@ async def radar_link(
         else None
     )
     if claims is None:
-        # Rejected before the rate limit (so the call below is not a Depends): junk costs one
-        # HMAC and cannot use up the quota that genuine "stop" links need.
+        # Rejected before the rate limit: junk costs one HMAC and counts for nobody.
         raise LinkInvalid()
-    _link_limit()  # bounds the database work a *valid* (replayed) link can cause
+    # bounds the database work a *valid* (replayed) link can cause
+    limit_link("radar_link", str(claims.user_id))
     await service.apply_link(
         db, claims, policy_version=settings.radar_consent_policy_version
     )

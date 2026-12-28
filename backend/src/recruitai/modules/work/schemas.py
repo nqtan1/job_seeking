@@ -11,6 +11,7 @@ from recruitai.modules.coach.schemas import (
 )
 from recruitai.modules.documents.library_schemas import BoxOut, ScopeIds, ScopeItem
 from recruitai.modules.work.loop import Arg
+from recruitai.modules.work.todo import TodoItem
 
 MESSAGE_CHARS = 8_000
 
@@ -93,6 +94,10 @@ class SessionOut(BaseModel):
     ai_uses: int
     created_at: datetime
     ended_at: datetime | None
+    todo: list[TodoItem] = Field(
+        default=[],
+        description="Its to-do list as it stands; empty for a simple request.",
+    )
 
 
 class WorkScopeIn(BaseModel):
@@ -107,6 +112,16 @@ class WorkDetail(WorkOut):
         description="The newest messages, oldest first."
     )
     sessions: list[SessionOut] = Field(description="The newest sessions, newest first.")
+
+
+class StepAgent(BaseModel):
+    """An agent that does a part of a step, in a session of its own (``/sessions/{id}/steps``)."""
+
+    id: UUID
+    title: str = Field(description="Its task, shortened.")
+    state: Literal["running", "waiting", "done", "failed"]
+    tool_id: str | None = Field(description="The tool of its newest step.")
+    steps: int
 
 
 class SessionStepOut(BaseModel):
@@ -126,6 +141,13 @@ class SessionStepOut(BaseModel):
     inputs: dict[str, str] = Field(description="What the step gives its tool.")
     result: dict[str, str] | None = Field(
         description="The tool's answer as stored (shortened), or null."
+    )
+    todo: list[TodoItem] = Field(
+        default=[], description="The session's to-do list after this step."
+    )
+    agents: list[StepAgent] = Field(
+        default=[],
+        description="The agents that shared the step, when it split the work.",
     )
 
 

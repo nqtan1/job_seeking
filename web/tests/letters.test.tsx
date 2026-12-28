@@ -4,6 +4,9 @@ import { LetterPage } from '@/features/letters/LetterPage'
 import { renderWithApp } from './utils'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn() }))
+vi.mock('@/components/reader/PdfPages', () => ({
+  PdfView: (p: { url: string; title: string }) => <p>{`${p.title} drawn from ${p.url}`}</p>,
+}))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 
 const base = {
@@ -74,8 +77,9 @@ test('render: queued task is polled until done, then the PDF preview appears', a
   renderPage()
   await user.click(await screen.findByRole('button', { name: 'Render PDF' }))
   expect(await screen.findByRole('button', { name: 'Rendering PDF…' })).toBeInTheDocument()
-  const frame = await screen.findByTitle('Letter PDF preview', {}, { timeout: 6000 })
-  expect(frame).toHaveAttribute('src', '/pdf/l1.pdf')
+  expect(
+    await screen.findByText('Letter PDF preview drawn from /pdf/l1.pdf', {}, { timeout: 6000 }),
+  ).toBeInTheDocument()
   expect(polls).toBeGreaterThan(1)
 }, 15000)
 

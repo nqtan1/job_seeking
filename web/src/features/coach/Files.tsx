@@ -1,9 +1,10 @@
 import { ExternalLink, FileText, Image, Paperclip, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { lazy, Suspense, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import { cn } from 'cn'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { PdfPreview } from '@/components/reader/PdfPreview'
 import { Skeleton } from '@/components/Skeleton'
 import { useT, type Key } from '@/i18n'
 import {
@@ -17,10 +18,6 @@ import {
   type Home,
 } from './files'
 import type { PaneSet } from './lib'
-
-const PdfView = lazy(() =>
-  import('@/components/reader/PdfPages').then((m) => ({ default: m.PdfView })),
-)
 
 const CHIP =
   'inline-flex min-h-8 max-w-60 min-w-0 items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 text-xs'
@@ -266,11 +263,7 @@ export function FileDetail(p: { home: Home; file: ChatFile; onGone: () => void }
       {link && file.mime.startsWith('image/') && (
         <img src={link} alt={file.name} className="max-h-[70dvh] max-w-full border border-rule" />
       )}
-      {link && pdf && (
-        <Suspense fallback={<Skeleton className="h-60 w-full" />}>
-          <PdfView key={link} url={link} title={file.name} />
-        </Suspense>
-      )}
+      {link && pdf && <PdfPreview url={link} title={file.name} />}
       {!pdf && detail.data?.text && (
         <pre
           tabIndex={0}

@@ -8317,6 +8317,12 @@ export interface components {
             created_at: string;
             /** Ended At */
             ended_at: string | null;
+            /**
+             * Todo
+             * @description Its to-do list as it stands; empty for a simple request.
+             * @default []
+             */
+            todo: components["schemas"]["TodoItem"][];
         };
         /**
          * SessionPolicyOut
@@ -8393,6 +8399,18 @@ export interface components {
             result: {
                 [key: string]: string;
             } | null;
+            /**
+             * Todo
+             * @description The session's to-do list after this step.
+             * @default []
+             */
+            todo: components["schemas"]["TodoItem"][];
+            /**
+             * Agents
+             * @description The agents that shared the step, when it split the work.
+             * @default []
+             */
+            agents: components["schemas"]["StepAgent"][];
         };
         /** SettingsIn */
         SettingsIn: {
@@ -8677,6 +8695,34 @@ export interface components {
             status: "to_apply" | "applied" | "in_review" | "interview" | "offer" | "rejected" | "ghosted";
             /** Note */
             note?: string | null;
+        };
+        /**
+         * StepAgent
+         * @description An agent that does a part of a step, in a session of its own (``/sessions/{id}/steps``).
+         */
+        StepAgent: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Title
+             * @description Its task, shortened.
+             */
+            title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "waiting" | "done" | "failed";
+            /**
+             * Tool Id
+             * @description The tool of its newest step.
+             */
+            tool_id: string | null;
+            /** Steps */
+            steps: number;
         };
         /** StepEvent */
         StepEvent: {
@@ -8973,6 +9019,33 @@ export interface components {
              * @description The line of another block it was taken from: the same one is not added twice.
              */
             source?: string | null;
+        };
+        /** TodoItem */
+        TodoItem: {
+            /**
+             * N
+             * @description The item's number in the list; 0 for a new item.
+             * @default 0
+             */
+            n: number;
+            /**
+             * Text
+             * @description What will be known once it is done.
+             * @default
+             */
+            text: string;
+            /**
+             * State
+             * @default todo
+             * @enum {string}
+             */
+            state: "todo" | "doing" | "done" | "skipped";
+            /**
+             * Note
+             * @description What was found, or why it was skipped.
+             * @default
+             */
+            note: string;
         };
         /** TodoOut */
         TodoOut: {

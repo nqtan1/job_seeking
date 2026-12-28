@@ -5,6 +5,9 @@ import { unwrap } from '@/lib/api/unwrap'
 import { getAppCheckHeaders } from '@/lib/app-check'
 import { getAuthHeaders } from '@/lib/auth'
 
+export type TodoItem = components['schemas']['TodoItem']
+export type StepAgent = components['schemas']['StepAgent']
+
 /** One run event (contracts §4). `step.id` is the run's own step id, not a graph node id. */
 export type RunEvent = {
   seq: number
@@ -18,6 +21,8 @@ export type RunEvent = {
     tool_id: string | null
     reason: string
     thought?: string // an agent session's reasoning for this step
+    todo?: TodoItem[] // its whole to-do list, when this step changed it
+    agents?: StepAgent[] // those that share this step, with where each stands
   }
 }
 /** A step as last seen; `review` = it waits for the person's decision. While polling a flow, `id`
@@ -25,7 +30,8 @@ export type RunEvent = {
 export type RunStep = RunEvent['step'] & { review: boolean }
 type RunKind = 'flow' | 'session'
 export type RunState = 'connecting' | 'running' | 'waiting' | 'done' | 'failed'
-export type RunView = { steps: RunStep[]; state: RunState; error: unknown }
+/** `todo`: a session's to-do list as it stands (undefined: none seen). */
+export type RunView = { steps: RunStep[]; state: RunState; error: unknown; todo?: TodoItem[] }
 
 const POLL_MS = 3000
 const MAX_FAILS = 2 // failed connects in a row before polling instead
@@ -75,18 +81,23 @@ async function follow(kind: RunKind, id: string, signal: AbortSignal, set: Set) 
   let seq = 0
   let fails = 0
   let state: RunState = 'connecting'
+  let todo: TodoItem[] | undefined
   const apply = (e: RunEvent) => {
     seq = e.seq
+    todo = e.step.todo ?? todo
     if (e.type === 'done' || e.type === 'error') state = e.type === 'done' ? 'done' : 'failed'
     else {
-      // the reasoning came with an earlier event of this step: later ones do not erase it
-      const thought = e.step.thought ?? steps.get(e.step.id)?.thought
-      steps.set(e.step.id, { ...e.step, thought, review: e.type === 'review' })
+      // the reasoning and the agents came with an earlier event of this step: later ones do not
+      // erase them
+      const before = steps.get(e.step.id)
+      const thought = e.step.thought ?? before?.thought
+      const agents = e.step.agents ?? before?.agents
+      steps.set(e.step.id, { ...e.step, thought, agents, review: e.type === 'review' })
     }
     const list = [...steps.values()]
     if (e.type !== 'done' && e.type !== 'error')
       state = list.some((s) => s.state === 'waiting') ? 'waiting' : 'running'
-    set({ steps: list, state, error: e.type === 'error' ? { code: e.step.reason } : null })
+    set({ steps: list, state, error: e.type === 'error' ? { code: e.step.reason } : null, todo })
     return e.type === 'done' || e.type === 'error'
   }
   while (!signal.aborted) {
@@ -180,6 +191,7 @@ function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
     tool_id: s.tool_id,
     reason: s.reason ?? 'ok',
     thought: s.thought,
+    agents: s.agents,
     review: s.state === 'waiting',
   }))
   const state: RunState =
@@ -192,6 +204,7 @@ function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
     steps: steps.filter((s) => s.title !== 'answer'),
     state,
     error: state === 'failed' ? { code: last?.reason ?? 'failed' } : null,
+    todo: rows.findLast((s) => s.todo?.length)?.todo,
   }
 }
 

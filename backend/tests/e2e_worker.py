@@ -40,12 +40,46 @@ from recruitai.modules.diary.story import DiaryDraft
 from recruitai.modules.jobs.providers import factory
 from recruitai.modules.letters.schemas import LetterDraft
 from recruitai.modules.matching.schemas import FitCheck
-from recruitai.modules.work.loop import Next
+from recruitai.modules.work.loop import Arg, Next
+from recruitai.modules.work.todo import TodoItem
 from recruitai.worker import app  # noqa: F401  (the CLI reads ``app``)
 from tests.e2e_canned import DIARY_DRAFT, LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider
 
 FAIL_FLAG = Path(".e2e-run/fail-ai")
+
+
+def _text(parts: tuple[Part, ...] | list[Part]) -> str:
+    return "".join(p.text for p in parts if isinstance(p, TextPart))
+
+
+def compared(said: str) -> Next:
+    """Two agents each search once and report, then the answer (browser test of a split work)."""
+
+    def call(tool: str, todo: list[TodoItem], **inputs: str) -> Next:
+        args = [Arg(name=k, value=v) for k, v in inputs.items()]
+        return Next(done=False, tool=tool, inputs=args, todo=todo)
+
+    if '<data name="your part">' in said:
+        if "(none yet)" in said:
+            return call("web_search", [], query="rent")
+        return Next(done=True, answer="A scripted report.")
+    if '<data name="todo">' not in said:
+        items = [
+            TodoItem(text="Rent in Lyon", state="doing"),
+            TodoItem(text="Rent in Porto", state="doing"),
+            TodoItem(text="Cost of moving"),
+        ]
+        return call("split_work", items, part_1="Rent in Lyon", part_2="Rent in Porto")
+    return Next(
+        done=True,
+        answer="Lyon is a little cheaper than Porto.",
+        todo=[
+            TodoItem(n=1, state="done", note="About 900 EUR a month"),
+            TodoItem(n=2, state="done", note="About 1,000 EUR a month"),
+            TodoItem(n=3, state="skipped", note="No reliable source"),
+        ],
+    )
 
 
 def fit_score(parts: tuple[Part, ...] | list[Part]) -> int:
@@ -116,6 +150,8 @@ class ScriptedFit(FakeLLMGateway):
             schema is TextResult
         ):  # a helper step in a flow (browser test of the helpers)
             return TextResult(text="A canned helper answer.")
+        if schema is Next and "Compare" in (said := _text(parts)):  # a to-do list
+            return compared(said)
         if schema is Next:  # a work session (ask box, Work): one step, then the answer
             return Next(
                 done=True,

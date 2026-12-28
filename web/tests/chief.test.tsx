@@ -93,6 +93,30 @@ test('managing a flow links to the run it started and shows no id', () => {
   )
 })
 
+test('a big request shows what it will do and use, and once confirmed links to its work', async () => {
+  const user = userEvent.setup()
+  const card: ActionCardData = {
+    ...plan,
+    tool: 'start_work',
+    summary: 'Work on “Lyon or Porto” in the background',
+    args: {
+      title: 'Lyon or Porto',
+      request: 'Compare the rents.',
+      ai_max: '45',
+      minutes: '20',
+    },
+  }
+  mocks.POST.mockResolvedValue({ data: { status: 'done', result: { work_id: 'w1' } } })
+  const { unmount } = show(card)
+  expect(screen.getByText('Compare the rents.')).toBeVisible()
+  expect(screen.getByText('AI uses, at most')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(mocks.POST).toHaveBeenCalled())
+  unmount()
+  show({ ...card, status: 'done', result: { work_id: 'w1' } })
+  expect(screen.getByRole('link', { name: 'Open the work' })).toHaveAttribute('href', '/work/w1')
+})
+
 test('a busy Assistant has its own words, and a report is shown whole with its lines', () => {
   expect(describeError({ code: 'chat_busy', detail: 'server words' })).toMatch(/maybe on Telegram/)
   renderWithApp(
