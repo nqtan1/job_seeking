@@ -239,6 +239,11 @@ class CannedLLMGateway(FakeLLMGateway):
             args = {"request": "Watch the price of a gravel bike every morning"}
             yield ToolCalls([ToolCall("make_plan", args)], None)
             return
+        if len(kwargs["turns"]) == 1 and "Hand over the rents" in first.text:
+            asked = "Compare the rent in Lyon and in Porto"
+            args = {"title": "Lyon or Porto", "request": asked}
+            yield ToolCalls([ToolCall("start_work", args)], None)
+            return
         if "Lyon or Paris" in first.text and "offers" not in first.text:
             if len(kwargs["turns"]) == 1:
                 args = {"query": "rent Lyon Paris", "purpose": "market"}

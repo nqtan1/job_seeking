@@ -109,6 +109,9 @@ export default {
   'coach.action.status.failed': 'Échec',
   'coach.action.result': 'Résultat',
   'coach.action.arg.query': 'Recherche',
+  'coach.action.arg.request': 'Demande',
+  'coach.action.arg.ai_max': 'Utilisations de l’IA, au plus',
+  'coach.action.arg.minutes': 'Minutes, au plus',
   'coach.action.arg.min_fit': 'Adéquation minimale',
   'coach.action.arg.hour': 'Heure',
   'coach.action.arg.text': 'Élément',
@@ -156,6 +159,7 @@ export default {
     'La mémoire est pleine : supprimez d’abord un élément dans les Paramètres.',
   'coach.action.schedule': 'Chaque jour à {time} · adéquation ≥ {fit}/100',
   'coach.action.open_run': 'Voir l’exécution',
+  'coach.action.open_work': 'Ouvrir le travail',
   'coach.action.open_flow': 'Ouvrir le flux',
   'coach.action.code.no_job': 'Associez d’abord une offre à cette discussion.',
   'coach.action.code.quota_exceeded':
