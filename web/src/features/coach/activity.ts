@@ -72,6 +72,8 @@ export const stepsFromMeta = (
 
 const NOTICES = [
   'web_unavailable',
+  'web_failed',
+  'line_lost',
   'step_limit',
   'turn_timeout',
   'tool_error',

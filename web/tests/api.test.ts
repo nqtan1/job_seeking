@@ -52,6 +52,42 @@ describe('streamMessage', () => {
       detail: 'Upload your CV first.',
     })
   })
+
+  test('a line that goes silent is given up, and one that pings is not', async () => {
+    const { streamMessage } = await import('@/features/coach/api')
+    const { StreamCut } = await import('@/features/coach/lib')
+    vi.useFakeTimers()
+    try {
+      let line!: ReadableStreamDefaultController<Uint8Array>
+      const body = new ReadableStream<Uint8Array>({ start: (c) => void (line = c) })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(body)),
+      )
+      const ended = vi.fn()
+      const reply = streamMessage('c', 'x', () => {}).catch(ended)
+      for (let i = 0; i < 6; i++) {
+        await vi.advanceTimersByTimeAsync(15_000)
+        line.enqueue(new TextEncoder().encode(': ping\n\n'))
+      }
+      expect(ended).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(45_000)
+      await reply
+      expect(ended).toHaveBeenCalledWith(expect.any(StreamCut))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test("the proxy's own timeout page is a cut line, not a refusal", async () => {
+    const { streamMessage } = await import('@/features/coach/api')
+    const { StreamCut } = await import('@/features/coach/lib')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>', { status: 504 })),
+    )
+    await expect(streamMessage('c', 'x', () => {})).rejects.toBeInstanceOf(StreamCut)
+  })
 })
 
 test('a 401 refreshes the token once; a second 401 ends the session', async () => {

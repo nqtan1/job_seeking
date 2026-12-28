@@ -83,6 +83,9 @@ def _error(code: str, detail: str) -> str:
 
 
 HEARTBEAT_S = 15.0
+# Firebase Hosting gives up on a request that says nothing for 60 s: a slow first answer starts its
+# stream (and its pings) before it has anything to tell.
+FIRST_S = 10.0
 _FINISHING: set[asyncio.Task[None]] = (
     set()
 )  # strong refs: a task nobody holds can be collected
@@ -103,16 +106,18 @@ async def _finish(
 
 async def _events(
     replies: AsyncGenerator[tuple[str, dict[str, Any]]],
-    first: tuple[str, dict[str, Any]],
+    first: asyncio.Future[tuple[str, dict[str, Any]]],
 ) -> AsyncIterator[str]:
-    pending: asyncio.Future[tuple[str, dict[str, Any]]] | None = None
+    pending: asyncio.Future[tuple[str, dict[str, Any]]] | None = first
     finished = False
     try:
-        yield _event(*first)
+        if not first.done():
+            yield ": ping\n\n"
         while True:
             # A research step can be silent for a while: a comment line every few seconds keeps
-            # proxies (Hosting, Cloud Run's front end) from treating the stream as idle.
-            pending = asyncio.ensure_future(anext(replies))
+            # proxies (Hosting, Cloud Run's front end) from treating the stream as idle, and tells
+            # the page that the line is alive.
+            pending = pending or asyncio.ensure_future(anext(replies))
             while True:
                 done, _ = await asyncio.wait({pending}, timeout=HEARTBEAT_S)
                 if done:
@@ -145,13 +150,18 @@ async def _events(
 async def _stream(
     replies: AsyncGenerator[tuple[str, dict[str, Any]]],
 ) -> StreamingResponse:
-    # refusals and first-call errors raise here: problem+json
-    try:
-        first = await anext(replies)
-    except StopAsyncIteration:  # the service raises on an empty reply: defensive
-        raise UpstreamUnavailable(
-            "The AI provider returned an empty response.", code="ai_response_invalid"
-        ) from None
+    # refusals and quick first-call errors raise here: problem+json; a late one is an `error` event
+    first = asyncio.ensure_future(anext(replies))
+    await asyncio.wait({first}, timeout=FIRST_S)
+    if first.done() and (failed := first.exception()):
+        if isinstance(
+            failed, StopAsyncIteration
+        ):  # it raises on an empty reply: defensive
+            raise UpstreamUnavailable(
+                "The AI provider returned an empty response.",
+                code="ai_response_invalid",
+            ) from None
+        raise failed
     return StreamingResponse(
         _events(replies, first),
         media_type="text/event-stream",
@@ -290,7 +300,19 @@ async def list_messages(
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
     latest: bool = False,  # the newest `limit` messages (the Home inbox)
+    after: Annotated[
+        str | None,
+        Query(
+            max_length=36,
+            description="The newest message you have (empty: none). Waits up to 20 s for a newer"
+            " one: how a page whose stream was cut gets its answer.",
+        ),
+    ] = None,
 ) -> list[MessageOut]:
+    if after is not None:
+        await service.wait_newer(
+            db, org_id=ctx.org_id, conversation_id=conversation_id, after=after
+        )
     return await service.list_messages(
         db,
         org_id=ctx.org_id,

@@ -55,11 +55,13 @@ export function useDeleteConversation() {
   })
 }
 
-export const fetchMessages = async (id: string) =>
+/** `after`: the newest message the page has ('' = none); the server then waits a while for a newer
+ *  one (a page whose stream was cut). */
+export const fetchMessages = async (id: string, after?: string) =>
   unwrap(
     await api.GET('/api/v1/coach/conversations/{conversation_id}/messages', {
       // the newest ones: the Assistant conversation grows for ever
-      params: { path: { conversation_id: id }, query: { latest: true } },
+      params: { path: { conversation_id: id }, query: { latest: true, after } },
     }),
   )
 
@@ -114,13 +116,61 @@ const post = async (path: string, body: unknown, signal?: AbortSignal) =>
  *  for a refusal before the first event, or `{code, detail, request_id}` for an `error` event (both
  *  render through `describeError`). */
 async function stream(path: string, body: unknown, onEvent: OnEvent, signal?: AbortSignal) {
-  const res = await post(path, body, signal)
+  const line = watchLine(signal)
+  try {
+    await readEvents(await line.alive(post(path, body, line.signal)), onEvent, line.alive)
+  } finally {
+    line.close()
+  }
+}
+
+/** The server says something every 15 s, and first after 10 s at most: a longer silence is a dead
+ *  line (a phone that changed network or slept), which the browser may never report. */
+const QUIET_MS = 40_000
+
+function watchLine(signal?: AbortSignal) {
+  const own = new AbortController()
+  const stop = () => own.abort(signal?.reason)
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
+  let heard = Date.now()
+  let die = (_: StreamCut) => {}
+  const dead = new Promise<never>((_, reject) => (die = reject))
+  dead.catch(() => {}) // nobody waits for it once the reply ended
+  // the clock, not one long timer: a phone that slept finds out within a second of waking
+  const timer = setInterval(() => {
+    if (Date.now() - heard < QUIET_MS) return
+    die(new StreamCut())
+    own.abort()
+  }, 1000)
+  return {
+    signal: own.signal,
+    /** `work`, or `StreamCut` once the line has been quiet for too long. */
+    alive: async <R>(work: Promise<R>): Promise<R> => {
+      const got = await Promise.race([work, dead])
+      heard = Date.now()
+      return got
+    },
+    close: () => {
+      clearInterval(timer)
+      signal?.removeEventListener('abort', stop)
+    },
+  }
+}
+
+async function readEvents(
+  res: Response,
+  onEvent: OnEvent,
+  alive: ReturnType<typeof watchLine>['alive'],
+) {
+  // Hosting gave up waiting (its own page, not our problem+json): the server may still answer
+  if (res.status === 502 || res.status === 504) throw new StreamCut()
   if (!res.ok || !res.body) throw await res.json().catch(() => ({}))
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   for (;;) {
-    const { value, done } = await reader.read()
+    const { value, done } = await alive(reader.read())
     // the proxy may close a long reply before its end: the server still finishes and stores it
     if (done) throw new StreamCut()
     buffer += value

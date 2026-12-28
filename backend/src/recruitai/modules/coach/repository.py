@@ -298,6 +298,17 @@ async def recent_messages(
     return list(reversed(list(rows.scalars())))
 
 
+async def last_message_id(
+    session: AsyncSession, *, org_id: UUID, conversation_id: UUID
+) -> UUID | None:
+    return await session.scalar(
+        select(Message.id)
+        .where(Message.org_id == org_id, Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(1)
+    )
+
+
 async def list_messages(
     session: AsyncSession,
     *,

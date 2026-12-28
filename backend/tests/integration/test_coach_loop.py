@@ -197,12 +197,12 @@ async def test_a_failing_search_degrades_the_answer_with_a_visible_note(
     fake_llm.queue_ground(UpstreamUnavailable("down", code="ai_unavailable"))
     got = await _run(db_session, fake_llm, org, conv)
 
-    assert ("notice", {"code": "web_unavailable"}) in got
+    assert ("notice", {"code": "web_failed"}) in got
     assert got[-1][0] == "done"  # the chat still answers
     meta = (
         await service.list_messages(db_session, org_id=org.id, conversation_id=conv.id)
     )[1].meta
-    assert "web_unavailable" in meta.degraded
+    assert "web_failed" in meta.degraded
 
 
 async def test_an_unknown_tool_and_the_step_limit_cannot_run_away(

@@ -167,6 +167,8 @@ export default {
   'coach.action.code.routine_not_found': 'Aucun flux ne porte ce nom.',
   'coach.action.code.routine_ambiguous': 'Plusieurs flux correspondent à ce nom. Précisez lequel.',
   'coach.inbox.open': 'Ouvrir',
+  'coach.notice.web_failed': 'Une recherche web a échoué : la réponse peut être moins complète.',
+  'coach.notice.line_lost': 'La connexion a été coupée. Récupération de la réponse…',
   'coach.notice.web_unavailable': 'La recherche web n’est pas disponible avec ce modèle.',
   'coach.notice.step_limit':
     'Limite d’étapes de recherche atteinte : réponse fondée sur ce qui a été trouvé.',

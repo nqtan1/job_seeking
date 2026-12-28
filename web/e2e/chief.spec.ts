@@ -53,3 +53,22 @@ test('a big request in the chat is handed to a work on one click, which answers 
   await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
 })
+
+test('an answer whose stream was cut shows by itself, without a reload', async ({ page }) => {
+  await signUp(page, 'cutoff')
+  await page.goto('/chat')
+  // the server answers in full; the page only gets the first bytes, as when the proxy hangs up
+  await page.route('**/coach/conversations/*/messages', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await route.fetch()
+    await route.fulfill({ contentType: 'text/event-stream', body: ': ping\n\n' })
+  })
+  await page.getByLabel('Message', { exact: true }).fill('Lyon or Paris')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const chat = page.getByRole('region', { name: 'Conversation' })
+  await expect(chat.getByText('Lyon keeps you 440 € a month better off').first()).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}/)
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('')
+})

@@ -449,10 +449,58 @@ async def test_a_silent_step_sends_heartbeats(monkeypatch):
         await asyncio.sleep(0.05)
         yield ("token", {"text": "ok"})
 
-    out = [chunk async for chunk in router._events(slow(), ("context", {}))]
+    replies = slow()
+    first = asyncio.ensure_future(anext(replies))
+    out = [chunk async for chunk in router._events(replies, first)]
 
-    assert out[0].startswith("event: context") and out[-1].startswith("event: token")
-    assert ": ping\n\n" in out
+    assert out[0] == ": ping\n\n" and out[-1].startswith("event: token")
+    assert len(out) > 2
+
+
+async def test_a_slow_first_answer_starts_its_stream_and_says_a_late_failure(
+    monkeypatch,
+):
+    import asyncio
+
+    from recruitai.core.errors import UpstreamUnavailable
+    from recruitai.modules.coach import router
+
+    monkeypatch.setattr(router, "FIRST_S", 0.01)
+
+    async def replies(fails: bool):
+        await asyncio.sleep(0.05)
+        if fails:
+            raise UpstreamUnavailable("down", code="ai_unavailable")
+        yield ("done", {})
+
+    for fails, last in ((False, "event: done"), (True, "event: error")):
+        r = await router._stream(replies(fails))
+        out = [str(chunk) async for chunk in r.body_iterator]
+        assert out[0] == ": ping\n\n" and out[-1].startswith(last)
+    assert '"code": "ai_unavailable"' in out[-1]
+
+
+async def test_a_page_that_was_cut_off_waits_for_its_answer(
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob, monkeypatch
+):
+    from recruitai.modules.coach import service
+
+    monkeypatch.setattr(service, "WAIT_NEWER_S", 1)
+    await _add_profile(client, fake_llm, ada)
+    conv_id = (await client.post(BASE, headers=ada, json={})).json()["id"]
+    url = f"{BASE}/{conv_id}/messages"
+    got = await client.get(url, headers=ada, params={"after": "", "latest": True})
+    assert got.json() == []  # nothing yet: it waited, then said so
+    fake_llm.queue_stream(PROMPT_VERSION, ["Bonjour."])
+    assert (
+        await client.post(url, headers=ada, json={"content": "Salut"})
+    ).status_code == 200
+    rows = (await client.get(url, headers=ada, params={"after": ""})).json()
+    assert [m["role"] for m in rows] == ["user", "assistant"]
+    same = await client.get(url, headers=ada, params={"after": rows[-1]["id"]})
+    assert same.json() == rows
+    other = await client.get(url, headers=bob, params={"after": rows[-1]["id"]})
+    assert other.status_code == 404
 
 
 async def test_chat_with_a_helper_uses_its_instructions_and_its_tools_only(
@@ -797,13 +845,16 @@ async def test_a_reply_is_stored_even_when_the_client_disconnects_mid_stream():
     stored = asyncio.Event()
 
     async def turn():
-        yield "token", {"text": "a"}
+        yield "token", {"text": "first"}
         await asyncio.sleep(0.05)  # the model is still working
         yield "token", {"text": "b"}
         stored.set()  # what _store_reply does at the end
         yield "done", {}
 
-    stream = _events(turn(), ("token", {"text": "first"}))
+    replies = turn()
+    first = asyncio.ensure_future(anext(replies))
+    await asyncio.wait({first})
+    stream = _events(replies, first)
     reader = asyncio.ensure_future(anext(aiter(stream)))
     await reader
     reader = asyncio.ensure_future(anext(aiter(stream)))  # waiting on the model

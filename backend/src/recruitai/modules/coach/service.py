@@ -39,6 +39,7 @@ from recruitai.ai.prompts.spoken import SPOKEN_OVERLAY
 from recruitai.ai.routing import RoutingGateway, check_choice, with_model
 from recruitai.ai.text import addresses
 from recruitai.config import Settings, get_settings
+from recruitai.core.db import bind_org
 from recruitai.core.errors import (
     AiBlocked,
     NotFound,
@@ -282,6 +283,27 @@ async def list_conversations(
     return await repository.list_conversations(
         db, org_id=org_id, limit=limit, offset=offset
     )
+
+
+WAIT_NEWER_S = 20
+
+
+async def wait_newer(
+    db: AsyncSession, *, org_id: UUID, conversation_id: UUID, after: str
+) -> None:
+    """Return once the chat's last message is not ``after`` any more, or after ``WAIT_NEWER_S``.
+    The open request also keeps this instance's CPU on: Cloud Run slows it between requests, and
+    with it a turn that goes on after its page was cut off."""
+    for _ in range(WAIT_NEWER_S):
+        await bind_org(db, org_id)
+        last = await repository.last_message_id(
+            db, org_id=org_id, conversation_id=conversation_id
+        )
+        if str(last or "") != after:
+            return
+        await db.rollback()  # the connection goes back to the pool while we wait
+        await asyncio.sleep(1)
+    await bind_org(db, org_id)
 
 
 async def list_messages(
@@ -994,7 +1016,7 @@ async def _answer_calls(
             )
             run = tools_module.refused("tool_failed", label)
             state.degraded.append(
-                "web_unavailable" if call.name == "web_research" else "tool_error"
+                "web_failed" if call.name == "web_research" else "tool_error"
             )
             yield "notice", {"code": state.degraded[-1]}
         ms = int((time.monotonic() - t0) * 1000)
