@@ -18,6 +18,7 @@ from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
 from recruitai.core.errors import AiBlocked
+from recruitai.core.http_fetch import Page
 from recruitai.modules.agents.blocks import tools
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import knowledge
@@ -453,6 +454,30 @@ async def test_an_address_the_person_wrote_opens_whatever_its_shape(
     fake_llm.queue(FEATURE, pick("read_page", url=url))
     fake_llm.queue(FEATURE, answer("12 percent."))
     assert await run(db_session, fake_llm, org, sid) == 2
+
+
+async def test_a_page_leads_to_the_pages_of_its_own_site(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
+):
+    """A link the page itself gives opens whatever its shape; one the model made up does not."""
+    deeper = "https://example.test/jobs?team=data"
+
+    async def fetch(url: str) -> Page:
+        page = Page(f"text of {url}")
+        page.links = (("Careers", deeper),)
+        return page
+
+    kit = tools.ToolKit(fetch=fetch, mail=FakeEmailSender())
+    monkeypatch.setattr(tools, "default_kit", lambda: kit)
+    org, sid = await start(client, ada, message="Read https://example.test/")
+    fake_llm.queue(FEATURE, pick("read_page", url="https://example.test/"))
+    fake_llm.queue(FEATURE, pick("read_page", url=deeper))
+    fake_llm.queue(FEATURE, pick("read_page", url=f"{deeper}&me=ada"))
+    assert await run(db_session, fake_llm, org, sid) == 3
+    session, steps = await state(db_session, sid)
+    assert f"Careers: {deeper}" in " ".join(p.text for p in fake_llm.calls[1].parts)
+    assert steps[1][1:] == ("ok", "read_page", "ok")
+    assert session[:2] == ("waiting", "needs_review")  # the made-up address
 
 
 async def test_the_persons_address_never_lets_an_org_tool_send_text_beside_it(

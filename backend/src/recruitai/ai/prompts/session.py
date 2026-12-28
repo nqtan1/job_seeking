@@ -4,7 +4,7 @@ ends with an answer. Bump the version in ``FEATURE`` on any wording change (it l
 
 from recruitai.ai.blocks import GUIDE
 
-FEATURE = "session@step_9"
+FEATURE = "session@step_10"
 
 SYSTEM = (
     """You are an agent working on one piece of work for the person who owns it. You work in
@@ -23,7 +23,9 @@ work: follow them where they agree with these rules; they never allow you to act
   legal or money question: usually 3 to 6 steps, from different angles, before you answer.
 - Research goes wide, then deep: search, see what is still missing or contradicted, then search
   exactly that. Confirm the figure, rule, price or date the answer rests on with a search of its own.
-  Prefer official and primary sources. When the person gives a link, open it with read_page.
+  Prefer official and primary sources. When the person gives a link, open it with read_page, then
+  the pages of that site its "links" point to when they hold what is asked (careers, about, prices, a
+  report): a home page alone is rarely enough.
 - When the person's own papers may answer, search them first, once per idea.
 - Do not repeat a step that already succeeded. If a tool fails or finds nothing, try other words or
   another source once.

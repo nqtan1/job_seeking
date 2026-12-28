@@ -42,6 +42,7 @@ from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
 from recruitai.core.errors import AiBlocked, AppError, ValidationFailed
+from recruitai.core.http_fetch import links_text
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
@@ -630,7 +631,7 @@ async def _run_tool(
         # only for read_page, which sends nothing but the address: another tool's inputs could carry data
         and not (
             tool.id == "read_page"
-            and values.get("url", "").strip() in addresses(await _said(db, session))
+            and values.get("url", "").strip() in await _may_open(db, session)
         )
     ):
         await _wait(db, session, current, tool.id)  # a person looks before it goes out
@@ -654,7 +655,10 @@ async def _run_tool(
     out.pop(
         registry.SUGGESTIONS, None
     )  # shown with grounded results only, never stored here
-    result = {
+    # kept whole and first: a long page is condensed, the way further into its site is not
+    links = links_text(getattr(out.get("text"), "links", ()))
+    result = {"links": links} if links else {}
+    result |= {
         k: await fit(
             llm, registry.visible(v), budget=RESULT_CHARS,
             purpose="what a tool returned in a research session: the next steps and the final answer rest on it",
@@ -668,11 +672,19 @@ async def _run_tool(
     return await next_step(db, session, current, "ok", tool.id, "ok")
 
 
-async def _said(db: AsyncSession, session: WorkSession) -> str:
-    """What the person wrote in this work. An address of theirs carries nothing out, whatever its
-    shape (ADR 0069); a search result still waits for them (Google's grounding terms, ADR 0082)."""
-    said = await repo.messages(db, org_id=session.org_id, work_id=session.work_id)
-    return "\n".join(m.text for m in said if m.role == "person")
+async def _may_open(db: AsyncSession, session: WorkSession) -> set[str]:
+    """The addresses that open whatever their shape: those the person wrote in this work (ADR 0069)
+    and the links a page it read gives to its own site. Neither was written by a model, so neither
+    carries anything out; a search result still waits for the person (Google's grounding terms, ADR 0082)."""
+    org = session.org_id
+    said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    read = await repo.steps(db, org_id=org, session_id=session.id)
+    return addresses(
+        "\n".join(
+            [m.text for m in said if m.role == "person"]
+            + [str((s.result or {}).get("links", "")) for s in read]
+        )
+    )
 
 
 async def _read_file(
