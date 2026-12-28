@@ -84,8 +84,10 @@ async def create_work(
     group: str | None,
     message: str | None = None,
     scope: list[UUID] | None = None,
+    carried: tuple[Storage, list[UUID]] | None = None,
 ) -> Work:
-    """The work and, with a first ``message``, its first session, in one commit."""
+    """The work and, with a first ``message``, its first session, in one commit. ``carried``: files
+    of the chat it comes from, copied with the message."""
     await bind_org(db, org_id)
     kept = await library.check_scope(db, org_id=org_id, ids=scope)
     work = await repo.add_work(
@@ -97,7 +99,11 @@ async def create_work(
         scope=kept,
     )
     if message is not None:
-        await _start(db, org_id, user_id, work.id, message, None)
+        copies = None
+        if carried:
+            home = files.Home(org_id, work.id, "work")
+            copies = await files.carry(db, *carried, home)
+        await _start(db, org_id, user_id, work.id, message, None, file_ids=copies)
     await db.commit()
     return work
 

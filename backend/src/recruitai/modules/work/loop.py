@@ -8,6 +8,7 @@ found mid-plan or mid-tool (a crashed worker) is failed, never redone, so no pai
 happens twice. The session's jobs share one queue lock: never two at once."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Self, cast
@@ -50,7 +51,7 @@ from recruitai.modules.coach import files, made_files
 from recruitai.modules.coach.tools import MAKE
 from recruitai.modules.documents import library
 from recruitai.modules.identity import service as identity
-from recruitai.modules.work import agents, evidence, exfil
+from recruitai.modules.work import agents, draft, evidence, exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work import todo as todos
 from recruitai.modules.work.context import (
@@ -333,6 +334,10 @@ async def stop(
     """The step failed and the session ends with it, unless it already left ``only_from`` (the
     sweep ended it meanwhile): then nothing changes."""
     org = session.org_id
+    if only_from == ("running",) and (kept := await _draft(db, session)):
+        # it only lacked its second look: better sent as it was than lost
+        await _answer(db, session, step, kept, None)
+        return
     if not await repo.set_session(
         db, org_id=org, session_id=session.id, status="failed", reason=reason,
         stopped_by=limit, only_from=only_from,
@@ -545,12 +550,10 @@ async def _answer(
         return await next_step(
             db, session, current, "failed", todos.CHECK, todos.STILL_OPEN
         )
+    if await _second_look(db, session, current, plan):
+        return await next_step(db, session, current, "ok", draft.CHECK, "ok")
     # a link neither this work's messages nor a step ever held is made up: its words stay
-    seen = [
-        str(v)
-        for s in await repo.steps(db, org_id=org, session_id=session.id)
-        for v in (s.result or {}).values()
-    ]
+    seen = _results(await repo.steps(db, org_id=org, session_id=session.id))
     said = await repo.messages(db, org_id=org, work_id=session.work_id)
     answer = known_links(plan.answer, *(m.text for m in said), *seen)
     answer = registry.visible(answer).strip() or "…"
@@ -599,6 +602,51 @@ async def _answer(
     await _tell(db, session, "run_done")
     await db.commit()
     return False
+
+
+def _results(steps: Sequence[SessionStep]) -> list[str]:
+    """What the tools gave back, as text. A draft is the model's own words, never a source."""
+    return [
+        str(v)
+        for s in steps
+        if s.tool_id != draft.CHECK
+        for v in (s.result or {}).values()
+    ]
+
+
+async def _second_look(
+    db: AsyncSession, session: WorkSession, current: SessionStep, plan: Next
+) -> bool:
+    """A researched answer is sent back once, with what to check (``draft``). Never when too few
+    steps are left to do better."""
+    org = session.org_id
+    steps = await repo.steps(db, org_id=org, session_id=session.id)
+    fresh = await repo.get_session(db, org_id=org, session_id=session.id) or session
+    if (
+        not draft.due(steps)
+        or steps_left(fresh, current.n + 1, get_settings()) < 2
+        or over_limit(fresh, current.n + 1, get_settings(), datetime.now(UTC))
+    ):
+        return False
+    said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    home = files.Home(org, session.work_id, "work")
+    sent = [f.text for f in (await files.for_turn(db, home, file_ids=[]))[0]]
+    seen = [*_results(steps), *(m.text for m in said), *sent]
+    await repo.set_step(
+        db, org_id=org, step_id=current.id, state="ok", reason="ok",
+        tool_id=draft.CHECK, result=draft.note(plan.answer, seen),
+    )  # fmt: skip
+    return True
+
+
+async def _draft(db: AsyncSession, session: WorkSession) -> Next | None:
+    """The answer that was being looked at again, if this session has one."""
+    if session.parent_id:
+        return None
+    for s in await repo.steps(db, org_id=session.org_id, session_id=session.id):
+        if s.tool_id == draft.CHECK and s.plan:
+            return Next.model_validate(s.plan)
+    return None
 
 
 async def _unfinished(

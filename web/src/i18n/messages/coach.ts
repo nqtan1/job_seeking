@@ -105,6 +105,7 @@ export const coach = {
   'coach.action.result': 'Result',
   'coach.action.arg.query': 'Search',
   'coach.action.arg.request': 'Request',
+  'coach.action.arg.files': 'Files',
   'coach.action.arg.ai_max': 'AI uses, at most',
   'coach.action.arg.minutes': 'Minutes, at most',
   'coach.action.arg.min_fit': 'Minimum fit',

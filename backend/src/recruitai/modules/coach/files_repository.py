@@ -83,6 +83,19 @@ async def of_home(session: AsyncSession, home: Home) -> list[ChatFile]:
     return list(rows.scalars())
 
 
+async def by_ids(
+    session: AsyncSession, *, org_id: UUID, ids: list[UUID]
+) -> list[ChatFile]:
+    """The org's files with these ids, oldest first."""
+    await bind_org(session, org_id)
+    rows = await session.scalars(
+        select(ChatFile)
+        .where(ChatFile.org_id == org_id, ChatFile.id.in_(ids))
+        .order_by(ChatFile.created_at, ChatFile.id)
+    )
+    return list(rows)
+
+
 async def get(session: AsyncSession, home: Home, file_id: UUID) -> ChatFile | None:
     await bind_org(session, home.org_id)
     return await session.scalar(

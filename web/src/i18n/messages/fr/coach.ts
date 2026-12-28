@@ -110,6 +110,7 @@ export default {
   'coach.action.result': 'Résultat',
   'coach.action.arg.query': 'Recherche',
   'coach.action.arg.request': 'Demande',
+  'coach.action.arg.files': 'Fichiers',
   'coach.action.arg.ai_max': 'Utilisations de l’IA, au plus',
   'coach.action.arg.minutes': 'Minutes, au plus',
   'coach.action.arg.min_fit': 'Adéquation minimale',

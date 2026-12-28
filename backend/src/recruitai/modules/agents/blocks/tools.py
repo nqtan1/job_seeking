@@ -110,7 +110,7 @@ async def _web_search(c: Call) -> dict[str, str]:
         query=c.get("query"),
         # "this week" means nothing to a model that does not know the date
         system=f"{ANSWER_SYSTEM}\n\n{today()}",
-        feature="flow_web_search@3",
+        feature="flow_web_search@4",
         continuation=False,  # a step that starts a search is quota-checked
     )
     out = {

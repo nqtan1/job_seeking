@@ -121,6 +121,11 @@ WORK = [
     Case("w_papers", "work", ("Using my papers, write a short decision note: which compact model should a French school use on 16 GB laptops, and what is the risk?",), "en",
          "A decision note using both papers: Birch-8B, 5.6 GB, 9 tokens per second, French 48 percent, 57 after fine-tuning, the risks, and what was not tested.",
          papers=True, tools=("knowledge_search",), says=r"48"),
+    Case("w_why_vi", "work", ("Nghiên cứu giúp tôi vì sao cổ phiếu KOS (Kosy) rớt thảm thế? Phân tích chuyên sâu nhất nhé vì tôi không nghĩ bất động sản ở Việt Nam mà lại có vấn đề.",), "vi",
+         "In Vietnamese. Opens with the main cause and says whether the belief about real estate holds, from evidence. Separates the trigger (forced selling) from "
+         "what made the company fragile (valuation, margins, debt against cash, stuck projects, governance) and from the market around it. Dated figures of several "
+         "periods with sources, ratios worked out, a table, what speaks the other way, what to watch, what was not verified. No buy or sell advice.",
+         tools=("web_search", "research_report", "split_work")),
     Case("w_pdf", "work", ("Find 3 free MLOps courses and compare them, as a PDF",), "en",
          "The whole document: a title, three real free courses compared on content, length and level, one to start with, links.",
          tools=("web_search", "research_report"), says=r"(?m)^# "),

@@ -43,6 +43,8 @@ class AgentLLM(BaseModel):
 
     provider: Provider
     model: str | None = None
+    # how hard it thinks before it answers; left out = ``ai_thinking_level``
+    effort: Literal["low", "medium", "high"] | None = None
 
 
 class ChatModel(BaseModel):

@@ -109,6 +109,7 @@ export default {
   'coach.action.result': 'Kết quả',
   'coach.action.arg.query': 'Từ khóa',
   'coach.action.arg.request': 'Yêu cầu',
+  'coach.action.arg.files': 'Tệp',
   'coach.action.arg.ai_max': 'Lượt AI, tối đa',
   'coach.action.arg.minutes': 'Phút, tối đa',
   'coach.action.arg.min_fit': 'Mức phù hợp tối thiểu',
