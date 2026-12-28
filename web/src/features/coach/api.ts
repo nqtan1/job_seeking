@@ -134,7 +134,7 @@ function watchLine(signal?: AbortSignal) {
   if (signal?.aborted) stop()
   signal?.addEventListener('abort', stop)
   let heard = Date.now()
-  let die = (_: StreamCut) => {}
+  let die: (why: StreamCut) => void = () => {}
   const dead = new Promise<never>((_, reject) => (die = reject))
   dead.catch(() => {}) // nobody waits for it once the reply ended
   // the clock, not one long timer: a phone that slept finds out within a second of waking
