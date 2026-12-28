@@ -6201,33 +6201,6 @@ export interface components {
              */
             severity: "error" | "warning";
         };
-        /** TodoItem */
-        TodoItem: {
-            /**
-             * N
-             * @description The item's number in the list; 0 for a new item.
-             * @default 0
-             */
-            n: number;
-            /**
-             * Text
-             * @description What will be known once it is done.
-             * @default
-             */
-            text: string;
-            /**
-             * State
-             * @default todo
-             * @enum {string}
-             */
-            state: "todo" | "doing" | "done" | "skipped";
-            /**
-             * Note
-             * @description What was found, or why it was skipped.
-             * @default
-             */
-            note: string;
-        };
         /** ItemDetailOut */
         ItemDetailOut: {
             /**
@@ -9012,6 +8985,33 @@ export interface components {
              * @description The line of another block it was taken from: the same one is not added twice.
              */
             source?: string | null;
+        };
+        /** TodoItem */
+        TodoItem: {
+            /**
+             * N
+             * @description The item's number in the list; 0 for a new item.
+             * @default 0
+             */
+            n: number;
+            /**
+             * Text
+             * @description What will be known once it is done.
+             * @default
+             */
+            text: string;
+            /**
+             * State
+             * @default todo
+             * @enum {string}
+             */
+            state: "todo" | "doing" | "done" | "skipped";
+            /**
+             * Note
+             * @description What was found, or why it was skipped.
+             * @default
+             */
+            note: string;
         };
         /** TodoOut */
         TodoOut: {
