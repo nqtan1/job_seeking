@@ -75,7 +75,9 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   if (process.env.E2E_RENDER) {
     // Needs a `tectonic` binary on the worker's PATH.
     await page.getByRole('button', { name: 'Render PDF' }).click()
-    await expect(page.getByTitle('Letter PDF preview')).toBeVisible({ timeout: 120_000 })
+    await expect(
+      page.getByRole('group', { name: 'Letter PDF preview' }).locator('canvas').first(),
+    ).toBeVisible({ timeout: 120_000 })
   }
 
   // Tracker: add, move, see the timeline.

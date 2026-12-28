@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { PdfPreview } from '@/components/reader/PdfPreview'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
@@ -95,6 +96,8 @@ function DocViewer({
           alt={current.filename}
           className="min-h-64 flex-1 rounded-lg border bg-white object-contain"
         />
+      ) : current.mime === 'application/pdf' ? (
+        <PdfPreview url={current.download_url} title={current.filename} />
       ) : (
         <iframe
           title={current.filename}
