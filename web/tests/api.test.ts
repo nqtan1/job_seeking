@@ -43,6 +43,7 @@ describe('streamMessage', () => {
       'event: token\ndata: {"text": "a"}\n\nevent: error\ndata: {"code": "x", "detail": "Nope."}\n\n',
     )
     await expect(streamMessage('c', 'x', () => {})).rejects.toEqual({
+      code: 'x',
       detail: 'Nope.',
       request_id: undefined,
     })

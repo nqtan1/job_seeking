@@ -111,7 +111,7 @@ const post = async (path: string, body: unknown, signal?: AbortSignal) =>
 
 /** POST and read the Server-Sent Events reply, calling `onEvent` for each event (`context`,
  *  `step`, `token`, `citations`, `suggestions`, `notice`, `done`). Throws the problem+json body
- *  for a refusal before the first event, or `{detail, request_id}` for an `error` event (both
+ *  for a refusal before the first event, or `{code, detail, request_id}` for an `error` event (both
  *  render through `describeError`). */
 async function stream(path: string, body: unknown, onEvent: OnEvent, signal?: AbortSignal) {
   const res = await post(path, body, signal)
@@ -130,7 +130,8 @@ async function stream(path: string, body: unknown, onEvent: OnEvent, signal?: Ab
       const name = /^event: (.*)$/m.exec(block)?.[1]
       if (!name) continue // a `: ping` heartbeat
       const data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] ?? '{}') as StreamData
-      if (name === 'error') throw { detail: data.detail, request_id: data.request_id }
+      if (name === 'error')
+        throw { code: data.code, detail: data.detail, request_id: data.request_id }
       onEvent(name, data)
       if (name === 'done') return
     }

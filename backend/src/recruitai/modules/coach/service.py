@@ -351,16 +351,34 @@ MAX_CALLS_PER_ROUND = 4
 MAX_WEB_SEARCHES_PER_TURN = 4  # each one is a metered, billed grounded call
 
 
-def _is_5xx(exc: UpstreamUnavailable) -> bool:
+# Pauses before the provider is asked again. One immediate try was not enough: "too many requests"
+# (Vertex shares its capacity) was never retried, and a 5xx often lasts a second or two.
+_WAITS_S = (1.0, 3.0)
+_RETRY_WITHIN_S = 45.0  # a new try after this would not fit the request's 120 s
+_BUSY = frozenset({408, 429})
+
+
+def _status(exc: UpstreamUnavailable) -> int | None:
+    """The provider's HTTP status, if it answered with one."""
     cause = exc.__cause__
     status = getattr(cause, "code", None) or getattr(cause, "status_code", None)
-    return isinstance(status, int) and status >= 500
+    return status if isinstance(status, int) else None
+
+
+def _passes(exc: UpstreamUnavailable) -> bool:
+    """Whether the same request may work a moment later: busy, a 5xx, a dropped connection. Not a
+    timeout: it already took all the time there is."""
+    status = _status(exc)
+    if status is None:  # no answer at all: the connection
+        return exc.code == "ai_unavailable" and exc.__cause__ is not None
+    return status in _BUSY or status >= 500
 
 
 async def _converse(llm: LLMGateway, **kwargs: Any) -> AsyncGenerator[ChatEvent]:
-    """One model call of the loop. A provider 5xx before its first event is tried once more
-    (AP-01 spike: 2 of 15 calls failed so, transiently); once anything was yielded, never."""
-    for retry in (False, True):
+    """One model call of the loop. A failure that passes is tried again after a pause, until the
+    first event; once anything was yielded, never."""
+    began = time.monotonic()
+    for wait in (*_WAITS_S, None):
         yielded = False
         try:
             async with aclosing(llm.converse(**kwargs)) as events:
@@ -369,9 +387,23 @@ async def _converse(llm: LLMGateway, **kwargs: Any) -> AsyncGenerator[ChatEvent]
                     yield event
             return
         except UpstreamUnavailable as exc:
-            if yielded or retry or not _is_5xx(exc):
+            late = time.monotonic() - began > _RETRY_WITHIN_S
+            again = wait is not None and not (yielded or late) and _passes(exc)
+            # the status only: the SDK's text may echo the chat
+            if not isinstance(exc, AiBlocked):
+                logger.warning(
+                    "coach model call failed",
+                    extra={
+                        "code": exc.code,
+                        "provider_status": _status(exc),
+                        "error_type": type(exc.__cause__).__name__,
+                        "again": again,
+                    },
+                )
+            if not again or wait is None:
                 raise
             kwargs["continuation"] = True  # the turn was charged once already
+        await asyncio.sleep(wait)
 
 
 @dataclass
