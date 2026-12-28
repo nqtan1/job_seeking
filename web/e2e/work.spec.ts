@@ -6,8 +6,6 @@ const openPane = async (page: Page) => {
   if (narrow(page)) await page.getByRole('button', { name: 'Show sources' }).click()
 }
 
-// The scripted worker has no answer for an agent session's plan, so a session cannot run here:
-// this covers creating a work, finding it in the list, opening and deleting it (live steps: vitest).
 test('Daybook work: start a work, find it in the list, open it, delete it', async ({ page }) => {
   await signUp(page, 'work')
   await page.goto('/work')
@@ -41,4 +39,24 @@ test('Daybook work: start a work, find it in the list, open it, delete it', asyn
   await expect(page.getByText('No work yet')).toBeVisible()
   await page.reload()
   await expect(page.getByText('No work yet')).toBeVisible()
+})
+
+test('a request with several parts: its to-do list is worked through and kept with the answer', async ({
+  page,
+}) => {
+  await signUp(page, 'worktodo')
+  await page.goto('/work')
+  await page.getByLabel('What is this work about?').fill('Lyon or Porto')
+  await page.getByRole('button', { name: 'Start a work' }).click()
+  await page.getByLabel('Message').fill('Compare the rent in Lyon and in Porto')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText('Lyon is a little cheaper than Porto.')).toBeVisible({
+    timeout: 30_000,
+  })
+  await page.getByText('To-do list: 2 of 3 done').click()
+  const items = page.getByRole('list', { name: 'To-do list' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(0)).toContainText('About 900 EUR a month')
+  await expect(items.nth(2)).toContainText('No reliable source')
+  await expectNoA11yViolations(page)
 })

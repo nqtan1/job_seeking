@@ -11,6 +11,27 @@ import { LiveSteps } from './LiveSteps'
 import { useStickToEnd } from './lib'
 import { MessageBox } from './MessageBox'
 import { useWorkText } from './messages'
+import { TodoList } from './TodoList'
+
+/** Why the last session stopped, and what its to-do list had left. */
+function Stopped({ session, onHow }: { session: Work['sessions'][number]; onHow: () => void }) {
+  const t = useWorkText()
+  const { lang } = useI18n()
+  return (
+    <>
+      <TodoList items={session.todo ?? []} />
+      <p role="status" className="t-ui text-vermilion">
+        {t('work.live.failed')}{' '}
+        {session.reason
+          ? reasonText(session.reason, lang)
+          : session.stopped_by && t(`work.stopped.${session.stopped_by}`)}{' '}
+        <button type="button" className="underline underline-offset-2" onClick={onHow}>
+          {t('work.how')}
+        </button>
+      </p>
+    </>
+  )
+}
 
 /** The work's messages (yours, then the agent's answers with their citations), the running
  *  session's live steps and review, and the message box. */
@@ -30,10 +51,10 @@ export function Conversation({
   onHow: (sessionId: string) => void
 }) {
   const t = useWorkText()
-  const { lang } = useI18n()
   const tt = useT()
   const [open, setOpen] = useState<ChatFile>()
   const last = work.sessions[0]
+  const todoOf = (id: string | null) => work.sessions.find((s) => s.id === id)?.todo ?? []
   const byId = new Map(sources.map((s) => [s.id, s]))
   const end = useStickToEnd(work.messages.length * 1000 + (live?.view.steps.length ?? 0))
   return (
@@ -57,6 +78,7 @@ export function Conversation({
                 </>
               ) : (
                 <div className="space-y-3">
+                  <TodoList items={todoOf(m.session_id)} folded />
                   <Answer
                     text={m.text}
                     claims={claims.filter((c) => c.session_id === m.session_id)}
@@ -75,19 +97,7 @@ export function Conversation({
         </ol>
         {live && <LiveSteps view={live.view} />}
         {!live && last?.status === 'failed' && (
-          <p role="status" className="t-ui text-vermilion">
-            {t('work.live.failed')}{' '}
-            {last.reason
-              ? reasonText(last.reason, lang)
-              : last.stopped_by && t(`work.stopped.${last.stopped_by}`)}{' '}
-            <button
-              type="button"
-              className="underline underline-offset-2"
-              onClick={() => onHow(last.id)}
-            >
-              {t('work.how')}
-            </button>
-          </p>
+          <Stopped session={last} onHow={() => onHow(last.id)} />
         )}
         <div ref={end} />
       </div>
