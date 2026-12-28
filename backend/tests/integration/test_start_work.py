@@ -1,13 +1,19 @@
 """The Assistant hands a big request to a Work: a card in the chat, a session once confirmed."""
 
+import json
+
 import pytest
 from sqlalchemy import text
 
-from recruitai.ai.gateway import FakeLLMGateway
+from recruitai.ai.gateway import FakeLLMGateway, TextDelta, ToolCall, ToolCalls
+from recruitai.ai.prompts.coach import PROMPT_VERSION
 from recruitai.config import get_settings
 from recruitai.modules.coach.schemas import ProposalMeta
 from recruitai.modules.coach.telegram_parts import card as telegram_card
+from recruitai.modules.work import tools as work_tools
+from tests.integration.test_chat_files import CHAT, _upload
 from tests.integration.test_flow_plans import _call, _confirm, _new_chat
+from tests.unit.test_chat_filetext import picture
 
 
 @pytest.fixture(autouse=True)
@@ -77,3 +83,42 @@ async def test_only_the_assistants_own_chat_hands_work_over(
     card, _ = await _call(client, fake_llm, ada, other, "start_work", args, "Do it")
     offered = {t.name for t in fake_llm.converse_calls[before]["tools"]}
     assert card is None and "start_work" not in offered
+
+
+async def test_a_picture_sent_in_the_chat_goes_with_the_request(
+    client,
+    db_session,
+    fake_llm: FakeLLMGateway,
+    task_app,
+    ada,
+    monkeypatch,
+    fake_storage,
+):
+    monkeypatch.setattr(work_tools, "get_storage_dependency", lambda: fake_storage)
+    chat = await _new_chat(client, ada)
+    photo = await _upload(client, ada, chat, "shares.png", picture())
+    args = {"title": "Why it fell", "request": "Why did KXS fall? Shown: KXS at 2,300."}
+    fake_llm.queue_turn(
+        PROMPT_VERSION, [ToolCalls([ToolCall("start_work", args)], None)]
+    )
+    fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Confirm the card.")])
+    url = f"{CHAT}/{chat}/messages"
+    body = {"content": "Why is this company so bad?", "file_ids": [photo["id"]]}
+    r = await client.post(url, headers=ada, json=body)
+    assert r.status_code == 200, r.text
+    cards = [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
+    card = next(c for c in cards if "action_id" in c)
+    assert card["args"]["files"] == "shares.png"
+
+    done = (await _confirm(client, ada, chat, card)).json()
+    assert done["status"] == "done", done
+    # its own copy: deleting the chat leaves the work whole
+    assert (await client.delete(f"{CHAT}/{chat}", headers=ada)).status_code == 204
+    work = f"/api/v1/works/{done['result']['work_id']}"
+    said = (await client.get(work, headers=ada)).json()["messages"][0]
+    assert [f["name"] for f in said["files"]] == ["shares.png"]
+    assert said["files"][0]["id"] != photo["id"]
+    key = await db_session.scalar(
+        text("SELECT storage_key FROM chat_files WHERE work_id IS NOT NULL")
+    )
+    assert await fake_storage.get(key)

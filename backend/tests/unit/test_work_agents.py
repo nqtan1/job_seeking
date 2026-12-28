@@ -24,6 +24,9 @@ def test_a_report_is_cut_between_words_and_keeps_only_the_sources_it_cites():
         ]
     )
     assert out["part_1"].startswith(f"Rent in Lyon\n900 EUR ({long}) word")
-    assert out["part_1"].endswith("word …") and len(out["part_1"]) < 2_600
+    assert (
+        out["part_1"].endswith("word …")
+        and len(out["part_1"]) < agents.REPORT_CHARS + 400
+    )
     assert out["part_2"] == "B\nNot finished: nothing came back."
     assert out["sources"] == f"One: {long}"

@@ -13,6 +13,7 @@ const work = defineMessages({
     'work.todo.done': 'done',
     'work.todo.skipped': 'skipped',
     'work.step.check_todo': 'Checked its to-do list',
+    'work.step.check_answer': 'Read its draft again and corrected it',
     'work.unchecked': 'not checked',
     'work.found': 'What it found',
     'work.step.answer': 'Wrote the answer',
@@ -105,6 +106,7 @@ const work = defineMessages({
     'work.todo.done': 'fait',
     'work.todo.skipped': 'ignoré',
     'work.step.check_todo': 'A vérifié sa liste de tâches',
+    'work.step.check_answer': 'A relu son brouillon pour le corriger',
     'work.unchecked': 'non vérifié',
     'work.found': 'Ce qu’il a trouvé',
     'work.step.answer': 'A rédigé la réponse',
@@ -199,6 +201,7 @@ const work = defineMessages({
     'work.todo.done': 'xong',
     'work.todo.skipped': 'bỏ qua',
     'work.step.check_todo': 'Đã rà lại danh sách việc',
+    'work.step.check_answer': 'Đã soát lại bản nháp để sửa',
     'work.unchecked': 'chưa kiểm chứng',
     'work.found': 'Những gì nó tìm được',
     'work.step.answer': 'Đã viết câu trả lời',
@@ -307,9 +310,11 @@ export function useStepName() {
           ? t('work.step.split_work')
           : (tool ?? title) === 'check_todo'
             ? t('work.step.check_todo')
-            : (tool ?? title) === 'read_chat_file'
-              ? tt('coach.tool.read_chat_file')
-              : (tool ?? title) === 'make_file'
-                ? tt('coach.tool.make_file')
-                : toolText(tt, tool ?? title, 'name')
+            : (tool ?? title) === 'check_answer'
+              ? t('work.step.check_answer')
+              : (tool ?? title) === 'read_chat_file'
+                ? tt('coach.tool.read_chat_file')
+                : (tool ?? title) === 'make_file'
+                  ? tt('coach.tool.make_file')
+                  : toolText(tt, tool ?? title, 'name')
 }

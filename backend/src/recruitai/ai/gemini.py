@@ -134,12 +134,14 @@ _THINKS = frozenset({"coach", "helper", "helper_smart", "session"})
 def _thinking(
     settings: Settings, feature: str, *, show: bool, effort: Effort | None = None
 ) -> types.ThinkingConfig | None:
-    if feature.split("@")[0] not in _THINKS:
+    route = feature.split("@")[0]
+    if route not in _THINKS:
         return None
+    own = settings.agents.get(route)
     return types.ThinkingConfig(
         include_thoughts=show,
         thinking_level=types.ThinkingLevel(
-            (effort or settings.ai_thinking_level).upper()
+            (effort or (own and own.effort) or settings.ai_thinking_level).upper()
         ),
     )
 
