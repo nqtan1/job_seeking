@@ -561,3 +561,28 @@ test('a file the assistant made is a card under its reply that opens it', async 
   expect(await within(pane).findByText('Plan.pdf drawn from /f')).toBeInTheDocument()
   mocks.messages = undefined
 })
+
+test('a dropped line is said, then the answer the server finished appears without a reload', async () => {
+  const { fetchMessages } = await import('@/features/coach/api')
+  const { StreamCut } = await import('@/features/coach/lib')
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  vi.mocked(streamMessage).mockRejectedValueOnce(new StreamCut())
+  const row = (id: string, role: string, content: string) => ({ id, role, content })
+  // not there at the first look; stored with what the server hid in the message at the second
+  vi.mocked(fetchMessages)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      row('m1', 'user', 'Card [hidden]'),
+      row('m2', 'assistant', 'The finished answer.'),
+    ] as never)
+  renderWithApp(<ChatPage />, { at: '/', path: '*' })
+  await userEvent.type(screen.getByRole('textbox', { name: /message/i }), 'Card 4111{Enter}')
+  expect(
+    await screen.findByText('The connection dropped. Getting the answer back…'),
+  ).toBeInTheDocument()
+  await waitFor(() => expect(fetchMessages).toHaveBeenCalledTimes(2), { timeout: 5000 })
+  expect(fetchMessages).toHaveBeenCalledWith('c1', '')
+  // the text is not put back in the box: it was answered
+  await waitFor(() => expect(screen.queryByText(/connection dropped/)).not.toBeInTheDocument())
+  expect(screen.getByRole('textbox', { name: /message/i })).toHaveValue('')
+})

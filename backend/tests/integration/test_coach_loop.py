@@ -1,6 +1,7 @@
 """The coach's tool loop (ADR 0023): tools, web research, limits, and failures that degrade
 the answer visibly instead of breaking the chat. FakeLLMGateway scripts the model."""
 
+import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -196,12 +197,12 @@ async def test_a_failing_search_degrades_the_answer_with_a_visible_note(
     fake_llm.queue_ground(UpstreamUnavailable("down", code="ai_unavailable"))
     got = await _run(db_session, fake_llm, org, conv)
 
-    assert ("notice", {"code": "web_unavailable"}) in got
+    assert ("notice", {"code": "web_failed"}) in got
     assert got[-1][0] == "done"  # the chat still answers
     meta = (
         await service.list_messages(db_session, org_id=org.id, conversation_id=conv.id)
     )[1].meta
-    assert "web_unavailable" in meta.degraded
+    assert "web_failed" in meta.degraded
 
 
 async def test_an_unknown_tool_and_the_step_limit_cannot_run_away(
@@ -564,29 +565,60 @@ def test_a_capped_tool_is_offered_as_a_proposal_and_an_outside_one_never(
     assert chat.proposed(capped) and chat.tool_of("away") is None
 
 
-async def test_a_provider_5xx_before_the_first_chunk_is_retried_once(
-    db_session: AsyncSession, fake_llm: FakeLLMGateway
+class ServerError(Exception):
+    def __init__(self, code: int) -> None:
+        self.code = code
+
+
+def _down(cause: Exception, code: str = "ai_unavailable") -> UpstreamUnavailable:
+    exc = UpstreamUnavailable("down", code=code)
+    exc.__cause__ = cause
+    return exc
+
+
+@pytest.mark.parametrize(
+    "cause", [ServerError(503), ServerError(429), httpx.RemoteProtocolError("gone")]
+)
+async def test_a_failure_that_passes_is_tried_again_before_the_first_chunk(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway, monkeypatch, cause
 ):
-    class ServerError(Exception):
-        code = 503
-
-    def down() -> UpstreamUnavailable:
-        exc = UpstreamUnavailable("down", code="ai_unavailable")
-        exc.__cause__ = ServerError()
-        return exc
-
+    monkeypatch.setattr(service, "_WAITS_S", (0.0, 0.0))
     org, conv = await _setup(db_session)
-    fake_llm.queue_turn(PROMPT_VERSION, [], error=down())
+    for _ in range(2):
+        fake_llm.queue_turn(PROMPT_VERSION, [], error=_down(cause))
     fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("Bonjour.")])
     got = await _run(db_session, fake_llm, org, conv)
-    assert got[-1][0] == "done" and len(fake_llm.converse_calls) == 2
-    # the retry is not charged again to the daily quota (continuation skips the quota check)
-    assert [c["continuation"] for c in fake_llm.converse_calls] == [False, True]
+    assert got[-1][0] == "done"
+    # a new try is not charged again to the daily quota (continuation skips the quota check)
+    asked = [c["continuation"] for c in fake_llm.converse_calls]
+    assert asked == [False, True, True]
 
-    fake_llm.queue_turn(PROMPT_VERSION, [], error=down())
-    fake_llm.queue_turn(PROMPT_VERSION, [], error=down())
-    with pytest.raises(UpstreamUnavailable):  # once only
+    for _ in range(3):
+        fake_llm.queue_turn(PROMPT_VERSION, [], error=_down(cause))
+    with pytest.raises(UpstreamUnavailable):  # three tries, then it is said
         await _run(db_session, fake_llm, org, conv)
+    assert len(fake_llm.converse_calls) == 6
+
+
+async def test_a_failure_that_stays_or_comes_late_is_not_tried_again(
+    db_session: AsyncSession, fake_llm: FakeLLMGateway, monkeypatch, caplog
+):
+    monkeypatch.setattr(service, "_WAITS_S", (0.0, 0.0))
+    org, conv = await _setup(db_session)
+    fake_llm.queue_turn(PROMPT_VERSION, [], error=_down(ServerError(400)))
+    with pytest.raises(UpstreamUnavailable):
+        await _run(db_session, fake_llm, org, conv)
+    # the log says why, for the next time
+    said = next(r for r in caplog.records if r.message == "coach model call failed")
+    assert (said.provider_status, said.again) == (400, False)
+    fake_llm.queue_turn(PROMPT_VERSION, [], error=_down(TimeoutError(), "ai_timeout"))
+    with pytest.raises(UpstreamUnavailable):
+        await _run(db_session, fake_llm, org, conv)
+    monkeypatch.setattr(service, "_RETRY_WITHIN_S", -1.0)
+    fake_llm.queue_turn(PROMPT_VERSION, [], error=_down(ServerError(503)))
+    with pytest.raises(UpstreamUnavailable):
+        await _run(db_session, fake_llm, org, conv)
+    assert len(fake_llm.converse_calls) == 3
 
 
 def test_a_done_card_keeps_every_output_clipped_visible_and_bounded():

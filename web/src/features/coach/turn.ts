@@ -103,35 +103,51 @@ export function useAskOnce(send: (content: string) => Promise<void>, ready: bool
   }, [ask, ready, send])
 }
 
-const LOOK_EVERY_MS = 3000
-const LOOKS_AFTER_CUT = 20 // a flow's agents may work for a minute after the proxy hung up
+const LOOK_EVERY_MS = 1500
+const LOOK_FOR_MS = 150_000 // after a cut: the server ends every turn within about two minutes
 
 /** The line dropped (a refusal is a plain object with a `detail`). */
 const cut = (e: unknown) => e instanceof StreamCut || e instanceof TypeError
 
 type Stored = { id: string; role: string; content: string }
 
-/** The stream broke: the server may have finished the turn anyway. Look once, or for a minute when
- *  the line was cut (not refused); the reply counts only if this turn wrote it (`before`: the id of
- *  the last message until now, so an older identical pair is not taken for it). */
+/** This turn's reply among the stored messages: it follows what was asked, after `before` (the last
+ *  message until now, so an older identical pair is not taken for it). */
+function replyTo(m: Stored[], user: string, before: string | undefined, sure: boolean) {
+  const from = m.findIndex((x) => x.id === before) + 1
+  // the server trims a message and hides card numbers in it: after a cut, the new one is ours
+  const asked = m.findLastIndex(
+    (x, i) => x.role === 'user' && i >= from && (sure || x.content === user),
+  )
+  const reply = asked < 0 ? undefined : m[asked + 1]
+  return reply?.role === 'assistant' ? reply : undefined
+}
+
+/** The stream broke: the server may have finished the turn anyway. Look once, or until it is there
+ *  when the line was cut (not refused). */
 async function storedReply(
   qc: QueryClient,
   cid: string,
   user: string,
   before: string | undefined,
-  looks: number,
+  wait: boolean,
   signal: AbortSignal | undefined,
 ) {
-  for (let i = 0; i < looks; i++) {
-    await new Promise((r) => setTimeout(r, i ? LOOK_EVERY_MS : 1500))
+  const until = Date.now() + LOOK_FOR_MS
+  let last = before ?? ''
+  do {
+    await new Promise((r) => setTimeout(r, LOOK_EVERY_MS))
     if (signal?.aborted) return undefined
-    // fetched, not invalidated: a new chat has no query on the page yet
-    const m: Stored[] = await qc
-      .fetchQuery({ queryKey: ['messages', cid], queryFn: () => fetchMessages(cid), staleTime: 0 })
-      .catch(() => [])
-    const last = m.at(-1)
-    if (last?.role === 'assistant' && last.id !== before && m.at(-2)?.content === user) return last
-  }
+    const seen = wait ? last : undefined
+    const m: Stored[] | undefined = await fetchMessages(cid, seen).catch(() => undefined)
+    if (signal?.aborted) return undefined
+    const found = m && replyTo(m, user, before, wait)
+    if (found) {
+      qc.setQueryData(['messages', cid], m)
+      return found
+    }
+    last = m?.at(-1)?.id ?? last
+  } while (wait && Date.now() < until)
   return undefined
 }
 
@@ -265,10 +281,11 @@ function useRun(
     } catch (e) {
       const stopped = abort.current?.signal.aborted // a stop is not an error
       if (stopped) opening.forget() // the server may still answer there
-      const looks = cut(e) ? LOOKS_AFTER_CUT : 1
+      // said while we look: a wheel that turns and says nothing looks broken
+      if (!stopped && cut(e)) setPending((p) => p && { ...p, notices: [...p.notices, 'line_lost'] })
       const stored =
         !stopped && cid && !(e instanceof UploadFailed)
-          ? await storedReply(qc, cid, user, before, looks, abort.current?.signal)
+          ? await storedReply(qc, cid, user, before, cut(e), abort.current?.signal)
           : undefined
       setPending(undefined)
       if (stored) {
