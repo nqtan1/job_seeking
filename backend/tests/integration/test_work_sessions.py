@@ -25,6 +25,7 @@ from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import delegate, evidence, exfil, loop, review
 from recruitai.modules.work.delegate import Verdict
 from recruitai.modules.work.loop import Arg, Next
+from recruitai.modules.work.todo import TodoItem
 from tests.integration.test_flows import org_of
 from tests.integration.test_knowledge import _paper
 
@@ -952,3 +953,78 @@ async def test_a_blocked_question_ends_its_session_and_is_not_read_again(
     await run(db_session, fake_llm, org, UUID(second))
     read = repr(fake_llm.calls[-1].parts)
     assert "Good morning" in read and "Something awful" not in read
+
+
+def listed(plan: Next, *items: TodoItem) -> Next:
+    return plan.model_copy(update={"todo": list(items)})
+
+
+async def _todo(client, who, sid: UUID) -> list[tuple[int, str, str]]:
+    works = (await client.get(f"{BASE}/works", headers=who)).json()["items"]
+    detail = (await client.get(f"{BASE}/works/{works[0]['id']}", headers=who)).json()
+    session = next(s for s in detail["sessions"] if s["id"] == str(sid))
+    return [(i["n"], i["state"], i["note"]) for i in session["todo"]]
+
+
+async def test_a_to_do_list_is_kept_streamed_and_finished_before_the_answer(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+):
+    org, sid = await start(client, ada, "Compare Lyon and Porto")
+    for plan in (
+        listed(
+            pick("echo_test", q="lyon"),
+            TodoItem(text="Rent in Lyon", state="doing"),
+            TodoItem(text="Rent in Porto"),
+        ),
+        listed(answer("Lyon: 900."), TodoItem(n=1, state="done", note="900 EUR")),
+        listed(pick("echo_test", q="porto"), TodoItem(n=2, state="doing")),
+        listed(answer("Lyon: 900. Porto: 1,000."), TodoItem(n=2, state="done", note="1,000 EUR")),
+    ):  # fmt: skip
+        fake_llm.queue(FEATURE, plan)
+
+    assert await run(db_session, fake_llm, org, sid) == 4
+    session, steps = await state(db_session, sid)
+    assert session == ("done", "ok", None, 4)
+    # the first answer left Porto open: it was sent back, and the model was told what is missing
+    assert steps[1] == (2, "failed", "check_todo", "todo_open")
+    seen = [" ".join(p.text for p in c.parts) for c in fake_llm.calls]
+    assert '<data name="todo">' not in seen[0]
+    assert "1. [doing] Rent in Lyon\n2. [todo] Rent in Porto" in seen[1]
+    assert "1. [done] Rent in Lyon (note: 900 EUR)" in seen[2] and "Not sent" in seen[2]
+    replies = await db_session.scalars(
+        text("SELECT text FROM work_messages WHERE session_id = :s AND role = 'agent'"),
+        {"s": sid},
+    )
+    assert list(replies) == ["Lyon: 900. Porto: 1,000."]
+    done = [(1, "done", "900 EUR"), (2, "done", "1,000 EUR")]
+    assert await _todo(client, ada, sid) == done
+
+    # the whole list rides on the events that changed it, and on each step read afterwards
+    r = await client.get(f"{BASE}/runs/session/{sid}/events", headers=ada)
+    events = [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
+    lists = [e["step"]["todo"] for e in events if "todo" in e["step"]]
+    assert [[i["state"] for i in x] for x in lists] == [
+        ["doing", "todo"], ["done", "todo"], ["done", "doing"], ["done", "done"],
+    ]  # fmt: skip
+    shown = (await client.get(f"{BASE}/sessions/{sid}/steps", headers=ada)).json()
+    assert [i["state"] for i in shown[0]["todo"]] == ["doing", "todo"]
+
+
+async def test_an_unfinished_list_never_loses_the_answer(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+):
+    """Sent back once only, and never when too few steps are left to do better."""
+    open_item = TodoItem(text="Rent in Porto")
+    org, sid = await start(client, ada)
+    for _ in range(2):
+        fake_llm.queue(FEATURE, listed(answer("Best I have."), open_item))
+    assert await run(db_session, fake_llm, org, sid) == 2
+    assert (await state(db_session, sid))[0][:2] == ("done", "ok")
+
+    monkeypatch.setattr(get_settings(), "session_max_steps", 2)
+    org, sid = await start(client, ada)
+    fake_llm.queue(FEATURE, listed(answer("Best I have."), open_item))
+    assert await run(db_session, fake_llm, org, sid) == 1
+    assert (await state(db_session, sid))[0][:2] == ("done", "ok")
+    assert "You have 2 left" in fake_llm.calls[-1].parts[-1].text
+    assert await _todo(client, ada, sid) == [(1, "todo", "")]  # shown as not done

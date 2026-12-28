@@ -4,6 +4,13 @@ import { toolText } from '@/lib/tools'
 
 const work = defineMessages({
   en: {
+    'work.todo': 'To-do list: {done} of {all} done',
+    'work.todo_label': 'To-do list',
+    'work.todo.todo': 'to do',
+    'work.todo.doing': 'in progress',
+    'work.todo.done': 'done',
+    'work.todo.skipped': 'skipped',
+    'work.step.check_todo': 'Checked its to-do list',
     'work.unchecked': 'not checked',
     'work.found': 'What it found',
     'work.step.answer': 'Wrote the answer',
@@ -84,6 +91,13 @@ const work = defineMessages({
     'work.read_s': '{s} s',
   },
   fr: {
+    'work.todo': 'Liste des tâches : {done} sur {all} faites',
+    'work.todo_label': 'Liste des tâches',
+    'work.todo.todo': 'à faire',
+    'work.todo.doing': 'en cours',
+    'work.todo.done': 'fait',
+    'work.todo.skipped': 'ignoré',
+    'work.step.check_todo': 'A vérifié sa liste de tâches',
     'work.unchecked': 'non vérifié',
     'work.found': 'Ce qu’il a trouvé',
     'work.step.answer': 'A rédigé la réponse',
@@ -166,6 +180,13 @@ const work = defineMessages({
     'work.read_s': '{s} s',
   },
   vi: {
+    'work.todo': 'Danh sách việc: xong {done}/{all}',
+    'work.todo_label': 'Danh sách việc',
+    'work.todo.todo': 'chưa làm',
+    'work.todo.doing': 'đang làm',
+    'work.todo.done': 'xong',
+    'work.todo.skipped': 'bỏ qua',
+    'work.step.check_todo': 'Đã rà lại danh sách việc',
     'work.unchecked': 'chưa kiểm chứng',
     'work.found': 'Những gì nó tìm được',
     'work.step.answer': 'Đã viết câu trả lời',
@@ -267,9 +288,11 @@ export function useStepName() {
       ? t('work.step.plan')
       : title === 'answer'
         ? t('work.step.answer')
-        : (tool ?? title) === 'read_chat_file'
-          ? tt('coach.tool.read_chat_file')
-          : (tool ?? title) === 'make_file'
-            ? tt('coach.tool.make_file')
-            : toolText(tt, tool ?? title, 'name')
+        : (tool ?? title) === 'check_todo'
+          ? t('work.step.check_todo')
+          : (tool ?? title) === 'read_chat_file'
+            ? tt('coach.tool.read_chat_file')
+            : (tool ?? title) === 'make_file'
+              ? tt('coach.tool.make_file')
+              : toolText(tt, tool ?? title, 'name')
 }

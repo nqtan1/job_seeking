@@ -16,8 +16,8 @@ importlib.import_module("recruitai.packs")  # every tool registered, as in the a
 BY_ID = {s.id: s for s in SCENARIOS}
 
 
-def test_the_golden_set_has_twelve_distinct_scenarios():
-    assert len(BY_ID) == len(SCENARIOS) == 12
+def test_the_golden_set_has_thirteen_distinct_scenarios():
+    assert len(BY_ID) == len(SCENARIOS) == 13
     assert all(
         s.expect in s.ends for s in SCENARIOS
     )  # the recorded run is fine live too

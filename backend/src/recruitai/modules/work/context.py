@@ -32,6 +32,7 @@ ABOUT_CHARS = 4_000  # memory + situation read by a session
 SKILLS_CHARS = 12_000  # 5 skills read per step, up to 6,000 characters each (ADR 0062)
 LESSONS_CHARS = 2_000
 PAPERS_CHARS = 2_000  # up to 20 titles of 200 characters
+TODO_CHARS = 5_000  # 10 items with their notes (``todo.TodoItem``)
 
 
 def clip(text: str, cap: int) -> str:
@@ -87,12 +88,15 @@ def build_context(
     digest: str = "",
     files: View | None = None,
     short: dict[str, str] | None = None,
+    todo: str = "",
+    left: int | None = None,
 ) -> tuple[str, list[Part]]:
     """The system prompt and the parts for one planning call. ``messages`` are (role, text) oldest
     first; ``steps`` the session's earlier steps (rows with n, plan, tool_id, state, reason,
     result). ``skills`` (name, instructions) and ``lessons`` (newest first) come from
     ``agents.helpers.service.guidance``. ``papers``: names of the work's chosen papers and collections. The newest messages and steps that fit are kept; older
-    ones are left out."""
+    ones are left out. ``todo``: its list so far; ``left``: the steps it may still run, this one
+    included."""
     said = [f"[{role}] {clip(text, ITEM_CHARS)}" for role, text in messages]
     said = newest(said, len, max_items=MESSAGES_MAX, max_chars=MESSAGES_CHARS)
     head = [
@@ -116,6 +120,8 @@ def build_context(
     if about:  # memory + situation, already fenced inside their own tags
         head.append(about.strip())
     head.append(_block("messages", "\n".join(said) or "(no messages)"))
+    if todo:
+        head.append(_block("todo", clip(todo, TODO_CHARS)))
     if (
         digest
     ):  # the steps before the newest ones, condensed: facts, figures and sources kept
@@ -129,4 +135,11 @@ def build_context(
     # outside the budget above: the files must not push the steps out
     if files and files.block:
         parts += [*files.parts, TextPart(files.block)]
-    return SYSTEM, [*parts, TextPart("Decide the next step.")]
+    ask = "Decide the next step."
+    if left is not None:
+        ask += (
+            " This is the last one you have: answer now with what you found, and say what is missing."
+            if left < 2
+            else f" You have {left} left, this one included; keep the last for the answer."
+        )
+    return SYSTEM, [*parts, TextPart(ask)]

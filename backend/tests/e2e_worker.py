@@ -40,12 +40,44 @@ from recruitai.modules.diary.story import DiaryDraft
 from recruitai.modules.jobs.providers import factory
 from recruitai.modules.letters.schemas import LetterDraft
 from recruitai.modules.matching.schemas import FitCheck
-from recruitai.modules.work.loop import Next
+from recruitai.modules.work.loop import Arg, Next
+from recruitai.modules.work.todo import TodoItem
 from recruitai.worker import app  # noqa: F401  (the CLI reads ``app``)
 from tests.e2e_canned import DIARY_DRAFT, LETTER_DRAFT
 from tests.e2e_radar_fakes import Provider
 
 FAIL_FLAG = Path(".e2e-run/fail-ai")
+
+
+def _text(parts: tuple[Part, ...] | list[Part]) -> str:
+    return "".join(p.text for p in parts if isinstance(p, TextPart))
+
+
+def compared(said: str) -> Next:
+    """Two searches and an answer, moving a to-do list on (browser test of the list)."""
+
+    def search(query: str, *items: TodoItem) -> Next:
+        inputs = [Arg(name="query", value=query)]
+        return Next(done=False, tool="web_search", inputs=inputs, todo=list(items))
+
+    if '<data name="todo">' not in said:
+        return search(
+            "rent in Lyon",
+            TodoItem(text="Rent in Lyon", state="doing"),
+            TodoItem(text="Rent in Porto"),
+            TodoItem(text="Cost of moving"),
+        )
+    if "1. [doing]" in said:
+        found = TodoItem(n=1, state="done", note="About 900 EUR a month")
+        return search("rent in Porto", found, TodoItem(n=2, state="doing"))
+    return Next(
+        done=True,
+        answer="Lyon is a little cheaper than Porto.",
+        todo=[
+            TodoItem(n=2, state="done", note="About 1,000 EUR a month"),
+            TodoItem(n=3, state="skipped", note="No reliable source"),
+        ],
+    )
 
 
 def fit_score(parts: tuple[Part, ...] | list[Part]) -> int:
@@ -116,6 +148,8 @@ class ScriptedFit(FakeLLMGateway):
             schema is TextResult
         ):  # a helper step in a flow (browser test of the helpers)
             return TextResult(text="A canned helper answer.")
+        if schema is Next and "Compare" in (said := _text(parts)):  # a to-do list
+            return compared(said)
         if schema is Next:  # a work session (ask box, Work): one step, then the answer
             return Next(
                 done=True,

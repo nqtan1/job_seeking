@@ -6201,6 +6201,33 @@ export interface components {
              */
             severity: "error" | "warning";
         };
+        /** TodoItem */
+        TodoItem: {
+            /**
+             * N
+             * @description The item's number in the list; 0 for a new item.
+             * @default 0
+             */
+            n: number;
+            /**
+             * Text
+             * @description What will be known once it is done.
+             * @default
+             */
+            text: string;
+            /**
+             * State
+             * @default todo
+             * @enum {string}
+             */
+            state: "todo" | "doing" | "done" | "skipped";
+            /**
+             * Note
+             * @description What was found, or why it was skipped.
+             * @default
+             */
+            note: string;
+        };
         /** ItemDetailOut */
         ItemDetailOut: {
             /**
@@ -8317,6 +8344,12 @@ export interface components {
             created_at: string;
             /** Ended At */
             ended_at: string | null;
+            /**
+             * Todo
+             * @description Its to-do list as it stands; empty for a simple request.
+             * @default []
+             */
+            todo: components["schemas"]["TodoItem"][];
         };
         /**
          * SessionPolicyOut
@@ -8393,6 +8426,12 @@ export interface components {
             result: {
                 [key: string]: string;
             } | null;
+            /**
+             * Todo
+             * @description The session's to-do list after this step.
+             * @default []
+             */
+            todo: components["schemas"]["TodoItem"][];
         };
         /** SettingsIn */
         SettingsIn: {

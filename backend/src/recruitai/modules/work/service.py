@@ -21,7 +21,7 @@ from recruitai.modules.coach import files
 from recruitai.modules.coach.schemas import ChatFileOut
 from recruitai.modules.documents import library
 from recruitai.modules.work import repository as repo
-from recruitai.modules.work import review, trace
+from recruitai.modules.work import review, todo, trace
 from recruitai.modules.work.loop import queue
 from recruitai.modules.work.models import (
     Claim,
@@ -185,6 +185,12 @@ async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDeta
     runs = await repo.sessions_of(
         db, org_id=org_id, work_id=work_id, limit=SESSIONS_SHOWN
     )
+    lists = {
+        s.session_id: todo.current([s])
+        for s in await repo.steps_with_todo(
+            db, org_id=org_id, session_ids=[r.id for r in runs]
+        )
+    }
     return WorkDetail.model_validate(
         {
             **work_out(work).model_dump(),
@@ -204,7 +210,10 @@ async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDeta
                 for m in said
             ],
             "sessions": [
-                SessionOut.model_validate(r, from_attributes=True) for r in runs
+                SessionOut.model_validate(r, from_attributes=True).model_copy(
+                    update={"todo": lists.get(r.id, [])}
+                )
+                for r in runs
             ],
         }
     )
@@ -348,6 +357,7 @@ def _step_out(step: SessionStep) -> SessionStepOut:
             "reason": step.reason,
             "inputs": {a["name"]: a["value"] for a in plan.get("inputs", [])},
             "result": step.result,
+            "todo": plan.get("todo") or [],
         }
     )
 

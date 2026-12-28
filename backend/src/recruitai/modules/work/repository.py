@@ -273,6 +273,23 @@ async def steps(
     return list(rows)
 
 
+async def steps_with_todo(
+    db: AsyncSession, *, org_id: UUID, session_ids: list[UUID]
+) -> list[SessionStep]:
+    """Each session's newest step that holds a to-do list (sessions without one are left out)."""
+    rows = await db.scalars(
+        select(SessionStep)
+        .distinct(SessionStep.session_id)
+        .where(
+            SessionStep.org_id == org_id,
+            SessionStep.session_id.in_(session_ids),
+            func.jsonb_array_length(SessionStep.plan["todo"]) > 0,
+        )
+        .order_by(SessionStep.session_id, SessionStep.n.desc())
+    )
+    return list(rows)
+
+
 async def last_step(
     db: AsyncSession, *, org_id: UUID, session_id: UUID
 ) -> SessionStep | None:

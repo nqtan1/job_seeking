@@ -3,6 +3,7 @@ import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
 import { cn } from 'cn'
 import { useStepName, useWorkText } from './messages'
+import { TodoList } from './TodoList'
 
 const STATE = {
   running: 'text-vermilion motion-safe:animate-pulse',
@@ -23,6 +24,7 @@ export function LiveSteps({ view }: { view: RunView }) {
   const code = (view.error as { code?: string } | null)?.code
   return (
     <section aria-label={t('work.live')} className="space-y-3 border-t border-rule pt-3">
+      <TodoList items={view.todo ?? []} />
       <p className="t-caps text-soft">{t('work.live')}</p>
       <ol className="space-y-1">
         {steps.map((s, i) => (

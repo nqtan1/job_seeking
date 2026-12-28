@@ -403,3 +403,49 @@ test('right click on a work deletes it after a second click; one still running s
   })
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
 })
+
+test('the to-do list moves on live, then folds above its answer', async () => {
+  const item = (n: number, state: string, note = '') => ({ n, text: `Part ${n}`, state, note })
+  let push: (s: string) => void = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start: (c) => void (push = (s) => c.enqueue(new TextEncoder().encode(s))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+  const listed = (seq: number, id: string, todo: object[]) => {
+    const e = ev(seq, 'step', id, 'web_search', 'running')
+    return { ...e, step: { ...e.step, todo } } as RunEvent
+  }
+  db.messages = [msg('m1', 'person', 'Compare them')]
+  db.sessions = [session('running')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await screen.findByRole('region', { name: 'Live steps' })
+  act(() => push(sse(listed(1, 'a', [item(1, 'doing'), item(2, 'todo')]))))
+  const list = await screen.findByRole('list', { name: 'To-do list' })
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((x) => x.textContent),
+  ).toEqual(['Part 1 (in progress)', 'Part 2 (to do)'])
+  // an event without a list leaves it as it was
+  act(() => push(sse(ev(2, 'step', 'a', 'web_search', 'ok'))))
+  act(() => push(sse(listed(3, 'b', [item(1, 'done', 'It costs 900 EUR'), item(2, 'doing')]))))
+  expect(await screen.findByText('To-do list: 1 of 2 done')).toBeInTheDocument()
+  expect(screen.getByText('It costs 900 EUR')).toBeInTheDocument()
+
+  db.messages = [...db.messages, msg('m2', 'agent', 'The first is cheaper.')]
+  db.sessions = [{ ...session('done'), todo: [item(1, 'done'), item(2, 'skipped', 'No source')] }]
+  act(() => push(sse(ev(4, 'done', 'b', 'answer', 'ok'))))
+  expect(await screen.findByText('The first is cheaper.')).toBeInTheDocument()
+  const folded = screen.getByText('To-do list: 1 of 2 done')
+  expect(folded.closest('details')).not.toHaveAttribute('open')
+  await userEvent.setup().click(folded)
+  expect(screen.getByText('No source')).toBeVisible()
+})
+
+test('a session that stopped shows what its list had left', async () => {
+  db.messages = [msg('m1', 'person', 'Compare them')]
+  const todo = [{ n: 1, text: 'Rent in Porto', state: 'todo', note: '' }]
+  db.sessions = [{ ...session('failed'), stopped_by: 'steps', todo }]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  expect(await screen.findByText('Rent in Porto')).toBeVisible()
+})

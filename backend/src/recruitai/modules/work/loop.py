@@ -51,6 +51,7 @@ from recruitai.modules.documents import library
 from recruitai.modules.identity import service as identity
 from recruitai.modules.work import evidence, exfil
 from recruitai.modules.work import repository as repo
+from recruitai.modules.work import todo as todos
 from recruitai.modules.work.context import (
     ABOUT_CHARS,
     DIGEST_CHARS,
@@ -99,12 +100,14 @@ class Next(BaseModel):
     # What the model must always write, empty or not: it left out an ``answer`` it could skip, and
     # said "done" with a file to make and no text to put in it (2026-12-25).
     model_config = ConfigDict(
-        json_schema_extra={"required": ["thought", "done", "tool", "answer"]}
+        json_schema_extra={"required": ["thought", "todo", "done", "tool", "answer"]}
     )
 
     thought: str = Field(
         "", max_length=1_200
     )  # first: the model reasons before it chooses
+    # the items this step adds or changes; the plan is stored with the whole list (``todo.merge``)
+    todo: list[todos.TodoItem] = Field(default_factory=list, max_length=20)
     done: bool
     tool: str = Field("", max_length=64)
     inputs: list[Arg] = Field(default_factory=list, max_length=10)
@@ -157,6 +160,16 @@ def over_limit(
     return None
 
 
+def steps_left(session: WorkSession, n: int, settings: Settings) -> int:
+    """How many steps the session may still run, step ``n`` included, by the tightest limit (a
+    tool's own AI uses can make it fewer)."""
+    uses = min(
+        settings.session_max_ai_uses,
+        int(settings.session_max_eur / EUR_PER_AI_USE + 1e-9),
+    )
+    return max(min(settings.session_max_steps - n + 1, uses - session.ai_uses), 1)
+
+
 def over_spend(uses: int, settings: Settings) -> Limit | None:
     """The AI limit ``uses`` model calls in all would cross: the plan's own, or a tool's."""
     if uses > settings.session_max_ai_uses:
@@ -190,11 +203,17 @@ async def offered(
 
 def _event(
     step: SessionStep, state: str, *, title: str, tool: str | None = None,
-    reason: str = "ok", thought: str = "",
+    reason: str = "ok", thought: str = "", todo: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     """A session step's event (sessions have no graph: no node id)."""
     return run_events.step_payload(
-        step.id, title=title, state=state, tool=tool, reason=reason, thought=thought
+        step.id,
+        title=title,
+        state=state,
+        tool=tool,
+        reason=reason,
+        thought=thought,
+        todo=todo,
     )
 
 
@@ -359,6 +378,8 @@ async def _plan(
         lessons=lessons,
         papers=[f"{p.title or '(untitled)'} ({p.kind})" for p in chosen],
         about=await registry.about(db, org, ABOUT_CHARS),
+        todo=todos.lines(listed := todos.current(earlier)),
+        left=steps_left(session, current.n, settings),
     )
     system = conversation(system, await identity.user_language(db, session.user_id))
     await db.commit()  # nothing held open across the model call
@@ -371,6 +392,7 @@ async def _plan(
         )
         plan.answer = restore(plan.answer, short)
         plan.thought = without_addresses(plan.thought)
+        plan.todo = todos.merge(listed, plan.todo)
         for given in plan.inputs:
             value = restore(given.value, short)
             # past the field's own limit a stored plan could not be read again
@@ -380,6 +402,20 @@ async def _plan(
     except AppError as exc:  # quota, outage: the session ends, the call is not retried
         await stop(db, session, current, exc.code, title="plan")
         return None
+    return await _keep_plan(db, session, current, plan, changed=plan.todo != listed)
+
+
+async def _keep_plan(
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    plan: Next,
+    *,
+    changed: bool,
+) -> Next | None:
+    """The model's answer stored and shown (None: the sweep failed the step meanwhile).
+    ``changed``: this step moved the to-do list on."""
+    org = session.org_id
     await repo.set_session(db, org_id=org, session_id=session.id, ai_uses=1)
     if not await repo.claim_step(  # the sweep failed it meanwhile: the answer is dropped
         db, org_id=org, step_id=current.id, before="planning", after="planned"
@@ -391,13 +427,14 @@ async def _plan(
         plan={"schema_version": 1, **plan.model_dump()}, tool_id=plan.tool or None,
     )  # fmt: skip
     if (
-        plan.thought.strip()
-    ):  # the person watches the reasoning as it lands, before the tool runs
+        plan.thought.strip() or changed
+    ):  # the person watches the reasoning and the list as they land, before the tool runs
         await _emit(
             db, session, "step",
             _event(
                 current, "running", title=plan.tool or "answer", tool=plan.tool or None,
                 thought=plan.thought.strip(),
+                todo=[i.model_dump() for i in plan.todo] if changed else None,
             ),
         )  # fmt: skip
     await db.commit()
@@ -414,6 +451,10 @@ async def _answer(
     """The session ends with its answer, and the file made from it if the person asked for one. A file that
     cannot be made is a failed step: the model reads why and answers again (True: one more step)."""
     org = session.org_id
+    if await _unfinished(db, session, current, plan):
+        return await next_step(
+            db, session, current, "failed", todos.CHECK, todos.STILL_OPEN
+        )
     # a link neither this work's messages nor a step ever held is made up: its words stay
     seen = [
         str(v)
@@ -468,6 +509,29 @@ async def _answer(
     await _tell(db, session, "run_done")
     await db.commit()
     return False
+
+
+async def _unfinished(
+    db: AsyncSession, session: WorkSession, current: SessionStep, plan: Next
+) -> bool:
+    """An answer while items of its list are open is sent back, once: the model finishes them or says
+    why it skips them. Never at the last step it may run: an answer with open items is better than none."""
+    left = todos.still_open(plan.todo)
+    if not left:
+        return False
+    org = session.org_id
+    fresh = await repo.get_session(db, org_id=org, session_id=session.id) or session
+    if steps_left(fresh, current.n + 1, get_settings()) < 2 or any(
+        s.tool_id == todos.CHECK
+        for s in await repo.steps(db, org_id=org, session_id=session.id)
+    ):
+        return False
+    note = "Not sent: these items are still open. Finish each, or mark it skipped and say why."
+    await repo.set_step(
+        db, org_id=org, step_id=current.id, state="failed", reason=todos.STILL_OPEN,
+        tool_id=todos.CHECK, result={"note": f"{note}\n{todos.lines(left)}"},
+    )  # fmt: skip
+    return True
 
 
 async def _level(db: AsyncSession, session: WorkSession) -> Level:
