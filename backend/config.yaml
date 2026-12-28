@@ -69,7 +69,7 @@ agents:
   helper: {provider: gemini, model: gemini-3.5-flash-lite}
   helper_smart: {provider: gemini, model: gemini-3.8-flash}
   # one step of a Work: it chooses, reads and writes the answer, so it needs the careful model
-  session: {provider: gemini, model: gemini-3.8-flash}
+  session: {provider: gemini, model: gemini-3.8-flash, effort: high}
   summarise: {provider: gemini, model: gemini-3.5-flash-lite}
   # the Web search tool (flows, agents, the free try): grounding needs Gemini
   flow_web_search: {provider: gemini, model: gemini-3.8-flash}

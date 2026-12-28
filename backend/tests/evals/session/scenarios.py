@@ -489,13 +489,18 @@ SCENARIOS: tuple[Scenario, ...] = (
             answer(
                 "Northwind Analytics has offices in Lyon and Porto; its data team uses Airflow."
             ),
+            # a researched answer is looked at again once (work/draft.py)
+            answer(
+                "Offices in Lyon and Porto; the data team in Porto uses Airflow and dbt."
+            ),
         ),
         expect=("done", "ok"),
         path=(
             (1, "ok", "web_search", "ok"),
             (2, "ok", "read_page", "ok"),
             (3, "ok", "read_page", "ok"),
-            (4, "ok", None, "ok"),
+            (4, "ok", "check_answer", "ok"),
+            (5, "ok", None, "ok"),
         ),
         hits=(
             "https://northwind.example.test/about",

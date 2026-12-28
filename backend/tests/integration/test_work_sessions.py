@@ -17,13 +17,13 @@ from recruitai.ai.prompts.session import FEATURE
 from recruitai.config import get_settings
 from recruitai.core import tools as registry
 from recruitai.core.email import FakeEmailSender
-from recruitai.core.errors import AiBlocked
+from recruitai.core.errors import AiBlocked, UpstreamUnavailable
 from recruitai.core.http_fetch import Page
 from recruitai.modules.agents.blocks import tools
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.documents import knowledge
 from recruitai.modules.privacy import service as privacy
-from recruitai.modules.work import delegate, evidence, exfil, loop, review
+from recruitai.modules.work import delegate, draft, evidence, exfil, loop, review
 from recruitai.modules.work.delegate import Verdict
 from recruitai.modules.work.loop import Arg, Next
 from recruitai.modules.work.todo import TodoItem
@@ -1087,8 +1087,14 @@ async def parts(db: AsyncSession, sid: UUID) -> list[tuple]:
     return [tuple(r) for r in rows]
 
 
+@pytest.fixture
+def once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answers go out at once: these tests are about agents, not the second look (``draft``)."""
+    monkeypatch.setattr(draft, "SOURCES", 99)
+
+
 async def test_agents_share_a_work_each_with_its_own_context_and_the_session_writes_one_answer(
-    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, bob
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, once, bob
 ):
     org, sid = await start(client, ada, "Compare the rent in Lyon and in Porto")
     found = "https://search.example.test/" + "r" * 200
@@ -1154,7 +1160,7 @@ async def test_agents_share_a_work_each_with_its_own_context_and_the_session_wri
 
 
 async def test_an_agent_only_reads_never_waits_and_its_failure_does_not_stop_the_others(
-    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, once, monkeypatch
 ):
     org, sid = await start(client, ada)
     leak = "https://example.test/a?q=secret"
@@ -1223,7 +1229,7 @@ async def test_agents_share_what_is_left_of_the_budget(
 
 
 async def test_a_session_goes_on_when_an_agents_worker_dies(
-    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, once
 ):
     org, sid = await start(client, ada)
     fake_llm.queue(FEATURE, split("One", "Two"))
@@ -1240,3 +1246,70 @@ async def test_a_session_goes_on_when_an_agents_worker_dies(
     fake_llm.queue(FEATURE, answer("Half."))  # its list has open items: asked once more
     await run(db_session, fake_llm, org, sid)
     assert (await state(db_session, sid))[0][:2] == ("done", "ok")
+
+
+@pytest.fixture
+def searches(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """``web_search`` with a synthetic answer; what was asked."""
+    asked: list[str] = []
+
+    async def search(call: registry.Call) -> dict[str, str]:
+        asked.append(call.get("query"))
+        return {
+            "text": "Revenue was 828.3 bn [1].",
+            "sources": "Report: https://acme.example.test/report",
+        }
+
+    monkeypatch.setitem(registry._HANDLERS, "web_search", search)
+    return asked
+
+
+async def _replies(db_session, sid: UUID) -> list[str]:
+    rows = await db_session.scalars(
+        text("SELECT text FROM work_messages WHERE session_id = :s AND role = 'agent'"),
+        {"s": sid},
+    )
+    return list(rows)
+
+
+async def test_a_researched_answer_is_looked_at_again_once_before_it_is_sent(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, searches, ada
+):
+    org, sid = await start(client, ada, "Why did Acme fall? The market can't be bad.")
+    made_up = "https://made-up.example.test/x"
+    for q in ("price", "debt", "peers"):
+        fake_llm.queue(FEATURE, pick("web_search", query=q))
+    fake_llm.queue(
+        FEATURE, answer(f"Revenue 828.3 bn, cash 25.97 bn ([x]({made_up})).")
+    )
+    fake_llm.queue(FEATURE, pick("web_search", query="cash"))
+    fake_llm.queue(FEATURE, answer(f"Revenue was 828.3 bn. [x]({made_up})"))
+
+    assert await run(db_session, fake_llm, org, sid) == 6
+    session, steps = await state(db_session, sid)
+    assert session[:2] == ("done", "ok") and searches[-1] == "cash"
+    assert steps[3] == (4, "ok", "check_answer", "ok")
+    told = " ".join(p.text for p in fake_llm.calls[-2].parts)
+    assert "In no step result: 25.97." in told and "Revenue 828.3 bn, cash" in told
+    # a link that was only in the draft is still made up
+    assert await _replies(db_session, sid) == ["Revenue was 828.3 bn. x"]
+
+
+async def test_a_draft_is_sent_when_the_session_cannot_go_on(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, searches, ada, monkeypatch
+):
+    org, sid = await start(client, ada)
+    for q in ("price", "debt", "peers"):
+        fake_llm.queue(FEATURE, pick("web_search", query=q))
+    fake_llm.queue(FEATURE, answer("Revenue was 828.3 bn."))
+    generate = fake_llm.generate
+
+    async def down_after_the_draft(**kw):
+        if len(fake_llm.calls) == 4:
+            raise UpstreamUnavailable("down", code="ai_unavailable")
+        return await generate(**kw)
+
+    monkeypatch.setattr(fake_llm, "generate", down_after_the_draft)
+    await run(db_session, fake_llm, org, sid)
+    assert (await state(db_session, sid))[0][:2] == ("done", "ok")
+    assert await _replies(db_session, sid) == ["Revenue was 828.3 bn."]

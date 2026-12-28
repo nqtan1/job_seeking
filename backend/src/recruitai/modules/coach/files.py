@@ -120,6 +120,29 @@ async def save(
     return file
 
 
+async def carry(
+    db: AsyncSession, storage: Storage, source: list[UUID], home: Home
+) -> list[UUID]:
+    """Copies of the chat files ``source`` for another home (a chat hands its request to a work):
+    each home owns its objects and deletes them with it. Not sent yet; the caller commits. One that is
+    gone meanwhile is left out."""
+    out = []
+    for file in await repository.by_ids(db, org_id=home.org_id, ids=source):
+        try:
+            data = await storage.get(file.storage_key)
+        except ObjectNotFound:
+            continue
+        key = object_key(home.org_id, _folder(home))
+        await storage.put(key, data, content_type=file.mime)
+        same = {
+            c: getattr(file, c)
+            for c in ("org_id", "name", "mime", "size", "sha256", "text", "pages", "truncated")
+        }  # fmt: skip
+        copy = ChatFile(**same, work_id=home.id, storage_key=key)
+        out.append((await repository.add(db, copy)).id)
+    return out
+
+
 async def get(db: AsyncSession, home: Home, file_id: UUID) -> ChatFile:
     file = await repository.get(db, home, file_id)
     if file is None:
@@ -241,6 +264,7 @@ class View:
     parts: list[Part] = field(default_factory=list)  # looked at as they are
     texts: dict[str, ChatFile] = field(default_factory=dict)  # by key: read by the tool
     more: bool = False  # some text is not in view: the tool is worth offering
+    files: list[ChatFile] = field(default_factory=list)  # all of them, oldest first
     excerpts: str = ""  # the text of the files, for the agents of a flow
     missing: bool = False  # one of the message's own files could not be shown
     counts: dict[str, int] | None = None
@@ -301,7 +325,9 @@ async def view(
     if not files:
         return View()
     looked = await _looked_at(storage, files, caps)
-    out = View(texts={f"f{i}": f for i, f in enumerate(files, 1) if f.text})
+    out = View(
+        texts={f"f{i}": f for i, f in enumerate(files, 1) if f.text}, files=files
+    )
     mine = {f.id for f in own}
     room = TEXT_CHARS
     lines: list[str] = []

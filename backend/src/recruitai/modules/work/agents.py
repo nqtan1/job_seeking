@@ -17,7 +17,7 @@ LEAST = 4  # model calls below which an agent can do nothing useful
 LONGEST = 10
 KEPT_MINUTES = 3  # they stop earlier, so there is time left for the answer
 TITLE_CHARS = 120
-REPORT_CHARS = 2_100  # of one report, its long addresses not counted (``context.STEP_CHARS`` holds 3)
+REPORT_CHARS = 4_000  # of one report, its long addresses not counted (``context.STEP_CHARS`` holds 3)
 PARTS = tuple(f"part_{i}" for i in range(1, MOST + 1))
 LOST = "parts_failed"
 

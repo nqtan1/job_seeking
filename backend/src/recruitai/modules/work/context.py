@@ -12,20 +12,20 @@ from recruitai.ai.text import compact_json, fence, newest, swap
 from recruitai.core.tools import Tool, menu_line
 from recruitai.modules.coach.files import View
 
-CONTEXT_CHARS = 64_000  # the whole prompt, system included
+CONTEXT_CHARS = 90_000  # the whole prompt, system included
 TOOLS_CHARS = 14_000
 MESSAGES_CHARS = 8_000
 MESSAGES_MAX = 12
 ITEM_CHARS = 3_000  # one message never takes more
 STEP_CHARS = (
-    7_000  # one step line: its reasoning, its inputs and its (condensed) result
+    14_000  # one step line: its reasoning, its inputs and its (condensed) result
 )
 RESULT_CHARS = (
     6_000  # one tool answer stored on its step (longer ones are condensed, not cut)
 )
-WINDOW_CHARS = 30_000  # the newest steps kept in full; older ones become a digest
+WINDOW_CHARS = 42_000  # the newest steps kept in full; older ones become a digest
 DIGEST_CHARS = (
-    8_000  # what the older steps are condensed to (only when they are longer)
+    10_000  # what the older steps are condensed to (only when they are longer)
 )
 STEPS_MIN = 4_000  # the session always sees at least this much of its own steps
 ABOUT_CHARS = 4_000  # memory + situation read by a session

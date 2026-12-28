@@ -20,14 +20,19 @@ from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.errors import AppError, Conflict, NotFound
 from recruitai.core.language import Language
-from recruitai.core.tools import visible
+from recruitai.core.tools import one_line, visible
 from recruitai.modules.agents.flows import chat_tools
 from recruitai.modules.agents.flows import service as flows
 from recruitai.modules.applications.tools import tracker_args
 from recruitai.modules.calendar import service as calendar
 from recruitai.modules.candidates import service as candidates
 from recruitai.modules.coach import guard, repository
-from recruitai.modules.coach.schemas import ActionOutcome, ActionStatus, ProposalMeta
+from recruitai.modules.coach.schemas import (
+    MAX_FILES_PER_MESSAGE,
+    ActionOutcome,
+    ActionStatus,
+    ProposalMeta,
+)
 from recruitai.modules.coach.tools import ToolContext, ToolRun, inputs
 from recruitai.modules.work.tools import work_args
 
@@ -282,7 +287,11 @@ async def _work(ctx: ToolContext, args: dict[str, str]) -> Prepared:
     title, request = kept(args["title"]), kept(args["request"])
     if not (title and request):
         return "invalid_arguments"
-    return work_args({"title": title, "request": request})
+    out = work_args({"title": title, "request": request})
+    if sent := ctx.files.files[-MAX_FILES_PER_MESSAGE:]:  # they go with it
+        out["files"] = ", ".join(one_line(f.name)[:80] for f in sent)
+        out["files_id"] = ",".join(str(f.id) for f in sent)
+    return out
 
 
 async def _tracker(ctx: ToolContext, args: dict[str, str]) -> Prepared:
