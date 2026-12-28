@@ -28,7 +28,7 @@ test('the Assistant plans a flow, starts it on one click and reports what it fou
   await expectNoA11yViolations(page)
 })
 
-test('a big request in the chat is handed to a work on one click, which answers it', async ({
+test('a big request in the chat is handed to a work on one click, which answers it and can then repeat', async ({
   page,
 }) => {
   await signUp(page, 'handover')
@@ -44,4 +44,12 @@ test('a big request in the chat is handed to a work on one click, which answers 
   await expect(page.getByText('Lyon is a little cheaper than Porto.')).toBeVisible({
     timeout: 30_000,
   })
+  // finished: the chat opens with the request as a draft, and sending it gives a plan to confirm
+  await page.getByRole('link', { name: 'Repeat this' }).click()
+  const box = page.getByLabel('Message', { exact: true })
+  await expect(box).toHaveValue(/Every Monday at 08:00.*Compare the rent in Lyon and in Porto/s)
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
 })

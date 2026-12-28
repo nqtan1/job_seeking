@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
 vi.mock('@/lib/me', () => ({
-  useMe: () => ({ isPending: false, data: {} }),
+  useMe: () => ({ isPending: false, data: { chief_enabled: true } }),
 }))
 vi.mock('@/components/reader/Reader', () => ({
   Reader: (p: { docId: string; cite?: { page: number } }) => (
@@ -498,4 +498,35 @@ test('agents that share a step show their part and what each does, then their st
       params: { path: { session_id: 'p1' } },
     }),
   )
+})
+
+test('a finished work can be repeated: the chat opens with the request and its settled parts', async () => {
+  function Handed() {
+    const at = useLocation()
+    return at.pathname === '/chat' ? <pre>{(at.state as { draft: string }).draft}</pre> : null
+  }
+  const item = (n: number, text: string, state: string) => ({ n, text, state, note: 'found' })
+  const todo = [item(1, 'Rent in Lyon', 'done'), item(2, 'Rent in Porto', 'skipped')]
+  db.sessions = [{ ...session('done'), todo }]
+  db.messages = [msg('m1', 'person', 'Compare the rents'), msg('m2', 'agent', 'Lyon is cheaper.')]
+  const ui = (
+    <>
+      <WorkPage />
+      <Handed />
+    </>
+  )
+  renderWithApp(ui, { at: '/work/w1', path: '*' })
+  await userEvent.click(await screen.findByRole('link', { name: 'Repeat this' }))
+  const draft = screen.getByText(/Every Monday/).textContent
+  expect(draft).toContain('Compare the rents')
+  expect(draft).toContain('1. Rent in Lyon')
+  expect(draft).not.toMatch(/Porto|found|cheaper/)
+})
+
+test('a work still running, or one that failed, has nothing to repeat', async () => {
+  db.sessions = [session('failed')]
+  db.messages = [msg('m1', 'person', 'Compare the rents'), msg('m2', 'agent', 'Not finished.')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await screen.findByRole('button', { name: 'Copy the answer' })
+  expect(screen.queryByRole('link', { name: 'Repeat this' })).not.toBeInTheDocument()
 })

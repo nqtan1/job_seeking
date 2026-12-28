@@ -235,7 +235,8 @@ class CannedLLMGateway(FakeLLMGateway):
             args = {"title": "Study plan", "content": PLAN, "format": "pdf"}
             yield ToolCalls([ToolCall(MAKE, args)], None)
             return
-        if len(kwargs["turns"]) == 1 and "Watch bike prices" in first.text:
+        plan = "Watch bike prices" in first.text or "do this again" in first.text
+        if len(kwargs["turns"]) == 1 and plan:
             args = {"request": "Watch the price of a gravel bike every morning"}
             yield ToolCalls([ToolCall("make_plan", args)], None)
             return

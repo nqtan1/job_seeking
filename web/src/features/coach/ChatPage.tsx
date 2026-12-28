@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AiNote } from '@/components/AiNote'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useSearchState } from '@/lib/useSearchState'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { useProfile } from '@/features/candidate/api'
@@ -35,13 +35,15 @@ export function ChatPage() {
   // `/chat?scope=<ids>` (askLibraryUrl, from the Library): the papers a new chat searches
   const first = params.get('scope')?.split(',')
   const scope = useChatScope(conversationId, { agentId, flowId, first })
+  // a long draft (a work to repeat) comes as router state, not in the address
+  const handed = (useLocation().state as { draft?: string } | null)?.draft
   // `/chat?draft=…` (askCoachUrl, from the tracker) prefills the box; the user reviews it and sends.
   const { text, setText, draft, choice, pending, error, said, end, stop, send, say, regenerate } =
     useChatTurn(
       conversationId,
       job.draft,
       agentId,
-      params.get('draft') ?? '',
+      params.get('draft') ?? handed ?? '',
       history.data,
       flowId,
       undefined,

@@ -4,7 +4,8 @@ import { Link, useParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { useMe } from '@/lib/me'
 import { useRunEvents } from '@/lib/useRunEvents'
 import { useSearchState } from '@/lib/useSearchState'
 import { useClaims, useSetScope, useSources, useWork, type Work } from './api'
@@ -13,6 +14,7 @@ import { DeleteWork } from './DeleteWork'
 import { wideNow } from './lib'
 import { workKeys } from './keys'
 import { useWorkText } from './messages'
+import { repeatDraft } from './repeat'
 import { Splitter } from '@/components/Splitter'
 import { Workspace } from '@/components/Workspace'
 import { ScopeBar } from '@/features/library/ScopeBar'
@@ -37,6 +39,7 @@ function Header({
   onHow: (sessionId: string) => void
 }) {
   const t = useWorkText()
+  const chief = !!useMe().data?.chief_enabled // only its chat can plan a flow
   const [copied, setCopied] = useState(false)
   const copy = async (text: string) => {
     await navigator.clipboard?.writeText(text)
@@ -69,6 +72,15 @@ function Header({
           <Button variant="outline" size="sm" onClick={() => void copy(answer)}>
             {copied ? t('work.copied') : t('work.copy')}
           </Button>
+        )}
+        {chief && answer && latest?.status === 'done' && (
+          <Link
+            to="/chat"
+            state={{ draft: repeatDraft(work, t) }}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            {t('work.repeat')}
+          </Link>
         )}
         <Button variant="ghost" size="sm" aria-expanded={side} onClick={() => setSide(!side)}>
           {side ? t('work.hide_pane') : t('work.show_pane')}
