@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({ Authorization: 'Bearer t' }) }))
 vi.mock('@/lib/me', () => ({
-  useMe: () => ({ isPending: false, data: {} }),
+  useMe: () => ({ isPending: false, data: { chief_enabled: true } }),
 }))
 vi.mock('@/components/reader/Reader', () => ({
   Reader: (p: { docId: string; cite?: { page: number } }) => (
@@ -448,4 +448,85 @@ test('a session that stopped shows what its list had left', async () => {
   db.sessions = [{ ...session('failed'), stopped_by: 'steps', todo }]
   renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
   expect(await screen.findByText('Rent in Porto')).toBeVisible()
+})
+
+test('agents that share a step show their part and what each does, then their steps', async () => {
+  const agent = (id: string, title: string, state: string, tool: string | null) => ({
+    id,
+    title,
+    state,
+    tool_id: tool,
+    steps: 1,
+  })
+  let push: (s: string) => void = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start: (c) => void (push = (s) => c.enqueue(new TextEncoder().encode(s))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+  const shared = (seq: number, state: 'running' | 'ok', agents?: object[]) => {
+    const e = ev(seq, 'step', 'a', 'split_work', state)
+    return { ...e, step: { ...e.step, ...(agents ? { agents } : {}) } } as RunEvent
+  }
+  db.messages = [msg('m1', 'person', 'Compare them')]
+  db.sessions = [session('running')]
+  const view = renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await screen.findByRole('region', { name: 'Live steps' })
+  const two = [
+    agent('p1', 'Rent in Lyon', 'running', 'web_search'),
+    agent('p2', 'Porto', 'done', null),
+  ]
+  act(() => push(sse(shared(1, 'running', two))))
+  const list = await screen.findByRole('list', { name: 'The agents at work' })
+  const [one, other] = within(list).getAllByRole('listitem')
+  expect(one).toHaveTextContent(/Rent in Lyon.*running/)
+  expect(one).toHaveTextContent(/web/i)
+  expect(other).toHaveTextContent('Portodone')
+  // the end of the step comes without them: they stay
+  act(() => push(sse(shared(2, 'ok'))))
+  expect(screen.getByRole('list', { name: 'The agents at work' })).toBeInTheDocument()
+  view.unmount()
+
+  db.sessions = [session('done')]
+  db.steps = [step('a', 1, 'split_work', 'ok', { agents: two })]
+  renderWithApp(<WorkPage />, { at: '/work/w1?pane=steps&session=s1', path: '/work/:id' })
+  const summary = await screen.findByText('Rent in Lyon')
+  const details = summary.closest('details')!
+  details.open = true
+  fireEvent(details, new Event('toggle'))
+  await waitFor(() =>
+    expect(mocks.GET).toHaveBeenCalledWith('/api/v1/sessions/{session_id}/steps', {
+      params: { path: { session_id: 'p1' } },
+    }),
+  )
+})
+
+test('a finished work can be repeated: the chat opens with the request and its settled parts', async () => {
+  function Handed() {
+    const at = useLocation()
+    return at.pathname === '/chat' ? <pre>{(at.state as { draft: string }).draft}</pre> : null
+  }
+  const item = (n: number, text: string, state: string) => ({ n, text, state, note: 'found' })
+  const todo = [item(1, 'Rent in Lyon', 'done'), item(2, 'Rent in Porto', 'skipped')]
+  db.sessions = [{ ...session('done'), todo }]
+  db.messages = [msg('m1', 'person', 'Compare the rents'), msg('m2', 'agent', 'Lyon is cheaper.')]
+  const ui = (
+    <>
+      <WorkPage />
+      <Handed />
+    </>
+  )
+  renderWithApp(ui, { at: '/work/w1', path: '*' })
+  await userEvent.click(await screen.findByRole('link', { name: 'Repeat this' }))
+  const draft = screen.getByText(/Every Monday/).textContent
+  expect(draft).toContain('Compare the rents')
+  expect(draft).toContain('1. Rent in Lyon')
+  expect(draft).not.toMatch(/Porto|found|cheaper/)
+})
+
+test('a work still running, or one that failed, has nothing to repeat', async () => {
+  db.sessions = [session('failed')]
+  db.messages = [msg('m1', 'person', 'Compare the rents'), msg('m2', 'agent', 'Not finished.')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  await screen.findByRole('button', { name: 'Copy the answer' })
+  expect(screen.queryByRole('link', { name: 'Repeat this' })).not.toBeInTheDocument()
 })

@@ -103,6 +103,10 @@ class WorkSession(Base):
         ),
         Index("ix_sessions_org_id", "org_id"),
         Index("ix_sessions_work_id", "work_id"),
+        Index("ix_sessions_parent_id", "parent_id"),
+        CheckConstraint(
+            "num_nonnulls(parent_id, parent_n, part, step_limit) IN (0, 4)", name="part"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
@@ -125,6 +129,14 @@ class WorkSession(Base):
         String(64)
     )  # the person's pick (ADR 0079)
     ai_uses: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # an agent that does a part of another session's step ``parent_n`` (``agents``): its task, and
+    # the model calls it may make
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sessions.id", ondelete="CASCADE")
+    )
+    parent_n: Mapped[int | None] = mapped_column(Integer)
+    part: Mapped[str | None] = mapped_column(Text)
+    step_limit: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _created()
     # the time limit counts from here: the start, or the person's last approval (their wait is not
     # the agent's working time)

@@ -78,11 +78,14 @@ _ROWS = (
         cap=Cap(200, once=False),
         untrusted=True,
         description=(
-            "Open one public web page and read its text. Use it when the person gives a link. It "
-            "cannot open pages behind a sign-in, PDFs or videos."
+            "Open one public web page or PDF and read its text. Use it when the person gives a link, "
+            "then to go deeper: a page read lists its links to its own site (about, careers, "
+            "prices, a report), and those open too. It cannot open pages behind a sign-in or "
+            "videos."
         ),
         hints={
-            "url": "Copied exactly from the person's message, never written from memory."
+            "url": "Copied exactly from the person's message or from the links of a page read, "
+            "never written from memory."
         },
     ),
     Tool(

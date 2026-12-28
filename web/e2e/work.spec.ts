@@ -59,4 +59,11 @@ test('a request with several parts: its to-do list is worked through and kept wi
   await expect(items.nth(0)).toContainText('About 900 EUR a month')
   await expect(items.nth(2)).toContainText('No reliable source')
   await expectNoA11yViolations(page)
+
+  // two agents did it at the same time: their own steps open under the step they shared
+  await page.getByRole('button', { name: 'How I got this' }).first().click()
+  await expect(page.getByText('Agents worked at the same time')).toBeVisible()
+  await page.locator('summary', { hasText: 'Rent in Porto' }).click()
+  await expect(page.getByText('A scripted report.', { exact: false }).last()).toBeVisible()
+  await expectNoA11yViolations(page)
 })

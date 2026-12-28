@@ -54,26 +54,28 @@ def _text(parts: tuple[Part, ...] | list[Part]) -> str:
 
 
 def compared(said: str) -> Next:
-    """Two searches and an answer, moving a to-do list on (browser test of the list)."""
+    """Two agents each search once and report, then the answer (browser test of a split work)."""
 
-    def search(query: str, *items: TodoItem) -> Next:
-        inputs = [Arg(name="query", value=query)]
-        return Next(done=False, tool="web_search", inputs=inputs, todo=list(items))
+    def call(tool: str, todo: list[TodoItem], **inputs: str) -> Next:
+        args = [Arg(name=k, value=v) for k, v in inputs.items()]
+        return Next(done=False, tool=tool, inputs=args, todo=todo)
 
+    if '<data name="your part">' in said:
+        if "(none yet)" in said:
+            return call("web_search", [], query="rent")
+        return Next(done=True, answer="A scripted report.")
     if '<data name="todo">' not in said:
-        return search(
-            "rent in Lyon",
+        items = [
             TodoItem(text="Rent in Lyon", state="doing"),
-            TodoItem(text="Rent in Porto"),
+            TodoItem(text="Rent in Porto", state="doing"),
             TodoItem(text="Cost of moving"),
-        )
-    if "1. [doing]" in said:
-        found = TodoItem(n=1, state="done", note="About 900 EUR a month")
-        return search("rent in Porto", found, TodoItem(n=2, state="doing"))
+        ]
+        return call("split_work", items, part_1="Rent in Lyon", part_2="Rent in Porto")
     return Next(
         done=True,
         answer="Lyon is a little cheaper than Porto.",
         todo=[
+            TodoItem(n=1, state="done", note="About 900 EUR a month"),
             TodoItem(n=2, state="done", note="About 1,000 EUR a month"),
             TodoItem(n=3, state="skipped", note="No reliable source"),
         ],

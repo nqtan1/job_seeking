@@ -100,6 +100,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_delete_event.short': 'Deletes an event',
     'helpers.tool.calendar_delete_event.about':
       'Deletes one event of your Google Calendar. You approve it first.',
+    'helpers.tool.start_work.name': 'Work on it in the background',
+    'helpers.tool.start_work.short': 'Hands it to a Work',
+    'helpers.tool.start_work.about':
+      'Hands a big request to a Work: its own to-do list, several agents, more time.',
     'helpers.tool.make_plan.name': 'Plan a flow',
     'helpers.tool.make_plan.short': 'Plans a flow',
     'helpers.tool.make_plan.about': 'Plans an automation from your request, for you to confirm.',
@@ -310,6 +314,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_delete_event.short': 'Supprime un événement',
     'helpers.tool.calendar_delete_event.about':
       'Supprime un événement de votre Google Agenda. Vous l’approuvez d’abord.',
+    'helpers.tool.start_work.name': 'Y travailler en arrière-plan',
+    'helpers.tool.start_work.short': 'Le confie à un travail',
+    'helpers.tool.start_work.about':
+      'Confie une grosse demande à un travail : sa liste de tâches, plusieurs agents, plus de temps.',
     'helpers.tool.make_plan.name': 'Planifier un flux',
     'helpers.tool.make_plan.short': 'Planifie un flux',
     'helpers.tool.make_plan.about':
@@ -531,6 +539,10 @@ export const steps = defineMessages({
     'helpers.tool.calendar_delete_event.short': 'Xóa một sự kiện',
     'helpers.tool.calendar_delete_event.about':
       'Xóa một sự kiện trong Google Lịch. Bạn duyệt trước.',
+    'helpers.tool.start_work.name': 'Làm ở chế độ nền',
+    'helpers.tool.start_work.short': 'Giao cho Công việc',
+    'helpers.tool.start_work.about':
+      'Giao một yêu cầu lớn cho Công việc: có danh sách việc riêng, nhiều agent, nhiều thời gian hơn.',
     'helpers.tool.make_plan.name': 'Lập quy trình',
     'helpers.tool.make_plan.short': 'Lập một quy trình',
     'helpers.tool.make_plan.about': 'Lập quy trình tự động từ yêu cầu của bạn, để bạn xác nhận.',

@@ -24,6 +24,7 @@ from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Denied
 from recruitai.core.errors import NotFound
+from recruitai.core.http_fetch import links_text
 from recruitai.core.language import Language
 from recruitai.core.storage import Storage
 from recruitai.modules.agents.flows.team import Team
@@ -59,7 +60,8 @@ WEB_RESEARCH = ToolSpec(
     "anything recent or that changes (versions, prices, laws, salaries, a company, a market, events) "
     "and for any claim that needs a source; not for what the conversation or plain reasoning already "
     "answers. One question per search: for a comparison or a thin answer, search again from another "
-    "angle. Open a page when the user gives a link. It cannot open pages behind a sign-in, PDFs or "
+    "angle. Open a page or a PDF when the user gives a link; when the answer is on another page of that "
+    "site, open it from the links the page gave back. It cannot open pages behind a sign-in or "
     "videos. Never put the user's name, email, phone, address or any personal data in the query.",
     {
         "type": "object",
@@ -72,7 +74,7 @@ WEB_RESEARCH = ToolSpec(
             "url": {
                 "type": "string",
                 "description": "To open a page: its address, copied exactly from the user's "
-                "message; no other address opens.",
+                "message or from the links of a page you opened; no other address opens.",
             },
         },
     },
@@ -90,7 +92,7 @@ _HINTS = {
     "no_job_attached": "This chat is about no job: ask which one, or answer in general.",
     "job_not_found": "The job was deleted. Answer without it and say so.",
     "tool_failed": "It did not work. Try once in another way, or say what you could not check.",
-    "url_not_given": "Only an address the user wrote can be opened. Search for the fact instead.",
+    "url_not_given": "Only an address the user wrote, or a link of a page you opened, can be opened. Search for the fact instead.",
     "page_unavailable": "The page refuses readers or has no text. Try another source; never guess what it says.",
 }
 
@@ -220,8 +222,8 @@ class ToolContext:
     )  # the chat's files, as this turn shows them
     scope: tuple[str, ...] = ()  # where the library is searched (empty = all of it)
     storage: Storage | None = None  # where a file made for the person is kept
-    # the addresses ``web_research`` may open: those the person wrote. Never one a model wrote, which
-    # could carry their data out (ADR 0069), nor a search result (Google's grounding terms, ADR 0082)
+    # the addresses ``web_research`` may open: those the person wrote, and the links to its own site of
+    # a page opened. Never one a model wrote, which could carry their data out (ADR 0069), nor a search result (Google's grounding terms, ADR 0082)
     given: set[str] = field(default_factory=set)
 
 
@@ -291,8 +293,12 @@ async def _read_page(url: str, label: str, ctx: ToolContext) -> ToolRun:
         return refused("page_unavailable", label)
     # the address may redirect: name the page it led to
     final = getattr(out["text"], "url", "") or url
+    links = getattr(out["text"], "links", ())
+    # the page's own site, as the page wrote it: opening one carries nothing of the person's out
+    ctx.given.update(address for _, address in links)
     return ToolRun(
         {
+            **({"links": context.fence(links_text(links))} if links else {}),
             "page_text": context.clip(
                 context.fence(out["text"]), context.TOOL_RESULT_CHARS
             )[0],

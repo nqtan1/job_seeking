@@ -23,7 +23,9 @@ RUN_LINK = "/automations/runs/"
 # cards that are only confirmed on the web
 WEB_ONLY = frozenset({"calendar_delete_event"})
 # args that are ids, machine copies, or already said by the card's summary
-_HIDDEN = frozenset({"graph", "colors", "new_start", "new_end", "start", "end"})
+_HIDDEN = frozenset(
+    {"graph", "colors", "new_start", "new_end", "start", "end", "ai_max", "minutes"}
+)
 
 TEXT: dict[str, dict[Language, str]] = {
     "start": {"en": "Start", "fr": "Démarrer", "vi": "Bắt đầu"},
@@ -78,6 +80,11 @@ TEXT: dict[str, dict[Language, str]] = {
         "en": "Every {day} at {at}",
         "fr": "Chaque {day} à {at}",
         "vi": "Mỗi {day} lúc {at}",
+    },
+    "work_max": {
+        "en": "At most {ai} AI uses and {minutes} minutes.",
+        "fr": "Au plus {ai} utilisations de l'IA et {minutes} minutes.",
+        "vi": "Tối đa {ai} lượt AI và {minutes} phút.",
     },
     "ai_per_day": {
         "en": "AI calls a day: about {n}",
@@ -253,13 +260,17 @@ def _details(card: ProposalMeta, language: Language) -> list[str]:
         if args.get("ai_per_day"):
             lines.append(say("ai_per_day", language, n=args["ai_per_day"]))
         return [line for line in lines if line]
-    return [
+    lines = [
         visible(value).strip()
         for name, value in args.items()
         if name not in _HIDDEN
         and not name.endswith("_id")
         and value not in card.summary
     ]
+    if card.tool == "start_work":
+        ai, minutes = args.get("ai_max", ""), args.get("minutes", "")
+        lines.append(say("work_max", language, ai=ai, minutes=minutes))
+    return lines
 
 
 def card(

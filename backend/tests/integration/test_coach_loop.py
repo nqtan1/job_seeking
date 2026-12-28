@@ -294,6 +294,7 @@ async def test_the_chat_opens_a_page_the_person_gave_and_no_other(
         opened.append(url)
         page = Page("The rule is 3 months.")
         page.url = "https://real.example.test/rule"
+        page.links = (("Details", "https://real.example.test/more"),)
         return page
 
     kit = blocks.ToolKit(fetch=fetch, mail=FakeEmailSender())
@@ -305,7 +306,8 @@ async def test_the_chat_opens_a_page_the_person_gave_and_no_other(
     fake_llm.queue_ground(
         GroundedAnswer("3 months", [Source("s", found)], [], cited="3 months[1]")
     )
-    for url in (bad, found, "https://mine.example.test/a"):
+    more = "https://real.example.test/more"
+    for url in (bad, found, more, "https://mine.example.test/a", more):
         fake_llm.queue_turn(PROMPT_VERSION, [_call("web_research", url=url)])
     fake_llm.queue_turn(PROMPT_VERSION, [TextDelta("3 months.")])
 
@@ -317,16 +319,18 @@ async def test_the_chat_opens_a_page_the_person_gave_and_no_other(
         content="Read https://mine.example.test/a please",
     )
 
-    assert opened == ["https://mine.example.test/a"]
+    # a link of a page's own site opens once that page was read, not before
+    assert opened == ["https://mine.example.test/a", more]
     results = [
         t.results[0].result
         for t in fake_llm.converse_calls[-1]["turns"]
         if isinstance(t, ToolResultTurn)
     ]
     assert results[0]["web_result"] == "3 months[1]"
-    for refusal in results[1:3]:
+    for refusal in results[1:4]:
         assert refusal["error"] == "url_not_given" and refusal["hint"]
-    assert results[3]["page_text"] == "The rule is 3 months."
+    assert results[4]["page_text"] == "The rule is 3 months."
+    assert results[4]["links"] == f"Details: {more}"
     cited = next(d for n, d in got if n == "citations")
     assert "https://real.example.test/rule" in {i["uri"] for i in cited["items"]}
 

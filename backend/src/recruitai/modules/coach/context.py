@@ -38,7 +38,7 @@ JOB_CHARS = 10_000
 PROFILE_CHARS = 6_000
 FIT_CHARS = 4_000
 TOOL_RESULT_CHARS = 12_000
-CHIEF_MAX_TOOLS = 14  # offered in the chief's chat, ask_agent and make_file included
+CHIEF_MAX_TOOLS = 15  # offered in the chief's chat, ask_agent and make_file included
 _TRUNCATED = " […truncated]"
 _IDENTITY_KEYS = ("personal_info", "references")
 
@@ -249,7 +249,7 @@ def _tool_ids(
     """The registry ids offered this turn: the helper's own, else the Assistant's."""
     ids = helpers.COACH_TOOLS if spec is None else spec[1]
     if chief:
-        ids = [_CHIEF_TOOLS.get(t, t) for t in ids]
+        ids = [*(_CHIEF_TOOLS.get(t, t) for t in ids), "start_work"]
     if team is not None and team.flow_id is not None:
         # a flow's chat runs its own flow (``run_this_flow``), not one found by name
         return [t for t in ids if t not in ("run_routine", "set_up_job_hunter")]

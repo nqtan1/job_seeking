@@ -20,8 +20,8 @@ from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.coach import files
 from recruitai.modules.coach.schemas import ChatFileOut
 from recruitai.modules.documents import library
+from recruitai.modules.work import agents, review, todo, trace
 from recruitai.modules.work import repository as repo
-from recruitai.modules.work import review, todo, trace
 from recruitai.modules.work.loop import queue
 from recruitai.modules.work.models import (
     Claim,
@@ -338,12 +338,14 @@ async def steps(
     await bind_org(db, org_id)
     if await repo.get_session(db, org_id=org_id, session_id=session_id) is None:
         raise NotFound("Session not found.")
+    parts = await repo.parts_of(db, org_id=org_id, parent_id=session_id)
     return [
-        _step_out(s) for s in await repo.steps(db, org_id=org_id, session_id=session_id)
+        _step_out(s, agents.progress([p for p in parts if p[0].parent_n == s.n]))
+        for s in await repo.steps(db, org_id=org_id, session_id=session_id)
     ]
 
 
-def _step_out(step: SessionStep) -> SessionStepOut:
+def _step_out(step: SessionStep, shared: list[dict[str, Any]]) -> SessionStepOut:
     plan = step.plan or {}
     title = step.tool_id or ("answer" if plan.get("done") else "plan")
     return SessionStepOut.model_validate(
@@ -358,6 +360,7 @@ def _step_out(step: SessionStep) -> SessionStepOut:
             "inputs": {a["name"]: a["value"] for a in plan.get("inputs", [])},
             "result": step.result,
             "todo": plan.get("todo") or [],
+            "agents": shared,
         }
     )
 

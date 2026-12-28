@@ -6,6 +6,7 @@ import { defineMessages } from '@/i18n/define'
 const reasons = defineMessages({
   en: {
     'reason.ok': 'Done.',
+    'reason.parts_failed': 'None of the agents finished its part.',
     'reason.todo_open': 'Parts of its list were still open, so it went on.',
     'reason.by_person': 'You did this yourself.',
     'reason.by_flow': 'You built this flow, so it ran without asking you.',
@@ -27,6 +28,7 @@ const reasons = defineMessages({
   },
   fr: {
     'reason.ok': 'Fait.',
+    'reason.parts_failed': 'Aucun des agents n’a terminé sa partie.',
     'reason.todo_open': 'Des tâches de sa liste restaient à faire, il a donc continué.',
     'reason.by_person': 'Vous l’avez fait vous-même.',
     'reason.by_flow': 'Vous avez créé ce flux, il s’est donc exécuté sans vous demander.',
@@ -48,6 +50,7 @@ const reasons = defineMessages({
   },
   vi: {
     'reason.ok': 'Đã xong.',
+    'reason.parts_failed': 'Không agent nào làm xong phần của mình.',
     'reason.todo_open': 'Danh sách còn việc dở nên nó làm tiếp.',
     'reason.by_person': 'Chính bạn đã thực hiện.',
     'reason.by_flow': 'Bạn đã tạo quy trình này nên nó chạy mà không cần hỏi bạn.',

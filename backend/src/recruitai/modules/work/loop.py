@@ -42,6 +42,7 @@ from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Level, NeedsReview, Reason
 from recruitai.core.db import bind_org
 from recruitai.core.errors import AiBlocked, AppError, ValidationFailed
+from recruitai.core.http_fetch import links_text
 from recruitai.core.storage import Storage
 from recruitai.core.tasks import enqueue
 from recruitai.modules.agents.helpers import service as helpers
@@ -49,7 +50,7 @@ from recruitai.modules.coach import files, made_files
 from recruitai.modules.coach.tools import MAKE
 from recruitai.modules.documents import library
 from recruitai.modules.identity import service as identity
-from recruitai.modules.work import evidence, exfil
+from recruitai.modules.work import agents, evidence, exfil
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work import todo as todos
 from recruitai.modules.work.context import (
@@ -151,11 +152,14 @@ def over_limit(
     session: WorkSession, n: int, settings: Settings, now: datetime
 ) -> tuple[Reason, Limit] | None:
     """The first limit the next step (number ``n``, one more model call) would cross."""
-    if n > settings.session_max_steps:
+    if n > (session.step_limit or settings.session_max_steps):
         return "cap_reached", "steps"
-    if spend := over_spend(session.ai_uses + 1, settings):
+    if spend := over_spend(session.ai_uses + 1, settings, session.step_limit):
         return "cap_reached", spend
-    if now - session.started_at >= timedelta(minutes=settings.session_max_minutes):
+    minutes = settings.session_max_minutes
+    if session.parent_id:
+        minutes = max(minutes - agents.KEPT_MINUTES, 1)
+    if now - session.started_at >= timedelta(minutes=minutes):
         return "timeout", "minutes"
     return None
 
@@ -163,16 +167,24 @@ def over_limit(
 def steps_left(session: WorkSession, n: int, settings: Settings) -> int:
     """How many steps the session may still run, step ``n`` included, by the tightest limit (a
     tool's own AI uses can make it fewer)."""
+    steps = session.step_limit or settings.session_max_steps
+    return max(min(steps - n + 1, calls_left(session, settings)), 1)
+
+
+def calls_left(session: WorkSession, settings: Settings) -> int:
+    """The model calls the session may still pay for."""
     uses = min(
         settings.session_max_ai_uses,
         int(settings.session_max_eur / EUR_PER_AI_USE + 1e-9),
+        session.step_limit or settings.session_max_ai_uses,
     )
-    return max(min(settings.session_max_steps - n + 1, uses - session.ai_uses), 1)
+    return uses - session.ai_uses
 
 
-def over_spend(uses: int, settings: Settings) -> Limit | None:
-    """The AI limit ``uses`` model calls in all would cross: the plan's own, or a tool's."""
-    if uses > settings.session_max_ai_uses:
+def over_spend(uses: int, settings: Settings, share: int | None = None) -> Limit | None:
+    """The AI limit ``uses`` model calls in all would cross: the plan's own, or a tool's. ``share``:
+    of an agent that does a part."""
+    if uses > min(settings.session_max_ai_uses, share or uses):
         return "ai_uses"
     if uses * EUR_PER_AI_USE > settings.session_max_eur:
         return "eur"
@@ -201,6 +213,42 @@ async def offered(
     return built_in | {t.id: t for t in await registry.org_tools(db, org_id)}
 
 
+def split_room(session: WorkSession, n: int, settings: Settings, paid: bool) -> int:
+    """The model calls step ``n`` may hand to agents. ``paid``: its own call is counted already."""
+    if session.parent_id or settings.session_max_steps - n < agents.KEPT:
+        return 0  # an agent does not split its part; the session keeps steps for the answer
+    return calls_left(session, settings) - (not paid)
+
+
+async def _menu(
+    db: AsyncSession,
+    session: WorkSession,
+    n: int,
+    settings: Settings,
+    listed: list[todos.TodoItem],
+) -> list[registry.Tool]:
+    """What step ``n`` may pick. An agent that does a part only reads, and cheaply; the session itself
+    may split its work while enough items are open and enough calls are left."""
+    tools = await _runnable(db, session, settings)
+    earlier = await repo.steps(db, org_id=session.org_id, session_id=session.id)
+    if (
+        (n == 1 or len(todos.still_open(listed)) > 1)
+        and sum(s.tool_id == agents.SPLIT.id for s in earlier) < agents.SPLITS
+        and agents.share(split_room(session, n, settings, paid=False), 2)
+    ):
+        return [*tools.values(), agents.SPLIT]
+    return list(tools.values())
+
+
+async def _runnable(
+    db: AsyncSession, session: WorkSession, settings: Settings
+) -> dict[str, registry.Tool]:
+    tools = await offered(db, session.org_id, settings)
+    if session.parent_id:
+        return {i: t for i, t in tools.items() if t.effect == "read" and t.ai_uses < 3}
+    return tools
+
+
 def _event(
     step: SessionStep, state: str, *, title: str, tool: str | None = None,
     reason: str = "ok", thought: str = "", todo: list[dict[str, Any]] | None = None,
@@ -224,12 +272,42 @@ async def _emit(
         db, org_id=session.org_id, run_id=session.id, event_type=kind, step=step,
         kind="session",
     )  # fmt: skip
+    if session.parent_id and step["tool_id"]:
+        await _progress(db, session)
+
+
+async def _progress(db: AsyncSession, part: WorkSession) -> SessionStep | None:
+    """Show where the agents of ``part``'s step stand, on the session it works for. The step they
+    share, or None when that session went on or ended without them."""
+    of = {"org_id": part.org_id, "session_id": cast(UUID, part.parent_id)}
+    shared = await repo.last_step(db, **of)
+    if (
+        shared is None
+        or shared.n != part.parent_n
+        or shared.state != "acting"
+        or await repo.session_status(db, **of) != "running"
+    ):
+        return None
+    rows = await repo.parts_of(
+        db, org_id=part.org_id, parent_id=of["session_id"], n=shared.n
+    )
+    split = agents.SPLIT.id
+    await run_events.emit(
+        db, org_id=part.org_id, run_id=of["session_id"], event_type="step", kind="session",
+        step=run_events.step_payload(
+            shared.id, title=split, state="running", tool=split, agents=agents.progress(rows)
+        ),
+    )  # fmt: skip
+    return shared
 
 
 async def _tell(
     db: AsyncSession, session: WorkSession, kind: inbox.Kind, code: str = ""
 ) -> None:
-    """Tell the person in their Assistant conversation (caller's transaction, like a flow run)."""
+    """Tell the person in their Assistant conversation (caller's transaction, like a flow run). An
+    agent that does a part reports to the session it works for instead."""
+    if session.parent_id:
+        return
     work = await repo.get_work(db, org_id=session.org_id, work_id=session.work_id)
     name = work.title if work else ""
     params: dict[str, str | int] = (
@@ -266,6 +344,7 @@ async def stop(
         db, session, "error", _event(step, "failed", title=title, tool=tool, reason=reason)
     )  # fmt: skip
     await _tell(db, session, "run_failed", reason)
+    await _rejoin(db, session)
     await db.commit()
 
 
@@ -284,6 +363,8 @@ async def step(
     current = await repo.last_step(db, org_id=org_id, session_id=session_id)
     if session is None or current is None or session.status != "running":
         return False
+    if current.state == "acting" and current.tool_id == agents.SPLIT.id:
+        return False  # its agents are at work: the last one to end goes on from here
     # a worker died mid-call here: fail the step, never pay or act twice
     if current.state in ("planning", "acting"):
         await stop(db, session, current, "timeout", title=current.tool_id or "plan")
@@ -321,7 +402,12 @@ async def _readable(db: AsyncSession, session: WorkSession) -> list[WorkMessage]
         for s in await repo.sessions_of(db, **of, limit=repo.MESSAGES_READ)
         if s.reason == AiBlocked.code
     }
-    return [m for m in await repo.messages(db, **of) if m.session_id not in refused]
+    said = [m for m in await repo.messages(db, **of) if m.session_id not in refused]
+    if (
+        session.parent_id
+    ):  # what the person asked for, and no more: the rest is its task
+        return [m for m in said if m.role == "person"][-1:]
+    return said
 
 
 async def _plan(
@@ -363,7 +449,8 @@ async def _plan(
     )
     seen = await files.view(storage, every, own, llm.capabilities(FEATURE))
     names = files.by_message(every)
-    tools = list((await offered(db, org, settings)).values())
+    listed = todos.current(earlier)
+    tools = await _menu(db, session, current.n, settings, listed)
     system, parts = build_context(
         title=work.title if work else "",
         messages=[
@@ -378,7 +465,8 @@ async def _plan(
         lessons=lessons,
         papers=[f"{p.title or '(untitled)'} ({p.kind})" for p in chosen],
         about=await registry.about(db, org, ABOUT_CHARS),
-        todo=todos.lines(listed := todos.current(earlier)),
+        todo=todos.lines(listed),
+        part=session.part,
         left=steps_left(session, current.n, settings),
     )
     system = conversation(system, await identity.user_language(db, session.user_id))
@@ -392,7 +480,7 @@ async def _plan(
         )
         plan.answer = restore(plan.answer, short)
         plan.thought = without_addresses(plan.thought)
-        plan.todo = todos.merge(listed, plan.todo)
+        plan.todo = [] if session.part else todos.merge(listed, plan.todo)
         for given in plan.inputs:
             value = restore(given.value, short)
             # past the field's own limit a stored plan could not be read again
@@ -450,6 +538,8 @@ async def _answer(
 ) -> bool:
     """The session ends with its answer, and the file made from it if the person asked for one. A file that
     cannot be made is a failed step: the model reads why and answers again (True: one more step)."""
+    if session.parent_id:
+        return await _report(db, session, current, plan)
     org = session.org_id
     if await _unfinished(db, session, current, plan):
         return await next_step(
@@ -580,7 +670,9 @@ async def _run_tool(
     """The step's one tool call through the gate (claimed ``acting`` by the caller). A tool's own
     failure is shown to the model at the next step; a refusal or an outage ends the session."""
     org = session.org_id
-    tools = await offered(db, org, get_settings())
+    tools = await _runnable(db, session, get_settings())
+    if not session.parent_id:
+        tools |= {agents.SPLIT.id: agents.SPLIT}
     tool = READ_FILE if plan.tool == READ_FILE.id else tools.get(plan.tool)
     if tool is None:  # not a tool it was offered
         await repo.set_step(
@@ -589,29 +681,17 @@ async def _run_tool(
         return await next_step(
             db, session, current, "failed", plan.tool, "not_configured"
         )
-    asked = {a.name: a.value for a in plan.inputs}
-    same = [
-        e
-        for e in await repo.steps(db, org_id=org, session_id=session.id)
-        if e.n < current.n
-        and e.tool_id == tool.id
-        and {a["name"]: a["value"] for a in (e.plan or {}).get("inputs", [])} == asked
-    ]
-    if any(e.state == "ok" for e in same) or len(same) >= 2:
-        # the same call again (it worked, or failed twice): told once, the second time it ends
-        if any(
-            e.reason == "repeat"
-            for e in await repo.steps(db, org_id=org, session_id=session.id)
-        ):
-            await stop(db, session, current, "repeat", title=tool.id, tool=tool.id)
-            return False
-        await repo.set_step(
-            db, org_id=org, step_id=current.id, state="failed", reason="repeat"
+    if (again := await _repeated(db, session, current, tool, plan)) is not None:
+        return again
+    if tool is agents.SPLIT:
+        return await _split(
+            db, session, current, {a.name: a.value for a in plan.inputs}
         )
-        return await next_step(db, session, current, "failed", tool.id, "repeat")
     fresh = await repo.get_session(db, org_id=org, session_id=session.id)
     used = fresh.ai_uses if fresh else session.ai_uses
-    if tool.ai_uses and (spend := over_spend(used + tool.ai_uses, get_settings())):
+    if tool.ai_uses and (
+        spend := over_spend(used + tool.ai_uses, get_settings(), session.step_limit)
+    ):
         await stop(
             db,
             session,
@@ -630,11 +710,12 @@ async def _run_tool(
         # only for read_page, which sends nothing but the address: another tool's inputs could carry data
         and not (
             tool.id == "read_page"
-            and values.get("url", "").strip() in addresses(await _said(db, session))
+            and values.get("url", "").strip() in await _may_open(db, session)
         )
     ):
-        await _wait(db, session, current, tool.id)  # a person looks before it goes out
-        return False
+        return await _wait(
+            db, session, current, tool.id
+        )  # a person looks before it goes out
     await _emit(
         db, session, "step", _event(current, "running", title=tool.id, tool=tool.id)
     )
@@ -654,7 +735,10 @@ async def _run_tool(
     out.pop(
         registry.SUGGESTIONS, None
     )  # shown with grounded results only, never stored here
-    result = {
+    # kept whole and first: a long page is condensed, the way further into its site is not
+    links = links_text(getattr(out.get("text"), "links", ()))
+    result = {"links": links} if links else {}
+    result |= {
         k: await fit(
             llm, registry.visible(v), budget=RESULT_CHARS,
             purpose="what a tool returned in a research session: the next steps and the final answer rest on it",
@@ -668,11 +752,49 @@ async def _run_tool(
     return await next_step(db, session, current, "ok", tool.id, "ok")
 
 
-async def _said(db: AsyncSession, session: WorkSession) -> str:
-    """What the person wrote in this work. An address of theirs carries nothing out, whatever its
-    shape (ADR 0069); a search result still waits for them (Google's grounding terms, ADR 0082)."""
-    said = await repo.messages(db, org_id=session.org_id, work_id=session.work_id)
-    return "\n".join(m.text for m in said if m.role == "person")
+async def _repeated(
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    tool: registry.Tool,
+    plan: Next,
+) -> bool | None:
+    """The same call again (it worked, or failed twice) does not run: told once, the second time it
+    ends the session. None: a call that may run."""
+    org = session.org_id
+    earlier = await repo.steps(db, org_id=org, session_id=session.id)
+    asked = {a.name: a.value for a in plan.inputs}
+    same = [
+        e
+        for e in earlier
+        if e.n < current.n
+        and e.tool_id == tool.id
+        and {a["name"]: a["value"] for a in (e.plan or {}).get("inputs", [])} == asked
+    ]
+    if not any(e.state == "ok" for e in same) and len(same) < 2:
+        return None
+    if any(e.reason == "repeat" for e in earlier):
+        await stop(db, session, current, "repeat", title=tool.id, tool=tool.id)
+        return False
+    await repo.set_step(
+        db, org_id=org, step_id=current.id, state="failed", reason="repeat"
+    )
+    return await next_step(db, session, current, "failed", tool.id, "repeat")
+
+
+async def _may_open(db: AsyncSession, session: WorkSession) -> set[str]:
+    """The addresses that open whatever their shape: those the person wrote in this work (ADR 0069)
+    and the links a page it read gives to its own site. Neither was written by a model, so neither
+    carries anything out; a search result still waits for the person (Google's grounding terms, ADR 0082)."""
+    org = session.org_id
+    said = await repo.messages(db, org_id=org, work_id=session.work_id)
+    read = await repo.steps(db, org_id=org, session_id=session.id)
+    return addresses(
+        "\n".join(
+            [m.text for m in said if m.role == "person"]
+            + [str((s.result or {}).get("links", "")) for s in read]
+        )
+    )
 
 
 async def _read_file(
@@ -699,8 +821,7 @@ async def _outcome(
         boss = await helpers.reviewer_of(
             db, org_id=org, agent_id=session.agent_id, tool=tool
         )
-        await _wait(db, session, current, tool.id, by_agent=boss is not None)
-        return False
+        return await _wait(db, session, current, tool.id, by_agent=boss is not None)
     if isinstance(exc, registry.ToolFailed):
         await repo.set_step(
             db, org_id=org, step_id=current.id, state="failed", reason=exc.code
@@ -746,16 +867,22 @@ async def _wait(
     current: SessionStep,
     tool: str,
     by_agent: bool = False,
-) -> None:
+) -> bool:
     """The step waits for a review. With ``by_agent`` the reviewer agent decides first and the
-    person is told only if it hands the step over (``delegate``)."""
+    person is told only if it hands the step over (``delegate``). An agent that does a part never
+    waits: it goes on another way (True)."""
     org = session.org_id
+    if session.parent_id:
+        await repo.set_step(
+            db, org_id=org, step_id=current.id, state="failed", reason="needs_review"
+        )
+        return await next_step(db, session, current, "failed", tool, "needs_review")
     if not await repo.set_session(
         db, org_id=org, session_id=session.id, status="waiting", reason="needs_review",
         only_from=("running",),
     ):  # fmt: skip
         await db.rollback()  # the sweep ended it meanwhile
-        return
+        return False
     await repo.set_step(  # ended_at: when the wait began (the clock stops, see ``approve``)
         db, org_id=org, step_id=current.id, state="waiting", reason="needs_review",
         ended_at=datetime.now(UTC),
@@ -771,3 +898,103 @@ async def _wait(
     else:
         await _tell(db, session, "review_needed")
     await db.commit()
+    return False
+
+
+# --- agents that share a step -------------------------------------------------------------------
+
+
+async def _split(
+    db: AsyncSession,
+    session: WorkSession,
+    current: SessionStep,
+    values: dict[str, str],
+) -> bool:
+    """The step's items go to agents, each a session with its first step queued. The step stays
+    ``acting`` until the last of them ends (``_rejoin``)."""
+    org = session.org_id
+    tasks = agents.tasks(values)
+    fresh = await repo.get_session(db, org_id=org, session_id=session.id) or session
+    settings = get_settings()
+    earlier = await repo.steps(db, org_id=org, session_id=session.id)
+    before = sum(
+        e.tool_id == agents.SPLIT.id and e.n < current.n and e.state == "ok"
+        for e in earlier
+    )
+    room = split_room(fresh, current.n, settings, paid=True)
+    while len(tasks) > 2 and not agents.share(room, len(tasks)):
+        tasks = tasks[:-1]  # its item stays open on the list
+    limit = agents.share(room, len(tasks)) if len(tasks) > 1 else 0
+    if not limit or before >= agents.SPLITS:
+        why = "invalid_inputs" if len(tasks) < 2 else "cap_reached"
+        await repo.set_step(
+            db, org_id=org, step_id=current.id, state="failed", reason=why
+        )
+        return await next_step(db, session, current, "failed", agents.SPLIT.id, why)
+    for task in tasks:
+        part = await repo.add_session(
+            db, org_id=org, work_id=session.work_id, user_id=session.user_id,
+            agent_id=session.agent_id, model=session.model, parent_id=session.id,
+            parent_n=current.n, part=task, step_limit=limit, started_at=session.started_at,
+        )  # fmt: skip
+        await queue(db, org_id=org, session_id=part.id, n=1)
+    await _progress(db, part)
+    await db.commit()
+    return False
+
+
+async def _report(
+    db: AsyncSession, session: WorkSession, current: SessionStep, plan: Next
+) -> bool:
+    """An agent's part is done: its report is kept on its last step, for the session it works for."""
+    org = session.org_id
+    steps = await repo.steps(db, org_id=org, session_id=session.id)
+    seen = [str(v) for s in steps for v in (s.result or {}).values()]
+    text = known_links(plan.answer, session.part or "", *seen)
+    if not await repo.set_session(
+        db, org_id=org, session_id=session.id, status="done", reason="ok",
+        only_from=("running",),
+    ):  # fmt: skip
+        await db.rollback()  # the sweep ended it meanwhile
+        return False
+    await repo.set_step(
+        db, org_id=org, step_id=current.id, state="ok", reason="ok",
+        result={"report": registry.visible(text).strip() or "…"},
+    )  # fmt: skip
+    await _emit(db, session, "done", _event(current, "ok", title="answer"))
+    await _rejoin(db, session)
+    await db.commit()
+    return False
+
+
+async def _rejoin(db: AsyncSession, part: WorkSession) -> None:
+    """An agent ended, well or not (the caller commits). The last one hands every report to the
+    session they work for, which goes on with its next step."""
+    if part.parent_id is None:
+        return
+    org = part.org_id
+    await repo.lock_session(db, org_id=org, session_id=part.parent_id)
+    shared = await _progress(db, part)
+    if shared is None:
+        return
+    rows = await repo.parts_of(db, org_id=org, parent_id=part.parent_id, n=shared.n)
+    if any(s.status == "running" for s, _ in rows):
+        return
+    done = []
+    for s, last in rows:
+        steps = await repo.steps(db, org_id=org, session_id=s.id)
+        sources = [str((x.result or {}).get("sources", "")) for x in steps]
+        report = (last.result or {}).get("report") if last else None
+        done.append((s.part or "", report, "\n".join(filter(None, sources))))
+    ok = any(report is not None for _, report, _ in done)
+    state, reason = ("ok", "ok") if ok else ("failed", agents.LOST)
+    await repo.set_step(
+        db, org_id=org, step_id=shared.id, state=state, reason=reason,
+        result=agents.reports(done),
+    )  # fmt: skip
+    await repo.set_session(
+        db, org_id=org, session_id=part.parent_id, ai_uses=sum(s.ai_uses for s, _ in rows)
+    )  # fmt: skip
+    lead = await repo.get_session(db, org_id=org, session_id=part.parent_id)
+    if lead is not None:
+        await next_step(db, lead, shared, state, agents.SPLIT.id, reason)

@@ -29,6 +29,7 @@ from recruitai.modules.candidates import service as candidates
 from recruitai.modules.coach import guard, repository
 from recruitai.modules.coach.schemas import ActionOutcome, ActionStatus, ProposalMeta
 from recruitai.modules.coach.tools import ToolContext, ToolRun, inputs
+from recruitai.modules.work.tools import work_args
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +102,11 @@ _SUMMARY: dict[str, dict[Language, str]] = {
         "en": "Set up “{name}”: {goal}",
         "fr": "Mettre en place « {name} » : {goal}",
         "vi": "Thiết lập “{name}”: {goal}",
+    },
+    "start_work": {
+        "en": "Work on “{title}” in the background",
+        "fr": "Travailler sur « {title} » en arrière-plan",
+        "vi": "Làm “{title}” ở chế độ nền",
     },
     "manage_flow:run": {
         "en": "Run {name} now",
@@ -263,6 +269,22 @@ async def _manage(ctx: ToolContext, args: dict[str, str]) -> Prepared:
     return "invalid_arguments" if card is None else card
 
 
+async def _work(ctx: ToolContext, args: dict[str, str]) -> Prepared:
+    """In a work, an address in the request opens as the person's own: one they did not write here
+    is taken out, a model could have put their data in it (ADR 0069)."""
+    typed = ctx.given | addresses(ctx.message)
+
+    def kept(text: str) -> str:
+        for url in sorted(addresses(text) - typed, key=len, reverse=True):
+            text = text.replace(url, "")
+        return text.strip()
+
+    title, request = kept(args["title"]), kept(args["request"])
+    if not (title and request):
+        return "invalid_arguments"
+    return work_args({"title": title, "request": request})
+
+
 async def _tracker(ctx: ToolContext, args: dict[str, str]) -> Prepared:
     return tracker_args(args)
 
@@ -298,6 +320,7 @@ _PREPARE: dict[str, Callable[[ToolContext, dict[str, str]], Awaitable[Prepared]]
     "set_up_job_hunter": _hunter,
     "run_routine": _routine,
     "make_plan": _plan,
+    "start_work": _work,
     "manage_flow": _manage,
     "calendar_create_event": _new_event,
     "calendar_update_event": _event,

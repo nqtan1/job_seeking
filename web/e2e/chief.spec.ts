@@ -27,3 +27,29 @@ test('the Assistant plans a flow, starts it on one click and reports what it fou
   }).toPass({ timeout: 60_000 })
   await expectNoA11yViolations(page)
 })
+
+test('a big request in the chat is handed to a work on one click, which answers it and can then repeat', async ({
+  page,
+}) => {
+  await signUp(page, 'handover')
+  await page.goto('/chat')
+  await page.getByLabel('Message', { exact: true }).fill('Hand over the rents question')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText('Work on “Lyon or Porto” in the background').first()).toBeVisible()
+  await expect(page.getByText('Minutes, at most')).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.getByRole('link', { name: 'Open the work' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lyon or Porto' })).toBeVisible()
+  await expect(page.getByText('Lyon is a little cheaper than Porto.')).toBeVisible({
+    timeout: 30_000,
+  })
+  // finished: the chat opens with the request as a draft, and sending it gives a plan to confirm
+  await page.getByRole('link', { name: 'Repeat this' }).click()
+  const box = page.getByLabel('Message', { exact: true })
+  await expect(box).toHaveValue(/Every Monday at 08:00.*Compare the rent in Lyon and in Porto/s)
+  await expectNoA11yViolations(page)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('list', { name: 'Steps' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+})

@@ -4,6 +4,8 @@ import { toolText } from '@/lib/tools'
 
 const work = defineMessages({
   en: {
+    'work.agents': 'The agents at work',
+    'work.step.split_work': 'Agents worked at the same time',
     'work.todo': 'To-do list: {done} of {all} done',
     'work.todo_label': 'To-do list',
     'work.todo.todo': 'to do',
@@ -62,6 +64,9 @@ const work = defineMessages({
     'work.how': 'How I got this',
     'work.copy': 'Copy the answer',
     'work.copied': 'Copied',
+    'work.repeat': 'Repeat this',
+    'work.repeat_draft': 'Every Monday at 08:00, do this again and tell me what is new:',
+    'work.repeat_parts': 'Look at each of these:',
     'work.hide_pane': 'Hide sources',
     'work.resize': 'Resize the columns',
     'work.show_pane': 'Show sources',
@@ -91,6 +96,8 @@ const work = defineMessages({
     'work.read_s': '{s} s',
   },
   fr: {
+    'work.agents': 'Les agents au travail',
+    'work.step.split_work': 'Des agents ont travaillé en même temps',
     'work.todo': 'Liste des tâches : {done} sur {all} faites',
     'work.todo_label': 'Liste des tâches',
     'work.todo.todo': 'à faire',
@@ -151,6 +158,9 @@ const work = defineMessages({
     'work.how': 'Comment j’y suis arrivé',
     'work.copy': 'Copier la réponse',
     'work.copied': 'Copié',
+    'work.repeat': 'Répéter ce travail',
+    'work.repeat_draft': 'Chaque lundi à 08:00, refais ceci et dis-moi ce qui est nouveau :',
+    'work.repeat_parts': 'Regarde chacun de ces points :',
     'work.hide_pane': 'Masquer les sources',
     'work.resize': 'Redimensionner les colonnes',
     'work.show_pane': 'Afficher les sources',
@@ -180,6 +190,8 @@ const work = defineMessages({
     'work.read_s': '{s} s',
   },
   vi: {
+    'work.agents': 'Các agent đang làm',
+    'work.step.split_work': 'Các agent làm cùng lúc',
     'work.todo': 'Danh sách việc: xong {done}/{all}',
     'work.todo_label': 'Danh sách việc',
     'work.todo.todo': 'chưa làm',
@@ -238,6 +250,9 @@ const work = defineMessages({
     'work.how': 'Tôi đã làm thế nào',
     'work.copy': 'Sao chép câu trả lời',
     'work.copied': 'Đã sao chép',
+    'work.repeat': 'Lặp lại việc này',
+    'work.repeat_draft': 'Mỗi thứ Hai lúc 08:00, hãy làm lại việc này và cho tôi biết có gì mới:',
+    'work.repeat_parts': 'Xem từng phần sau:',
     'work.hide_pane': 'Ẩn nguồn',
     'work.resize': 'Đổi độ rộng hai cột',
     'work.show_pane': 'Hiện nguồn',
@@ -288,11 +303,13 @@ export function useStepName() {
       ? t('work.step.plan')
       : title === 'answer'
         ? t('work.step.answer')
-        : (tool ?? title) === 'check_todo'
-          ? t('work.step.check_todo')
-          : (tool ?? title) === 'read_chat_file'
-            ? tt('coach.tool.read_chat_file')
-            : (tool ?? title) === 'make_file'
-              ? tt('coach.tool.make_file')
-              : toolText(tt, tool ?? title, 'name')
+        : (tool ?? title) === 'split_work'
+          ? t('work.step.split_work')
+          : (tool ?? title) === 'check_todo'
+            ? t('work.step.check_todo')
+            : (tool ?? title) === 'read_chat_file'
+              ? tt('coach.tool.read_chat_file')
+              : (tool ?? title) === 'make_file'
+                ? tt('coach.tool.make_file')
+                : toolText(tt, tool ?? title, 'name')
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { useI18n } from '@/i18n'
@@ -11,6 +12,21 @@ const line = (m: Record<string, string> | null) =>
   Object.entries(m ?? {})
     .map(([k, v]) => `${k}: ${v}`)
     .join('; ')
+
+/** What an agent did for its part, read when it is opened. */
+function PartSteps({ id, title }: { id: string; title: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="t-ui" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer break-words py-1.5 text-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-vermilion">
+        {title}
+      </summary>
+      <div className="border-l border-rule pl-3">
+        {open && <HowIGotThis sessionId={id} at="" />}
+      </div>
+    </details>
+  )
+}
 
 /** "How I got this": every step of a session in order, its tool, what it was given, what came
  *  back, and why it ended as it did (the reason in words). */
@@ -45,6 +61,9 @@ export function HowIGotThis({ sessionId, at }: { sessionId: string; at: string }
                 {t('work.result')}: {line(s.result)}
               </p>
             )}
+            {(s.agents ?? []).map((a) => (
+              <PartSteps key={a.id} id={a.id} title={a.title} />
+            ))}
             <p className="t-ui text-ink">
               {t(`work.st.${s.state in SHOWN ? (s.state as keyof typeof SHOWN) : 'running'}`)}
               {s.reason && s.reason !== 'ok' && ` · ${reasonText(s.reason, lang)}`}
