@@ -79,11 +79,27 @@ _WRAP = r"[\s\"'`*]{0,6}"  # quotes, Markdown and spaces around a value
 _IS = rf"(?:{_WRAP}[:=：]|\s{{1,3}}(?:is|are|est|là|la)\s{{0,3}}:?(?=\W)){_WRAP}"
 _OWNER = r"(?: wi-?fi)?(?: (?:của )?(?:tôi|mình|em|anh|chị))?"
 _PASSWORD = re.compile(
-    r"(?<!\w)(?:password|passwd|pwd|passphrase|mots? de passe|mdp|pass|mật khẩu|mat khau"
+    r"(?<!\w)(?<!\bboarding )(?:password|passwd|pwd|passphrase|mots? de passe|mdp|pass|mật khẩu|mat khau"
     r"|api[ _\-]?key|clé api|secret key|client[ _\-]?secret|access[ _\-]?token)"
     # with a digit or a sign in it: "Password: required" is a label, not a password
     rf"{_OWNER}{_IS}(?!\[|https?:)(?=[^\s\"'`]{{0,99}}[\d@#$^&])(?P<value>[^\s\"'`<>,;]{{4,}})",
     re.IGNORECASE,
+)
+# What follows a label in code or in a CV and is no secret: the whole value, in a narrow shape.
+# A real password can look like code ("$UMMER2024", "your_Summer2024"): when unsure, it is masked.
+_LABEL = r"password|passwd|pwd|pass|secret|token|key|api|client|access|here"
+_NOT_SECRET = re.compile(
+    r"(?:"
+    # an environment variable: capitals with an underscore, or just the label
+    r"\$\{?(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|PASSWORD|SECRET|TOKEN)\}?"
+    r"|\{[a-z]+(?:_[a-z0-9]+)+\}"  # a template field
+    rf"|(?i:your(?:[_\-](?:{_LABEL}))+)(?:[_\-]\d+)?"  # "put yours here"
+    r"|(?:settings|config|self|os|env|process|secrets)(?:\.[a-z_][a-z0-9_]*)*"
+    r"\.[a-z]+(?:_[a-z0-9]+)+"  # an attribute
+    r"|[ABC][12](?:[/\-][ABC][12])*"  # a language level
+    # a call of a function, with nothing, a name or a small number in it
+    r"|[a-z]+(?:[_.][a-z0-9]+)+\((?:[A-Za-z_]\w*|\d{1,3})?\)"
+    r")[.:)]*"
 )
 _NUMBER = (
     _OWNER
@@ -190,7 +206,11 @@ def find(text: str) -> list[tuple[int, int, str]]:
     ]
     found += [t for t in tokens if not text.startswith("eyJ", t[0])]
     found += [(*m.span("value"), PASSWORD) for m in _IN_URL.finditer(text)]
-    found += [(*m.span("value"), PASSWORD) for m in _PASSWORD.finditer(text)]
+    found += [
+        (*m.span("value"), PASSWORD)
+        for m in _PASSWORD.finditer(text)
+        if not _NOT_SECRET.fullmatch(m["value"])
+    ]
     for kind, pattern in _LABELLED:
         found += [(*m.span("value"), kind) for m in pattern.finditer(text)]
     kept: list[tuple[int, int, str]] = []

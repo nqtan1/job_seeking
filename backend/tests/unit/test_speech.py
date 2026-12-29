@@ -1,9 +1,11 @@
 """``ai/speech.py`` against a stub client (ADR 0091): what is asked, what is counted."""
 
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import anyio
 import pytest
+from google.genai.errors import ClientError
 from sqlalchemy import select
 
 from recruitai.ai import overrides
@@ -95,6 +97,24 @@ async def test_a_text_is_said_in_pieces_and_a_reply_without_sound_is_an_error(
         30,
     )
     assert silent.status == "error"
+
+
+async def test_a_busy_voice_is_asked_again(db_session, monkeypatch):
+    monkeypatch.setattr("recruitai.ai.gemini.asyncio.sleep", AsyncMock())
+    stub = StubVoice(chunks=[sound_chunk(b"ab", out=1)])
+    opened = stub.aio.models.generate_content_stream
+
+    async def busy_once(**kwargs):
+        if not stub.asked:
+            stub.asked.append(kwargs)
+            raise ClientError(429, {})
+        return await opened(**kwargs)
+
+    monkeypatch.setattr(stub.aio.models, "generate_content_stream", busy_once)
+    speech = await _speech(db_session, stub)
+
+    assert [c async for c in speech.speak("Bonjour")] == [b"ab"]
+    assert len(stub.asked) == 2
 
 
 async def test_sound_already_made_is_counted_when_the_listener_leaves(db_session):

@@ -134,3 +134,25 @@ def test_shipped_config_files_load_as_prod(monkeypatch):
             monkeypatch.setenv("ENV", "local")
             monkeypatch.setenv("STORAGE_BACKEND", "local")
         assert set(Settings(_env_file=None).agents) >= set(AGENTS), name  # type: ignore[call-arg]
+
+
+def test_every_prompt_sent_to_the_gateway_has_a_route(monkeypatch):
+    """A feature with no route fails every call (the diary, 2026-12-26)."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).parents[2]
+    used = {
+        name
+        for source in (root / "src").rglob("*.py")
+        for name in re.findall(r'"([a-z_]+)@[a-z_]*\d+"', source.read_text())
+    } - {"roles"}  # a label of a list, never sent as a feature
+    assert "diary" in used and used <= set(AGENTS)
+    # without a route's own model, a tier falls back to one the app offers today
+    _set(monkeypatch, {"CONFIG_FILE": str(root / "config.yaml"), "ENV": "local"})
+    monkeypatch.setenv("STORAGE_BACKEND", "local")
+    offered = {m.model for m in Settings(_env_file=None).chat_models}  # type: ignore[call-arg]
+    defaults = {
+        Settings.model_fields[f].default for f in ("gemini_flash_lite", "gemini_flash")
+    }
+    assert defaults <= offered
