@@ -50,7 +50,9 @@ export function useDraftFiles() {
     setFiles(to)
     setRefused([])
   }
-  return { files, refused, add, remove, reset }
+  /** Put a message's files back, before those picked since. */
+  const restore = (sent: File[]) => setFiles((now) => [...sent, ...now].slice(0, MAX_FILES))
+  return { files, refused, add, remove, reset, restore }
 }
 export type DraftFiles = ReturnType<typeof useDraftFiles>
 

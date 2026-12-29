@@ -35,5 +35,37 @@ export const sameCite = (a: { c: { uri: string } }, b: { c: { uri: string } }) =
 /** The connection ended before the reply did. */
 export class StreamCut extends Error {}
 
+type Stored = { id: string; role: string; content: string }
+
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** The stored text of what was typed: the server trims it and puts tags (`[CARD_NUMBER]`) in the
+ *  place of sensitive data. */
+const sameText = (stored: string, typed: string) =>
+  new RegExp(
+    `^${squash(stored)
+      .split(/\[[A-Z_]+\]/)
+      .map(literal)
+      .join('.+?')}$`,
+  ).test(squash(typed))
+
+/** The stored reply to `user`, newer than `before` (the last message known until then). `sure`: the
+ *  line was cut while it was answered, so the newest question is ours whatever the server hid in it. */
+export function replyTo<T extends Stored>(
+  messages: T[],
+  user: string,
+  before: string | undefined,
+  sure = false,
+) {
+  const known = messages.findIndex((m) => m.id === before)
+  for (let i = messages.length - 1; i > Math.max(known, 0); i--) {
+    const [asked, reply] = [messages[i - 1], messages[i]]
+    if (reply.role !== 'assistant' || asked.role !== 'user') continue
+    if (reply.id !== before && (sure || sameText(asked.content, user))) return reply
+  }
+  return undefined
+}
+
 /** Why an answer did not help (the server's list, without `other`: that one is the note alone). */
 export const REASONS = ['wrong', 'too_long', 'missed', 'bad_source'] as const

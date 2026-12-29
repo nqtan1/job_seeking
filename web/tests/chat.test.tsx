@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { useChatTurn } from '@/features/coach/turn'
 import userEvent from '@testing-library/user-event'
@@ -8,8 +8,12 @@ import {
   createConversation,
   decideAction,
   fetchMessages,
+  stopTurn,
   streamMessage,
 } from '@/features/coach/api'
+import { saveLiveActions } from '@/features/coach/actions'
+import { ActionCards } from '@/features/coach/ActionCard'
+import { replyTo } from '@/features/coach/lib'
 import { MAX_FILES, MAX_FILE_BYTES } from '@/features/coach/files'
 import { askCoachUrl, askLibraryUrl } from '@/features/coach/link'
 import { renderWithApp } from './utils'
@@ -65,6 +69,7 @@ vi.mock('@/features/coach/api', () => ({
   useSetFocus: () => ({ mutate: vi.fn(), isPending: false }),
   useMessages: () => ({ data: mocks.messages, isLoading: false, isPending: true }),
   fetchMessages: vi.fn(),
+  stopTurn: vi.fn(async () => false),
   createConversation: vi.fn(async () => ({ id: 'c1' })),
   regenerateReply: vi.fn(),
   useRateAnswer: () => ({ mutate: vi.fn(), isPending: false }),
@@ -110,6 +115,8 @@ test('a suggestion starts a conversation and streams the reply', async () => {
     expect.any(AbortSignal),
     [],
     undefined, // no model picked: the app chooses
+    false,
+    expect.any(String), // the turn's name
   )
   // what the coach did and what it had in context are visible, and degraded modes are said
   expect(screen.getByText('Reading the job')).toBeInTheDocument()
@@ -585,4 +592,66 @@ test('a dropped line is said, then the answer the server finished appears withou
   // the text is not put back in the box: it was answered
   await waitFor(() => expect(screen.queryByText(/connection dropped/)).not.toBeInTheDocument())
   expect(screen.getByRole('textbox', { name: /message/i })).toHaveValue('')
+})
+
+test('Stop tells the server, and the next message goes to the same chat', async () => {
+  mocks.profile = { data: { id: 'p' }, isPending: false }
+  vi.mocked(createConversation).mockClear()
+  vi.mocked(streamMessage).mockClear()
+  vi.mocked(streamMessage).mockImplementationOnce(
+    (_id, _text, _on, signal) =>
+      new Promise((_, reject) =>
+        signal!.addEventListener('abort', () => reject(new Error('stop'))),
+      ),
+  )
+  const qc = new QueryClient()
+  const { result } = renderHook(() => useChatTurn(undefined, null, null, '', undefined), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </QueryClientProvider>
+    ),
+  })
+  let sending!: Promise<void>
+  act(() => void (sending = result.current.send('Find a job')))
+  await waitFor(() => expect(streamMessage).toHaveBeenCalled())
+  act(() => result.current.setText('and a flat'))
+  await act(async () => {
+    result.current.stop()
+    await sending
+  })
+  const turn = vi.mocked(streamMessage).mock.lastCall![7]
+  expect(stopTurn).toHaveBeenCalledWith('c1', turn, undefined)
+  // what was typed while it was answering stays, after the message that came back
+  expect(result.current.text).toBe('Find a job\nand a flat')
+  vi.mocked(streamMessage).mockImplementationOnce(async () => {})
+  await act(() => result.current.send('Find a job in Paris'))
+  expect(createConversation).toHaveBeenCalledTimes(1)
+})
+
+test('a card decided elsewhere shows so, whatever this session still holds', () => {
+  const card = { action_id: 'a1', tool: 'remember', summary: 'Remember tea', args: {} }
+  const qc = new QueryClient()
+  saveLiveActions(qc, 'c1', 'm1', [{ ...card, untrusted: false, status: 'pending' }])
+  const meta = { actions: [{ ...card, untrusted: false, status: 'done' as const }] }
+  render(
+    <QueryClientProvider client={qc}>
+      <ActionCards conversationId="c1" message={{ id: 'm1', meta }} />
+    </QueryClientProvider>,
+  )
+  expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+})
+
+test('a stored reply is known again when the server trimmed or masked the message', () => {
+  const turn = (content: string) => [
+    { id: 'old', role: 'assistant', content: 'Hi' },
+    { id: 'u', role: 'user', content },
+    { id: 'm', role: 'assistant', content: 'Done.' },
+  ]
+  expect(replyTo(turn('Pay it'), '  Pay it\n', 'old')?.id).toBe('m')
+  expect(replyTo(turn('Card [CARD_NUMBER], ok?'), 'Card 4111 1111 1111 1111, ok?', 'old')?.id).toBe(
+    'm',
+  )
+  expect(replyTo(turn('Pay it'), 'Other words', 'old')).toBeUndefined()
+  expect(replyTo(turn('Pay it'), 'Pay it', 'm')).toBeUndefined()
 })

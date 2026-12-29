@@ -38,7 +38,7 @@ describe('agent components', () => {
     const h = { onApprove: vi.fn(), onEdit: vi.fn(), onReject: vi.fn() }
     const user = userEvent.setup()
     render(<ReviewCard title="Send mail" summary="One mail to Ana" reason="cap_reached" {...h} />)
-    expect(screen.getByText('The daily limit is reached.')).toBeInTheDocument()
+    expect(screen.getByText('The usage limit is reached.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     await user.tab()
     expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus()
@@ -49,7 +49,7 @@ describe('agent components', () => {
   })
 
   it('a reason code reads in the language; unknown codes fall back to the code', () => {
-    expect(reasonText('cap_reached', 'fr')).toBe('La limite quotidienne est atteinte.')
+    expect(reasonText('cap_reached', 'fr')).toBe('La limite d’usage est atteinte.')
     expect(reasonText('new_code', 'fr')).toBe('new_code')
   })
 })

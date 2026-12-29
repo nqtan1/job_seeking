@@ -334,7 +334,8 @@ export function ActionCard({
   )
 }
 
-/** The cards of one assistant message: stored ones, overridden by this session's live state. */
+/** The cards of one assistant message: stored ones, with this session's live state while the stored
+ *  card still waits (it may be decided elsewhere, on Telegram). */
 export function ActionCards({
   conversationId,
   message,
@@ -346,7 +347,8 @@ export function ActionCards({
 }) {
   const live = useLiveActions(conversationId)
   const byId = new Map(cardsOf(message).map((c) => [c.action_id, c]))
-  for (const c of live[message.id] ?? []) byId.set(c.action_id, c)
+  for (const c of live[message.id] ?? [])
+    if ((byId.get(c.action_id)?.status ?? 'pending') === 'pending') byId.set(c.action_id, c)
   return [...byId.values()].map((c) => (
     <ActionCard
       key={c.action_id}
