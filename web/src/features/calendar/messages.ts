@@ -15,6 +15,10 @@ const calendar = defineMessages({
     'c.none': 'Nothing planned.',
     'c.connect': 'Connect Google Calendar to see your events here.',
     'c.connect_go': 'Open Tools.',
+    'c.expired':
+      'Google Calendar is no longer connected, so your events cannot be shown. They are still safe in Google.',
+    'c.expired_go': 'Connect again.',
+    'c.down': 'Google Calendar is not answering, so your events are missing here for now.',
     'c.planned': 'planned',
     'c.more': '+{n} more',
     'c.open_day': 'Open {day}',
@@ -46,6 +50,10 @@ const calendar = defineMessages({
     'c.none': 'Rien de prévu.',
     'c.connect': 'Reliez Google Agenda pour voir vos événements ici.',
     'c.connect_go': 'Ouvrir Outils.',
+    'c.expired':
+      "Google Agenda n'est plus relié : vos événements ne peuvent pas s'afficher. Ils sont toujours dans Google.",
+    'c.expired_go': 'Relier à nouveau.',
+    'c.down': "Google Agenda ne répond pas : vos événements manquent ici pour l'instant.",
     'c.planned': 'prévu',
     'c.more': '+{n} autres',
     'c.open_day': 'Ouvrir {day}',
@@ -77,6 +85,10 @@ const calendar = defineMessages({
     'c.none': 'Chưa có gì được lên kế hoạch.',
     'c.connect': 'Liên kết Google Calendar để xem sự kiện của bạn ở đây.',
     'c.connect_go': 'Mở Công cụ.',
+    'c.expired':
+      'Google Calendar đã mất kết nối nên không hiện được sự kiện. Chúng vẫn còn trong Google.',
+    'c.expired_go': 'Kết nối lại.',
+    'c.down': 'Google Calendar chưa trả lời nên tạm thời thiếu sự kiện của bạn ở đây.',
     'c.planned': 'đã lên kế hoạch',
     'c.more': '+{n} mục khác',
     'c.open_day': 'Mở {day}',

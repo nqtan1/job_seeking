@@ -21,6 +21,7 @@ const LINE_KIND = {
   reminder: 'reminder',
   diary_ready: 'result',
   report: 'result',
+  connection_lost: 'problem',
 } as const
 
 /** Reviews first (they need the person, soonest expiry first as `/today` sends them), then the

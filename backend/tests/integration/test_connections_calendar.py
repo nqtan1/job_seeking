@@ -21,7 +21,10 @@ from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied
 from recruitai.modules.agents.connections import google
+from recruitai.modules.agents.connections import repository as repo
+from recruitai.modules.agents.connections.models import Connection
 from recruitai.modules.agents.helpers.schemas import MAX_TOOLS
+from recruitai.modules.calendar import service
 from recruitai.modules.calendar.service import CalendarInvalid
 from recruitai.modules.coach import service as coach
 from recruitai.modules.privacy import service as privacy
@@ -44,6 +47,8 @@ class FakeGoogle:
             dict[str, Any]
         ] = []  # events already in the person's calendar
         self.refused = False  # the refresh token was revoked at Google
+        self.down = False  # Google answers nothing useful
+        self.asked = 0  # token calls
         self.changes: list[tuple[str, str, Any]] = []  # (method, event id, body)
         self.revokes = 0  # revoke calls received
         self.revoke_down = False  # Google does not answer a revoke
@@ -56,6 +61,9 @@ class FakeGoogle:
                 raise httpx.ConnectError("down", request=request)
             return httpx.Response(200)
         if request.url.host == "oauth2.googleapis.com":
+            self.asked += 1
+            if self.down:
+                return httpx.Response(503)
             if self.refused:
                 return httpx.Response(400, json={"error": "invalid_grant"})
             return httpx.Response(200, json=TOKENS)
@@ -423,10 +431,8 @@ async def test_calendar_range_has_events_and_planned_blocks_for_their_person_onl
         return await client.get("/api/v1/calendar", headers=who, params=q)
 
     before = (await calendar(ada, **span(7))).json()
-    assert before == {
-        "connected": False,
-        "items": [],
-    }  # not connected: nothing, no error
+    # not connected: nothing, no error
+    assert before == {"connected": False, "google": "off", "items": []}
     await waiting_for_approval(client, db_session, fake_llm, ada, fake_google)
     got = (await calendar(ada, **span(7))).json()
     assert got["connected"]
@@ -441,7 +447,11 @@ async def test_calendar_range_has_events_and_planned_blocks_for_their_person_onl
     ).status_code == 200  # the longest month view
     assert (await calendar(ada, **span(46))).status_code == 422
     assert (await calendar(ada, **span(-1))).status_code == 422
-    assert (await calendar(bob, **span(7))).json() == {"connected": False, "items": []}
+    assert (await calendar(bob, **span(7))).json() == {
+        "connected": False,
+        "google": "off",
+        "items": [],
+    }
 
 
 async def test_the_assistant_can_rename_move_and_delete_one_event_of_their_own_calendar(
@@ -720,3 +730,75 @@ async def test_the_chat_colors_many_events_on_one_card(
     path = f"/api/v1/coach/conversations/{cid}/actions/{card['action_id']}"
     await client.post(path, headers=ada, json={"decision": "confirm"})
     assert fake_google.changes[0][2]["colorId"] == "9"
+
+
+async def test_a_link_google_ended_is_told_once_and_never_looks_like_a_free_day(
+    client, db_session, fake_llm, task_app, fake_google, ada, bob, caplog
+):
+    """Google ends a link without a word (7 days after it was made while the OAuth app is in "Testing").
+    The morning check finds out and tells the person; the calendar says why it is empty, and the
+    Assistant gets an error, not "nothing planned"."""
+    await connect(client, ada)
+    await connect(client, bob)
+    org, user = await state_of(client, ada)
+    now = datetime.now(UTC)
+    span = {"start": now.isoformat(), "end": (now + timedelta(days=1)).isoformat()}
+
+    async def seen(who) -> str:
+        got = (await client.get("/api/v1/calendar", headers=who, params=span)).json()
+        assert got["connected"] is (got["google"] == "on")
+        return got["google"]
+
+    async def told(who) -> list[dict[str, str]]:
+        chat = (await client.get("/api/v1/coach/assistant", headers=who)).json()
+        url = f"/api/v1/coach/conversations/{chat['id']}/messages"
+        said = (await client.get(url, headers=who)).json()
+        return [m["meta"]["inbox"] for m in said if (m["meta"] or {}).get("inbox")]
+
+    async def ask() -> dict[str, str]:
+        call = registry.Call(
+            db_session, fake_llm, org, user, None, {"timezone": "Europe/Paris"}
+        )
+        actor = Actor(org, user, "owner", "chat")
+        return await tool_calls.invoke(registry.get("calendar_events"), call, actor=actor)  # fmt: skip
+
+    # not answering for a moment: said, and the link is kept
+    fake_google.down = True
+    assert await seen(ada) == "down"
+    with pytest.raises(google.GoogleUnavailable):
+        await ask()
+    assert await google.check_all(db_session) == 0
+    fake_google.down = False
+    assert await seen(ada) == "on" and await told(ada) == []
+
+    await db_session.execute(
+        text("UPDATE connections SET connected_at = :at WHERE user_id = :u"),
+        {"at": now - timedelta(days=7, hours=1), "u": user},
+    )
+    db_session.expire_all()
+    service._events.clear()
+    fake_google.refused = True
+    with pytest.raises(google.NotConnected):
+        await ask()
+    assert await seen(ada) == "expired"
+    assert await google.check_all(db_session) == 1  # bob's; ada's is known
+    assert await google.check_all(db_session) == 0
+    for who in (ada, bob):  # once each
+        assert await told(who) == [{"kind": "connection_lost", "link": google.FIX}]
+    lost = [r for r in caplog.records if r.message == "google_connection_lost"]
+    assert [r.age_days for r in lost] == [7, 0]
+
+    fake_google.refused = False
+    await connect(client, ada)
+    assert await seen(ada) == "on"
+
+
+async def test_a_late_refusal_does_not_end_a_link_made_since(
+    client, db_session, fake_google, ada
+):
+    await connect(client, ada)
+    org, user = await state_of(client, ada)
+    row = await repo.get(db_session, org_id=org, user_id=user, provider="google")
+    old = Connection(id=row.id, connected_at=row.connected_at - timedelta(days=7))
+    assert not await repo.expire(db_session, old)
+    assert await google.link_status(db_session, org_id=org, user_id=user) == "active"

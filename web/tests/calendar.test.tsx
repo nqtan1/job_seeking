@@ -32,7 +32,9 @@ let connected = true
 beforeEach(() => {
   vi.clearAllMocks()
   connected = true
-  mocks.GET.mockImplementation(async () => ({ data: { connected, items: connected ? ITEMS : [] } }))
+  mocks.GET.mockImplementation(async () => ({
+    data: { connected, google: connected ? 'on' : 'off', items: connected ? ITEMS : [] },
+  }))
 })
 
 function Where() {
@@ -98,6 +100,20 @@ test('not connected: the agenda says so and points to Tools', async () => {
   connected = false
   open('?date=2026-12-21')
   expect(await screen.findByRole('link', { name: 'Open Tools.' })).toHaveAttribute('href', '/tools')
+})
+
+test.each([
+  ['expired', /no longer connected/],
+  ['down', /not answering/],
+])('Google %s: the agenda says so, and never that the day is free', async (google, said) => {
+  mocks.GET.mockResolvedValue({ data: { connected: false, google, items: [] } })
+  open('?date=2026-12-21')
+  expect(await screen.findByText(said)).toBeInTheDocument()
+  expect(screen.queryByText('Nothing planned.')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Connect Google Calendar to see/)).not.toBeInTheDocument()
+  const again = screen.queryByRole('link', { name: 'Connect again.' })
+  if (google === 'expired') expect(again).toHaveAttribute('href', '/tools?connect=google')
+  else expect(again).toBeNull()
 })
 
 test('today shows the current time between what has started and what is to come; other days do not', async () => {

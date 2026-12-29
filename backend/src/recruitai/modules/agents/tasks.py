@@ -8,7 +8,7 @@ import procrastinate
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.errors import AppError
-from recruitai.core.tasks import mark_done, mark_failed
+from recruitai.core.tasks import BATCH, mark_done, mark_failed
 from recruitai.modules.agents.flows import engine
 
 logger = logging.getLogger(__name__)
@@ -45,6 +45,20 @@ async def fail_stale_runs(timestamp: int) -> None:
             now=datetime.now(UTC),
             abandoned_after=flow_runs.abandoned_after(get_settings()),
         )
+
+
+@blueprint.periodic(cron="15 5 * * *")  # before the day starts in Europe
+@blueprint.task(name="check_google_links", priority=BATCH)
+async def check_google_links(timestamp: int) -> None:
+    """Google can end a link without telling us: find out each morning, and tell the person."""
+    from recruitai.config import get_settings
+    from recruitai.modules.agents.connections import google
+    from recruitai.worker import session_factory
+
+    if not get_settings().helpers_enabled:
+        return
+    async with session_factory() as session:
+        await google.check_all(session)
 
 
 @blueprint.periodic(cron="*/5 * * * *")
