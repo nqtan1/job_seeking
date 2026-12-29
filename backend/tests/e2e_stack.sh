@@ -14,12 +14,21 @@ PORT=${E2E_API_PORT:-8011}
 export ENV=local DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/$DB" \
   FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 FIREBASE_PROJECT_ID=demo-recruitai \
   APP_CHECK_ENFORCED=false STORAGE_BACKEND=local LOCAL_STORAGE_ROOT=./.data-e2e \
-  EMAIL_BACKEND=fake ENV_FILE=
+  EMAIL_BACKEND=fake ENV_FILE= E2E_APP_ROLE=1
 
 case "${1:-}" in
 up)
   mkdir -p "$RUN"
   docker compose exec -T postgres psql -U postgres -q -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
+  # The API and the worker sign in as this role (tests/app_role.py), as deployed: it owns nothing, so row-level
+  # security applies to it. Rights come before the tables: the migrations below then hand each one over.
+  docker compose exec -T postgres psql -U postgres -q -v ON_ERROR_STOP=1 -d "$DB" <<'SQL'
+DO $$ BEGIN CREATE ROLE recruitai_test_app; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ALTER ROLE recruitai_test_app NOSUPERUSER LOGIN PASSWORD 'recruitai_test_app';
+GRANT USAGE ON SCHEMA public TO recruitai_test_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO recruitai_test_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO recruitai_test_app;
+SQL
   uv run alembic upgrade head > "$RUN/migrate.log" 2>&1
   uv run python -m recruitai.core.queue_schema >> "$RUN/migrate.log" 2>&1
   nohup uv run uvicorn tests.e2e_server:app --port $PORT > "$RUN/api.log" 2>&1 &
