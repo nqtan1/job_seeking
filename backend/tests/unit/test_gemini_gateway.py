@@ -1,5 +1,6 @@
 """ai/gemini.py: mocked google-genai client — never a real network call."""
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -379,11 +380,11 @@ async def test_stream_idle_timeout_is_enforced_per_chunk(db_session):
 async def test_a_dropped_connection_is_retried_then_a_clean_upstream_error(
     db_session, monkeypatch
 ):
-    import httpx
+    import httpx2
 
     monkeypatch.setattr("recruitai.ai.gemini.asyncio.sleep", AsyncMock())
     org_id, user_id = await _org_user(db_session)
-    client = _mock_client(side_effect=httpx.ConnectError("connection reset"))
+    client = _mock_client(side_effect=httpx2.ConnectError("connection reset"))
     gateway = GeminiGateway(
         client=client, settings=_settings(ai_max_retries=2), db=db_session,
         org_id=org_id, user_id=user_id,
@@ -398,6 +399,42 @@ async def test_a_dropped_connection_is_retried_then_a_clean_upstream_error(
     assert (
         client.aio.models.generate_content.await_count == 3
     )  # 1 try + 2 retries, not a bare 500
+
+
+async def test_the_real_sdk_asks_v1beta_and_its_dropped_connection_is_retried(
+    db_session, monkeypatch
+):
+    """The real client against a server that hangs up: a mock cannot tell that the SDK changed its
+    HTTP library (httpx to httpx2) or its default API version, both in google-genai 3.0."""
+    asked: list[str] = []
+
+    async def hang_up(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        asked.append((await reader.readline()).decode().split()[1])
+        writer.close()
+
+    server = await asyncio.start_server(hang_up, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setattr("recruitai.ai.gemini.asyncio.sleep", AsyncMock())
+    settings = _settings(gemini_api_key="k", google_genai_use_vertexai=False)
+    org_id, user_id = await _org_user(db_session)
+    gateway = GeminiGateway(
+        client=gemini.build_client(settings), settings=settings, db=db_session,
+        org_id=org_id, user_id=user_id,
+    )  # fmt: skip
+
+    async with server:
+        with pytest.raises(UpstreamUnavailable) as err:
+            await gateway.generate(
+                schema=Extracted, system="s", parts=[TextPart(text="x")], feature="f"
+            )
+
+    assert err.value.code == "ai_unavailable"
+    assert len(asked) == 3  # 1 try + 2 retries
+    assert all(path.startswith("/v1beta/") for path in asked)
 
 
 async def _converse_chunks(*part_lists):

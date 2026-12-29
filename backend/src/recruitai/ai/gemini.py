@@ -14,7 +14,7 @@ from functools import partial
 from typing import Literal
 from uuid import UUID
 
-import httpx
+import httpx2
 from google import genai
 from google.genai import types
 from google.genai.errors import ClientError, ServerError
@@ -52,7 +52,7 @@ from recruitai.core.errors import AiBlocked, UpstreamUnavailable
 logger = logging.getLogger(__name__)
 _RETRYABLE_CODES = frozenset({429, 500, 502, 503, 504})
 # What this SDK (and its HTTP layer) raises: all of it becomes a clean ``ai_unavailable``.
-_SDK_ERRORS = (ClientError, ServerError, httpx.HTTPError)
+_SDK_ERRORS = (ClientError, ServerError, httpx2.HTTPError)
 # Texts per embedding request. ponytail: Vertex's predict for gemini-embedding-001 is taken as one
 # text a request (its documented limit has moved); raise it once a live batch call is verified.
 _EMBED_BATCH = {"vertex": 1, "api_key": 100}
@@ -88,7 +88,11 @@ def build_client(settings: Settings) -> genai.Client:
             project=settings.google_cloud_project,
             location=settings.google_cloud_location,
         )
-    return genai.Client(api_key=settings.gemini_api_key)
+    # The SDK's own default is v1 since 3.0; what we send (thinking, tools, transcription) is v1beta.
+    return genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(api_version="v1beta"),
+    )
 
 
 def _model_name(
@@ -161,10 +165,10 @@ async def retrying[R](
     for attempt in range(settings.ai_max_retries + 1):
         try:
             return await asyncio.wait_for(make(), timeout=settings.ai_call_timeout_s)
-        except (ClientError, ServerError, httpx.TransportError) as exc:
+        except (ClientError, ServerError, httpx2.TransportError) as exc:
             # A dropped connection is as transient as a 503; both back off and retry.
             retryable = (
-                isinstance(exc, httpx.TransportError) or exc.code in _RETRYABLE_CODES
+                isinstance(exc, httpx2.TransportError) or exc.code in _RETRYABLE_CODES
             )
             if not retryable or attempt == settings.ai_max_retries:
                 raise
@@ -502,7 +506,7 @@ class GeminiGateway:
                     self._settings,
                     lambda: self._client.aio.models.generate_content_stream(
                         model=model_name,
-                        contents=_contents(turns),  # type: ignore[arg-type]  # list invariance, as above
+                        contents=_contents(turns),
                         config=config,
                     ),
                     again=False,  # the chat does (``coach.service._converse``), for every vendor
