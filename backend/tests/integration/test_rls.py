@@ -14,6 +14,7 @@ from recruitai.core.db import bind_org, bypass_rls, count_rows, scope_org
 from recruitai.modules.agents.models import Permission
 from recruitai.modules.candidates import repository as candidates
 from recruitai.modules.candidates.schemas import CVInformation, PersonalInfo
+from recruitai.modules.letters import repository as letters
 from tests.fixtures.db import as_app, as_owner
 
 SRC = Path(__file__).parents[2] / "src" / "recruitai"
@@ -321,3 +322,31 @@ async def test_a_profile_is_seen_and_changed_by_its_own_org_only(
     assert changed.rowcount == 1
     await bind_org(db_session, org_b)
     assert (await db_session.scalars(names)).all() == ["Bob"]
+
+
+async def test_a_letter_and_its_versions_are_seen_by_their_own_org_only(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    org_a, org_b = two_orgs
+    await as_app(db_session)
+    for org, subject in ((org_a, "Ada"), (org_b, "Bob")):
+        await bind_org(db_session, org)
+        letter = await letters.create(
+            db_session, org_id=org, job_id=None, template="classic", language="en",
+            tone="formal", length="short", company_type="startup",
+            content={"subject": subject},
+        )  # fmt: skip
+        await letters.save_content(db_session, letter, {"subject": f"{subject} 2"})
+
+    for org, subject in ((org_a, "Ada"), (org_b, "Bob")):
+        await bind_org(db_session, org)
+        said = "SELECT content->>'subject' FROM {}"  # no WHERE
+        assert (await db_session.scalars(text(said.format("letters")))).all() == [
+            f"{subject} 2"
+        ]
+        versions = text(said.format("letter_versions") + " ORDER BY n")
+        assert (await db_session.scalars(versions)).all() == [subject, f"{subject} 2"]
+    await bind_org(db_session, uuid4())
+    for table in ("letters", "letter_versions"):
+        left = text(f"SELECT count(*) FROM {table}")
+        assert (await db_session.scalar(left)) == 0
