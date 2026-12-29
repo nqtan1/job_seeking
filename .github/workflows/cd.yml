@@ -92,16 +92,16 @@ jobs:
     env:
       IMG: ${{ needs.gate.outputs.region }}-docker.pkg.dev/${{ needs.gate.outputs.project }}/recruitai
     steps:
-      - uses: actions/checkout@v7
-      - uses: google-github-actions/auth@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ needs.gate.outputs.wif_provider }}
           service_account: ${{ needs.gate.outputs.deploy_sa }}
-      - uses: google-github-actions/setup-gcloud@v3
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
       - run: gcloud auth configure-docker "${{ needs.gate.outputs.region }}-docker.pkg.dev" -q
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Build and push ${{ matrix.image }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-web
       - name: Build web
         working-directory: web
@@ -138,7 +138,7 @@ jobs:
           VITE_LEGAL_CONTACT: ${{ vars.VITE_LEGAL_CONTACT }}
           VITE_LEGAL_ADDRESS: ${{ vars.VITE_LEGAL_ADDRESS }}
         run: pnpm build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: web-dist
           path: web/dist
@@ -155,18 +155,18 @@ jobs:
       PROJECT: ${{ needs.gate.outputs.project }}
       REGION: ${{ needs.gate.outputs.region }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ needs.gate.outputs.wif_provider }}
           service_account: ${{ needs.gate.outputs.deploy_sa }}
 
-      - uses: google-github-actions/setup-gcloud@v3
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
         with:
           install_components: beta   # worker pools are a beta command group
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: web-dist
           path: web/dist
@@ -201,7 +201,17 @@ jobs:
       - name: Smoke test
         run: |
           url=$(gcloud run services describe recruitai-api --project "$PROJECT" --region "$REGION" --format='value(status.url)')
-          curl -fsS --retry 5 --retry-delay 5 "$url/health"
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$url/ready"  # /health never touches the database
+
+      # What /ready cannot tell: the worker takes jobs, the models answer (recruitai/smoke.py). A few tiny AI calls.
+      - name: Worker and AI models really work
+        run: |
+          if gcloud run jobs describe recruitai-smoke --project "$PROJECT" --region "$REGION" >/dev/null 2>&1; then
+            gcloud run jobs update recruitai-smoke --project "$PROJECT" --region "$REGION" --image "$IMG/api:$GITHUB_SHA"
+            gcloud run jobs execute recruitai-smoke --project "$PROJECT" --region "$REGION" --wait
+          else
+            echo "::warning::recruitai-smoke does not exist yet: run terraform apply (infra/README.md). The worker and the models were NOT checked."
+          fi
 
       # Dev only: every non-public route must refuse a caller without a token (R10).
       - if: github.ref == 'refs/heads/main' && needs.gate.outputs.project == 'dev-recruitai'

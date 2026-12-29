@@ -21,7 +21,7 @@ up)
   mkdir -p "$RUN"
   docker compose exec -T postgres psql -U postgres -q -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
   uv run alembic upgrade head > "$RUN/migrate.log" 2>&1
-  uv run procrastinate --app=recruitai.worker.app schema --apply >> "$RUN/migrate.log" 2>&1
+  uv run python -m recruitai.core.queue_schema >> "$RUN/migrate.log" 2>&1
   nohup uv run uvicorn tests.e2e_server:app --port $PORT > "$RUN/api.log" 2>&1 &
   echo $! > "$RUN/api.pid"
   PYTHONPATH=. nohup uv run procrastinate --app=tests.e2e_worker.app worker > "$RUN/worker.log" 2>&1 &

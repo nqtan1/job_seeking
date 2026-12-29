@@ -1,14 +1,23 @@
+# Pull requests go to develop, like every change. Minor and patch updates come as one a week; a major one alone.
+# Off in the repository's settings = nothing arrives (Settings, Advanced Security).
 version: 2
 updates:
   - package-ecosystem: uv
-    directory: /backend
+    directories: [/backend, /rag]
+    target-branch: develop
     schedule: { interval: weekly }
+    groups: { python: { update-types: [minor, patch] } }
   - package-ecosystem: npm
     directory: /web
+    target-branch: develop
     schedule: { interval: weekly }
+    groups: { web: { update-types: [minor, patch] } }
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/*]
+    target-branch: develop
     schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: docker
-    directory: /backend
+    directories: [/backend, /rag]
+    target-branch: develop
     schedule: { interval: weekly }

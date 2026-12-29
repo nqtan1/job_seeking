@@ -23,4 +23,5 @@ def test_the_sweeps_reminders_and_radar_are_scheduled_on_the_worker():
         "agents:run_due_schedules",
         "agents:poll_telegram",
         "core.tasks.fail_stalled_steps",
+        "core.tasks.watch",
     }

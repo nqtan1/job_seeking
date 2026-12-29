@@ -15,7 +15,7 @@ I=tests/integration
 
 database=("$I"/test_migrations.py "$I"/test_db.py "$I"/test_db_failure_modes.py
   "$I"/test_enqueue_atomicity.py "$I"/test_core_tasks.py "$I"/test_ai_quota_concurrency.py
-  "$I"/test_documents_ai_calls_constraints.py "$I"/test_identity_constraints.py)
+  "$I"/test_queue_schema.py "$I"/test_smoke_worker.py "$I"/test_documents_ai_calls_constraints.py "$I"/test_identity_constraints.py)
 platform=("$I"/test_agents.py "$I"/test_flow*.py "$I"/test_engine*.py "$I"/test_connections*.py)
 accounts=("$I"/test_auth.py "$I"/test_tenancy.py "$I"/test_identity_me.py "$I"/test_admin_users.py
   "$I"/test_abuse_limits.py "$I"/test_app_resilience.py "$I"/test_error_responses.py
