@@ -22,7 +22,7 @@ from recruitai.modules.jobs import repository as jobs_repo
 from recruitai.modules.letters import service, tasks
 from recruitai.modules.letters.models import Letter
 from recruitai.worker import render_pdf
-from tests.fixtures.db import purge_tenant
+from tests.fixtures.db import as_owner, purge_tenant
 from tests.fixtures.fit import FIT, FIT_VERSION
 from tests.integration.test_letters_service import DRAFT
 from tests.unit.test_jobs_parser import blank_job
@@ -69,6 +69,7 @@ async def committed_letter(
 
 async def _letter(db_engine: AsyncEngine, letter_id: UUID) -> Letter:
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         return (
             await session.execute(select(Letter).where(Letter.id == letter_id))
         ).scalar_one()
@@ -78,6 +79,7 @@ async def _run(
     db_engine: AsyncEngine, task_app, ctx: OrgContext, letter_id: UUID
 ) -> UUID:
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         letter = (
             await session.execute(select(Letter).where(Letter.id == letter_id))
         ).scalar_one()
@@ -132,6 +134,7 @@ async def test_worker_renders_stores_and_links_the_pdf(
         DRAFT.subject in seen[0] and r"\documentclass" in seen[0]
     )  # the template output
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         doc = (
             await session.execute(
                 select(Document).where(Document.id == letter.pdf_document_id)
@@ -164,6 +167,7 @@ async def test_raw_latex_override_skips_the_template_and_forbidden_input_fails_a
 
     async def set_override(text: str) -> None:
         async with AsyncSession(db_engine) as session:
+            await as_owner(session)
             letter = (
                 await session.execute(select(Letter).where(Letter.id == letter_id))
             ).scalar_one()
@@ -199,6 +203,7 @@ async def test_transient_failures_retry_then_fail_with_a_safe_code(
     monkeypatch.setattr(tasks, "compile_tex", broken_compile)
     monkeypatch.setattr("recruitai.worker.storage", fake_storage)
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         run_id = uuid4()
         session.add(TaskRun(id=run_id, org_id=ctx.org_id, kind="letters.render_pdf"))
         letter = (
@@ -264,6 +269,7 @@ async def test_editing_resets_the_render_and_a_new_render_replaces_the_old_pdf(
         and second.pdf_document_id != first.pdf_document_id
     )
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         pdfs = (
             (
                 await session.execute(
@@ -310,6 +316,7 @@ async def test_a_letter_edited_while_compiling_gets_no_stale_pdf(
     assert (run.status, run.error_code) == ("failed", "letter_changed")
     assert letter.render_status == "none" and letter.pdf_document_id is None
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         left = (
             (
                 await session.execute(
@@ -350,6 +357,7 @@ async def test_signature_picture_is_passed_to_the_compiler_and_dropped_if_it_van
     )
     monkeypatch.setattr("recruitai.worker.storage", fake_storage)
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         letter = (
             await session.execute(select(Letter).where(Letter.id == letter_id))
         ).scalar_one()

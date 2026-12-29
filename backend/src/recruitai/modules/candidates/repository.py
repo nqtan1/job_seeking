@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.db import bind_org
 from recruitai.core.ids import new_id
 from recruitai.modules.candidates.models import CandidateProfile, UserMemory
 from recruitai.modules.candidates.schemas import (
@@ -21,6 +22,7 @@ async def get(
 ) -> CandidateProfile | None:
     """``for_update`` locks the row until commit: a read-modify-write (PATCH) must not
     interleave with another one, or the second writer silently drops the first's section."""
+    await bind_org(session, org_id)
     stmt = select(CandidateProfile).where(CandidateProfile.org_id == org_id)
     if for_update:
         stmt = stmt.with_for_update().execution_options(populate_existing=True)
@@ -35,6 +37,7 @@ async def upsert(
     info: CVInformation,
 ) -> CandidateProfile:
     """Atomic on ``UNIQUE(org_id)``: two concurrent extractions can't create two profiles."""
+    await bind_org(session, org_id)
     values = {
         "document_id": document_id,
         "name": info.personal_info.name,

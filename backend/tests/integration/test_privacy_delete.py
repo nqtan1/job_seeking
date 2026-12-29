@@ -21,6 +21,7 @@ from recruitai.core.storage import LocalStorage, ObjectNotFound
 from recruitai.modules.letters import service as letters
 from recruitai.modules.matching.schemas import FitCheck
 from tests.fixtures.auth import mint_emulator_token
+from tests.fixtures.db import as_owner
 from tests.fixtures.fit import FIT, FIT_VERSION
 from tests.integration.test_letters_service import DRAFT
 from tests.integration.test_matching_router import _add_job, _add_profile
@@ -68,6 +69,7 @@ async def accounts(db_engine: AsyncEngine) -> AsyncIterator[dict[str, dict[str, 
         person["Authorization"] = f"Bearer {person['token']}"
     yield people
     async with db_engine.begin() as conn:  # whatever the test left behind
+        await as_owner(conn)
         for person in people.values():
             await conn.execute(
                 text(
@@ -90,6 +92,7 @@ async def accounts(db_engine: AsyncEngine) -> AsyncIterator[dict[str, dict[str, 
 async def _purge_uid(db_engine: AsyncEngine, uid: str) -> None:
     """Remove an identity's rows (org first: it cascades) and its Firebase user."""
     async with db_engine.begin() as conn:
+        await as_owner(conn)
         await conn.execute(
             text(
                 "DELETE FROM organizations WHERE id IN (SELECT m.org_id FROM memberships m"
@@ -159,6 +162,7 @@ async def _fill_account(
     ).status_code == 200
     me = (await client.get("/api/v1/me", headers=headers)).json()
     async with db_engine.begin() as conn:
+        await as_owner(conn)
         await conn.execute(
             text(
                 "INSERT INTO ai_calls (id, org_id, user_id, feature, model, prompt_version,"
@@ -455,6 +459,7 @@ async def _fill_account(
 async def _rows(db_engine: AsyncEngine, org_id: str, user_id: str) -> dict[str, int]:
     counts = {}
     async with db_engine.connect() as conn:
+        await as_owner(conn)
         for table in ORG_TABLES:
             counts[table] = (
                 await conn.execute(
@@ -486,6 +491,7 @@ async def _rows(db_engine: AsyncEngine, org_id: str, user_id: str) -> dict[str, 
 
 async def _storage_keys(db_engine: AsyncEngine, org_id: str) -> list[str]:
     async with db_engine.connect() as conn:
+        await as_owner(conn)
         rows = await conn.execute(
             text("SELECT storage_key FROM documents WHERE org_id = :o"), {"o": org_id}
         )
@@ -627,6 +633,7 @@ async def test_sign_out_everywhere_refuses_older_tokens_on_every_route(
     async def revoked_at(epoch: int) -> bool:
         """Move the revoke time; returns whether the route had set it (not in the future)."""
         async with db_engine.begin() as conn:
+            await as_owner(conn)
             return (
                 await conn.execute(
                     text(

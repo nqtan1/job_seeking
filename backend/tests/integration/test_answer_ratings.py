@@ -35,15 +35,6 @@ async def _ask(client, fake_llm, who, chat: str, said: str) -> str:
 async def test_a_rating_is_ones_own_and_teaches_the_next_answer(
     client, app, fake_llm, ada, bob, db_session
 ):
-    # as deployed: the tests' superuser skips row-level security
-    for sql in (
-        "CREATE ROLE rls_ratings_test NOSUPERUSER",
-        "GRANT USAGE ON SCHEMA public TO rls_ratings_test",
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_ratings_test",
-        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_ratings_test",
-        "SET LOCAL ROLE rls_ratings_test",
-    ):
-        await db_session.execute(text(sql))
     chat = (await client.post(f"{BASE}/conversations", headers=ada, json={})).json()["id"]  # fmt: skip
     answer = await _ask(client, fake_llm, ada, chat, "SECRET-ANSWER")
     url = f"{BASE}/messages/{answer}/rating"
@@ -86,7 +77,6 @@ async def test_a_rating_is_ones_own_and_teaches_the_next_answer(
     rated = (await client.get(f"{BASE}/conversations/{chat}/messages", headers=ada)).json()  # fmt: skip
     assert rated[-1]["rating"] == {"rating": 1, "reason": None, "note": None}
     assert (await client.put(url, headers=ada, json={"rating": None})).status_code == 204  # fmt: skip
-    await db_session.execute(text("RESET ROLE"))
     await db_session.execute(text("DELETE FROM messages WHERE id = :i"), {"i": UUID(second)})  # fmt: skip
     kept = (await db_session.execute(text("SELECT rating, message_id, answer_ratings::text FROM answer_ratings"))).all()  # fmt: skip
     assert [(r[0], r[1]) for r in kept] == [(1, None)]

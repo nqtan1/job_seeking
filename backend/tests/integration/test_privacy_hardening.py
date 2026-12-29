@@ -15,6 +15,7 @@ from recruitai.modules.coach import service as coach_service
 from recruitai.modules.documents.models import Document
 from recruitai.modules.privacy import service
 from recruitai.modules.privacy.tasks import export_user_data
+from tests.fixtures.db import as_owner
 from tests.fixtures.org_data import seed_org
 
 
@@ -119,6 +120,7 @@ async def test_the_worker_task_fails_cleanly_and_polling_offers_no_download(
         status
     )  # nothing leaks
     async with AsyncSession(db_engine) as session:
+        await as_owner(session)
         assert (
             await _exports(session, me["active_org_id"]) == []
         )  # no half-built archive anywhere

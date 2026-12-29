@@ -21,6 +21,7 @@ from recruitai.modules.documents import knowledge, library, service
 from recruitai.modules.documents import library_repository as pages_repo
 from recruitai.modules.documents import tasks as documents_tasks
 from recruitai.modules.documents.library_schemas import ForAgentsIn
+from tests.fixtures.db import as_app
 
 importlib.import_module("recruitai.packs")  # registers every tool
 PDF = (Path(__file__).parents[1] / "fixtures" / "cv_sample.pdf").read_bytes()
@@ -273,13 +274,8 @@ async def test_search_finds_the_closest_passage_of_its_own_org_only(
         )  # fmt: skip
         assert none["results"] == "[]" and "Theirs" not in none["searched_in"]
 
-    # row-level security as a role that is not the table owner: only the bound org's rows
-    await db_session.execute(text("CREATE ROLE rls_knowledge_test NOSUPERUSER"))
-    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_knowledge_test"))
-    await db_session.execute(
-        text("GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_knowledge_test")
-    )
-    await db_session.execute(text("SET LOCAL ROLE rls_knowledge_test"))
+    # row-level security: only the bound org's rows
+    await as_app(db_session)
     db_session.info.clear()
     await db_session.execute(text("SELECT set_config('app.org_id', '', true)"))
     tables = ("chunks", "knowledge_sources")

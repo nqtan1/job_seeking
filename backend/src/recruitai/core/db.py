@@ -202,6 +202,14 @@ async def bind_org(session: AsyncSession, org_id: UUID) -> None:
     await _remember(session, "org_id", str(org_id))
 
 
+def scope_org(session: AsyncSession, org_id: UUID) -> None:
+    """``bind_org`` for a session between two transactions: it opens none, so a request that goes on
+    to wait for something else (a job board, a model) holds no connection meanwhile."""
+    if session.in_transaction():
+        raise RuntimeError("a transaction is open: use bind_org")
+    session.info["org_id"] = str(org_id)
+
+
 async def bypass_rls(session: AsyncSession) -> None:
     """Platform sweeps that must cross organizations. Only ``modules/privacy`` may call it
     (a test scans the source)."""
@@ -214,8 +222,13 @@ async def end_bypass_rls(session: AsyncSession) -> None:
 
 
 async def count_rows(session: AsyncSession, model: type[Base]) -> int:
-    """Row count of a whole table, for platform statistics (admin only, never per tenant)."""
-    return (await session.execute(select(func.count()).select_from(model))).scalar_one()
+    """Row count of a whole table, for platform statistics (admin only, never per tenant). It lifts
+    row-level security for this one number: without that, a protected table counts as empty."""
+    before = session.info.get("bypass", "off")
+    await bypass_rls(session)
+    count = await session.execute(select(func.count()).select_from(model))
+    await _remember(session, "bypass", before)
+    return count.scalar_one()
 
 
 def rows_affected(result: Result[Any]) -> int:
