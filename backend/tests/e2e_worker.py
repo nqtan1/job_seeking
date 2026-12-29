@@ -12,6 +12,10 @@ import os
 for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED", "DIARY_ENABLED"):
     os.environ.setdefault(_flag, "true")
 
+from tests.app_role import sign_in_for_e2e
+
+sign_in_for_e2e()
+
 import asyncio
 import json
 from pathlib import Path

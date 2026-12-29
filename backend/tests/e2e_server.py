@@ -14,6 +14,10 @@ for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED", "DIARY_ENABLED"):
 # The job provider is faked below, but the tool is "Not set up" without credentials (CI has no .env).
 for _key in ("FRANCE_TRAVAIL_CLIENT_ID", "FRANCE_TRAVAIL_CLIENT_SECRET"):
     os.environ.setdefault(_key, "e2e-fake")
+
+from tests.app_role import sign_in_for_e2e
+
+sign_in_for_e2e()
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any

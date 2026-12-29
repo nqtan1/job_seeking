@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import bind_org, bypass_rls, count_rows, scope_org
 from recruitai.modules.agents.models import Permission
+from recruitai.modules.candidates import repository as candidates
+from recruitai.modules.candidates.schemas import CVInformation, PersonalInfo
 from tests.fixtures.db import as_app, as_owner
 
 SRC = Path(__file__).parents[2] / "src" / "recruitai"
@@ -284,3 +286,38 @@ async def test_a_request_is_scoped_without_holding_a_connection(
     assert not db_session.in_transaction()
     await as_app(db_session)
     assert (await db_session.execute(COUNT)).scalar_one() == 2
+
+
+async def test_a_profile_is_seen_and_changed_by_its_own_org_only(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    """candidate_profiles as the migration leaves it: no WHERE in any of these, still one org."""
+    org_a, org_b = two_orgs
+    await as_owner(db_session)
+    on, forced = (
+        await db_session.execute(
+            text(
+                "SELECT relrowsecurity, relforcerowsecurity FROM pg_class "
+                "WHERE oid = 'candidate_profiles'::regclass"
+            )
+        )
+    ).one()
+    assert on and forced
+    await as_app(db_session)
+    for org, name in ((org_a, "Ada"), (org_b, "Bob")):
+        info = CVInformation(
+            personal_info=PersonalInfo(name=name),
+            formations=[], experiences=[], skills=[],
+        )  # fmt: skip
+        await candidates.upsert(db_session, org_id=org, document_id=None, info=info)
+
+    names = text("SELECT name FROM candidate_profiles")
+    db_session.info.clear()
+    await db_session.execute(text("SELECT set_config('app.org_id', '', true)"))
+    assert (await db_session.execute(names)).all() == []  # no org bound
+    await bind_org(db_session, org_a)
+    assert (await db_session.scalars(names)).all() == ["Ada"]
+    changed = await db_session.execute(text("UPDATE candidate_profiles SET name = 'X'"))
+    assert changed.rowcount == 1
+    await bind_org(db_session, org_b)
+    assert (await db_session.scalars(names)).all() == ["Bob"]

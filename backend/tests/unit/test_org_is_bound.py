@@ -7,13 +7,14 @@ from pathlib import Path
 
 from recruitai import models  # noqa: F401  (registers every table)
 from recruitai.core.db import Base
-from tests.fixtures.migrations import RLS_NEXT
 
 SRC = Path(__file__).parents[2] / "src" / "recruitai"
+# With row-level security, or about to get it (``fixtures/migrations.py``).
+TABLES = {"candidate_profiles", "documents", "letters", "messages"}
 CLASSES = {
     m.class_.__name__
     for m in Base.registry.mappers
-    if m.local_table.name in RLS_NEXT  # type: ignore[attr-defined]
+    if m.local_table.name in TABLES  # type: ignore[attr-defined]
 }
 # Reads every org on purpose; ``privacy.service`` lifts the policy before it calls them.
 CROSS_ORG = {"modules/documents/repository.py:older_of_kind"}
@@ -41,5 +42,5 @@ def _unbound(path: Path) -> list[str]:
 
 
 def test_every_query_of_a_protected_table_binds_its_org():
-    assert len(CLASSES) == len(RLS_NEXT)
+    assert len(CLASSES) == len(TABLES)
     assert {name for p in SRC.rglob("*.py") for name in _unbound(p)} == CROSS_ORG
