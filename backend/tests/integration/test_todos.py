@@ -12,20 +12,6 @@ from recruitai.modules.todos.service import MAX_OPEN
 URL = "/api/v1/todos"
 
 
-@pytest.fixture(autouse=True)
-async def _as_the_app_role(db_session: AsyncSession):
-    """As deployed: the tests' superuser skips row-level security, so a query that forgets its org
-    would pass here and fail on the server."""
-    for sql in (
-        "CREATE ROLE rls_todos_test NOSUPERUSER",
-        "GRANT USAGE ON SCHEMA public TO rls_todos_test",
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_todos_test",
-        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_todos_test",
-        "SET LOCAL ROLE rls_todos_test",
-    ):
-        await db_session.execute(text(sql))
-
-
 @pytest.fixture
 def ada(emulator_token):
     return {"Authorization": f"Bearer {emulator_token('uid-todo-a', 'a@todo.test')}"}

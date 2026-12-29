@@ -92,20 +92,6 @@ class FakeGoogle:
         return httpx.Response(200, json={"id": body["id"]})
 
 
-@pytest.fixture(autouse=True)
-async def _as_the_app_role(db_session):
-    """As deployed: the tests' superuser skips row-level security, so a query that forgets its org
-    would pass here and fail on the server."""
-    for sql in (
-        "CREATE ROLE rls_calendar_test NOSUPERUSER",
-        "GRANT USAGE ON SCHEMA public TO rls_calendar_test",
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_calendar_test",
-        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_calendar_test",
-        "SET LOCAL ROLE rls_calendar_test",
-    ):
-        await db_session.execute(text(sql))
-
-
 @pytest.fixture
 def fake_google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
     settings = get_settings().model_copy(

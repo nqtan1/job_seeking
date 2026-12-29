@@ -418,7 +418,7 @@ async def test_the_person_chooses_which_papers_agents_read(
     async def queued(task: str) -> list[str]:
         rows = await db_session.execute(
             text(
-                "SELECT args->>'document_id' FROM procrastinate_jobs WHERE task_name = :t"
+                "SELECT args->>'document_id' FROM procrastinate_jobs WHERE task_name = :t ORDER BY id"
             ),
             {"t": f"documents:{task}"},
         )

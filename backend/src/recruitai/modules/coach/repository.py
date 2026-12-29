@@ -66,6 +66,7 @@ async def inbox_posted_since(
     kind: str,
     since: datetime,
 ) -> bool:
+    await bind_org(session, org_id)
     found = await session.scalar(
         select(Message.id)
         .where(
@@ -82,6 +83,7 @@ async def inbox_posted_since(
 async def get_message(
     session: AsyncSession, *, org_id: UUID, message_id: UUID
 ) -> Message | None:
+    await bind_org(session, org_id)
     return await session.scalar(
         select(Message).where(Message.org_id == org_id, Message.id == message_id)
     )
@@ -150,6 +152,7 @@ async def add_turn(
     """The two messages of one turn, in the caller's transaction. Timestamps are explicit and
     1 ms apart, and always after the conversation's latest message: with ``now()`` both rows
     would tie, and turns stored within a millisecond of each other could interleave."""
+    await bind_org(session, org_id)
     now = await _next_at(session, org_id=org_id, conversation_id=conversation_id)
     rows = [
         Message(
@@ -175,6 +178,7 @@ async def _next_at(
 ) -> datetime:
     """Now, or 1 ms after the conversation's latest message. Locks the conversation row: two
     simultaneous writes would otherwise compute the same "latest" and could interleave."""
+    await bind_org(session, org_id)
     await session.execute(
         select(Conversation.id)
         .where(Conversation.org_id == org_id, Conversation.id == conversation_id)
@@ -199,6 +203,7 @@ async def add_assistant_message(
 ) -> Message:
     """A server-built line in the chat (a confirmed action's outcome, an inbox item), in the
     caller's transaction."""
+    await bind_org(session, org_id)
     at = await _next_at(session, org_id=org_id, conversation_id=conversation_id)
     message = Message(
         conversation_id=conversation_id,
@@ -289,6 +294,7 @@ async def recent_messages(
     session: AsyncSession, *, org_id: UUID, conversation_id: UUID, limit: int
 ) -> list[Message]:
     """The last ``limit`` messages, oldest first."""
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(Message)
         .where(Message.org_id == org_id, Message.conversation_id == conversation_id)
@@ -301,6 +307,7 @@ async def recent_messages(
 async def last_message_id(
     session: AsyncSession, *, org_id: UUID, conversation_id: UUID
 ) -> UUID | None:
+    await bind_org(session, org_id)
     return await session.scalar(
         select(Message.id)
         .where(Message.org_id == org_id, Message.conversation_id == conversation_id)
@@ -319,6 +326,7 @@ async def list_messages(
     latest: bool = False,
 ) -> list[Message]:
     """Oldest first; ``latest``: the newest ``limit`` (still oldest first in the list)."""
+    await bind_org(session, org_id)
     order = (
         (Message.created_at.desc(), Message.id.desc())
         if latest
@@ -347,6 +355,7 @@ async def all_conversations(
 
 
 async def all_messages(session: AsyncSession, *, org_id: UUID) -> list[Message]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(Message)
         .where(Message.org_id == org_id)
@@ -394,6 +403,7 @@ async def delete_messages(
     session: AsyncSession, *, org_id: UUID, message_ids: list[UUID]
 ) -> int:
     """How many were deleted (fewer than asked means someone else already removed them)."""
+    await bind_org(session, org_id)
     result = await session.execute(
         delete(Message).where(Message.org_id == org_id, Message.id.in_(message_ids))
     )
@@ -404,6 +414,7 @@ async def chats_between(
     session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
 ) -> list[tuple[UUID, str, datetime]]:
     """(conversation id, first words of its first message by the person, last one in the period)."""
+    await bind_org(session, org_id)
     mine = (Message.org_id == org_id, Message.role == "user")
     last = (
         select(Message.conversation_id, func.max(Message.created_at).label("at"))
