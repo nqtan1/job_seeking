@@ -4536,6 +4536,11 @@ export interface components {
         CalendarOut: {
             /** Connected */
             connected: boolean;
+            /**
+             * Google
+             * @enum {string}
+             */
+            google: "on" | "off" | "expired" | "down";
             /** Items */
             items: components["schemas"]["CalendarItem"][];
         };
@@ -6180,7 +6185,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready" | "report";
+            kind: "run_done" | "run_failed" | "reminder" | "review_needed" | "diary_ready" | "report" | "connection_lost";
             /**
              * Link
              * @description An app path, e.g. /automations/runs/{id}.

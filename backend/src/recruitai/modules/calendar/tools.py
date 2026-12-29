@@ -42,9 +42,9 @@ async def _events(c: Call) -> dict[str, str]:
     if c.get("days"):
         return await _overview(c)
     now = datetime.now(UTC)
-    found = await service.upcoming_events(
-        c.db, org_id=c.org_id, user_id=_user(c), now=now, limit=service.MAX_BLOCKS
-    )
+    found = await service.read_events(  # unreadable is an error here, never "nothing planned"
+        c.db, org_id=c.org_id, user_id=_user(c), start=now, end=None, limit=service.MAX_BLOCKS
+    )  # fmt: skip
     # their calendar's own zone, unless the caller names one
     tz = service.zone(
         c.get("timezone")
@@ -68,7 +68,7 @@ async def _overview(c: Call) -> dict[str, str]:
     now = datetime.now(UTC)
     today = now.astimezone(tz).date()
     monday = datetime.combine(today - timedelta(days=today.weekday()), time(), tz)
-    found = await service.events_between(
+    found = await service.read_events(
         c.db, **who, start=monday, end=monday + timedelta(days=days), limit=service.RANGE_EVENTS
     )  # fmt: skip
     once = {e["series"]: e for e in reversed(found)}  # the first day of each

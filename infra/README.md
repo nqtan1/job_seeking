@@ -63,9 +63,14 @@ Back: `rag_search = false`. `deploy_rag = false` also stops the indexing (the da
 The Tools screen shows "Server settings missing" until these four secrets have a value (then redeploy the API and worker):
 | Secret | Where the value comes from |
 |---|---|
-| `recruitai-google-oauth-client-id`, `recruitai-google-oauth-client-secret` | Google Cloud console, APIs & Services, Credentials, "OAuth client ID" (type Web). Authorised redirect URI: `<APP_BASE_URL>/connections/google`. Enable the Google Calendar API; scope `calendar.events`. |
+| `recruitai-google-oauth-client-id`, `recruitai-google-oauth-client-secret` | Google Cloud console, APIs & Services, Credentials, "OAuth client ID" (type Web). Authorised redirect URI: `<APP_BASE_URL>/connections/google`. Enable the Google Calendar API; scope `calendar.events`. Then publish the app (below). |
 | `recruitai-telegram-bot-token`, `recruitai-telegram-bot-username` | Telegram, chat with @BotFather, `/newbot`: the token, and the bot name without `@`. |
 All four need a value before the apply (a revision that reads a secret without a version fails to start). A placeholder is not "off": the connect button would then fail at Google or Telegram.
+
+**Publish the OAuth app**: Google Auth Platform, Audience, publishing status "In production". While an External app is in "Testing", Google ends
+every person's calendar link 7 days after they made it, and nothing on our side can renew it. Publish first, then have people connect again: a
+link made in "Testing" keeps its 7 days. Until Google has verified the app, people see a warning screen, and at most 100 can connect. The worker
+logs `google_connection_lost` with `age_days`: always 7 = the app is still in "Testing".
 
 People's tokens are sealed with a Cloud KMS key (`recruitai/user-secrets`, `run.tf`; `SECRETS_BACKEND=kms` on api, worker, tools; the migrate job gets none).
 One time per env: the plan enables `cloudkms.googleapis.com` and creates the key ring and key, so `./deploy.sh plan dev`, then apply (owner), dev then prod.

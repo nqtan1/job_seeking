@@ -38,9 +38,18 @@ MAX_REPORT = (
 # Telegram is for what needs the person or went wrong; "done" lines stay in the inbox (a flow
 # that should message the person says so with its own telegram step).
 PUSHED: frozenset[str] = frozenset(
-    {"run_failed", "review_needed", "reminder", "diary_ready", "report"}
+    {
+        "run_failed",
+        "review_needed",
+        "reminder",
+        "diary_ready",
+        "report",
+        "connection_lost",
+    }
 )
-PROBLEMS: frozenset[str] = frozenset({"run_failed", "review_needed"})  # ``reports``
+PROBLEMS: frozenset[str] = frozenset(
+    {"run_failed", "review_needed", "connection_lost"}
+)  # ``reports``
 # codes that have a sentence of their own, instead of their kind's
 _BY_CODE = frozenset(
     {"review_expired", "children_failed", "diary_day", "diary_week", "diary_month"}
@@ -62,6 +71,11 @@ _TEXT: dict[str, dict[Language, str]] = {
         "en": "Your job search today: {count} to do.",
         "fr": "Votre recherche d'emploi aujourd'hui : {count} à faire.",
         "vi": "Tìm việc hôm nay: {count} việc cần làm.",
+    },
+    "connection_lost": {
+        "en": "Google Calendar is no longer connected: your events can be neither read nor changed. Connect it again in Tools.",
+        "fr": "Google Agenda n'est plus relié : vos événements ne peuvent être ni lus ni modifiés. Reliez-le à nouveau dans Outils.",
+        "vi": "Google Calendar đã mất kết nối: không thể đọc hay thay đổi sự kiện của bạn. Hãy kết nối lại trong Công cụ.",
     },
     # never the text under review: this line is mirrored to Telegram (ADR 0052)
     "review_needed": {

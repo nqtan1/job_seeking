@@ -15,7 +15,7 @@ import json
 import logging
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
 from uuid import UUID
@@ -24,6 +24,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import get_settings
+from recruitai.core import inbox
 from recruitai.core import secrets as sealed
 from recruitai.core.db import bind_org
 from recruitai.core.errors import AppError, UpstreamUnavailable
@@ -226,6 +227,9 @@ async def finish(
     row.status, row.connected_at = "active", now
     row.calendar_id = pending["calendar_id"]
     await db.commit()
+    if isinstance(ends := tokens.get("refresh_token_expires_in"), int):
+        # Google says beforehand that this link will not last (infra/README.md, "Connections")
+        logger.warning("google_link_is_temporary", extra={"days": ends // 86400})
 
 
 async def access_token(
@@ -246,14 +250,48 @@ async def access_token(
             db, org_id, {"grant_type": "refresh_token", "refresh_token": refresh}
         )
     except NotConnected:
-        row.status = "expired"
-        await sealed.forget(db, org_id, _secret(user_id))
+        if await repo.expire(db, row):
+            await sealed.forget(db, org_id, _secret(user_id))
+            age = datetime.now(UTC) - row.connected_at if row.connected_at else None
+            # 7 days on the dot = the OAuth app is in "Testing" (infra/README.md, "Connections")
+            logger.warning(
+                "google_connection_lost", extra={"age_days": age.days if age else None}
+            )
+            await inbox.post(
+                db, org_id=org_id, user_id=user_id, kind="connection_lost", params={},
+                link=FIX,
+            )  # fmt: skip
         await db.commit()
         raise
     access = tokens.get("access_token")
     if not isinstance(access, str) or not access:
         raise GoogleUnavailable()
     return access, quote(row.calendar_id or "primary", safe="")
+
+
+async def check_all(db: AsyncSession) -> int:
+    """Try every link once, so a dead one is told in the morning and not when an answer needs it;
+    how many were lost. Google not answering changes nothing."""
+    lost = 0
+    for org_id, user_id in await repo.active_users(db, provider="google"):
+        try:
+            await access_token(db, org_id=org_id, user_id=user_id)
+        except NotConnected:
+            lost += 1
+        except Exception as exc:  # noqa: BLE001  (one person never stops the others)
+            logger.warning(
+                "google check failed", extra={"error_type": type(exc).__name__}
+            )
+        await (
+            db.rollback()
+        )  # nothing of ours is pending: a lost link is committed already
+    return lost
+
+
+async def link_status(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> str | None:
+    """``active``, ``expired``, ``pending``, or None: never connected."""
+    row = await repo.get(db, org_id=org_id, user_id=user_id, provider="google")
+    return row.status if row else None
 
 
 async def calendar_id(db: AsyncSession, *, org_id: UUID, user_id: UUID) -> str | None:
