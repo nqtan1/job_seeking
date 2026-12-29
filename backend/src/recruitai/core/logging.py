@@ -178,8 +178,8 @@ class _StdoutHandler(logging.StreamHandler):  # type: ignore[type-arg]
 
 # Libraries that print URLs (with query strings / keys) or SQL parameters at INFO.
 _QUIET_LOGGERS = (
-    "httpx", "httpcore", "urllib3", "google", "google.auth", "google.api_core",
-    "sqlalchemy.engine", "openai",
+    "httpx", "httpcore", "httpx2", "httpcore2", "urllib3", "google", "google.auth",
+    "google.api_core", "sqlalchemy.engine", "openai",
 )  # fmt: skip
 
 
