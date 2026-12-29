@@ -140,7 +140,7 @@ async def test_pages_stored_once_per_file_hash_and_reader_contract(
         0 <= b["x"] <= 1 and 0 <= b["y"] <= 1 for b in page["boxes"]
     )
     assert body["html"] is None
-    assert (await client.get(body["file_url"])).content == PDF
+    assert (await client.get(body["file_url"], headers=ada)).content == PDF
     detail = (await client.get(f"/api/v1/library/{one}", headers=ada)).json()
     assert detail["pages"] == body["pages"] and detail["title"]
 

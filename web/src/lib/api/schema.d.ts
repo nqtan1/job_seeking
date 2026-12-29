@@ -214,6 +214,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Content
+         * @description The file itself, for its signed-in owner.
+         */
+        get: operations["read_content_api_v1_documents__document_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -1020,7 +1040,7 @@ export interface paths {
         };
         /**
          * Pdf Link
-         * @description Signed, inline link to the rendered PDF (named like the downloaded file).
+         * @description Where the API sends the rendered PDF, and the name to save it under.
          */
         get: operations["pdf_link_api_v1_letters__letter_id__pdf_get"];
         put?: never;
@@ -1469,6 +1489,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coach/conversations/{conversation_id}/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Content
+         * @description The file itself, for its signed-in owner.
+         */
+        get: operations["read_chat_file_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/works/{work_id}/files": {
         parameters: {
             query?: never;
@@ -1499,7 +1539,7 @@ export interface paths {
         };
         /**
          * Read File
-         * @description One file with a signed link and the start of its text.
+         * @description One file: where the API sends it and the start of its text.
          */
         get: operations["read_file_api_v1_works__work_id__files__file_id__get"];
         put?: never;
@@ -1509,6 +1549,26 @@ export interface paths {
          * @description Remove a file from this work for good: the agent no longer sees it. The answers stay.
          */
         delete: operations["delete_file_api_v1_works__work_id__files__file_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/works/{work_id}/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Content
+         * @description The file itself, for its signed-in owner.
+         */
+        get: operations["read_work_file_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3587,23 +3647,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/_dev/storage/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download */
-        get: operations["download__dev_storage__key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/health": {
         parameters: {
             query?: never;
@@ -4113,8 +4156,6 @@ export interface components {
             filename: string;
             /** Download Url */
             download_url: string;
-            /** Save Url */
-            save_url: string;
         };
         /** ApplicationIn */
         ApplicationIn: {
@@ -4533,7 +4574,7 @@ export interface components {
             created_at: string;
             /**
              * Url
-             * @description A signed link that works for a few minutes.
+             * @description Where the API sends the file. Needs the sign-in.
              */
             url: string;
             /**
@@ -6273,7 +6314,7 @@ export interface components {
             pages: components["schemas"]["PageOut"][];
             /**
              * File Url
-             * @description Short-lived signed link to the PDF; null for a saved web page.
+             * @description Where the API sends the PDF (needs the sign-in); null for a saved web page.
              */
             file_url: string | null;
             /**
@@ -7189,6 +7230,8 @@ export interface components {
         PdfLinkOut: {
             /** Download Url */
             download_url: string;
+            /** Filename */
+            filename: string;
         };
         /**
          * PermissionIn
@@ -7776,7 +7819,7 @@ export interface components {
             pages: components["schemas"]["PageOut"][];
             /**
              * File Url
-             * @description Short-lived signed link to the PDF; null for a saved web page.
+             * @description Where the API sends the PDF (needs the sign-in); null for a saved web page.
              */
             file_url: string | null;
             /**
@@ -8961,6 +9004,8 @@ export interface components {
             error_code: string | null;
             /** Download Url */
             download_url?: string | null;
+            /** Filename */
+            filename?: string | null;
         };
         /**
          * TeamCheck
@@ -10544,6 +10589,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
                 };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_content_api_v1_documents__document_id__content_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Authentication is required or the provided credentials are invalid. */
             401: {
@@ -15107,6 +15202,57 @@ export interface operations {
             };
         };
     };
+    read_chat_file_content: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_work_file: {
         parameters: {
             query?: never;
@@ -15234,6 +15380,57 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_work_file_content: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22963,42 +23160,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download__dev_storage__key__get: {
-        parameters: {
-            query: {
-                exp: number;
-                sig: string;
-                name?: string | null;
-                dl?: number;
-            };
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

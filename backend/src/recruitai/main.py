@@ -18,7 +18,6 @@ from recruitai.core.error_handlers import install_error_handlers
 from recruitai.core.logging import configure_logging
 from recruitai.core.middleware import RequestContextMiddleware
 from recruitai.core.observability import init_sentry
-from recruitai.core.storage_routes import router as local_storage_router
 from recruitai.core.tasks_routes import router as tasks_router
 from recruitai.modules.agents.connections.router import router as connections_router
 from recruitai.modules.agents.contacts.router import (
@@ -123,11 +122,6 @@ def create_app() -> FastAPI:
     app.include_router(radar_router)
     app.include_router(radar_public_router)
     app.include_router(tasks_router)
-
-    if (
-        settings.storage_backend == "local"
-    ):  # only ENV=local may use it (Settings validator)
-        app.include_router(local_storage_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

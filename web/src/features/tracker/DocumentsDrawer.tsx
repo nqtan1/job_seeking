@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { FileButton, PrivateImage, PrivateText } from '@/components/PrivateFile'
 import { PdfPreview } from '@/components/reader/PdfPreview'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -91,36 +92,33 @@ function DocViewer({
   return (
     <>
       {current.mime.startsWith('image/') ? (
-        <img
-          src={current.download_url}
+        <PrivateImage
+          path={current.download_url}
           alt={current.filename}
           className="min-h-64 flex-1 rounded-lg border bg-white object-contain"
         />
       ) : current.mime === 'application/pdf' ? (
         <PdfPreview url={current.download_url} title={current.filename} />
       ) : (
-        <iframe
-          title={current.filename}
-          src={current.download_url}
-          className="min-h-64 flex-1 rounded-lg border bg-white"
-        />
+        <PrivateText path={current.download_url} title={current.filename} />
       )}
       <div className="flex gap-2">
-        <a
-          href={current.download_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs underline underline-offset-2"
+        <FileButton
+          path={current.download_url}
+          name={current.filename}
+          className="min-h-6 text-xs underline underline-offset-2"
         >
           {t('tracker.docs.open')}
-        </a>
-        <a
-          href={current.save_url}
-          className="text-xs underline underline-offset-2"
-          aria-label={t('tracker.docs.download_aria', { file: current.filename })}
+        </FileButton>
+        <FileButton
+          save
+          path={current.download_url}
+          name={current.filename}
+          className="min-h-6 text-xs underline underline-offset-2"
+          label={t('tracker.docs.download_aria', { file: current.filename })}
         >
           {t('tracker.docs.download')}
-        </a>
+        </FileButton>
         <Button
           size="sm"
           variant="ghost"

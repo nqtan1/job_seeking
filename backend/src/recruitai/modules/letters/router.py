@@ -410,8 +410,7 @@ async def pdf_link(
     letter_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> PdfLinkOut:
-    """Signed, inline link to the rendered PDF (named like the downloaded file)."""
-    url = await service.pdf_link(db, storage, org_id=ctx.org_id, letter_id=letter_id)
-    return PdfLinkOut(download_url=url)
+    """Where the API sends the rendered PDF, and the name to save it under."""
+    url, name = await service.pdf_link(db, org_id=ctx.org_id, letter_id=letter_id)
+    return PdfLinkOut(download_url=url, filename=name)

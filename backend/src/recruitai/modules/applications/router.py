@@ -18,7 +18,6 @@ from recruitai.core.errors import (
     problem_responses,
 )
 from recruitai.core.ratelimit import limit_ai
-from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
 from recruitai.modules.applications import service
 from recruitai.modules.applications.models import Application, ApplicationEvent
@@ -36,6 +35,7 @@ from recruitai.modules.applications.schemas import (
     StatusChangeIn,
     next_statuses,
 )
+from recruitai.modules.documents import service as documents
 
 router = APIRouter(prefix="/api/v1/applications", tags=["applications"])
 
@@ -230,10 +230,9 @@ async def list_documents(
     application_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> list[ApplicationDocumentOut]:
     rows = await service.list_documents(
-        db, storage, org_id=ctx.org_id, application_id=application_id
+        db, org_id=ctx.org_id, application_id=application_id
     )
     return [
         ApplicationDocumentOut(
@@ -243,10 +242,9 @@ async def list_documents(
             size=d.size,
             created_at=d.created_at,
             filename=name,
-            download_url=view,
-            save_url=save,
+            download_url=documents.content_path(d.id),
         )
-        for d, view, save, name in rows
+        for d, name in rows
     ]
 
 

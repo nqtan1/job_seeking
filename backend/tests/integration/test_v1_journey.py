@@ -140,7 +140,7 @@ async def test_the_whole_v1_journey_from_sign_in_to_account_deletion(
         await task_app.run_worker_async(wait=False, install_signal_handlers=False)
         rendered = (await api.get(render["status_url"], headers=who)).json()
         assert rendered["status"] == "done" and rendered["download_url"]
-        assert (await api.get(rendered["download_url"])).content == PDF
+        assert (await api.get(rendered["download_url"], headers=who)).content == PDF
         assert (await api.get(lurl, headers=who)).json()["render_status"] == "done"
 
         # 6. Track the application and move it along.
@@ -207,7 +207,7 @@ async def test_the_whole_v1_journey_from_sign_in_to_account_deletion(
         done = (await api.get(export["status_url"], headers=who)).json()
         assert done["status"] == "done"
         archive = zipfile.ZipFile(
-            io.BytesIO((await api.get(done["download_url"])).content)
+            io.BytesIO((await api.get(done["download_url"], headers=who)).content)
         )
         names = set(archive.namelist())
         assert {"profile.json", "jobs.json", "fit_analyses.json", "letters.json", "letter_versions.json",

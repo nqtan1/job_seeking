@@ -421,21 +421,13 @@ async def pdf_filename_for_document(
 
 
 async def pdf_link(
-    db: AsyncSession, storage: Storage, *, org_id: UUID, letter_id: UUID
-) -> str:
-    """Signed link to the rendered PDF. It is served inline under the letter's professional
-    name, so the browser's own viewer saves and prints it with that name."""
+    db: AsyncSession, *, org_id: UUID, letter_id: UUID
+) -> tuple[str, str]:
+    """(where the API sends the rendered PDF, the letter's professional name to save it under)."""
     letter = await get_letter(db, org_id=org_id, letter_id=letter_id)
     if letter.pdf_document_id is None:
         raise NotFound("The letter has no PDF yet.")
-    _, url = await documents.get_document_with_url(
-        db,
-        storage,
-        org_id=org_id,
-        document_id=letter.pdf_document_id,
-        filename=pdf_filename(letter),
-    )
-    return url
+    return documents.content_path(letter.pdf_document_id), pdf_filename(letter)
 
 
 async def get_letter(db: AsyncSession, *, org_id: UUID, letter_id: UUID) -> Letter:

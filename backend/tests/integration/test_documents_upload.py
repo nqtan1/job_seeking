@@ -27,7 +27,7 @@ async def test_upload_pdf_and_read_it_back(client: httpx.AsyncClient, emulator_t
     assert body["mime"] == "application/pdf"
     assert body["size"] == len(PDF_BYTES)
 
-    download = await client.get(body["download_url"])
+    download = await client.get(body["download_url"], headers=headers)
     assert download.status_code == 200
     assert download.content == PDF_BYTES
 
@@ -119,12 +119,10 @@ async def test_a_word_cv_is_stored_as_text_and_a_fake_zip_is_rejected(
     assert fake.status_code == 422
 
 
-async def test_cross_tenant_cannot_read_by_id_or_get_a_signed_url(
+async def test_cross_tenant_cannot_read_by_id_or_get_the_file(
     client: httpx.AsyncClient, two_tenant_tokens
 ):
-    """The signed URL itself has no per-tenant check (same as GCS: whoever holds the link
-    can use it). What must be, and is, org-scoped is the endpoint that *hands one out* —
-    org B's GET never returns org A's document, so org B never obtains a usable URL."""
+    """Org B sees neither org A's document nor its bytes (``test_private_files``)."""
     token_a, token_b = two_tenant_tokens
 
     upload_resp = await client.post(

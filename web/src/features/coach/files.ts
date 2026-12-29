@@ -110,7 +110,7 @@ export async function uploadFile(home: Home, file: File, signal?: AbortSignal) {
   return kept.id
 }
 
-/** One file with its text and a signed link, asked again before the link expires. */
+/** One file with its text and its API path. */
 export const useChatFile = (home: Home, id: string) =>
   useQuery({
     queryKey: ['chat-file', home, id],

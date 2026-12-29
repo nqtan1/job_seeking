@@ -1,12 +1,11 @@
 """core/storage.py: LocalStorage + the object_key/signature helpers (GCS: test_gcs_storage.py)."""
 
-import time
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
-from recruitai.core.storage import LocalStorage, ObjectNotFound, object_key
+from recruitai.core.storage import CHUNK_BYTES, LocalStorage, ObjectNotFound, object_key
 
 
 def test_object_key_shape():
@@ -17,7 +16,7 @@ def test_object_key_shape():
 
 
 async def test_put_get_delete_round_trip(tmp_path: Path):
-    storage = LocalStorage(tmp_path, "secret")
+    storage = LocalStorage(tmp_path)
     key = object_key(uuid4(), "cv")
 
     await storage.put(key, b"hello")
@@ -29,7 +28,7 @@ async def test_put_get_delete_round_trip(tmp_path: Path):
 
 
 async def test_delete_prefix_removes_everything_under_it(tmp_path: Path):
-    storage = LocalStorage(tmp_path, "secret")
+    storage = LocalStorage(tmp_path)
     org_id = uuid4()
     a, b = object_key(org_id, "cv"), object_key(org_id, "jd")
     await storage.put(a, b"a")
@@ -44,23 +43,19 @@ async def test_delete_prefix_removes_everything_under_it(tmp_path: Path):
 
 
 async def test_key_cannot_escape_the_storage_root(tmp_path: Path):
-    storage = LocalStorage(tmp_path, "secret")
+    storage = LocalStorage(tmp_path)
     with pytest.raises(ValueError, match="escapes"):
         await storage.get("../../etc/passwd")
 
 
-async def test_signed_url_round_trip_and_tamper_and_expiry(tmp_path: Path):
-    storage = LocalStorage(tmp_path, "secret")
-    key = object_key(uuid4(), "cv")
-    await storage.put(key, b"hello")
-
-    url = await storage.signed_url(key, expires_in_s=60)
-    path, _, query = url.partition("?")
-    params = dict(p.split("=") for p in query.split("&"))
-    assert path == f"/_dev/storage/{key}"
-    assert storage.verify_signature(key, int(params["exp"]), params["sig"])
-
-    assert not storage.verify_signature(
-        key, int(params["exp"]), "tampered" + params["sig"]
-    )
-    assert not storage.verify_signature(key, int(time.time()) - 1, params["sig"])
+async def test_an_object_is_read_in_pieces_and_a_missing_one_is_said_first(
+    tmp_path: Path,
+):
+    storage = LocalStorage(tmp_path)
+    key = object_key(uuid4(), "export")
+    data = b"x" * (2 * CHUNK_BYTES + 3)
+    await storage.put(key, data)
+    got = [piece async for piece in await storage.stream(key)]
+    assert [len(p) for p in got] == [CHUNK_BYTES, CHUNK_BYTES, 3]
+    with pytest.raises(ObjectNotFound):
+        await storage.stream(object_key(uuid4(), "export"))

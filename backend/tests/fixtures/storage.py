@@ -7,9 +7,7 @@ import pytest
 
 from recruitai.core.storage import LocalStorage
 
-TEST_SIGNING_SECRET = "test-signing-secret"
-
 
 @pytest.fixture
 def fake_storage(tmp_path: Path) -> LocalStorage:
-    return LocalStorage(root=tmp_path, signing_secret=TEST_SIGNING_SECRET)
+    return LocalStorage(root=tmp_path)

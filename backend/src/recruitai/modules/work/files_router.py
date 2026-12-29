@@ -4,7 +4,7 @@ their work."""
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.app_check import verify_app_check
@@ -15,6 +15,7 @@ from recruitai.core.errors import (
     ValidationFailed,
     problem_responses,
 )
+from recruitai.core.file_response import file_response
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
@@ -60,11 +61,25 @@ async def upload_file(
 
 @router.get("/{file_id}", response_model=ChatFileDetail, responses=_404)
 async def read_file(
-    work_id: UUID, file_id: UUID, ctx: Ctx, db: Db, storage: Store
+    work_id: UUID, file_id: UUID, ctx: Ctx, db: Db, request: Request
 ) -> ChatFileDetail:
-    """One file with a signed link and the start of its text."""
+    """One file: where the API sends it and the start of its text."""
     file = await files.get(db, files.Home(ctx.org_id, work_id, "work"), file_id)
-    return await files.detail(storage, file)
+    return files.detail(file, f"{request.url.path}/content")
+
+
+@router.get(
+    "/{file_id}/content",
+    operation_id="read_work_file_content",
+    response_class=Response,
+    responses=_404,
+)
+async def read_content(
+    work_id: UUID, file_id: UUID, ctx: Ctx, db: Db, storage: Store
+) -> Response:
+    """The file itself, for its signed-in owner."""
+    file = await files.get(db, files.Home(ctx.org_id, work_id, "work"), file_id)
+    return await file_response(storage, file.storage_key, file.mime)
 
 
 @router.delete("/{file_id}", status_code=204, responses=_404)

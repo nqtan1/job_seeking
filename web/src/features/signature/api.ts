@@ -6,7 +6,7 @@ import { unwrap } from '@/lib/api/unwrap'
 export type Signature = components['schemas']['SignatureOut']
 const KEY = ['signature']
 
-/** `null` = nothing stored. The signed image URL is short-lived, so it is refetched often. */
+/** `null` = nothing stored. */
 export const useSignature = () =>
   useQuery({
     queryKey: KEY,
