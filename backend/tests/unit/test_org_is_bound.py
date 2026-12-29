@@ -10,7 +10,13 @@ from recruitai.core.db import Base
 
 SRC = Path(__file__).parents[2] / "src" / "recruitai"
 # With row-level security, or about to get it (``fixtures/migrations.py``).
-TABLES = {"candidate_profiles", "documents", "letters", "messages"}
+TABLES = {
+    "candidate_profiles",
+    "documents",
+    "letter_versions",
+    "letters",
+    "messages",
+}
 CLASSES = {
     m.class_.__name__
     for m in Base.registry.mappers

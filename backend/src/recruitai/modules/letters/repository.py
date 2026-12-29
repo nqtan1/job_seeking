@@ -84,6 +84,7 @@ async def save_content(
 ) -> Letter:
     """Set the letter's content and append it as the next version. Call with the row locked
     (``get(..., for_update=True)``)."""
+    await bind_org(session, letter.org_id)
     last = await session.scalar(
         select(func.max(LetterVersion.n)).where(LetterVersion.letter_id == letter.id)
     )
@@ -106,6 +107,7 @@ async def save_content(
 async def list_versions(
     session: AsyncSession, *, org_id: UUID, letter_id: UUID
 ) -> list[LetterVersion]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(LetterVersion)
         .where(LetterVersion.org_id == org_id, LetterVersion.letter_id == letter_id)
@@ -117,6 +119,7 @@ async def list_versions(
 async def get_version(
     session: AsyncSession, *, org_id: UUID, letter_id: UUID, n: int
 ) -> LetterVersion | None:
+    await bind_org(session, org_id)
     return (
         await session.execute(
             select(LetterVersion).where(
@@ -139,6 +142,7 @@ async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[Letter]:
 async def all_versions_for_org(
     session: AsyncSession, *, org_id: UUID
 ) -> list[LetterVersion]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(LetterVersion)
         .where(LetterVersion.org_id == org_id)

@@ -50,7 +50,7 @@ def migrated_test_db(test_database_url: URL) -> URL:
 
 # Tables about to get row-level security (ADR 0055): the tests already run with it, so a query that
 # forgets its org fails here, not in production. The migration that turns it on takes its table out.
-RLS_NEXT = ("documents", "letters", "messages")
+RLS_NEXT = ("documents", "messages")
 
 
 def _as_deployed(url: URL) -> None:
