@@ -85,6 +85,12 @@ variable "sql_max_connections" {
   description = "Postgres max_connections. Null: Cloud SQL picks it from the memory (25 on db-f1-micro). Free, but each connection takes a few MB; changing it restarts the database."
 }
 
+variable "sql_connections_alert" {
+  type        = number
+  default     = 50
+  description = "E-mail when one database holds more connections than this. Keep it under max_connections (infra/README.md, \"Capacity\"); the default suits 70."
+}
+
 variable "sentry_dsn" {
   description = "Sentry DSN of the backend project (ADR 0040). Not a secret: it only allows sending events. Empty = off."
   type        = string

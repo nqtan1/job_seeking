@@ -52,7 +52,7 @@ services:
 
   migrate:
     <<: *app
-    command: ["sh", "-c", "alembic upgrade head && procrastinate --app=tests.e2e_worker.app schema --apply"]
+    command: ["sh", "-c", "alembic upgrade head && python -m recruitai.core.queue_schema"]
     depends_on:
       postgres: {condition: service_healthy}
     restart: "no"
