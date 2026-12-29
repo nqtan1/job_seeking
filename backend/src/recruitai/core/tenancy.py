@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import func
 
 from recruitai.core.auth import CurrentUser, get_current_user
-from recruitai.core.db import get_db
+from recruitai.core.db import get_db, scope_org
 from recruitai.core.errors import Forbidden, NotFound, ReauthRequired
 from recruitai.core.ids import new_id
 from recruitai.core.language import Language
@@ -264,6 +264,7 @@ async def get_org_context(
         else:
             org_id, role = await _member_org(db, user_id, x_org_id)
         await db.commit()
+        scope_org(db, org_id)  # row-level security (ADR 0055), for the whole request
         bind_context(org_id=org_id, user_id=user_id)  # logs; Sentry keeps org_id only
         return OrgContext(
             org_id=org_id,
@@ -289,6 +290,7 @@ async def get_org_context(
 
     await _touch_last_active(db, user_id)
     await db.commit()
+    scope_org(db, org_id)
     bind_context(org_id=org_id, user_id=user_id)
     return OrgContext(org_id=org_id, user_id=user_id, role=role)
 

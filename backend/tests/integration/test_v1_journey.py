@@ -25,6 +25,7 @@ from recruitai.core.storage import LocalStorage, ObjectNotFound
 from recruitai.modules.letters import tasks as letters_tasks
 from recruitai.modules.matching.schemas import FitCheck
 from tests.fixtures.auth import mint_emulator_token
+from tests.fixtures.db import as_owner
 from tests.fixtures.fit import FIT, FIT_VERSION
 from tests.integration.test_coach_router import parse_sse
 from tests.integration.test_letters_service import DRAFT
@@ -266,4 +267,5 @@ async def test_the_whole_v1_journey_from_sign_in_to_account_deletion(
 
 async def _all(db_engine: AsyncEngine, sql: str, org_id: str) -> list:
     async with db_engine.connect() as conn:
+        await as_owner(conn)
         return list((await conn.execute(text(sql), {"o": org_id})).all())

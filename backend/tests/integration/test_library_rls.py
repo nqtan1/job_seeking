@@ -11,6 +11,7 @@ from recruitai.core.db import bind_org
 from recruitai.modules.documents import knowledge_repository
 from recruitai.modules.documents import library_repository as repo
 from recruitai.modules.documents import library_sorting_repository as sorting
+from tests.fixtures.db import as_app, as_owner
 
 TABLES = (
     "document_pages",
@@ -58,14 +59,10 @@ async def test_library_tables_as_the_app_role(db_session: AsyncSession):
             ),
             {"i": org},
         )
+    await as_owner(db_session)
     await _seed(db_session, org_a)
     await _seed(db_session, org_b)
-    await db_session.execute(text("CREATE ROLE rls_library_test NOSUPERUSER"))
-    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_library_test"))
-    await db_session.execute(
-        text("GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_library_test")
-    )
-    await db_session.execute(text("SET LOCAL ROLE rls_library_test"))
+    await as_app(db_session)
 
     for table in TABLES:  # nothing bound: nothing visible
         assert (
