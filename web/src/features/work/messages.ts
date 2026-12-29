@@ -35,8 +35,6 @@ const work = defineMessages({
     'work.agent': 'Agent',
     'work.message': 'Message',
     'work.message_ph': 'Write to the agent…',
-    'work.busy.session_running':
-      'The agent is still working on your last message. Wait for it to finish, then write again.',
     'work.busy.review_pending': 'A step waits for your review. Answer it first, then write again.',
     'work.live': 'Live steps',
     'work.live.connecting': 'Starting…',
@@ -95,6 +93,15 @@ const work = defineMessages({
     'work.verified': 'checked',
     'work.read_open': 'Open {title}, page {n}',
     'work.read_s': '{s} s',
+    'work.message_working': 'Add or correct something…',
+    'work.stop': 'Stop',
+    'work.continue': 'Continue',
+    'work.partial': 'It reached its limit. This is what it has.',
+    'work.further': 'Go further',
+    'work.further_msg': 'Go further: carry on from what you have and complete what is missing.',
+    'work.notes': 'The agent’s notes',
+    'work.st.stopped': 'stopped',
+    'work.step.read_skill': 'Reading one of your skills',
   },
   fr: {
     'work.agents': 'Les agents au travail',
@@ -129,8 +136,6 @@ const work = defineMessages({
     'work.agent': 'Agent',
     'work.message': 'Message',
     'work.message_ph': 'Écrivez à l’agent…',
-    'work.busy.session_running':
-      'L’agent travaille encore sur votre dernier message. Attendez qu’il termine, puis écrivez à nouveau.',
     'work.busy.review_pending':
       'Une étape attend votre relecture. Répondez-y d’abord, puis écrivez à nouveau.',
     'work.live': 'Étapes en direct',
@@ -190,6 +195,15 @@ const work = defineMessages({
     'work.verified': 'vérifié',
     'work.read_open': 'Ouvrir {title}, page {n}',
     'work.read_s': '{s} s',
+    'work.message_working': 'Ajoutez ou corrigez quelque chose…',
+    'work.stop': 'Arrêter',
+    'work.continue': 'Continuer',
+    'work.partial': 'Il a atteint sa limite. Voici ce qu’il a.',
+    'work.further': 'Aller plus loin',
+    'work.further_msg': 'Va plus loin : repars de ce que tu as et complète ce qui manque.',
+    'work.notes': 'Notes de l’agent',
+    'work.st.stopped': 'arrêté',
+    'work.step.read_skill': 'Lecture d’une de vos compétences',
   },
   vi: {
     'work.agents': 'Các agent đang làm',
@@ -223,8 +237,6 @@ const work = defineMessages({
     'work.agent': 'Agent',
     'work.message': 'Tin nhắn',
     'work.message_ph': 'Viết cho agent…',
-    'work.busy.session_running':
-      'Agent vẫn đang xử lý tin nhắn trước của bạn. Hãy chờ xong rồi viết tiếp.',
     'work.busy.review_pending': 'Một bước đang chờ bạn duyệt. Hãy trả lời trước, rồi viết tiếp.',
     'work.live': 'Các bước trực tiếp',
     'work.live.connecting': 'Đang khởi động…',
@@ -283,6 +295,15 @@ const work = defineMessages({
     'work.verified': 'đã kiểm tra',
     'work.read_open': 'Mở {title}, trang {n}',
     'work.read_s': '{s} giây',
+    'work.message_working': 'Bổ sung hoặc sửa điều gì đó…',
+    'work.stop': 'Dừng',
+    'work.continue': 'Tiếp tục',
+    'work.partial': 'Nó đã đạt giới hạn. Đây là những gì nó có.',
+    'work.further': 'Đi sâu hơn',
+    'work.further_msg': 'Hãy đi sâu hơn: tiếp tục từ những gì đã có và bổ sung phần còn thiếu.',
+    'work.notes': 'Ghi chú của agent',
+    'work.st.stopped': 'đã dừng',
+    'work.step.read_skill': 'Đang đọc một kỹ năng của bạn',
   },
 })
 type WorkKey = keyof (typeof work)['en']
@@ -301,20 +322,14 @@ export function useWorkText() {
 export function useStepName() {
   const t = useWorkText()
   const tt = useT()
-  return (title: string, tool: string | null) =>
-    title === 'plan'
-      ? t('work.step.plan')
-      : title === 'answer'
-        ? t('work.step.answer')
-        : (tool ?? title) === 'split_work'
-          ? t('work.step.split_work')
-          : (tool ?? title) === 'check_todo'
-            ? t('work.step.check_todo')
-            : (tool ?? title) === 'check_answer'
-              ? t('work.step.check_answer')
-              : (tool ?? title) === 'read_chat_file'
-                ? tt('coach.tool.read_chat_file')
-                : (tool ?? title) === 'make_file'
-                  ? tt('coach.tool.make_file')
-                  : toolText(tt, tool ?? title, 'name')
+  return (title: string, tool: string | null) => {
+    const id = tool ?? title
+    if (title === 'plan') return t('work.step.plan')
+    if (title === 'answer') return t('work.step.answer')
+    if (['split_work', 'check_todo', 'check_answer', 'read_skill'].includes(id))
+      return t(`work.step.${id as 'read_skill'}`)
+    if (id === 'read_chat_file') return tt('coach.tool.read_chat_file')
+    if (id === 'make_file') return tt('coach.tool.make_file')
+    return toolText(tt, id, 'name')
+  }
 }

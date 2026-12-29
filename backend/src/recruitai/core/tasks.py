@@ -69,10 +69,15 @@ class _IamConnection(psycopg.AsyncConnection):
 
 BATCH = -10  # priority of background batches: interactive jobs (0) are fetched first
 
-NEVER_RETRY = "work:session_step"  # a paid step: a killed worker fails it, the work sweep ends the session
+NEVER_RETRY = "work:session_step"  # a paid step: a killed worker fails its job, the work sweep goes on
 WORKER_CONCURRENCY = 6  # as Dockerfile.worker
 # jobs that hold a lock: left "doing" by a killed worker, they would hold it for good
-STALLED_FAIL = (NEVER_RETRY, "coach:telegram_turn", "agents:poll_telegram")
+STALLED_FAIL = (
+    NEVER_RETRY,
+    "work:review_step",
+    "coach:telegram_turn",
+    "agents:poll_telegram",
+)
 
 
 async def fail_stalled_steps(manager: procrastinate.manager.JobManager) -> int:

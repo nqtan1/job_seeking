@@ -20,9 +20,9 @@ from recruitai.modules.agents.helpers import service as helpers
 from recruitai.modules.coach import files
 from recruitai.modules.coach.schemas import ChatFileOut
 from recruitai.modules.documents import library
-from recruitai.modules.work import agents, review, todo, trace
+from recruitai.modules.work import agents, delegate, review, todo, trace
 from recruitai.modules.work import repository as repo
-from recruitai.modules.work.loop import queue
+from recruitai.modules.work.loop import enqueue_step, queue
 from recruitai.modules.work.models import (
     Claim,
     Evidence,
@@ -118,10 +118,11 @@ async def post_message(
     agent_id: UUID | None,
     file_ids: list[UUID] | None = None,
     model: str | None = None,
-) -> tuple[UUID, UUID]:
+) -> tuple[UUID, UUID | None]:
     """The person's message with its files, a new session with its first step, and its task, in one
-    commit; the session reads the work's earlier messages and files. Refused while the last session
-    still runs or waits for a review. ``model``: the person's pick. Returns (session id, task id)."""
+    commit; the session reads the work's earlier messages and files. While the last session runs, the
+    message joins it: the agent reads it at its next step (no task then). Refused while it waits for a
+    review. ``model``: the person's pick, for a new session. Returns (session id, task id)."""
     check_choice(get_settings(), model)
     await bind_org(db, org_id)
     if await repo.get_work(db, org_id=org_id, work_id=work_id, lock=True) is None:
@@ -129,12 +130,16 @@ async def post_message(
     last = await repo.sessions_of(db, org_id=org_id, work_id=work_id, limit=1)
     if last and last[0].status == "waiting":
         raise ReviewPending()
-    if last and last[0].status == "running":
-        raise SessionRunning()
     if agent_id is not None:
         await helpers.get_agent(db, org_id=org_id, agent_id=agent_id)  # 404 across orgs
     home = files.Home(org_id, work_id, "work")
     _, own = await files.for_turn(db, home, file_ids=file_ids or [])
+    if last and last[0].status == "running":
+        if last[0].user_id != user_id:  # it acts as its person: nobody else steers it
+            raise SessionRunning()
+        await _say(db, org_id, work_id, last[0].id, message, [f.id for f in own])
+        await db.commit()
+        return last[0].id, None
     started = await _start(
         db, org_id, user_id, work_id, message, agent_id, model, [f.id for f in own]
     )
@@ -157,16 +162,23 @@ async def _start(
         db, org_id=org_id, work_id=work_id, user_id=user_id, agent_id=agent_id,
         model=model,
     )  # fmt: skip
+    await _say(db, org_id, work_id, session.id, message, file_ids or [])
+    task_id = await queue(db, org_id=org_id, session_id=session.id, n=1)
+    return session.id, task_id
+
+
+async def _say(
+    db: AsyncSession, org_id: UUID, work_id: UUID, session_id: UUID, message: str,
+    file_ids: list[UUID],
+) -> None:  # fmt: skip
+    """The person's message in a session, with its files (the caller commits)."""
     said = await repo.add_message(
-        db, org_id=org_id, work_id=work_id, session_id=session.id, role="person",
+        db, org_id=org_id, work_id=work_id, session_id=session_id, role="person",
         text=hide(message),
     )  # fmt: skip
     if file_ids:
-        await files.attach(
-            db, files.Home(org_id, work_id, "work"), file_ids=file_ids, message_id=said.id
-        )  # fmt: skip
-    task_id = await queue(db, org_id=org_id, session_id=session.id, n=1)
-    return session.id, task_id
+        home = files.Home(org_id, work_id, "work")
+        await files.attach(db, home, file_ids=file_ids, message_id=said.id)
 
 
 async def list_works(
@@ -217,9 +229,12 @@ async def get_work(db: AsyncSession, *, org_id: UUID, work_id: UUID) -> WorkDeta
             ],
             "sessions": [
                 SessionOut.model_validate(r, from_attributes=True).model_copy(
-                    update={"todo": lists.get(r.id, [])}
+                    update={
+                        "todo": lists.get(r.id, []),
+                        "can_resume": review.can_resume(r, newest=i == 0),
+                    }
                 )
-                for r in runs
+                for i, r in enumerate(runs)
             ],
         }
     )
@@ -362,6 +377,7 @@ def _step_out(step: SessionStep, shared: list[dict[str, Any]]) -> SessionStepOut
             "state": step.state,
             "tool_id": step.tool_id,
             "thought": plan.get("thought", ""),
+            "notes": plan.get("notes", ""),
             "reason": step.reason,
             "inputs": {a["name"]: a["value"] for a in plan.get("inputs", [])},
             "result": step.result,
@@ -428,6 +444,28 @@ async def reject(
     return await _after(db, org_id, session_id)
 
 
+async def stop(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, session_id: UUID
+) -> ReviewOut:
+    """End the session now, by its person or an owner."""
+    await _may_review(
+        db, org_id=org_id, user_id=user_id, role=role, session_id=session_id
+    )
+    await review.stop(db, org_id=org_id, session_id=session_id)
+    return await _after(db, org_id, session_id)
+
+
+async def resume(
+    db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, session_id: UUID
+) -> ReviewOut:
+    """Take a failed or stopped session up again where it was."""
+    await _may_review(
+        db, org_id=org_id, user_id=user_id, role=role, session_id=session_id
+    )
+    await review.resume(db, org_id=org_id, session_id=session_id)
+    return await _after(db, org_id, session_id)
+
+
 async def live_sessions(
     db: AsyncSession, *, org_id: UUID, user_id: UUID, role: str, limit: int
 ) -> list[tuple[UUID, str, UUID, str, datetime, UUID | None, str | None]]:
@@ -471,10 +509,23 @@ async def session_user(
 
 async def fail_stale(db: AsyncSession, *, now: datetime) -> int:
     """Backstop for a killed worker: every session still ``running`` past its time limit (and a
-    grace) ends with ``timeout`` and an error event. Cross-org: only the privacy sweep calls it,
-    after lifting the org filter (ADR 0055)."""
+    grace) ends with ``timeout`` and an error event; one still within its time gets its job back (a step stored
+    before its tool ran goes on, one cut mid-call is failed by ``loop.step``); and a person whose
+    reviewer agent died is asked. Cross-org: only the privacy sweep calls it, after lifting the org filter
+    (ADR 0055)."""
     stale = await review.stale(db, now=now)
-    await end_bypass_rls(db)  # each failure below binds its own org
+    lost = await repo.without_job(db, status="running")
+    unasked = await repo.without_job(db, status="waiting")
+    await end_bypass_rls(db)  # each write below binds its own org
+    for org_id, session_id in set(lost) - set(stale):
+        await bind_org(db, org_id)
+        await enqueue_step(db, org_id=org_id, session_id=session_id)
+        await db.commit()
+    for org_id, session_id in unasked:
+        await bind_org(db, org_id)
+        await repo.close_review_job(db, org_id=org_id, session_id=session_id)
+        await db.commit()
+        await delegate.hand_over(db, org_id=org_id, session_id=session_id)
     for org_id, session_id in stale:
         await review.fail(
             db, org_id=org_id, session_id=session_id, code="timeout",

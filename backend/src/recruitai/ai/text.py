@@ -1,5 +1,6 @@
 """Small helpers for building prompts and checking what a model quoted."""
 
+import html
 import json
 import re
 import unicodedata
@@ -126,22 +127,68 @@ _LINK = re.compile(
 
 
 # the same in an answer block (``ai/blocks.py`` offers), whose addresses are JSON
-_JSON_LINK = re.compile(r'"url"\s*:\s*"(https?://[^\s"]+)"')
+_JSON_LINK = re.compile(r'"url"\s*:\s*("(?:[^"\\\n]|\\.)*")')
+# every other way to write one that a page shows as a link: bare, <...>, a reference, www.
+_BARE = re.compile(
+    r"(?:https?://|(?<![a-z0-9])www\.)[^\s<>\[\]\"'`«»“”|]+", re.IGNORECASE
+)
+# disguises Markdown undoes when it draws the page: ``https&#58;//``, ``https\://``, ``www\.``
+_ENTITY = re.compile(r"&(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,8});", re.IGNORECASE)
+_SCHEME = re.compile(r"(https?)\\?:\\?/\\?/", re.IGNORECASE)
+_WWW = re.compile(r"(?<![a-z0-9])www\\?\.", re.IGNORECASE)
+# a link's target that is no path of this app and no http address: ``//site``, ``mailto:``...
+_OTHER_TARGET = re.compile(
+    r"\]([(:])(?=[\s>]*<?(?!https?://)(?:[a-z][a-z0-9+.-]{0,30}:|[\\/]{2}))|<(?=mailto:|xmpp:|ircs?:)",
+    re.IGNORECASE,
+)
+_LOCAL = ("localhost", "127.0.0.1")  # in a code sample; it leads nowhere outside
 
 
 def _https(text: str) -> str:
     return text.replace("http://", "https://")
 
 
+def _decoded(entity: re.Match[str]) -> str:
+    char = html.unescape(entity[0])
+    plain = char.isascii() and (char.isalnum() or char in ":/.\\")
+    return char if plain else entity[0]
+
+
+def _site(address: str, known: set[str]) -> str:
+    """``address`` when known, else its site's name (at most 60 characters), which opens nothing."""
+    whole = address.rstrip(").,;:!?*_")
+    if {_https(address), _https(whole), f"https://{whole}"} & known:
+        return address
+    host = re.split(r"[/?#]", whole.split("://")[-1])[0].split("@")[-1]
+    if host.split(":")[0] in _LOCAL:
+        return address
+    if not host.isascii() or len(host) > 60:
+        return "…"
+    return re.sub(r"^(?:www\.)+", "", host, flags=re.IGNORECASE) + address[len(whole) :]
+
+
+def _offer(link: re.Match[str], known: set[str]) -> str:
+    try:
+        address = str(json.loads(link[1]))
+    except ValueError:
+        address = ""
+    return f'"url": {json.dumps(address if _https(address) in known else "")}'
+
+
 def known_links(text: str, *seen: str) -> str:
-    """``text`` with every Markdown link whose address is not in ``seen`` (what the model was really
-    given) turned into plain words: a model can write an address that never existed."""
+    """``text`` with every address not in ``seen`` (what the model was really given) turned into plain
+    words: a model can write an address that never existed, or one a hostile text dictated with the
+    person's data in it. A link keeps its words, a bare address the name of its site."""
     known = set().union(*(addresses(_https(s)) for s in seen))
-    kept = _LINK.sub(lambda m: m[0] if _https(m[2]) in known else m[1], text)
-    kept = _JSON_LINK.sub(
-        lambda m: m[0] if _https(m[1]) in known else '"url": ""', kept
-    )
-    return _STAND_IN.sub("", kept)
+    # the server's half: the page draws only a link whose address stands in this text as it is
+    # (web ``coach/links.ts``), so what hides in an escape or an entity is never one
+    kept = _JSON_LINK.sub(lambda m: _offer(m, known), text)
+    kept = _SCHEME.sub(r"\1://", _ENTITY.sub(_decoded, kept))
+    kept = _WWW.sub("www.", kept)
+    kept = _LINK.sub(lambda m: m[0] if _https(m[2]) in known else m[1], kept)
+    kept = _STAND_IN.sub("", kept)
+    kept = _OTHER_TARGET.sub(lambda m: f"] {m[1]}" if m[1] else "‹", kept)
+    return _BARE.sub(lambda m: _site(m[0], known), kept)
 
 
 def without_addresses(text: str) -> str:

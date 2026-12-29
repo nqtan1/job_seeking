@@ -241,8 +241,9 @@ async function converse(out: AudioContext, mic: Mic, signal: AbortSignal) {
         silence.abort()
         if (stays) return more
         page?.stop()
-        await reply.catch(() => {}) // it may have been waiting to be sent
-        if (!more) return ''
+        // the server has let go before the next words go; it may have been waiting to be sent
+        const stopped = await reply.catch(() => undefined)
+        if (!more || stopped?.stored) return more // too late: the first words are in the chat
         joined += 1
         return `${words} ${more}`
       }

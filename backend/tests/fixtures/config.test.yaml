@@ -9,6 +9,7 @@ agents:
   interview_prep: {provider: gemini}
   fit: {provider: gemini}
   cv_review: {provider: gemini}
+  diary: {provider: gemini}
   letter: {provider: gemini}
   letter_assist: {provider: gemini}
   coach: {provider: gemini}

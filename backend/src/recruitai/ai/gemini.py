@@ -6,8 +6,9 @@ versioned prompt id (``cv_extract@3``): the full string is ``prompt_version``, t
 """
 
 import asyncio
+import logging
 import random
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, suppress
 from functools import partial
 from typing import Literal
@@ -48,6 +49,7 @@ from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
 from recruitai.core.errors import AiBlocked, UpstreamUnavailable
 
+logger = logging.getLogger(__name__)
 _RETRYABLE_CODES = frozenset({429, 500, 502, 503, 504})
 # What this SDK (and its HTTP layer) raises: all of it becomes a clean ``ai_unavailable``.
 _SDK_ERRORS = (ClientError, ServerError, httpx.HTTPError)
@@ -169,6 +171,51 @@ async def retrying[R](
             await asyncio.sleep(delay + random.uniform(0, 0.1))
             delay *= 2
     raise AssertionError("unreachable")  # the loop always returns or raises
+
+
+async def read_stream[R](
+    settings: Settings,
+    make: Callable[[], Awaitable[AsyncIterator[R]]],
+    *,
+    again: bool = True,
+) -> AsyncGenerator[R]:
+    """A streamed reply. Opening it and reading its first chunk are retried together: the SDK
+    sends some requests only at the first read, so a 429 shows up there. Once a chunk is out,
+    nothing is asked again; each later chunk must arrive in time, the whole reply may take longer.
+    ``again``: not when the caller asks again itself."""
+
+    async def first() -> tuple[AsyncIterator[R], R | None]:
+        iterator = (await make()).__aiter__()
+        return iterator, await anext(iterator, None)
+
+    if again:
+        iterator, chunk = await retrying(settings, first)
+    else:
+        iterator, chunk = await asyncio.wait_for(first(), settings.ai_call_timeout_s)
+    while chunk is not None:
+        yield chunk
+        chunk = await asyncio.wait_for(
+            anext(iterator, None), timeout=settings.ai_call_timeout_s
+        )
+
+
+def _warn_if_cut(
+    response: types.GenerateContentResponse, call: Meter, feature: str, model: str
+) -> None:
+    """The answer stopped at the output limit: it is incomplete (ids and counts only)."""
+    if any(
+        c.finish_reason and c.finish_reason.name == "MAX_TOKENS"
+        for c in response.candidates or []
+    ):
+        usage = response.usage_metadata
+        logger.warning(
+            "ai answer cut at the output limit",
+            extra={
+                "feature": feature.split("@")[0],
+                "model": model,
+                "output_tokens": _counted(usage)[1] if usage else None,
+            },
+        )
 
 
 def _cited(text: str, meta: types.GroundingMetadata, numbers: dict[int, int]) -> str:
@@ -377,27 +424,17 @@ class GeminiGateway:
         model: Literal["fast", "smart"] = "fast",
     ) -> AsyncGenerator[str]:
         model_name = _model_name(self._settings, model, feature)
-        timeout = self._settings.ai_call_timeout_s
         async with self._tracked(feature, model_name) as call:
             call.prompt_estimate = estimate_prompt(system, parts)
             with provider_errors(*_SDK_ERRORS):
-                chunks = await asyncio.wait_for(
-                    self._client.aio.models.generate_content_stream(
+                async for chunk in read_stream(
+                    self._settings,
+                    lambda: self._client.aio.models.generate_content_stream(
                         model=model_name,
                         contents=[_to_genai_part(p) for p in parts],  # type: ignore[arg-type]  # list invariance, as in _call_with_retries
                         config=types.GenerateContentConfig(system_instruction=system),
                     ),
-                    timeout=timeout,
-                )
-                iterator = chunks.__aiter__()
-                while True:
-                    try:
-                        # Idle timeout: each chunk must arrive in time; the whole reply may take longer.
-                        chunk = await asyncio.wait_for(
-                            iterator.__anext__(), timeout=timeout
-                        )
-                    except StopAsyncIteration:
-                        break
+                ):
                     if chunk.usage_metadata is not None:
                         _count(call, chunk.usage_metadata)
                     if chunk.text:
@@ -405,6 +442,7 @@ class GeminiGateway:
                         yield chunk.text
                     if _blocked(chunk):
                         raise AiBlocked()
+                    _warn_if_cut(chunk, call, feature, model_name)
 
     async def converse(
         self,
@@ -420,7 +458,6 @@ class GeminiGateway:
         effort: Effort | None = None,
     ) -> AsyncGenerator[ChatEvent]:
         model_name = _model_name(self._settings, model, feature)
-        timeout = self._settings.ai_call_timeout_s
         declarations = [
             types.FunctionDeclaration(
                 name=t.name,
@@ -457,30 +494,24 @@ class GeminiGateway:
         ) as call:
             call.prompt_estimate = estimate_prompt(system, turns, tools)
             with provider_errors(*_SDK_ERRORS):
-                chunks = await asyncio.wait_for(
-                    self._client.aio.models.generate_content_stream(
-                        model=model_name,
-                        contents=_contents(turns),  # type: ignore[arg-type]  # list invariance, as above
-                        config=config,
-                    ),
-                    timeout=timeout,
-                )
-                iterator = chunks.__aiter__()
                 parts: list[types.Part] = []
                 calls: list[ToolCall] = []
                 counted: tuple[int, int, int] | None = None
                 blocked = False
-                while True:
-                    try:
-                        chunk = await asyncio.wait_for(
-                            iterator.__anext__(), timeout=timeout
-                        )
-                    except StopAsyncIteration:
-                        break
+                async for chunk in read_stream(
+                    self._settings,
+                    lambda: self._client.aio.models.generate_content_stream(
+                        model=model_name,
+                        contents=_contents(turns),  # type: ignore[arg-type]  # list invariance, as above
+                        config=config,
+                    ),
+                    again=False,  # the chat does (``coach.service._converse``), for every vendor
+                ):
                     if chunk.usage_metadata is not None:
                         counted = _counted(chunk.usage_metadata)
                         _count(call, chunk.usage_metadata)
                     blocked = blocked or _blocked(chunk)
+                    _warn_if_cut(chunk, call, feature, model_name)
                     candidate = chunk.candidates[0] if chunk.candidates else None
                     for part in (
                         (candidate.content.parts or [])
@@ -536,6 +567,8 @@ class GeminiGateway:
                 _count(call, usage, pages=reads)
             else:
                 call.received(response.text or "")
+            if _blocked(response):
+                raise AiBlocked()
         candidate = response.candidates[0] if response.candidates else None
         meta = candidate.grounding_metadata if candidate else None
         sources: list[Source] = []

@@ -1,13 +1,23 @@
 """coach service against the real DB with FakeLLMGateway streams."""
 
+import asyncio
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text as sql
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.ai.gateway import FakeLLMGateway, TextPart
+from recruitai.ai.gateway import (
+    ChatEvent,
+    FakeLLMGateway,
+    TextDelta,
+    TextPart,
+    ToolCall,
+    ToolCalls,
+)
 from recruitai.ai.prompts import fit
 from recruitai.ai.prompts.coach import (
     JOB_FOCUS_OVERLAY,
@@ -15,6 +25,7 @@ from recruitai.ai.prompts.coach import (
     SYSTEM_PROMPT_ASSISTANT,
 )
 from recruitai.ai.prompts.language import conversation as answering
+from recruitai.config import get_settings
 from recruitai.core import inbox
 from recruitai.core.email import FakeEmailSender
 from recruitai.core.errors import NotFound, UpstreamUnavailable, ValidationFailed
@@ -24,12 +35,12 @@ from recruitai.modules.agents.flows import engine
 from recruitai.modules.candidates import repository as candidates_repo
 from recruitai.modules.candidates.schemas import CVInformation, PersonalInfo, RawSkill
 from recruitai.modules.coach import inbox as coach_inbox
-from recruitai.modules.coach import repository, service
+from recruitai.modules.coach import repository, service, turns
 from recruitai.modules.coach.context import HISTORY_MAX_CHARS, HISTORY_MAX_MESSAGES
 from recruitai.modules.identity import service as identity
 from recruitai.modules.matching import service as matching
 from recruitai.modules.matching.schemas import FitCheck
-from tests.integration.coach_replies import replies
+from tests.integration.coach_replies import replies, with_tools
 from tests.integration.test_agents import _create as agent
 from tests.integration.test_flows import (
     agent_node,
@@ -456,3 +467,96 @@ async def test_the_daily_reminder_reaches_the_inbox_once_a_day(
             {"kind": "reminder", "link": "/tracker"},
         )
     ]
+
+
+async def test_a_stopped_turn_stores_nothing_and_drops_its_cards(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    """Stop, from any instance: the model call is cancelled, the chat is free at once."""
+    org, _ = await _tenant(db_session, "a")
+    chat = await service.assistant_conversation(db_session, org_id=org.id)
+    of = {"org_id": org.id, "conversation_id": chat.id}
+    monkeypatch.setattr(turns, "POLL_S", 0.05)
+    turn = uuid4()
+
+    class Stopped(FakeLLMGateway):
+        async def converse(self, **kwargs: Any) -> AsyncGenerator[ChatEvent]:
+            if not self.converse_calls:
+                async for event in super().converse(**kwargs):
+                    yield event
+                return
+            assert not await turns.stop(db_session, **of, turn=turn, after=None)
+            await asyncio.sleep(30)
+
+    llm = Stopped()
+    call = ToolCall("remember", {"text": "I like tea"})
+    llm.queue_turn(PROMPT_VERSION, [ToolCalls([call], raw=None)])
+    with pytest.raises(turns.TurnStopped):
+        async with asyncio.timeout(5):
+            async for _ in service.stream_reply(
+                db_session, llm, with_tools(), content="remember", turn_id=turn, **of
+            ):
+                pass
+    assert await repository.list_messages(db_session, **of, limit=9, offset=0) == []
+    cards = await db_session.execute(sql("SELECT status FROM coach_actions"))
+    assert cards.scalars().all() == ["cancelled"]
+    after = FakeLLMGateway()  # not held any more
+    after.queue_stream(PROMPT_VERSION, ["Yes."])
+    out = [c async for c in replies(db_session, after, content="again", **of)]
+    assert out == ["Yes."]
+
+
+async def test_a_stop_after_the_reply_is_stored_takes_nothing_back(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    org, _ = await _tenant(db_session, "a")
+    chat = await service.assistant_conversation(db_session, org_id=org.id)
+    of = {"org_id": org.id, "conversation_id": chat.id}
+    turn, stopped, look = uuid4(), [], turns.check
+
+    async def looking(db: AsyncSession, hold: turns.Hold, *, lock: bool = False):
+        if (
+            lock or stopped
+        ):  # the test has one connection: no looking while the turn uses it
+            await look(db, hold, lock=lock)
+
+    monkeypatch.setattr(turns, "check", looking)
+    monkeypatch.setattr(turns, "POLL_S", 0)  # looks after every step
+    llm = FakeLLMGateway()
+    call = ToolCall("remember", {"text": "I like tea"})
+    llm.queue_turn(PROMPT_VERSION, [ToolCalls([call], raw=None)])
+    llm.queue_turn(PROMPT_VERSION, [TextDelta("Confirm.")])
+    async for name, _ in service.stream_reply(
+        db_session, llm, with_tools(), content="remember", turn_id=turn, **of
+    ):
+        if name == "done":
+            assert await turns.stop(db_session, **of, turn=turn, after=None)
+            stopped.append(True)
+    cards = await db_session.execute(sql("SELECT status FROM coach_actions"))
+    assert cards.scalars().all() == ["pending"]
+
+
+async def test_a_stop_reaches_only_its_own_turn_even_before_it_starts(
+    db_session: AsyncSession,
+):
+    org, _ = await _tenant(db_session, "a")
+    chat = await service.assistant_conversation(db_session, org_id=org.id)
+    of = {"org_id": org.id, "conversation_id": chat.id}
+    web = uuid4()
+    llm = FakeLLMGateway()
+    llm.queue_stream(PROMPT_VERSION, ["Hello ", "there."])
+    # a turn from Telegram holds the chat: the web's Stop leaves it alone
+    async for name, _ in service.stream_reply(
+        db_session, llm, get_settings(), content="from Telegram", **of
+    ):
+        if name == "context":
+            assert not await turns.stop(db_session, **of, turn=web, after=None)
+    assert len(await repository.list_messages(db_session, **of, limit=9, offset=0)) == 2
+    # a stop that outran its own message: that message is never answered
+    await turns.stop(db_session, **of, turn=web, after=None)
+    with pytest.raises(turns.TurnStopped):
+        await anext(
+            service.stream_reply(
+                db_session, llm, get_settings(), content="stopped", turn_id=web, **of
+            )
+        )

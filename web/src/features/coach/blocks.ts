@@ -54,9 +54,10 @@ export function parseOffers(body: string): Offer[] | null {
   if (!Array.isArray(rows)) return null
   const offers = rows.slice(0, 20).map((r) => {
     const o = obj(r)
+    const url = str(o.url, 4000)
     return {
       title: str(o.title),
-      url: str(o.url, 4000),
+      url: body.includes(url) ? url : '', // not one hidden in an escape (see `links.ts`)
       shop: str(o.shop, 80),
       price: str(o.price, 60),
       note: str(o.note),

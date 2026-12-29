@@ -31,9 +31,12 @@ class StepLost(Exception):
     stops at its next event, so a lost worker stops paying for model calls."""
 
 
-def tracer(db: AsyncSession, *, org_id: UUID, step_id: UUID, attempt: int) -> OnEvent:
+def tracer(
+    db: AsyncSession, *, org_id: UUID, run_id: UUID, step_id: UUID, attempt: int
+) -> OnEvent:
     """Store each event at once and commit, so the run page sees it while the step runs and no
-    transaction stays open across the next model call."""
+    transaction stays open across the next model call. It also moves the run: a long step that
+    is working is never resumed or swept as stuck."""
 
     async def on_event(event: StepEvent) -> None:
         if not await flow_repo.append_step_event(
@@ -45,6 +48,7 @@ def tracer(db: AsyncSession, *, org_id: UUID, step_id: UUID, attempt: int) -> On
         ):
             await db.rollback()
             raise StepLost
+        await flow_repo.touch_run(db, org_id=org_id, run_id=run_id)
         await db.commit()
 
     return on_event

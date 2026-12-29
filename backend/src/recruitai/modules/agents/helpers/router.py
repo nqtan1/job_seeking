@@ -183,7 +183,7 @@ async def trial(
     db: Annotated[AsyncSession, Depends(get_db)],
     llm: Annotated[LLMGateway, Depends(get_llm_gateway)],
 ) -> TrialOut:
-    """Runs a draft once (Try-it panel). Costs one AI use; nothing is stored. ``events`` show
+    """Runs a draft once (Try-it panel). Costs one to three AI uses; nothing is stored. ``events`` show
     the run's plan, tool calls and answer (ADR 0045)."""
     events: list[StepEvent] = []
 

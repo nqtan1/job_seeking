@@ -47,7 +47,8 @@ function Header({
   }
   const latest = work.sessions[0]
   const answer = work.messages.findLast((m) => m.role !== 'person')?.text
-  const status = waiting ? 'waiting' : latest?.status
+  const stopped = latest?.reason === 'stopped' ? 'stopped' : latest?.status
+  const status = waiting ? 'waiting' : stopped
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule pb-2">
       <Link
@@ -112,6 +113,11 @@ export function WorkPage() {
     set(patch)
   }
   const done = live.steps.filter((x) => x.state !== 'running').length
+  // read step by step (no stream), a failed row may be the session's end: ask again at each read
+  const doubt = live.state === 'running' && live.error ? live : null
+  useEffect(() => {
+    if (doubt) void qc.invalidateQueries({ queryKey: workKeys.work(id) })
+  }, [doubt, id, qc])
   useEffect(() => {
     // a finished step may have kept quotes and claims; the end brings the answer (a new message)
     void qc.invalidateQueries({ queryKey: workKeys.sources(id) })

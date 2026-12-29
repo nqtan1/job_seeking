@@ -75,8 +75,9 @@ async def keep(
     fmt: textfile.Format,
     *,
     title: str,
+    commit: bool = True,
 ) -> ChatFile:
-    """The file, kept but not yet with a message. ``ValidationFailed`` says why it cannot be made."""
+    """The file, kept but not yet with a message (``commit=False``: the caller commits both at once). ``ValidationFailed`` says why it cannot be made."""
     content = plain(content)  # a file draws no answer block
     data = await asyncio.to_thread(textfile.render, content, fmt, title=title)
     name = safe_filename(title, ext=fmt)
@@ -84,7 +85,8 @@ async def keep(
     if fmt == "pdf":
         ids = {"org_id": str(home.org_id), "file_id": str(file.id)}
         await enqueue(db, task=TASK, org_id=home.org_id, kind=TASK, task_kwargs=ids)
-        await db.commit()
+        if commit:
+            await db.commit()
     return file
 
 

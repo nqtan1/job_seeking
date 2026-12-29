@@ -43,11 +43,11 @@ test('a work takes a pasted picture and the model picked; a refusal keeps both',
     url.endsWith('/files')
       ? { data: { id: 'f1' } }
       : busy
-        ? { error: { code: 'session_running' } }
+        ? { error: { code: 'review_pending' } }
         : { data: { session_id: 's1', task_id: 't1' } },
   )
   await userEvent.click(send) // a picture alone is enough
-  expect(await screen.findByText(/still working/)).toBeInTheDocument() // said, not an error
+  expect(await screen.findByText(/waits for your review/)).toBeInTheDocument() // said, not an error
   expect(mocks.POST).toHaveBeenCalledTimes(2)
   expect(screen.getByText('shot.png')).toBeInTheDocument()
 

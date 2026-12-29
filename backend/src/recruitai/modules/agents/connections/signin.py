@@ -85,6 +85,22 @@ async def _post(url: str, **body: Any) -> dict[str, Any]:
     return data
 
 
+async def _says_issuer(issuer: str) -> bool:
+    """Whether the service's metadata promises ``iss`` with its answer (RFC 9207)."""
+    url = f"{issuer}/.well-known/oauth-authorization-server"
+    try:
+        async with http_client() as http:
+            answer = await http.get(url)
+        if answer.status_code == 404:  # no metadata, so no promise
+            return False
+        data = answer.raise_for_status().json()
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("sign-in call failed", extra={"error_type": type(exc).__name__})
+        raise mcp.McpFailed("upstream_down") from None
+    key = "authorization_response_iss_parameter_supported"
+    return isinstance(data, dict) and data.get(key) is True
+
+
 async def start(
     db: AsyncSession, ctx: OrgContext, *, service_id: str, now: datetime
 ) -> tuple[str, datetime]:
@@ -94,6 +110,7 @@ async def start(
         oauth.register,
         json={
             "client_name": get_settings().app_name,
+            "application_type": "web",
             "redirect_uris": [_redirect_uri()],
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
@@ -166,6 +183,8 @@ async def finish(
     await db.commit()
     service, oauth = service_of(pending["service"])
     if pending["until"] <= now.timestamp() or issuer not in (None, oauth.issuer):
+        raise LinkExpired()
+    if issuer is None and await _says_issuer(oauth.issuer):
         raise LinkExpired()
     tokens = await _post(
         oauth.token,

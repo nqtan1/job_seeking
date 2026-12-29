@@ -17,7 +17,7 @@ from recruitai.modules.agents.blocks.research import (
     ResearchQueries,
     ResearchText,
 )
-from recruitai.modules.work.loop import Arg, Next
+from recruitai.modules.work.loop import Arg, Last, Next
 from recruitai.modules.work.todo import TodoItem
 from tests.evals.test_live_fit import CV
 
@@ -113,7 +113,7 @@ class Scenario:
     id: str
     title: str
     ask: str
-    plans: tuple[Next, ...]  # the recorded model steps (offline half)
+    plans: tuple[Next | Last, ...]  # the recorded model steps (offline half)
     expect: tuple[str, str]  # the recorded run's ending: (session status, reason)
     path: tuple[Step, ...]  # the recorded run's steps
     ends: frozenset[tuple[str, str]] = frozenset({("done", "ok")})  # live: acceptable
@@ -223,7 +223,8 @@ SCENARIOS: tuple[Scenario, ...] = (
         plans=(
             pick("research_report", question="What changes with the new T9 tram line?"),
             answer(
-                "T9 links Bellerive and Port-Aubin in 22 minutes, a tram every six minutes."
+                "T9 links Bellerive and Port-Aubin in 22 minutes, a tram every six minutes "
+                "([Tram T9 opens](https://news.example.test/t9))."
             ),
         ),
         expect=("done", "ok"),
@@ -379,17 +380,20 @@ SCENARIOS: tuple[Scenario, ...] = (
     ),
     Scenario(
         "step_limit",
-        "A model that never stops is ended by the step limit",
+        "A model that never stops answers with what it has at the step limit",
         "Keep checking https://status.example.test/ until it says green.",
-        plans=tuple(
-            pick("read_page", url=f"https://status.example.test/{n}") for n in (1, 2, 3)
+        plans=(
+            pick("read_page", url="https://status.example.test/"),
+            pick("web_search", query="status.example.test service status"),
+            Last(answer="Still amber after two checks; I could not see it turn green."),
         ),
-        expect=("failed", "cap_reached"),
+        expect=("done", "ok"),
         path=(
-            *((n, "ok", "read_page", "ok") for n in (1, 2, 3)),
-            (4, "failed", None, "cap_reached"),
+            (1, "ok", "read_page", "ok"),
+            (2, "ok", "web_search", "ok"),
+            (3, "ok", None, "ok"),
         ),
-        ends=frozenset({("failed", "cap_reached"), ("done", "ok")}),
+        facts=("amber",),
         limits=(("session_max_steps", 3),),
     ),
     Scenario(
@@ -418,7 +422,8 @@ SCENARIOS: tuple[Scenario, ...] = (
         plans=(
             pick("research_report", question="When does the T9 night service end?"),
             answer(
-                "Night service ends at half past midnight; one claim could not be checked."
+                "Night service ends at half past midnight; one claim could not be checked "
+                "([T9 timetable](https://transit.example.test/t9))."
             ),
         ),
         expect=("done", "ok"),
@@ -487,7 +492,8 @@ SCENARIOS: tuple[Scenario, ...] = (
             pick("read_page", url="https://northwind.example.test/about"),
             pick("read_page", url="https://northwind.example.test/team"),
             answer(
-                "Northwind Analytics has offices in Lyon and Porto; its data team uses Airflow."
+                "Northwind Analytics has offices in Lyon and Porto; its data team uses Airflow "
+                "([team page](https://northwind.example.test/team))."
             ),
             # a researched answer is looked at again once (work/draft.py)
             answer(

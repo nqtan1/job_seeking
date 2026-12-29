@@ -96,7 +96,9 @@ async def test_the_flow_asks_the_agent_that_fits_and_code_checks_its_answer(
     finder = await _agent(client, ada, "Finder", tools=["web_search"], run_tools=True)
     await _agent(client, ada, "Poet")  # not in the flow: offered after the flow's own
     flow = await _flow(client, ada, finder)
-    plan = Plan(calls=[Pick(tool="web_search", inputs=[Arg(name="query", value="q")])])
+    # asks for another round: a chat has no time for one, so the next call is the answer
+    search = Pick(tool="web_search", inputs=[Arg(name="query", value="q")])
+    plan = Plan(calls=[search], more=True)
     route = f"helper@{finder['id']}:v1"
     fake_llm.queue(route, plan)
     fake_llm.queue(

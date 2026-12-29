@@ -196,9 +196,10 @@ export const streamMessage = (
   fileIds: string[] = [],
   model?: string,
   spoken = false,
+  turn?: string, // our name for this turn, to stop it by
 ) =>
   stream(
-    `/api/v1/coach/conversations/${conversationId}/messages`,
+    `/api/v1/coach/conversations/${conversationId}/messages${named(turn)}`,
     { content, file_ids: fileIds, model, spoken },
     onEvent,
     signal,
@@ -210,7 +211,23 @@ export const regenerateReply = (
   onEvent: OnEvent,
   signal?: AbortSignal,
   model?: string,
-) => stream(`/api/v1/coach/conversations/${conversationId}/regenerate`, { model }, onEvent, signal)
+  turn?: string,
+) =>
+  stream(
+    `/api/v1/coach/conversations/${conversationId}/regenerate${named(turn)}`,
+    { model },
+    onEvent,
+    signal,
+  )
+
+const named = (turn?: string) => (turn ? `?turn=${turn}` : '')
+
+/** Stop the answer being written: the server stores nothing of it. True: it was too late, the
+ *  turn is in the chat. `after`: the last message seen. */
+export async function stopTurn(conversationId: string, turn: string, after?: string) {
+  const res = await post(`/api/v1/coach/conversations/${conversationId}/stop`, { turn, after })
+  return res.ok && ((await res.json()) as components['schemas']['StopOut']).stored
+}
 
 /** Where a proposed action stands, as its card shows it (a UI state, not an API type). */
 export type ActionStatus = 'pending' | 'done' | 'cancelled' | 'failed' | 'expired'

@@ -215,6 +215,14 @@ test('going on before the answer starts: one message with both parts', async () 
   answers('OK.')
   await speak('In Paris.')
   expect(say.mock.calls[1][0]).toBe('Find a job. In Paris.')
+  await wait(6000)
+  // stopped too late: the first words are in the chat, only the new ones are sent
+  say.mockImplementationOnce(() => new Promise((r) => (stopped = r)))
+  stop.mockImplementation(() => stopped({ cards: 0, stored: true }))
+  await speak('Add a call.')
+  answers('OK.')
+  await speak('Tomorrow.')
+  expect(say.mock.calls[3][0]).toBe('Tomorrow.')
 })
 
 test('going on while the chat is busy elsewhere sends one message, not two', async () => {

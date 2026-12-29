@@ -24,6 +24,7 @@ from sqlalchemy import (
     insert,
     select,
     text,
+    update,
 )
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import JSONB
@@ -114,6 +115,23 @@ async def emit(
     ).scalar_one()
     await db.execute(text("SELECT pg_notify(:c, :p)"), {"c": CHANNEL, "p": str(seq)})
     return int(seq)
+
+
+async def reopen(
+    db: AsyncSession, *, org_id: uuid.UUID, kind: str, run_id: uuid.UUID
+) -> None:
+    """A failed run goes on: its end becomes the end of a step, or whoever watches it would stop there."""
+    await bind_org(db, org_id)
+    await db.execute(
+        update(RunEvent)
+        .where(
+            RunEvent.org_id == org_id,
+            RunEvent.kind == kind,
+            RunEvent.run_id == run_id,
+            RunEvent.type == "error",
+        )
+        .values(type="step")
+    )
 
 
 async def after(

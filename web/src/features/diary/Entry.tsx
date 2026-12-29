@@ -6,7 +6,7 @@ import { ErrorMessage } from '@/components/ErrorMessage'
 import { ListSkeleton } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { useDeletePage, usePage, useWrite } from './api'
+import { useDeletePage, usePage, useSavingEdit, useWrite } from './api'
 import { Counts, Everything, LINK } from './Facts'
 import { title, today, type Page } from './lib'
 import { useDiaryText } from './messages'
@@ -78,7 +78,8 @@ function Actions({ page }: { page: Page }) {
   const again = () => write.mutate({ period: page.period, on: page.starts_on })
   const label = t(page.status === 'failed' ? 'diary.retry' : 'diary.again')
   const edited = page.edited_summary != null
-  const busy = page.status === 'writing' || write.isPending
+  const saving = useSavingEdit(page.id)
+  const busy = page.status === 'writing' || write.isPending || saving
   // the period goes on: what was done after the page was written is not in it
   const running = page.status !== 'writing' && page.written_at && page.ends_on >= today()
   return (

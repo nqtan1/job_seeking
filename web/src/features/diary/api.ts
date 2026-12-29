@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { unwrap } from '@/lib/api/unwrap'
@@ -9,6 +15,7 @@ const KEYS = {
   now: ['diary', 'now'] as const,
   page: (id: string) => ['diary', 'page', id] as const,
   settings: ['diary', 'settings'] as const,
+  edit: (id: string) => ['diary', 'edit', id] as const,
 }
 const POLL_MS = 2_000
 
@@ -78,6 +85,7 @@ const patch = async (id: string, body: Patch) =>
 export function useEditSummary(id: string) {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: KEYS.edit(id),
     mutationFn: (edited_summary: string | null) => patch(id, { edited_summary }),
     onSuccess: (page) => {
       qc.setQueryData(KEYS.page(id), page)
@@ -85,6 +93,9 @@ export function useEditSummary(id: string) {
     },
   })
 }
+
+/** An edit is on its way: a rewrite started now would replace it without asking. */
+export const useSavingEdit = (id: string) => useIsMutating({ mutationKey: KEYS.edit(id) }) > 0
 
 /** Own words typed but not saved yet, by page: they outlive the screen, not a reload. */
 export const unsaved = new Map<string, string>()

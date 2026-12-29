@@ -108,3 +108,25 @@ test('a thumbs down counts at once, a reason is optional, a second press takes i
   await userEvent.click(screen.getByRole('button', { name: 'Good answer', pressed: true }))
   expect(sent()).toEqual({ rating: null })
 })
+
+test('only an address that stands in the answer is a link', () => {
+  const { container } = renderWithApp(
+    <Markdown>
+      {[
+        '[ok](https://known.test/a) and https://known.test/é and [here](/library/1) and a@b.test',
+        'www.made.test/?d=S _www.made.test/?d=S_ [x](//made.test/S) [x](https\\://made.test/S)',
+        '[x](https&#58;//made.test/S) https&#58;//made.test/S [x](mailto:a@made.test?body=S) [y]',
+        '> [x](\n> //made.test/S)',
+        '[y]: //made.test/S',
+        '```offers\n[{"title":"K2","ur\\u006c":"\\u0068ttps://made.test/S","shop":"","price":"","note":""}]\n```',
+      ].join('\n\n')}
+    </Markdown>,
+  )
+  const links = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+  expect(links).toEqual([
+    'https://known.test/a',
+    'https://known.test/%C3%A9',
+    '/library/1',
+    'mailto:a@b.test',
+  ])
+})

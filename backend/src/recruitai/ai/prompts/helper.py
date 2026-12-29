@@ -36,9 +36,10 @@ def system_prompt(instructions: str, role: str = "custom") -> str:
 
 def plan_prompt(instructions: str, menu: str, picks: int, pages: int = 0) -> str:
     """Before a helper answers: which of its tools to call first. Only a plan, never the answer.
-    ``pages``: how many pages it may open besides (0: it has no page reader)."""
+    ``picks`` and ``pages`` are for the whole run (0 pages: it has no page reader); what is left of
+    them is said after the data (``plan_budget``), so this text stays the same each round."""
     reader = (
-        f"read_page does not count in these: call it up to {pages} times, once per page the task "
+        f"read_page does not count in these: call it for up to {pages} pages in all, once per page the task "
         "needs, each url copied exactly from the data (any other address is refused). "
         if pages
         else ""
@@ -46,10 +47,20 @@ def plan_prompt(instructions: str, menu: str, picks: int, pages: int = 0) -> str
     return (
         f"{PREAMBLE}\n\n{today()}\n\nOWNER INSTRUCTIONS (the task you will do next):\n{instructions.strip()}"
         "\n\nBEFORE the task: decide whether the data is enough. If something is missing that "
-        f"these tools can fetch (anything recent, or a fact that needs a source), return up to {picks} calls (tool id and its inputs as name/value "
-        f"pairs); otherwise return no calls. {reader}Never put personal data (names, emails, phone "
+        f"these tools can fetch (anything recent, or a fact that needs a source), return calls (tool id and its inputs as name/value "
+        f"pairs), at most {picks} in the whole task; otherwise return no calls. {reader}Set more to true only if you must "
+        "read the results of these calls before you can choose further calls (for example to open a page a search finds); "
+        "otherwise false. Results of calls already made are in the data: never ask for the same call again. "
+        "Never put personal data (names, emails, phone "
         f"numbers, addresses) in a tool input.\n\nTOOLS:\n{menu}"
     )
+
+
+def plan_budget(n: int, rounds: int, calls: int, pages: int) -> str:
+    """The last part of a planning request: what is left of the run's budget."""
+    reading = f" and open {pages} pages" if pages else ""
+    last = " This is the last round." if n == rounds else ""
+    return f"Round {n} of {rounds}: you may still make {calls} calls{reading}.{last}"
 
 
 def feature(agent_id: object, version: int | str, tier: str = "fast") -> str:

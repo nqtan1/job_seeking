@@ -1,4 +1,4 @@
-import ReactMarkdown, { type Components } from 'react-markdown'
+import ReactMarkdown, { type Components, defaultUrlTransform } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 import { useEffect, useMemo, useState } from 'react'
@@ -7,21 +7,25 @@ import type { Citation } from './api'
 import { AddSteps, ChartBlock, OffersBlock } from './Blocks'
 import { answerTree, parseChart, parseOffers, stepsOf, textOf } from './blocks'
 import { CiteMarker } from './CiteMarker'
+import { shownLink } from './links'
 import type { Plugins } from './math'
 
 // Raw HTML in a reply is never rendered (react-markdown escapes it) and `javascript:` URLs are
 // dropped by its default URL transform. Links open in a new tab, without referrer.
 const components: Components = {
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="underline underline-offset-2"
-    >
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) =>
+    href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-2"
+      >
+        {children}
+      </a>
+    ) : (
+      children
+    ),
   h1: ({ children }) => <h3 className="mt-3 text-base font-semibold">{children}</h3>,
   h2: ({ children }) => <h3 className="mt-3 text-base font-semibold">{children}</h3>,
   h3: ({ children }) => <h4 className="mt-3 text-sm font-semibold">{children}</h4>,
@@ -171,6 +175,7 @@ export function Markdown({ children, cites = NONE, onCite, live }: Props) {
       remarkPlugins={math ? [remarkGfm, remarkBreaks, math.remark] : [remarkGfm, remarkBreaks]}
       rehypePlugins={math ? [answerTree, math.rehype] : [answerTree]}
       components={drawn}
+      urlTransform={(url) => shownLink(defaultUrlTransform(url), children)}
       disallowedElements={['img']} // an image URL is a way to smuggle data out
     >
       {children}

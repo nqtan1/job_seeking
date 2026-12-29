@@ -320,6 +320,8 @@ async def _call(
     if result.is_error:
         raise McpFailed("upstream_down")
     text = "\n".join(b.text for b in result.content if isinstance(b, TextContent))
+    if not text and result.structured_content is not None:
+        text = json.dumps(result.structured_content, ensure_ascii=False)
     return {"result": fence(visible(text))[:MAX_RESULT]}
 
 

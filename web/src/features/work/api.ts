@@ -7,6 +7,7 @@ import { workKeys as K } from './keys'
 
 type S = components['schemas']
 export type Work = S['WorkDetail']
+export type Session = Work['sessions'][number]
 export type Source = S['SourceOut']
 export type Claim = S['ClaimOut']
 export type Step = S['SessionStepOut']
@@ -94,8 +95,8 @@ export function useDeleteWork() {
   })
 }
 
-/** Ask the agent, with files (uploaded first, in order: the agent numbers them): starts a session (202). 409 `session_running` / `review_pending` while the last
- *  one still runs or waits for a review. */
+/** Ask the agent, with files (uploaded first, in order: the agent numbers them): starts a session,
+ *  or joins the one running (202). 409 `review_pending` while it waits for a review. */
 export function usePostMessage(workId: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -109,7 +110,22 @@ export function usePostMessage(workId: string) {
         }),
       )
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: K.work(workId) }),
+    // returned: the mutation stays pending until the work is read again, so no second send
+    onSuccess: () => qc.invalidateQueries({ queryKey: K.work(workId) }),
+  })
+}
+
+/** Stop the agent, or let a failed session go on from its last step. */
+export function useSessionControl(workId: string, action: 'stop' | 'resume') {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (sessionId: string) =>
+      void unwrap(
+        await api.POST(`/api/v1/sessions/{session_id}/${action}`, {
+          params: { path: { session_id: sessionId } },
+        }),
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: K.work(workId) }),
   })
 }
 

@@ -9,13 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.gateway import FakeLLMGateway, TextPart
 from recruitai.ai.prompts import helper
+from recruitai.core import run_events
 from recruitai.modules.agents.blocks.errors import DailyLimit
 from recruitai.modules.agents.flows import agent_step, engine
 from recruitai.modules.agents.flows import graph as g
 from recruitai.modules.agents.flows import runs as flow_runs
 from recruitai.modules.agents.flows.models import FlowRun
 from recruitai.modules.agents.helpers import runner
-from recruitai.modules.agents.helpers.schemas import OutputSpec
+from recruitai.modules.agents.helpers.schemas import OutputSpec, VersionSpec
 from tests.integration.test_agents import _create as agent
 
 BASE = "/api/v1"
@@ -87,6 +88,14 @@ async def run_now(
     assert r.status_code == 202, r.text
     await engine.execute(db, llm, org_id=org, run_id=UUID(r.json()["id"]))
     return (await client.get(f"{BASE}/flow-runs/{r.json()['id']}", headers=who)).json()
+
+
+async def end_event(db: AsyncSession, org: UUID, run_id) -> tuple[str, str]:
+    """The last live event of a run: what an open page is told."""
+    events = await run_events.after(
+        db, org_id=org, kind="flow", run_id=UUID(str(run_id)), seq=0
+    )
+    return events[-1]["type"], events[-1]["step"]["reason"]
 
 
 def sent_text(call) -> str:
@@ -638,6 +647,23 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
     )  # fmt: skip
     await db_session.refresh(step)
     assert (step.status, step.output, step.events) == ("running", None, [])
+    # an event of the step moves its run: working for long is not being stuck
+    from recruitai.core.step_events import StepEvent
+    from recruitai.modules.agents.flows import agent_step
+
+    plan = StepEvent(at=2, kind="plan", status="running")
+    ids = {"org_id": org, "run_id": step.run_id, "step_id": step.id}
+    await db_session.execute(
+        text(
+            "UPDATE flow_runs SET updated_at = now() - interval '1 hour' WHERE id = :i"
+        ),
+        {"i": step.run_id},
+    )
+    await agent_step.tracer(db_session, attempt=fresh, **ids)(plan)
+    assert await db_session.scalar(
+        text("SELECT updated_at = now() FROM flow_runs WHERE id = :i"),
+        {"i": step.run_id},
+    )
     cancelled = await client.post(f"{BASE}/flow-runs/{run_id}/cancel", headers=ada)
     assert cancelled.json()["status"] == "cancelled"
     steps = (await client.get(f"{BASE}/flow-runs/{run_id}", headers=ada)).json()[
@@ -649,14 +675,10 @@ async def test_a_worker_that_lost_its_step_cannot_overwrite_it_and_cancel_ends_t
 
     # a failed step takes no more events, even from the claim that owned it, and that claim's
     # tracer stops the step (the engine ends the run's work: no more paid model calls)
-    from recruitai.core.step_events import StepEvent
-    from recruitai.modules.agents.flows import agent_step
-
-    plan = StepEvent(at=2, kind="plan", status="running")
     assert not await repo.append_step_event(
         db_session, org_id=org, step_id=step.id, attempt=fresh, event=plan.model_dump()
     )
-    trace = agent_step.tracer(db_session, org_id=org, step_id=step.id, attempt=fresh)
+    trace = agent_step.tracer(db_session, attempt=fresh, **ids)
     with pytest.raises(agent_step.StepLost):
         await trace(plan)
 
@@ -1206,6 +1228,7 @@ async def test_a_wait_step_parks_the_run_without_a_worker_and_wakes_it_later(
         >= 1
     )
     assert (await view(lost))["error_code"] == "wake_lost"
+    assert await end_event(db_session, org, lost) == ("error", "wake_lost")
 
     # waiting runs are capped per org and do not use the live-run slots
     version_id = (await view(run_id))["flow_version_id"]
@@ -2212,3 +2235,25 @@ def test_a_run_gets_more_time_for_each_team_review_in_its_flow():
         budget({n.id: n for n in [two, three]})
         == engine.RUN_TIMEOUT_S + 7 * engine.REVIEW_S
     )
+    spec = VersionSpec(instructions="x", tools=["web_search"], run_tools=True)
+    agents = {plain.agent_version_id: g.AgentInfo(spec, plain.agent_id, 1)}
+    assert budget({plain.id: plain}, agents) == engine.RUN_TIMEOUT_S + engine.TOOLS_S
+
+
+async def test_a_run_out_of_time_still_delivers_what_is_already_made(
+    client, db_session, fake_llm: FakeLLMGateway, task_app, ada, monkeypatch
+):
+    org = await org_of(client, ada)
+    x = await agent(client, ada, "X")
+    i, a, o = input_node("n"), agent_node(x), output_node("r")
+    plain = await make_flow(client, ada, [i, o], [edge(i, o, {"r": "{{n}}"})])
+    paid = await make_flow(
+        client, ada, [i, a, o],
+        [edge(i, a, {"notes": "{{n}}"}), edge(a, o, {"r": "{{text}}"})],
+    )  # fmt: skip
+    monkeypatch.setattr(engine, "RUN_TIMEOUT_S", -1.0)
+    run = await run_now(client, db_session, fake_llm, ada, plain, {"n": "hi"}, org)
+    assert (run["status"], run["result"]) == ("done", {"r": "hi"})
+    run = await run_now(client, db_session, fake_llm, ada, paid, {"n": "hi"}, org)
+    assert (run["status"], run["error_code"]) == ("failed", "run_timeout")
+    assert fake_llm.calls == []

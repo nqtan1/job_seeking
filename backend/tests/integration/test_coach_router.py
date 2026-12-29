@@ -1,6 +1,7 @@
 """/api/v1/coach through real HTTP incl. the SSE stream."""
 
 import json
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -975,3 +976,23 @@ async def test_a_blocked_request_is_answered_and_kept_but_not_read_again(
     sent = repr(fake_llm.converse_calls[-1]["turns"])
     assert "Good morning" in sent
     assert "Something awful" not in sent and "guardrail" not in sent
+
+
+async def test_stop_says_if_the_answer_was_already_stored_and_only_to_its_owner(
+    client: httpx.AsyncClient, fake_llm: FakeLLMGateway, ada, bob
+):
+    conv_id = await _conversation(client, fake_llm, ada)
+    url = f"{BASE}/{conv_id}/stop"
+
+    turn = {"turn": str(uuid4())}
+    assert (await client.post(url, headers=bob, json=turn)).status_code == 404
+    resp = await client.post(url, headers=ada, json=turn)
+    assert resp.status_code == 200 and resp.json() == {"stored": False}
+
+    fake_llm.queue_stream(PROMPT_VERSION, ["Yes."])
+    await client.post(f"{BASE}/{conv_id}/messages", headers=ada, json={"content": "?"})
+    again = {"turn": str(uuid4())}
+    assert (await client.post(url, headers=ada, json=again)).json() == {"stored": True}
+    last = (await client.get(f"{BASE}/{conv_id}/messages", headers=ada)).json()[-1]
+    seen = await client.post(url, headers=ada, json={**turn, "after": last["id"]})
+    assert seen.json() == {"stored": False}

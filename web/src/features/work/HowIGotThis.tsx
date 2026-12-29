@@ -51,6 +51,11 @@ export function HowIGotThis({ sessionId, at }: { sessionId: string; at: string }
                 {t('work.thought')}: {s.thought}
               </p>
             )}
+            {s.notes && (
+              <p className="t-ui break-words whitespace-pre-line text-soft">
+                {t('work.notes')}: {s.notes}
+              </p>
+            )}
             {line(s.inputs) && (
               <p className="t-ui break-words text-soft">
                 {t('work.given')}: {line(s.inputs)}

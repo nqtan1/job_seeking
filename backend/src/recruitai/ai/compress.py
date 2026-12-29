@@ -55,6 +55,12 @@ async def _condense(llm: LLMGateway, text: str, target: int, purpose: str) -> st
     return got.text.strip()
 
 
+def condensing_calls(text: str, budget: int) -> int:
+    """About how many model calls ``fit`` makes for this text (0 when it fits): for a caller with a
+    budget of calls. The last pass over a still-long text is not foreseen."""
+    return 0 if len(text) <= budget else len(_chunks(cut(text, CHUNK * MAX_CHUNKS)))
+
+
 async def fit(llm: LLMGateway, text: str, *, budget: int, purpose: str) -> str:
     """``text`` within ``budget`` characters. ``purpose`` says what it is and what it is for, in a
     few words ("the answer a reviewer will check"), so the model knows what matters."""

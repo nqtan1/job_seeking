@@ -309,6 +309,68 @@ test('a 409 while the agent works or waits is said in words, not as an error', a
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test('while it works you can write or stop it; several steps run at once', async () => {
+  const user = userEvent.setup()
+  let push: (s: string) => void = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start: (c) => void (push = (s) => c.enqueue(new TextEncoder().encode(s))),
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+  mocks.POST.mockResolvedValue({ data: { session_id: 's1', task_id: null } })
+  db.sessions = [session('running')]
+  renderWithApp(<WorkPage />, { at: '/work/w1', path: '/work/:id' })
+  const live = await screen.findByRole('region', { name: 'Live steps' })
+  expect(screen.getByLabelText('Message')).toHaveAttribute(
+    'placeholder',
+    'Add or correct something…',
+  )
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  act(() =>
+    push(
+      sse(ev(1, 'step', 'a', 'read_skill', 'running'), ev(2, 'step', 'b', 'split_work', 'running')),
+    ),
+  )
+  expect(await within(live).findByText('Agents worked at the same time')).toBeInTheDocument()
+  expect(within(live).getByText('Reading one of your skills')).toBeInTheDocument()
+  expect(within(live).getAllByText('running')).toHaveLength(2)
+  db.sessions = [{ ...session('failed'), reason: 'stopped', can_resume: true }]
+  await user.click(within(live).getByRole('button', { name: 'Stop' }))
+  expect(mocks.POST).toHaveBeenCalledWith('/api/v1/sessions/{session_id}/stop', {
+    params: { path: { session_id: 's1' } },
+  })
+  const note = await screen.findByText(/You stopped it/)
+  expect(note).not.toHaveClass('text-vermilion')
+  expect(note).not.toHaveTextContent('The session stopped')
+  expect(document.activeElement).not.toBe(document.body)
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(mocks.POST).toHaveBeenLastCalledWith('/api/v1/sessions/{session_id}/resume', {
+    params: { path: { session_id: 's1' } },
+  })
+})
+
+test('a partial answer offers to go further; the steps show the agent’s notes', async () => {
+  const user = userEvent.setup()
+  mocks.POST.mockResolvedValue({ data: { session_id: 's2', task_id: 't2' } })
+  db.messages = [msg('m1', 'person', 'Q?'), msg('m2', 'agent', 'Half.')]
+  db.sessions = [{ ...session('done'), stopped_by: 'steps' }]
+  db.steps = [step('a', 1, 'read_page', 'ok', { notes: 'Settled: one GPU.' })]
+  renderWithApp(<WorkPage />, { at: '/work/w1?pane=steps', path: '/work/:id' })
+  expect(await screen.findByText(/Settled: one GPU/)).toHaveTextContent('The agent’s notes')
+  expect(screen.getByText('It reached its limit. This is what it has.')).toBeInTheDocument()
+  const further = screen.getByRole('button', { name: 'Go further' })
+  mocks.GET.mockReturnValue(new Promise(() => {})) // the work is slow to be read again
+  await user.click(further)
+  await user.click(further)
+  expect(further).toBeDisabled()
+  expect(mocks.POST).toHaveBeenCalledTimes(1)
+  expect(mocks.POST).toHaveBeenCalledWith(
+    '/api/v1/works/{work_id}/messages',
+    expect.objectContaining({
+      body: { message: expect.stringMatching(/^Go further:/) },
+    }),
+  )
+})
+
 test('useRunEvents reads a session’s steps every few seconds once its stream fails twice', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
   db.steps = [
@@ -330,6 +392,30 @@ test('useRunEvents reads a session’s steps every few seconds once its stream f
       thought: 'The paper is the only source I need.',
     }),
   ])
+})
+
+test('read step by step, one failed row does not end the session; following again starts clean', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
+  db.steps = [
+    step('a', 1, 'read_page', 'acting'),
+    step('b', 2, 'read_page', 'failed', { reason: 'tool_failed' }),
+  ]
+  const { result, rerender } = renderHook(
+    ({ id }: { id: string | null }) => useRunEvents('session', id),
+    { initialProps: { id: 's1' as string | null } },
+  )
+  await waitFor(() => expect(result.current.steps).toHaveLength(2))
+  expect(result.current.state).toBe('running')
+  rerender({ id: null })
+  rerender({ id: 's1' })
+  expect(result.current).toEqual({ steps: [], state: 'connecting', error: null })
+})
+
+test('the codes a session’s step can carry are all said in words', async () => {
+  const { isReason } = await import('@/lib/reasons')
+  const codes =
+    'ai_unavailable ai_busy quota_exceeded model_unavailable repeat tool_failed denied not_configured page_unavailable ask_alone cap_reached'
+  expect(codes.split(' ').filter((c) => !isReason(c))).toEqual([])
 })
 
 test('a link from the API is only a link when it is http(s)', async () => {

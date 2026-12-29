@@ -54,6 +54,8 @@ async def owner_of(call: Call) -> Owner | None:
     session_id = getattr(call, "session_id", None)  # a work session's call
     if session_id is None:
         return None
+    if step_id := getattr(call, "step_id", None):  # several steps may run at once
+        return Owner(call.org_id, step_id=step_id)
     await bind_org(call.db, call.org_id)
     step = await repo.acting_step(call.db, org_id=call.org_id, session_id=session_id)
     return Owner(call.org_id, step_id=step) if step else None

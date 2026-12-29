@@ -4,7 +4,6 @@
 The provider SDK is imported on the first call (see ``ai/dependencies.py``)."""
 
 import array
-import asyncio
 import math
 from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager
@@ -119,7 +118,6 @@ class GeminiSpeech:
         from recruitai.ai import gemini
 
         model = self._settings.agent_model(SPEAK, SPEAK_MODEL)
-        timeout = self._settings.ai_call_timeout_s
         config = types.GenerateContentConfig(
             response_modalities=["AUDIO"],
             speech_config=types.SpeechConfig(
@@ -134,20 +132,12 @@ class GeminiSpeech:
             asked, told, made = estimate_tokens(text), 0, 0
             call.prompt_estimate = asked
             with provider_errors(*gemini._SDK_ERRORS):
-                chunks = await asyncio.wait_for(
-                    self._client.aio.models.generate_content_stream(
+                async for chunk in gemini.read_stream(
+                    self._settings,
+                    lambda: self._client.aio.models.generate_content_stream(
                         model=model, contents=text, config=config
                     ),
-                    timeout=timeout,
-                )
-                iterator = chunks.__aiter__()
-                while True:
-                    try:
-                        chunk = await asyncio.wait_for(
-                            iterator.__anext__(), timeout=timeout
-                        )
-                    except StopAsyncIteration:
-                        break
+                ):
                     if chunk.usage_metadata is not None:
                         billed, told, _ = gemini._counted(chunk.usage_metadata)
                         asked = billed or asked
