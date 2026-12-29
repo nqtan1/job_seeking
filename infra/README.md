@@ -72,6 +72,26 @@ One time per env: the plan enables `cloudkms.googleapis.com` and creates the key
 Key rings and keys cannot be deleted in GCP (`prevent_destroy` guards the key); rotation is every 90 days, old versions stay for decrypting.
 Without the apply, the new API/worker revision cannot start (`SECRETS_KMS_KEY` unset): apply first, then deploy images.
 
+## After a deploy
+CD asks `/ready` (the database answers), then runs the `recruitai-smoke` job: a job taken by the live worker, one tiny call to each text
+model, one tool call, one embedding (`backend/src/recruitai/smoke.py`). First time per env: `./deploy.sh plan <env>`, apply; until then CD
+warns and skips it. A red smoke test does not undo the deploy: read the job's log, then fix or run Rollback. It fails while the worker is
+parked (`deploy.sh down`).
+
+## The queue's tables
+Procrastinate has its own tables, outside Alembic. The migrate job upgrades them (`core/queue_schema.py`). To raise the cap on
+`procrastinate` in `backend/pyproject.toml`: one minor version per deploy; its clean-up files run at the deploy after, so a rollback still works.
+
+## Restore the database (practise it once on dev)
+Backups are daily, kept 7, with point-in-time recovery over 7 days. Restore into a **new** instance, never over the live one:
+1. `gcloud sql instances clone recruitai recruitai-restore --point-in-time '2026-01-31T09:00:00Z' --project <project>`
+2. Look at it (`gcloud sql connect` needs a public IP; from a Cloud Run job otherwise): last rows, number of users.
+3. To switch: point the host in the secret `recruitai-database-url` at the clone's private IP, redeploy api, tools, worker and the migrate job.
+   The library service takes its host from Terraform (`rag.tf`), not from that secret.
+4. Bring the clone into Terraform (`terraform import`) or copy the data back, then delete what is not used: two instances cost double.
+People who deleted their account after that moment come back with the restore: delete them again.
+The files bucket has **no** second copy (deletion must be immediate): a file deleted by mistake is gone.
+
 ## Rollback
 `rollback.yml` (workflow_dispatch). On prod, start it from a `v*` tag ("Use workflow from" = the tag): the prod
 deploy identity only accepts tag refs (`cd.tf`), so a run from `main` fails to authenticate. Prod keeps the 10
