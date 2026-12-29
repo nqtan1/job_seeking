@@ -474,44 +474,59 @@ async def stream_reply(
     storage: Storage | None = None,
     model: str | None = None,
     spoken: bool = False,
+    turn_id: UUID | None = None,
 ) -> AsyncGenerator[Event]:
     """The coach's turn as events ``(name, data)``. Bounded tool loop (ADR 0023). Refusals and the
     first model call's errors raise before the first event (problem+json). ``replace_last`` regenerates.
     ``lane``: a session per agent, so those of a flow's chat work side by side (none: they are not offered).
     ``file_ids``: files of this chat sent with the message; ``storage``: where they are looked at
     (none: only their text is read). ``model``: the person's pick; it talks, the tools keep theirs.
-    ``spoken``: the person talks and hears the answer (ADR 0093): a fast model, a short reply."""
-    busy = await turns.claim(
+    ``spoken``: the person talks and hears the answer (ADR 0093): a fast model, a short reply.
+    ``turn_id``: the web's name for this turn, to stop it by."""
+    hold = await turns.claim(
         db,
         org_id=org_id,
         conversation_id=conversation_id,
         for_s=settings.coach_turn_timeout_s + settings.ai_call_timeout_s * 2,
+        turn=turn_id,
+    )
+    reply = _reply(
+        db,
+        llm,
+        settings,
+        hold=hold,
+        content=content,
+        replace_last=replace_last,
+        language=language,
+        user_id=user_id,
+        lane=lane,
+        file_ids=file_ids,
+        storage=storage,
+        model=model,
+        spoken=spoken,
     )
     try:
-        async with aclosing(
-            _reply(
-                db,
-                llm,
-                settings,
-                org_id=org_id,
-                conversation_id=conversation_id,
-                content=content,
-                replace_last=replace_last,
-                language=language,
-                user_id=user_id,
-                lane=lane,
-                file_ids=file_ids,
-                storage=storage,
-                model=model,
-                spoken=spoken,
-            )
-        ) as events:
+        async with aclosing(turns.watched(reply, db, hold)) as events:
             async for event in events:
                 yield event
+    except turns.TurnStopped:
+        await _take_back(db, storage, hold)
+        raise
     finally:
-        await turns.release(
-            db, org_id=org_id, conversation_id=conversation_id, until=busy
-        )
+        await turns.release(db, hold)
+
+
+async def _take_back(
+    db: AsyncSession, storage: Storage | None, hold: turns.Hold
+) -> None:
+    """A stopped turn leaves nothing: its cards are cancelled, the files it made removed."""
+    await db.rollback()
+    cards = [c.model_dump(mode="json") for c in hold.cards]
+    await actions.drop_pending(db, org_id=hold.org_id, metas=[{"actions": cards}])
+    await db.commit()
+    home = files.Home(hold.org_id, hold.conversation_id)
+    for file_id in hold.made if storage else []:
+        await files.remove(db, cast(Storage, storage), home, file_id)
 
 
 _BLOCKED_REPLY: dict[Language, str] = {
@@ -560,8 +575,7 @@ async def _reply(
     llm: LLMGateway,
     settings: Settings,
     *,
-    org_id: UUID,
-    conversation_id: UUID,
+    hold: turns.Hold,
     content: str | None,
     replace_last: bool,
     language: Language,
@@ -573,6 +587,7 @@ async def _reply(
     spoken: bool,
 ) -> AsyncGenerator[Event]:
     """``stream_reply`` once the conversation is ours."""
+    org_id, conversation_id = hold.org_id, hold.conversation_id
     check_choice(settings, model)
     turn = await _turn_input(
         db,
@@ -620,7 +635,10 @@ async def _reply(
     if turn.hidden:
         degraded.append("sensitive_hidden")
     state = _TurnState(
-        degraded=degraded, read_untrusted=_read_untrusted(turn.files, prompt, history)
+        degraded=degraded,
+        read_untrusted=_read_untrusted(turn.files, prompt, history),
+        proposals=hold.cards,
+        made=hold.made,
     )
     if spoken:
         # never "low": the fast model then skips its thinking at times and says it aloud instead
@@ -640,8 +658,7 @@ async def _reply(
             speaker,
             prompt,
             state,
-            org_id=org_id,
-            conversation_id=conversation_id,
+            hold=hold,
             content=content,
             replaced=turn.replaced,
             own=[f.id for f in turn.own],
@@ -1199,8 +1216,7 @@ async def _store_reply(
     prompt: Prompt,
     state: _TurnState,
     *,
-    org_id: UUID,
-    conversation_id: UUID,
+    hold: turns.Hold,
     content: str,
     replaced: list[Message],
     own: list[UUID],
@@ -1247,6 +1263,8 @@ async def _store_reply(
     )
     if meta.usage:
         yield "usage", meta.usage.model_dump()
+    org_id, conversation_id = hold.org_id, hold.conversation_id
+    await turns.check(db, hold, lock=True)
     if replaced:
         await actions.drop_pending(db, org_id=org_id, metas=[m.meta for m in replaced])
         removed = await repository.delete_messages(

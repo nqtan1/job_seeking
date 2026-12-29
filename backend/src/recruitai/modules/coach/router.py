@@ -11,6 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.ai.dependencies import get_lane, get_llm_gateway
@@ -31,7 +32,7 @@ from recruitai.core.logging import get_context
 from recruitai.core.ratelimit import limit_ai
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
-from recruitai.modules.coach import actions, ratings, service
+from recruitai.modules.coach import actions, ratings, service, turns
 from recruitai.modules.coach.models import Conversation
 from recruitai.modules.coach.schemas import (
     ActionDecision,
@@ -366,6 +367,7 @@ async def send_message(
     settings: Annotated[Settings, Depends(get_settings)],
     lane: Annotated[Lane, Depends(get_lane)],
     storage: Annotated[Storage, Depends(get_storage_dependency)],
+    turn: UUID | None = None,  # the caller's name for this turn, to stop it by
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -382,8 +384,44 @@ async def send_message(
             user_id=ctx.user_id,
             lane=lane,
             storage=storage,
+            turn_id=turn,
         )
     )
+
+
+class StopIn(BaseModel):
+    turn: UUID  # the ``turn`` the message was sent with
+    after: UUID | None = None  # the last message the person had seen
+
+
+class StopOut(BaseModel):
+    stored: bool  # too late: the answer is in the chat
+
+
+@router.post(
+    "/conversations/{conversation_id}/stop",
+    response_model=StopOut,
+    responses=problem_responses(Unauthorized, NotFound),
+)
+async def stop_turn(
+    conversation_id: UUID,
+    body: StopIn,
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StopOut:
+    """Stop the answer being written here: it is not stored and its cards are dropped. A line that
+    only drops does not stop it."""
+    await service.get_conversation(
+        db, org_id=ctx.org_id, conversation_id=conversation_id
+    )
+    stored = await turns.stop(
+        db,
+        org_id=ctx.org_id,
+        conversation_id=conversation_id,
+        turn=body.turn,
+        after=body.after,
+    )
+    return StopOut(stored=stored)
 
 
 @router.post(
@@ -409,6 +447,7 @@ async def regenerate(
     lane: Annotated[Lane, Depends(get_lane)],
     storage: Annotated[Storage, Depends(get_storage_dependency)],
     body: RegenerateIn | None = None,
+    turn: UUID | None = None,
 ) -> StreamingResponse:
     return await _stream(
         service.stream_reply(
@@ -424,6 +463,7 @@ async def regenerate(
             user_id=ctx.user_id,
             lane=lane,
             storage=storage,
+            turn_id=turn,
         )
     )
 

@@ -98,7 +98,7 @@ async def test_generate_returns_parsed_and_records_one_ai_call(db_session):
     assert row.status == "ok"
     assert row.input_tokens == 10
     assert row.output_tokens == 5
-    assert row.model == "gemini-2.5-flash-lite"
+    assert row.model == "gemini-3.5-flash-lite"
 
 
 async def test_retries_on_server_error_then_succeeds(db_session, monkeypatch):
@@ -342,7 +342,7 @@ async def test_stream_failure_mid_reply_is_a_clean_error_and_the_call_is_marked_
     db_session,
 ):
     org_id, user_id = await _org_user(db_session)
-    gateway, _ = _stream_gateway(
+    gateway, client = _stream_gateway(
         db_session, org_id, user_id, _gemini_chunks("Bon", fail=ServerError(503, {}))
     )
     got: list[str] = []
@@ -352,6 +352,7 @@ async def test_stream_failure_mid_reply_is_a_clean_error_and_the_call_is_marked_
         ):
             got.append(chunk)
     assert got == ["Bon"] and err.value.code == "ai_unavailable"
+    client.aio.models.generate_content_stream.assert_awaited_once()  # never asked again
     row = (
         await db_session.execute(select(AiCall).where(AiCall.user_id == user_id))
     ).scalar_one()
@@ -625,3 +626,56 @@ async def test_a_safety_refusal_is_blocked_not_an_outage(db_session):
 
     with pytest.raises(AiBlocked), provider_errors(Refused):
         raise Refused
+
+
+async def _refused_at_first_read():
+    """With no tools the SDK sends the request only when the reply is first read."""
+    raise ClientError(429, {})
+    yield
+
+
+async def test_a_busy_model_is_asked_again_before_the_first_chunk(
+    db_session, monkeypatch
+):
+    from recruitai.ai.gateway import UserTurn
+
+    monkeypatch.setattr("recruitai.ai.gemini.asyncio.sleep", AsyncMock())
+    org_id, user_id = await _org_user(db_session)
+    gateway, client = _stream_gateway(db_session, org_id, user_id, None)
+    opened = client.aio.models.generate_content_stream
+    opened.side_effect = [_refused_at_first_read(), _gemini_chunks("Bon")]
+    said = gateway.stream(system="s", parts=[], feature="coach@1")
+    assert [c async for c in said] == ["Bon"]
+
+    # a chat turn is asked again by the chat itself, once for every vendor: never by both
+    opened.side_effect = [ClientError(429, {})]
+    turn = gateway.converse(
+        system="s", turns=[UserTurn("hi")], tools=[], feature="coach@1"
+    )
+    with pytest.raises(UpstreamUnavailable):
+        [e async for e in turn]
+    assert opened.await_count == 3
+
+
+async def test_a_cut_answer_is_logged_and_a_blocked_search_says_so(db_session, caplog):
+    from recruitai.core.errors import AiBlocked
+
+    def ended(reason):
+        return types.GenerateContentResponse(
+            candidates=[types.Candidate(finish_reason=reason)]
+        )
+
+    async def answer():
+        yield ended(types.FinishReason.MAX_TOKENS)
+
+    org_id, user_id = await _org_user(db_session)
+    gateway, client = _stream_gateway(db_session, org_id, user_id, answer())
+    async for _ in gateway.stream(system="s", parts=[], feature="coach@1"):
+        pass
+    assert "ai answer cut at the output limit" in caplog.messages
+
+    client.aio.models.generate_content = AsyncMock(
+        return_value=ended(types.FinishReason.SAFETY)
+    )
+    with pytest.raises(AiBlocked):
+        await gateway.ground(query="q", system="s", feature="flow_web_search@3")

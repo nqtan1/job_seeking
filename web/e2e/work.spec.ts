@@ -67,3 +67,38 @@ test('a request with several parts: its to-do list is worked through and kept wi
   await expect(page.getByText('A scripted report.', { exact: false }).last()).toBeVisible()
   await expectNoA11yViolations(page)
 })
+
+test('Work: write to the agent while it works, stop it, let it go on', async ({ page }) => {
+  await signUp(page, 'harness')
+  await page.goto('/work')
+  await page.getByLabel('What is this work about?').fill('Two options')
+  await page.getByRole('button', { name: 'Start a work' }).click()
+  const box = page.getByLabel('Message')
+  await box.fill('Compare A and B [compare]')
+  await box.press('Enter')
+  const stop = page.getByRole('button', { name: 'Stop', exact: true })
+  await expect(stop).toBeVisible()
+  await box.fill('Add Lyon')
+  if (narrow(page)) await page.getByRole('button', { name: 'Send', exact: true }).click()
+  else await box.press('Enter')
+  await expect(page.getByText('Add Lyon')).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  await stop.click()
+  const go = page.getByRole('button', { name: 'Continue', exact: true })
+  await expect(go).toBeVisible()
+  await expect(stop).toBeHidden()
+  await expectNoA11yViolations(page)
+  await go.click()
+  await expect(page.getByText('Compared with Lyon', { exact: false })).toBeVisible({
+    timeout: 25_000,
+  })
+  await expect(page.getByRole('link', { name: 'source' }).first()).toBeVisible()
+
+  await openPane(page)
+  await page
+    .getByRole('complementary', { name: 'Sources and steps' })
+    .getByRole('button', { name: 'How I got this' })
+    .click()
+  await expect(page.getByText('Settled: option A exists.', { exact: false }).first()).toBeVisible()
+})

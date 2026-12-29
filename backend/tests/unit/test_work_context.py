@@ -1,3 +1,4 @@
+import re
 import time
 from types import SimpleNamespace
 
@@ -63,6 +64,16 @@ def test_older_steps_become_a_digest_block_instead_of_being_dropped():
     )
 
 
+def test_a_skill_that_does_not_fit_is_named_never_cut():
+    from recruitai.modules.work.context import SKILLS_CHARS, skills_block
+
+    whole = ("Letters", "Be brief.")
+    assert skills_block([whole]) == ("## Letters\nBe brief.", False)
+    shown, more = skills_block([("Long", "word " * SKILLS_CHARS), whole])
+    assert more and "## Letters\nBe brief." in shown and "- Long: word" in shown
+    assert len(shown) < 600
+
+
 def test_links_come_back_whole_and_invented_ones_do_not():
     long = [f"https://search.example.test/{n}{'r' * 120}" for n in range(12)]
     short = short_addresses(" ".join(long))
@@ -74,6 +85,29 @@ def test_links_come_back_whole_and_invented_ones_do_not():
         "seen http://a.test/x",
     )
     assert known == "[a](http://a.test/x) b c "
+    # no other way to write one gets through, bare or in a reference
+    leak = known_links(
+        "see https://made.test/?cv=secret, <https://made.test/secret> [x][1]\n[1]: http://www.made.test/secret "
+        "but https://a.test/x.",
+        "seen http://a.test/x",
+    )
+    assert "secret" not in leak and "http" not in leak.split("but")[0]
+    assert leak.endswith("https://a.test/x.")
+    for leak in (
+        "www.made.test/?d=SECRET", "[x](//made.test/?d=SECRET)", "[x](/\\made.test/SECRET)",
+        "[x](https&#58;//made.test/?d=SECRET)", "[x](https\\://made.test/?d=SECRET)",
+        "[a [b]](<//made.test/SECRET>)", "[x]: //made.test/SECRET", "HTTPS://made.test/SECRET",
+        '{"url": "https:\\/\\/made.test/?d=SECRET"}', "[x](mailto:a@made.test?body=SECRET)",
+        "[x]: https://sources.example/1//made.test/SECRET", "> [x](\n> //made.test/SECRET)",
+        "a_www.made.test/SECRET_",
+    ):  # fmt: skip
+        kept = known_links(leak, "seen http://a.test/x")
+        assert "SECRET" not in kept or not re.search(
+            r"https?:|www\.|\]\(|\]:|<(?!//)", kept, re.IGNORECASE
+        ), (leak, kept)
+    fine = "[b](/library/1) `curl http://localhost:8000/x` R&D 50&amp;"
+    assert known_links(fine) == fine
     start = time.monotonic()
-    known_links("[" * 50_000)
+    for hostile in ("[", "](", "&#", "www.", "<", '"url": "'):
+        known_links(hostile * 20_000)
     assert time.monotonic() - start < 1

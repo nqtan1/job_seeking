@@ -23,6 +23,7 @@ from tests.integration.test_coach_service import _inbox_items
 from tests.integration.test_flows import (
     BASE,
     edge,
+    end_event,
     input_node,
     make_flow,
     org_of,
@@ -314,6 +315,7 @@ async def test_the_sweeps_leave_a_review_alone_until_14_days_then_cancel_it(
     run = (await client.get(f"{BASE}/flow-runs/{run_id}", headers=ada)).json()
     assert (run["status"], run["error_code"]) == ("cancelled", "review_expired")
     assert review_step(run)["error_code"] == "review_expired"
+    assert await end_event(db_session, org, run_id) == ("error", "review_expired")
     assert (await _inbox_items(db_session, org))[-1][0] == (
         "F: review not done in 14 days, run cancelled."
     )

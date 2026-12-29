@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.db import rows_affected
@@ -41,11 +41,19 @@ async def add_work(
 
 
 async def get_work(
-    db: AsyncSession, *, org_id: UUID, work_id: UUID, lock: bool = False
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    work_id: UUID,
+    lock: bool = False,
+    wait: bool = True,
 ) -> Work | None:
-    """``lock``: hold the row until commit (one message at a time on a work)."""
+    """``lock``: hold the row until commit (one message at a time on a work). Not ``wait``: None when
+    another one holds it."""
     query = select(Work).where(Work.org_id == org_id, Work.id == work_id)
-    return await db.scalar(query.with_for_update() if lock else query)
+    return await db.scalar(
+        query.with_for_update(skip_locked=not wait) if lock else query
+    )
 
 
 async def delete_work(db: AsyncSession, *, org_id: UUID, work: Work) -> None:
@@ -208,15 +216,6 @@ async def parts_of(
     return [(s, step) for s, step in (await db.execute(query)).all()]
 
 
-async def lock_session(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> None:
-    """Hold the session's row until commit: its agents end one after the other."""
-    await db.execute(
-        select(WorkSession.id)
-        .where(WorkSession.org_id == org_id, WorkSession.id == session_id)
-        .with_for_update()
-    )
-
-
 async def live_sessions(
     db: AsyncSession, *, org_id: UUID, user_id: UUID | None, limit: int
 ) -> list[tuple[UUID, str, UUID, str, datetime, UUID | None, str | None]]:
@@ -256,11 +255,20 @@ async def live_sessions(
 
 
 async def session_status(
-    db: AsyncSession, *, org_id: UUID, session_id: UUID
+    db: AsyncSession, *, org_id: UUID, session_id: UUID, lock: bool = False
 ) -> str | None:
+    """``lock``: on the session's row until the caller commits, so that a stop or a resume lands before
+    what the caller does next, or after it. Taken before any of its steps (one order, no deadlock)."""
+    query = select(WorkSession.status).where(
+        WorkSession.org_id == org_id, WorkSession.id == session_id
+    )
+    return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def step_state(db: AsyncSession, *, org_id: UUID, step_id: UUID) -> str | None:
     return await db.scalar(
-        select(WorkSession.status).where(
-            WorkSession.org_id == org_id, WorkSession.id == session_id
+        select(SessionStep.state).where(
+            SessionStep.org_id == org_id, SessionStep.id == step_id
         )
     )
 
@@ -301,9 +309,91 @@ async def stale_running(
     return [(o, i) for o, i in rows.all()]
 
 
-async def add_step(db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int) -> None:
-    db.add(SessionStep(org_id=org_id, session_id=session_id, n=n))
+_JOB = (
+    "SELECT 1 FROM procrastinate_jobs j WHERE j.args->>'session_id' = sessions.id::text"
+)
+_NO_JOB = text(f"NOT EXISTS ({_JOB} AND j.status IN ('todo', 'doing'))")
+# its reviewer's job died with the worker before anyone was told (``task_runs`` still says queued)
+_NO_REVIEW = text(
+    f"EXISTS ({_JOB} AND j.task_name = 'work:review_step' AND j.status = 'failed' AND EXISTS ("
+    "SELECT 1 FROM task_runs t WHERE t.id::text = j.args->>'task_run_id' AND t.status = 'queued'))"
+)
+
+
+async def without_job(db: AsyncSession, *, status: str) -> list[tuple[UUID, UUID]]:
+    """(org, session) of every ``running`` session no job will move on, or of every ``waiting`` one whose
+    reviewer agent died: a worker was killed. Every org (the sweep has lifted the org filter)."""
+    rows = await db.execute(
+        select(WorkSession.org_id, WorkSession.id).where(
+            WorkSession.status == status,
+            _NO_JOB if status == "running" else _NO_REVIEW,
+        )
+    )
+    return [(o, i) for o, i in rows.all()]
+
+
+async def close_review_job(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> None:
+    """The person is told instead: the dead reviewer's task ends, so it is found once only."""
+    await db.execute(
+        text(
+            "UPDATE task_runs t SET status = 'failed', error_code = 'review_failed'"
+            " FROM procrastinate_jobs j WHERE t.id::text = j.args->>'task_run_id'"
+            " AND j.task_name = 'work:review_step' AND j.args->>'session_id' = :s"
+            " AND t.status = 'queued' AND t.org_id = :o"
+        ),
+        {"s": str(session_id), "o": org_id},
+    )
+
+
+async def add_step(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID, n: int, **values: Any
+) -> SessionStep:
+    step = SessionStep(org_id=org_id, session_id=session_id, n=n, **values)
+    db.add(step)
     await db.flush()
+    await db.refresh(step)
+    return step
+
+
+async def fail_open_steps(
+    db: AsyncSession, *, org_id: UUID, session_id: UUID, reason: str
+) -> None:
+    """The steps still under way when their session ends (several reads can run at once)."""
+    await db.execute(
+        update(SessionStep)
+        .where(
+            SessionStep.org_id == org_id,
+            SessionStep.session_id == session_id,
+            SessionStep.state.in_(
+                ("queued", "planning", "planned", "acting", "waiting")
+            ),
+        )
+        .values(state="failed", reason=reason, ended_at=func.now())
+    )
+
+
+async def last_notes(
+    db: AsyncSession, *, org_id: UUID, work_id: UUID, before: UUID, not_reason: str
+) -> str:
+    """The newest working notes the work's earlier sessions left ("" when none), but never those of a
+    session that ended with ``not_reason``, nor of an agent that did a part."""
+    notes = SessionStep.plan["notes"].astext
+    found = await db.scalar(
+        select(notes)
+        .join(WorkSession, WorkSession.id == SessionStep.session_id)
+        .where(
+            SessionStep.org_id == org_id,
+            WorkSession.org_id == org_id,
+            WorkSession.work_id == work_id,
+            WorkSession.id < before,
+            WorkSession.parent_id.is_(None),
+            func.coalesce(WorkSession.reason, "") != not_reason,
+            func.coalesce(notes, "") != "",
+        )
+        .order_by(SessionStep.id.desc())
+        .limit(1)
+    )
+    return found or ""
 
 
 async def steps(

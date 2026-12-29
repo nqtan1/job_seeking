@@ -38,6 +38,13 @@ async def queue_run(client, who, flow) -> UUID:
     return UUID(r.json()["id"])
 
 
+async def lose_job(db, run_id: UUID) -> None:
+    await db.execute(
+        text("DELETE FROM procrastinate_jobs WHERE args->>'run_id' = :r"),
+        {"r": str(run_id)},
+    )
+
+
 async def status_of(db, org, run_id) -> str:
     db.expire_all()
     return (await repo.get_run(db, org_id=org, run_id=run_id)).status
@@ -76,25 +83,36 @@ async def test_a_queued_run_whose_job_was_lost_is_failed_but_a_fresh_one_is_not(
 ):
     org = await org_of(client, ada)
     flow = await simple_flow(client, ada)
-    old, fresh = await queue_run(client, ada, flow), await queue_run(client, ada, flow)
-    await db_session.execute(
-        text(
-            "UPDATE flow_runs SET updated_at = now() - interval '2 hours' WHERE id = :i"
-        ),
-        {"i": old},
-    )
-    await db_session.commit()
 
-    assert (
-        await flow_runs.fail_stale_runs(
+    async def age(run_id: UUID) -> None:
+        await db_session.execute(
+            text(
+                "UPDATE flow_runs SET updated_at = now() - interval '2 hours'"
+                " WHERE id = :i"
+            ),
+            {"i": run_id},
+        )
+        await db_session.commit()
+
+    async def sweep() -> int:
+        return await flow_runs.fail_stale_runs(
             db_session, now=datetime.now(UTC), abandoned_after=timedelta(minutes=10)
         )
-        == 1
-    )
+
+    old, fresh = await queue_run(client, ada, flow), await queue_run(client, ada, flow)
+    await lose_job(db_session, old)
+    await lose_job(db_session, fresh)
+    await age(old)
+    assert await sweep() == 1
     assert await status_of(db_session, org, old) == "failed"
     assert await status_of(db_session, org, fresh) == "queued"
     run = await repo.get_run(db_session, org_id=org, run_id=old)
     assert run.error_code == "worker_stopped"
+
+    behind = await queue_run(client, ada, flow)  # keeps its job: it waits its turn
+    await age(behind)
+    assert await sweep() == 0
+    assert await status_of(db_session, org, behind) == "queued"
 
 
 async def test_parked_schedules_do_not_starve_newer_ones(
@@ -331,6 +349,7 @@ async def test_failed_started_runs_are_reported_once_on_the_parent(
         ),
         {"i": third},
     )
+    await lose_job(db_session, third)
     await db_session.commit()
     await flow_runs.fail_stale_runs(  # the last one dies with its worker
         db_session, now=datetime.now(UTC), abandoned_after=timedelta(minutes=10)

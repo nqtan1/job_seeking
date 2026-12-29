@@ -5,6 +5,7 @@ import {
   createConversation,
   fetchMessages,
   regenerateReply,
+  stopTurn,
   streamMessage,
   type Citation,
   type OnEvent,
@@ -14,7 +15,7 @@ import { cardFromEvent, saveLiveActions, type ActionCardData } from './actions'
 import type { Context, Step, Usage } from './activity'
 import type { TeamCheckData } from './FlowTeam'
 import { uploadFile, useDraftFiles } from './files'
-import { StreamCut } from './lib'
+import { replyTo, StreamCut } from './lib'
 import { useT } from '@/i18n'
 import { useModelChoice } from '@/lib/useModelChoice'
 
@@ -111,20 +112,8 @@ const cut = (e: unknown) => e instanceof StreamCut || e instanceof TypeError
 
 type Stored = { id: string; role: string; content: string }
 
-/** This turn's reply among the stored messages: it follows what was asked, after `before` (the last
- *  message until now, so an older identical pair is not taken for it). */
-function replyTo(m: Stored[], user: string, before: string | undefined, sure: boolean) {
-  const from = m.findIndex((x) => x.id === before) + 1
-  // the server trims a message and hides card numbers in it: after a cut, the new one is ours
-  const asked = m.findLastIndex(
-    (x, i) => x.role === 'user' && i >= from && (sure || x.content === user),
-  )
-  const reply = asked < 0 ? undefined : m[asked + 1]
-  return reply?.role === 'assistant' ? reply : undefined
-}
-
 /** The stream broke: the server may have finished the turn anyway. Look once, or until it is there
- *  when the line was cut (not refused). */
+ *  when the line was cut (not refused); the reply counts only if this turn wrote it (`replyTo`). */
 async function storedReply(
   qc: QueryClient,
   cid: string,
@@ -153,9 +142,10 @@ async function storedReply(
 
 /** Who hears a spoken turn (ADR 0093): its chat, its words as they come, then how it ended. */
 export type Hearer = { onChat: (id: string) => void; onText: (text: string) => void }
-export type Reply = { cards: number; error?: unknown }
+/** `stored`: it was stopped too late, the turn is in the chat. */
+export type Reply = { cards: number; error?: unknown; stored?: boolean }
 
-type Start = (id: string, onEvent: OnEvent, signal: AbortSignal) => Promise<void>
+type Start = (id: string, onEvent: OnEvent, signal: AbortSignal, turn: string) => Promise<void>
 
 /** The files did not arrive, so the message was never sent: no reply to look for. */
 class UploadFailed extends Error {}
@@ -163,8 +153,10 @@ class UploadFailed extends Error {}
 /** Upload the message's files, then send it: the chat shows both as one step. */
 const sendWithFiles =
   (content: string, files: File[], model: string | undefined, t: ReturnType<typeof useT>): Start =>
-  async (id, onEvent, signal) => {
-    if (!files.length) return streamMessage(id, content, onEvent, signal, [], model)
+  async (id, onEvent, signal, turn) => {
+    const send = (ids: string[]) =>
+      streamMessage(id, content, onEvent, signal, ids, model, false, turn)
+    if (!files.length) return send([])
     const step = { id: 'files', label: t('coach.files.sending') }
     onEvent('step', { ...step, status: 'running' })
     const ids: string[] = []
@@ -175,7 +167,7 @@ const sendWithFiles =
       throw new UploadFailed('', { cause: e })
     }
     onEvent('step', { ...step, label: t('coach.files.uploaded'), status: 'done' })
-    return streamMessage(id, content, onEvent, signal, ids, model)
+    return send(ids)
   }
 
 /** The chat a new one's first message goes to. A failed first message is tried again in the same
@@ -192,6 +184,50 @@ function useOpening() {
     opened.current = undefined
   }
   return { open, forget }
+}
+
+/** What the caller and a spoken turn take from the events, as `show` draws them. */
+function follow(hearer: Hearer | undefined, show: OnEvent) {
+  const got = { cards: [] as ActionCardData[], messageId: '', answer: '' }
+  const on: OnEvent = (name, data) => {
+    if (name === 'proposal') got.cards.push(cardFromEvent(data))
+    if (name === 'step') hearer?.onText('\n\n') // say what came before it now
+    if (name === 'notice' && data.code === 'blocked') {
+      got.answer = '' // the guardrail's reply takes the place of what had come
+      hearer?.onText('\n\n')
+    }
+    if (name === 'done') got.messageId = String(data.message_id ?? '')
+    if (name === 'token') {
+      got.answer += String(data.text ?? '')
+      hearer?.onText(String(data.text ?? ''))
+    }
+    show(name, data)
+  }
+  return { got, on }
+}
+
+type Turn = { id: string; abort: AbortController; cid?: string; stored?: Promise<boolean> }
+
+/** Stop the turn on its way: the request is let go and the server told, so nothing is stored.
+ *  Leaving the page only lets go, as a dropped line does: the answer is still written. */
+function useStopper() {
+  const turn = useRef<Turn>(undefined)
+  const before = useRef<string>(undefined)
+  useEffect(() => () => turn.current?.abort.abort(), [])
+  const begin = (cid: string | undefined, last: string | undefined): Turn => {
+    before.current = last
+    return (turn.current = { id: crypto.randomUUID(), abort: new AbortController(), cid })
+  }
+  const end = () => {
+    turn.current = undefined
+  }
+  const stop = () => {
+    const now = turn.current
+    if (!now || now.abort.signal.aborted) return
+    now.abort.abort()
+    if (now.cid) now.stored = stopTurn(now.cid, now.id, before.current).catch(() => false)
+  }
+  return { begin, end, stop }
 }
 
 /** The last finished answer, for a screen reader: said once, not token by token. A new chat's
@@ -222,10 +258,8 @@ function useRun(
   const [pending, setPending] = useState<Pending>()
   const [error, setError] = useState<unknown>()
   const [said, setSaid] = useSaid()
-  const abort = useRef<AbortController>(undefined)
+  const stopper = useStopper()
   const opening = useOpening()
-
-  useEffect(() => () => abort.current?.abort(), [])
 
   const land = opened ?? ((id, said) => navigate(`/chat/${id}`, { replace: true, state: { said } }))
 
@@ -241,58 +275,51 @@ function useRun(
     if (pending) return { cards: 0 }
     setError(undefined)
     setPending(fresh(user, files, replacing))
-    abort.current = new AbortController()
-    const cards: ActionCardData[] = []
-    let messageId = ''
-    let answer = ''
-    let cid = conversationId
+    const { got, on } = follow(hearer, (name, data) =>
+      setPending((p) => p && applyEvent(p, name, data)),
+    )
     const before = qc.getQueryData<Stored[]>(['messages', conversationId])?.at(-1)?.id
-    try {
-      const id = conversationId ?? (await opening.open(about))
-      cid = id
-      hearer?.onChat(id)
-      await start(
-        id,
-        (name, data) => {
-          if (name === 'proposal') cards.push(cardFromEvent(data))
-          if (name === 'step') hearer?.onText('\n\n') // say what came before it now
-          if (name === 'notice' && data.code === 'blocked') {
-            answer = '' // the guardrail's reply takes the place of what had come
-            hearer?.onText('\n\n')
-          }
-          if (name === 'done') messageId = String(data.message_id ?? '')
-          if (name === 'token') {
-            answer += String(data.text ?? '')
-            hearer?.onText(String(data.text ?? ''))
-          }
-          setPending((p) => p && applyEvent(p, name, data))
-        },
-        abort.current.signal,
-      )
-      if (cards.length && messageId) saveLiveActions(qc, id, messageId, cards)
-      await Promise.all([
+    const turn = stopper.begin(conversationId, before)
+    const reload = (id: string) =>
+      Promise.all([
         qc.invalidateQueries({ queryKey: ['messages', id] }),
         qc.invalidateQueries({ queryKey: ['conversations'] }),
       ])
+    try {
+      const id = conversationId ?? (await opening.open(about))
+      turn.cid = id
+      hearer?.onChat(id)
+      await start(id, on, turn.abort.signal, turn.id)
+      if (got.cards.length && got.messageId) saveLiveActions(qc, id, got.messageId, got.cards)
+      await reload(id)
       setPending(undefined)
-      setSaid(answer)
-      if (!conversationId) land(id, answer)
-      return { cards: cards.length }
+      setSaid(got.answer)
+      if (!conversationId) land(id, got.answer)
+      return { cards: got.cards.length }
     } catch (e) {
-      const stopped = abort.current?.signal.aborted // a stop is not an error
-      if (stopped) opening.forget() // the server may still answer there
+      const stopped = turn.abort.signal.aborted // a stop is not an error
+      // "too late" counts only if the reply is this turn's (Telegram may have stored another)
+      if (
+        (await turn.stored) &&
+        (await storedReply(qc, turn.cid!, user, before, false, undefined))
+      ) {
+        await reload(turn.cid!)
+        setPending(undefined)
+        if (!conversationId) land(turn.cid!, '')
+        return { cards: got.cards.length, stored: true }
+      }
       // said while we look: a wheel that turns and says nothing looks broken
       if (!stopped && cut(e)) setPending((p) => p && { ...p, notices: [...p.notices, 'line_lost'] })
       const stored =
-        !stopped && cid && !(e instanceof UploadFailed)
-          ? await storedReply(qc, cid, user, before, cut(e), abort.current?.signal)
+        !stopped && turn.cid && !(e instanceof UploadFailed)
+          ? await storedReply(qc, turn.cid, user, before, cut(e), turn.abort.signal)
           : undefined
       setPending(undefined)
       if (stored) {
         setSaid(stored.content)
-        hearer?.onText(stored.content.slice(answer.length)) // what the cut line kept back
-        if (!conversationId) land(cid!, stored.content)
-        return { cards: cards.length }
+        hearer?.onText(stored.content.slice(got.answer.length)) // what the cut line kept back
+        if (!conversationId) land(turn.cid!, stored.content)
+        return { cards: got.cards.length }
       }
       // a spoken turn that is stopped goes on in the person's next words, not in the box
       if (!replacing && !(hearer && stopped)) {
@@ -301,11 +328,12 @@ function useRun(
       const why = e instanceof UploadFailed ? e.cause : e
       if (!stopped && !hearer) setError(why)
       return { cards: 0, error: stopped ? undefined : why }
+    } finally {
+      stopper.end()
     }
   }
 
-  const stop = () => abort.current?.abort()
-  return { run, stop, pending, error, said }
+  return { run, stop: stopper.stop, pending, error, said }
 }
 
 /** A chat's turns, and what is typed in the box meanwhile. `opened`: a new chat's first
@@ -325,9 +353,10 @@ export function useChatTurn(
   const draft = useDraftFiles()
   const choice = useModelChoice()
   const about = { job_id: draftJob, agent_id: agentId, flow_id: flowId ?? undefined, scope }
+  // beside what was typed or picked meanwhile
   const back = (user: string, files: File[]) => {
-    setText(user)
-    draft.reset(files)
+    setText((now) => (now ? `${user}\n${now}` : user))
+    draft.restore(files)
   }
   const { run, stop, pending, error, said } = useRun(conversationId, about, back, opened)
   const end = useEndInView(messages, pending)
@@ -347,15 +376,16 @@ export function useChatTurn(
       content,
       [],
       false,
-      (id, onEvent, signal) => streamMessage(id, content, onEvent, signal, [], choice.model, true),
+      (id, onEvent, signal, turn) =>
+        streamMessage(id, content, onEvent, signal, [], choice.model, true, turn),
       hearer,
     )
   }
 
   const regenerate = (userText: string) =>
     conversationId &&
-    void run(userText, [], true, (id, onEvent, signal) =>
-      regenerateReply(id, onEvent, signal, choice.model),
+    void run(userText, [], true, (id, onEvent, signal, turn) =>
+      regenerateReply(id, onEvent, signal, choice.model, turn),
     )
 
   return { text, setText, draft, choice, pending, error, said, end, stop, send, say, regenerate }

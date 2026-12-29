@@ -22,6 +22,7 @@ AGENTS = (
     "interview_prep",
     "fit",
     "cv_review",
+    "diary",
     "letter",
     "letter_assist",
     "coach",
@@ -158,8 +159,8 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     google_cloud_project: str | None = None
     google_cloud_location: str | None = None
-    gemini_flash_lite: str = "gemini-2.5-flash-lite"
-    gemini_flash: str = "gemini-2.5-flash"
+    gemini_flash_lite: str = "gemini-3.5-flash-lite"
+    gemini_flash: str = "gemini-3.8-flash"
     # The library's knowledge index (ADR 0058): a change re-indexes beside the old index, then switches.
     embed_model: str = "gemini-embedding-001"
     # Not served from the "eu" multi-region (Vertex answers 404, dev 2026-12-20), so it has its own EU location.

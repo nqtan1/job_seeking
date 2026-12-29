@@ -372,6 +372,8 @@ async def try_it(
             db, llm, org_id=org_id, user_id=user_id, job_id=job_id, agent_id=agent_id
         ),
         on_event=on_event,
+        picks=runner.QUICK_PICKS,
+        rounds=runner.QUICK_ROUNDS,
     )
 
 

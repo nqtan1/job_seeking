@@ -62,7 +62,9 @@ class SessionIn(BaseModel):
 
 class SessionStarted(BaseModel):
     session_id: UUID
-    task_id: UUID
+    task_id: UUID | None = Field(
+        description="Null when the message joined the session already running."
+    )
 
 
 class WorksOut(BaseModel):
@@ -89,7 +91,10 @@ class SessionOut(BaseModel):
     status: Literal["running", "waiting", "done", "failed"]
     reason: str | None = Field(description="Why it stopped: a reason code, or null.")
     stopped_by: Literal["steps", "ai_uses", "minutes", "eur"] | None = Field(
-        description="The limit it reached, if one stopped it."
+        description="The limit it reached, if any. On a `done` session: it answered with what it had."
+    )
+    can_resume: bool = Field(
+        False, description="It failed or was stopped, and can go on from its last step."
     )
     ai_uses: int
     created_at: datetime
@@ -136,6 +141,9 @@ class SessionStepOut(BaseModel):
     tool_id: str | None
     thought: str = Field(
         description="What the model reasoned before choosing this step."
+    )
+    notes: str = Field(
+        description="The agent's working notes at this step (what is settled, what is open), or empty."
     )
     reason: str | None = Field(description="A reason code, or a tool's own error code.")
     inputs: dict[str, str] = Field(description="What the step gives its tool.")

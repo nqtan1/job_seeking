@@ -15,7 +15,13 @@ from recruitai.ai.prompts import helper
 from recruitai.ai.text import addresses, fence, known_links
 from recruitai.config import Settings
 from recruitai.core import tools as registry
-from recruitai.core.errors import AppError, ValidationFailed
+from recruitai.core.errors import (
+    AiBlocked,
+    AppError,
+    NotFound,
+    UpstreamUnavailable,
+    ValidationFailed,
+)
 from recruitai.core.http_fetch import UrlNotAllowed
 from recruitai.core.step_events import Emitter, OnEvent
 from recruitai.modules.agents.helpers.schemas import (
@@ -26,11 +32,18 @@ from recruitai.modules.agents.helpers.schemas import (
 )
 
 MAX_TEXT = 20_000
-MAX_PICKS = 2  # tool calls one run may make before answering
+MAX_PICKS = 6  # tool calls one whole run may make before answering
+MAX_ROUNDS = 3  # times it may choose again, having read the results (ADR 0095)
 MAX_PAGES = 4  # pages it may open besides (ADR 0069), each counted by the daily cap
 MAX_ARG = 500  # characters per tool input the model writes
 MAX_TOOL_TEXT = 6_000  # characters of one tool's answer handed to the model
 DETAIL_MAX = 300  # characters of a tool call's inputs or answer shown in the trace
+
+# the model's or the input's fault: it reads why and goes on (not ``AiBlocked``)
+_CALL_FAILURES = (registry.ToolFailed, NotFound, ValidationFailed, UpstreamUnavailable)
+
+# for a run a person waits on inside one request: the chat's ask_agent, a trial
+QUICK_ROUNDS, QUICK_PICKS = 1, 2
 
 # Runs one tool for this run's tenant (in-process or on the tools service): the caller binds it.
 Use = Callable[[registry.Tool, dict[str, str]], Awaitable[dict[str, str]]]
@@ -139,6 +152,10 @@ class Pick(BaseModel):
 
 class Plan(BaseModel):
     calls: list[Pick] = Field(default_factory=list)
+    more: bool = False  # it must read these results before it can choose further calls
+
+
+Call = tuple[registry.Tool, dict[str, str]]  # a tool and the inputs the model wrote
 
 
 def _menu(tools: list[registry.Tool]) -> str:
@@ -166,6 +183,70 @@ def _detail(pairs: dict[str, str]) -> str:
     return line if len(line) <= DETAIL_MAX else line[: DETAIL_MAX - 1] + "…"
 
 
+def _choose(
+    plan: Plan,
+    by_id: dict[str, registry.Tool],
+    ran: set[tuple[str, ...]],
+    calls: int,
+    pages: int,
+) -> list[Call]:
+    """The plan's calls that will run: offered tools only, never one already run with the same
+    inputs, within what is left of the run's budget. ``ran`` is updated."""
+    chosen: list[Call] = []
+    opened: list[Call] = []
+    for pick in plan.calls:
+        if (tool := by_id.get(pick.tool)) is None:  # not offered: ignored
+            continue
+        names = {n for n, _ in tool.inputs}
+        values = {a.name: a.value[:MAX_ARG] for a in pick.inputs if a.name in names}
+        page = tool.id == READ_PAGE
+        if page:
+            values = {"url": values.get("url", "").strip()}
+        key = (tool.id, *(f"{k}={v}" for k, v in sorted(values.items())))
+        into = opened if page else chosen
+        if key in ran or len(into) >= (pages if page else calls):
+            continue
+        ran.add(key)
+        into.append((tool, values))
+    return chosen + opened
+
+
+async def _call(
+    tool: registry.Tool,
+    values: dict[str, str],
+    use: Use,
+    emit: Emitter,
+    known: set[str],
+) -> tuple[TextPart, bool]:
+    """One tool call and its trace events: its answer (or why it failed) as a data block, and
+    whether it worked. A page is opened only when its address is in ``known``."""
+    t = await emit("tool", "running", tool=tool.id, detail=_detail(values))
+    page = tool.id == READ_PAGE
+    try:
+        if page and values["url"] not in known:
+            raise UrlNotAllowed()
+        out = ({"url": values["url"]} if page else {}) | await use(tool, values)
+    except Exception as exc:  # anything else stops the step: its row still closes
+        code = exc.code if isinstance(exc, AppError) else "step_failed"
+        await emit("tool", "error", tool=tool.id, code=code, since=t)
+        if isinstance(exc, AiBlocked) or not isinstance(exc, _CALL_FAILURES):
+            raise
+        # said, or the answer would pass over a source nobody could open
+        said = (
+            f"url: {values['url']}\nerror: this page could not be opened ({code})"
+            if page
+            else f"inputs: {_detail(values)}\nerror: {code}: {exc.detail}"
+        )
+        return data_block(f"tool {tool.id}", said), False
+    html = out.pop(registry.SUGGESTIONS, None)  # for the user's eyes, not the model's
+    await emit(
+        "tool", "done", tool=tool.id, since=t, detail=_detail(out),
+        search_suggestions_html=html,
+    )  # fmt: skip
+    text = "\n".join(f"{k}: {v}" for k, v in out.items())[:MAX_TOOL_TEXT]
+    return data_block(f"tool {tool.id}", text), True
+
+
 async def _gather(
     llm: LLMGateway,
     spec: VersionSpec,
@@ -175,64 +256,45 @@ async def _gather(
     feature: str,
     emit: Emitter,
     picks: int,
+    rounds: int,
     given: str,
-) -> list[Part]:
-    """One planning call picks up to ``picks`` of the helper's tools (and ``MAX_PAGES`` pages), then
-    they run; their answers join the data as fenced blocks. A page is opened only when its address
-    is in ``given``, which no model wrote: one steered by a hostile text cannot put data in an
-    address of its own (ADR 0069). ponytail: one round, no tool reading another's
-    answer; a real loop (converse) if helpers need chained lookups."""
-    async with _phase(emit, "plan"):
-        plan = await generate_retrying_invalid(
-            llm,
-            schema=Plan,
-            system=helper.plan_prompt(
-                spec.instructions,
-                _menu(tools),
-                picks,
-                pages=MAX_PAGES if any(t.id == READ_PAGE for t in tools) else 0,
-            ),
-            parts=parts,
-            feature=feature,
-            model=spec.model_tier,
-        )
+) -> tuple[list[Part], list[Part]]:
+    """Up to ``rounds`` planning calls, each reading the results before it, share one budget of
+    ``picks`` calls and ``MAX_PAGES`` pages. Returns what the calls said, and which of those are
+    failures. A page is opened only when its address is in ``given``, which no model wrote and no
+    result extends: one steered by a hostile text cannot put data in an address of its own
+    (ADR 0069)."""
     by_id = {t.id: t for t in tools}
-    found: list[Part] = []
-    offered = [(by_id[p.tool], p) for p in plan.calls if p.tool in by_id]
-    pages = [o for o in offered if o[0].id == READ_PAGE][:MAX_PAGES]
-    others = [o for o in offered if o[0].id != READ_PAGE][:picks]
+    pages = MAX_PAGES if READ_PAGE in by_id else 0
+    system = helper.plan_prompt(spec.instructions, _menu(tools), picks, pages=pages)
     known = addresses(given) if pages else set()
-    for tool, pick in others + pages:  # a tool it was not offered is ignored
-        names = {n for n, _ in tool.inputs}
-        values = {a.name: a.value[:MAX_ARG] for a in pick.inputs if a.name in names}
-        t = await emit("tool", "running", tool=tool.id, detail=_detail(values))
-        page = {"url": values.get("url", "").strip()} if tool.id == READ_PAGE else {}
-        try:
-            if page and page["url"] not in known:
-                raise UrlNotAllowed()
-            out = page | await use(tool, values)
-        except registry.ToolFailed as exc:
-            await emit("tool", "error", tool=tool.id, code=exc.code, since=t)
-            if page:  # said, or the answer would pass over a source nobody could open
-                said = f"url: {page['url']}\nerror: this page could not be opened"
-                found.append(data_block(f"tool {tool.id}", said))
-            continue
-        except (
-            Exception
-        ) as exc:  # a quota or outage stops the step: its row still closes
-            code = exc.code if isinstance(exc, AppError) else "step_failed"
-            await emit("tool", "error", tool=tool.id, code=code, since=t)
-            raise
-        html = out.pop(
-            registry.SUGGESTIONS, None
-        )  # for the user's eyes, not the model's
-        await emit(
-            "tool", "done", tool=tool.id, since=t, detail=_detail(out),
-            search_suggestions_html=html,
-        )  # fmt: skip
-        text = "\n".join(f"{k}: {v}" for k, v in out.items())[:MAX_TOOL_TEXT]
-        found.append(data_block(f"tool {tool.id}", text))
-    return found
+    found: list[Part] = []
+    failed: list[Part] = []
+    ran: set[tuple[str, ...]] = set()
+    for n in range(1, rounds + 1):
+        if picks <= 0 and pages <= 0:
+            break
+        left = TextPart(helper.plan_budget(n, rounds, picks, pages))
+        async with _phase(emit, "plan"):
+            plan = await generate_retrying_invalid(
+                llm,
+                schema=Plan,
+                system=system,  # the same each round, and new results come last: cached
+                parts=[*parts, *found, left],
+                feature=feature,
+                model=spec.model_tier,
+            )
+        todo = _choose(plan, by_id, ran, picks, pages)
+        for tool, values in todo:
+            part, ok = await _call(tool, values, use, emit, known)
+            found.append(part)
+            if not ok:
+                failed.append(part)
+        opened = sum(t.id == READ_PAGE for t, _ in todo)
+        picks, pages = picks - (len(todo) - opened), pages - opened
+        if not plan.more or not todo:
+            break
+    return found, failed
 
 
 async def run(
@@ -246,6 +308,7 @@ async def run(
     use: Use | None = None,
     on_event: OnEvent = None,
     picks: int = MAX_PICKS,
+    rounds: int = MAX_ROUNDS,
     given: str | None = None,
 ) -> Outcome:
     """``values`` are the declared inputs, ``context`` the attached sources (name → text), and the
@@ -265,11 +328,13 @@ async def run(
     parts += [data_block(name, text) for name, text in context.items()]
     started = time.monotonic()
     emit = Emitter(on_event)
+    failed: list[Part] = []
     if tools and use:
-        parts += await _gather(
-            llm, spec, parts, tools, use, feature, emit, picks,
+        found, failed = await _gather(
+            llm, spec, parts, tools, use, feature, emit, picks, rounds,
             given="\n".join(values.values()) if given is None else given,
         )  # fmt: skip
+        parts += found
     parts.append(
         TextPart("Do the task in the owner instructions using the data above.")
     )
@@ -286,7 +351,8 @@ async def run(
     if isinstance(
         result.get("text"), str
     ):  # a link the agent was never given is made up
-        shown = [p.text for p in parts if isinstance(p, TextPart)]
+        # a failed call echoes what the model wrote: it gives no link
+        shown = [p.text for p in parts if isinstance(p, TextPart) and p not in failed]
         result["text"] = known_links(result["text"], *shown, spec.instructions)
     return Outcome(
         result=result,

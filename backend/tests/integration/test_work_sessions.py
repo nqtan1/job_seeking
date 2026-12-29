@@ -25,7 +25,7 @@ from recruitai.modules.documents import knowledge
 from recruitai.modules.privacy import service as privacy
 from recruitai.modules.work import delegate, draft, evidence, exfil, loop, review
 from recruitai.modules.work.delegate import Verdict
-from recruitai.modules.work.loop import Arg, Next
+from recruitai.modules.work.loop import Arg, Last, Next
 from recruitai.modules.work.todo import TodoItem
 from tests.integration.test_flows import org_of
 from tests.integration.test_knowledge import _paper
@@ -72,6 +72,12 @@ def pick(tool: str, *, thought: str = "", **inputs: str) -> Next:
 
 def answer(text: str) -> Next:
     return Next(done=True, answer=text)
+
+
+def _block_of(call, name: str) -> str:
+    """One data block of a planning prompt ("" when it has none)."""
+    whole = "".join(p.text for p in call.parts)
+    return whole.partition(f'<data name="{name}">')[2].partition("</data>")[0]
 
 
 async def start(client, who, message: str = "Summarise the paper") -> tuple[UUID, UUID]:
@@ -226,37 +232,41 @@ async def test_review_pauses_and_approve_continues_from_step_4(
     ]  # fmt: skip
 
 
-async def test_each_limit_and_a_refusal_stop_the_session_with_their_reason(
+async def test_a_limit_ends_with_an_answer_and_a_refusal_with_its_reason(
     client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
 ):
     settings = get_settings()
     cases = [
-        ({"session_max_steps": 1}, "cap_reached", "steps"),
-        ({"session_max_ai_uses": 1}, "cap_reached", "ai_uses"),
-        ({"session_max_eur": 0.03}, "cap_reached", "eur"),  # 2 model calls at 0.02 each
+        ({"session_max_steps": 2}, "steps"),
+        ({"session_max_ai_uses": 2}, "ai_uses"),
+        ({"session_max_eur": 0.05}, "eur"),  # 2 model calls at 0.02 each
     ]
-    for limits, reason, limit in cases:
+    for limits, limit in cases:
         org, sid = await start(client, ada)
         fake_llm.queue(FEATURE, pick("echo_test", q="x"))
+        fake_llm.queue(FEATURE, Last(answer="This much I found."))
         with monkeypatch.context() as m:
             for name, value in limits.items():
                 m.setattr(settings, name, value)
             assert await run(db_session, fake_llm, org, sid) == 2
         session, steps = await state(db_session, sid)
-        assert session[:3] == ("failed", reason, limit), limits
-        assert steps[-1][1:] == ("failed", None, reason)
+        assert session[:3] == ("done", "ok", limit), limits
+        assert steps[-1][1:] == ("ok", None, "ok")
+        closing = fake_llm.calls[-1].parts[-1].text
+        assert "the last one" in closing
+        assert "echo_test" not in _block_of(fake_llm.calls[-1], "tools")
 
-    # a tool's own model calls count before it runs: 1 (plan) + 5 would cross 3
+    # a tool's own model calls count before it runs: 1 (plan) + 5 would cross 3. The model reads why
     org, sid = await start(client, ada)
     fake_llm.queue(FEATURE, pick("heavy_test", q="x"))
+    fake_llm.queue(FEATURE, answer("Without the report."))
     with monkeypatch.context() as m:
-        m.setattr(settings, "session_max_ai_uses", 3)
-        assert await run(db_session, fake_llm, org, sid) == 1
+        m.setattr(settings, "session_max_ai_uses", 4)
+        assert await run(db_session, fake_llm, org, sid) == 2
     session, steps = await state(db_session, sid)
-    assert session[:3] == ("failed", "cap_reached", "ai_uses")
-    assert steps == [(1, "failed", "heavy_test", "cap_reached")]
+    assert session[:2] == ("done", "ok")
+    assert steps[0] == (1, "failed", "heavy_test", "cap_reached")
 
-    calls = len(fake_llm.calls)
     org, sid = await start(client, ada)
     await db_session.execute(
         text(
@@ -264,9 +274,9 @@ async def test_each_limit_and_a_refusal_stop_the_session_with_their_reason(
         ),
         {"s": sid},
     )
+    fake_llm.queue(FEATURE, Last(answer="Out of time, but here it is."))
     assert await run(db_session, fake_llm, org, sid) == 1
-    assert (await state(db_session, sid))[0][:3] == ("failed", "timeout", "minutes")
-    assert len(fake_llm.calls) == calls  # stopped before paying for a plan
+    assert (await state(db_session, sid))[0][:3] == ("done", "ok", "minutes")
 
     # the gate refuses (agents paused): the session ends with the gate's reason, nothing sent
     await db_session.execute(
@@ -507,7 +517,12 @@ async def test_a_read_shaped_like_a_leak_waits_for_the_person(
     assert await run(db_session, fake_llm, org, sid) == 1
     assert (await state(db_session, sid))[0][:2] == ("waiting", "needs_review")
     tool = registry.get("read_page")
-    assert not exfil.needs_review(tool, {"url": "https://example.test/a/b"})
+    plain = "https://example.test/a/b"
+    assert not exfil.needs_review(tool, {"url": plain})
+    # once outsiders' text was read, an address of the model's own waits; one it copied does not
+    assert exfil.needs_review(tool, {"url": plain}, outside=True)
+    assert not exfil.needs_review(tool, {"url": plain}, outside=True, read={plain})
+    assert not exfil.needs_review(tool, {"url": f"{plain}?q=1"}, said={f"{plain}?q=1"})
     for url in (
         "https://example.test/a#x",
         "https://u:p@example.test/a",
@@ -531,7 +546,7 @@ async def _waiting_send(client, db_session, fake_llm, who) -> tuple[UUID, UUID]:
     return org, sid
 
 
-async def test_a_message_starts_a_session_once_the_last_one_has_finished(
+async def test_a_message_joins_the_running_session_and_else_starts_one(
     client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
 ):
     org, sid = await _waiting_send(client, db_session, fake_llm, ada)
@@ -545,8 +560,9 @@ async def test_a_message_starts_a_session_once_the_last_one_has_finished(
     assert (pending.status_code, pending.json()["code"]) == (409, "review_pending")
     rejected = await client.post(f"{BASE}/sessions/{sid}/reject", headers=ada, json={})
     assert rejected.json() == {"session_id": str(sid), "status": "running"}
-    busy = await client.post(url, headers=ada, json={"message": "And?"})
-    assert (busy.status_code, busy.json()["code"]) == (409, "session_running")
+    joined = await client.post(url, headers=ada, json={"message": "And?"})
+    assert joined.status_code == 202
+    assert joined.json() == {"session_id": str(sid), "task_id": None}
     fake_llm.queue(FEATURE, answer("Not sent."))
     await run(db_session, fake_llm, org, sid)
 
@@ -555,7 +571,7 @@ async def test_a_message_starts_a_session_once_the_last_one_has_finished(
     assert again.json()["session_id"] != str(sid)
     work = (await client.get(f"{BASE}/works/{work_id}", headers=ada)).json()
     assert [(m["role"], m["text"]) for m in work["messages"]] == [
-        ("person", "Send it"), ("agent", "Not sent."), ("person", "Thanks"),
+        ("person", "Send it"), ("person", "And?"), ("agent", "Not sent."), ("person", "Thanks"),
     ]  # fmt: skip
     assert [s["status"] for s in work["sessions"]] == ["running", "done"]
     # the list, newest first, a page at a time
@@ -765,7 +781,7 @@ async def _told(db: AsyncSession, kind: str) -> list[str]:
     return list(rows)
 
 
-async def test_a_session_knows_the_person_tells_them_and_ends_on_a_repeated_call(
+async def test_a_session_knows_the_person_and_going_round_in_circles_ends_with_an_answer(
     client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada
 ):
     org, sid = await start(client, ada)
@@ -773,19 +789,20 @@ async def test_a_session_knows_the_person_tells_them_and_ends_on_a_repeated_call
     await db_session.commit()
     for _ in range(3):
         fake_llm.queue(FEATURE, pick("echo_test", q="one"))
+    fake_llm.queue(FEATURE, Last(answer="Only this."))
 
     await run(db_session, fake_llm, org, sid)
 
-    # the same call is refused once (the model sees it), the second time the session ends
+    # the same call is refused (the model sees it); after the second time it can only answer
     assert await state(db_session, sid) == (
-        ("failed", "repeat", None, 3),
+        ("done", "ok", None, 4),
         [(1, "ok", "echo_test", "ok"), (2, "failed", "echo_test", "repeat"),
-         (3, "failed", "echo_test", "repeat")],
+         (3, "failed", "echo_test", "repeat"), (4, "ok", None, "ok")],
     )  # fmt: skip
     first = fake_llm.calls[0]
     assert "<known_facts>" in " ".join(p.text for p in first.parts)
     assert "OUTPUT LANGUAGE" in first.system
-    assert await _told(db_session, "run_failed") == ["Paper: failed (repeat)."]
+    assert await _told(db_session, "run_done") == ["Paper: done."]
 
 
 async def test_a_failed_call_may_be_tried_once_more_but_not_a_third_time(
@@ -1051,7 +1068,7 @@ async def test_an_unfinished_list_never_loses_the_answer(
     fake_llm.queue(FEATURE, listed(answer("Best I have."), open_item))
     assert await run(db_session, fake_llm, org, sid) == 1
     assert (await state(db_session, sid))[0][:2] == ("done", "ok")
-    assert "You have 2 left" in fake_llm.calls[-1].parts[-1].text
+    assert "you have 1 more step" in fake_llm.calls[-1].parts[-1].text
     assert await _todo(client, ada, sid) == [(1, "todo", "")]  # shown as not done
 
 
@@ -1167,32 +1184,33 @@ async def test_an_agent_only_reads_never_waits_and_its_failure_does_not_stop_the
     for plan in (
         split("One", "Two"),
         pick("send_test", to="x@example.test"),  # one: not a tool it has
-        pick("echo_test", q="x"),  # two: the same call again and again ends it
+        pick("echo_test", q="x"),  # two: the same call again and again
         pick("read_page", url=leak),  # one: would wait for the person, it goes on without
         pick("echo_test", q="x"),
         answer("Report one."),
         pick("echo_test", q="x"),
-        listed(answer("One only."), TodoItem(n=1, state="done"), TodoItem(n=2, state="skipped")),
+        Last(answer="Report two, as far as it got."),  # it went round in circles
+        listed(answer("One only."), TodoItem(n=1, state="done"), TodoItem(n=2, state="done")),
     ):  # fmt: skip
         fake_llm.queue(FEATURE, plan)
     await work_off(db_session, fake_llm, org)
 
     assert sent == []
     one, two = await parts(db_session, sid)
-    assert one[1:3] == ("done", "ok") and two[1:3] == ("failed", "repeat")
+    assert one[1:3] == ("done", "ok") and two[1:3] == ("done", "ok")
     states = [s[1:] for s in (await state(db_session, one[0]))[1]]
     assert states[0] == ("failed", "send_test", "not_configured")
     assert states[1] == ("failed", "read_page", "needs_review")
     assert (await state(db_session, sid))[0][:2] == ("done", "ok")
     said = " ".join(p.text for p in fake_llm.calls[-1].parts)
-    assert "Report one." in said and "Not finished" in said
+    assert "Report one." in said and "as far as it got" in said
     assert (
         await _told(db_session, "run_failed") == []
     )  # the person hears of the work only
 
 
 async def test_agents_share_what_is_left_of_the_budget(
-    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, monkeypatch
+    client, db_session, fake_llm: FakeLLMGateway, task_app, sent, ada, once, monkeypatch
 ):
     settings = get_settings()
     monkeypatch.setattr(settings, "session_max_ai_uses", 12)  # 11 left: 4 each, 3 kept
@@ -1203,14 +1221,17 @@ async def test_agents_share_what_is_left_of_the_budget(
         ("One", 4),
         ("Two", 4),
     ]
-    for i in range(8):
+    for i in range(6):
         fake_llm.queue(FEATURE, pick("echo_test", q=str(i)))
+    for n in "12":  # the last step of each has no tools: it reports what it found
+        fake_llm.queue(FEATURE, Last(answer=f"Partial {n}."))
     skipped = [TodoItem(n=n, state="skipped") for n in (1, 2, 3)]
     fake_llm.queue(FEATURE, listed(answer("Best I have."), *skipped))
     await work_off(db_session, fake_llm, org)
-    assert {p[1:3] for p in await parts(db_session, sid)} == {("failed", "cap_reached")}
+    assert {p[1:3] for p in await parts(db_session, sid)} == {("done", "ok")}
     session, steps = await state(db_session, sid)
-    assert session[3] == 10 and steps[0] == (1, "failed", "split_work", "parts_failed")
+    assert session[3] == 10 and steps[0] == (1, "ok", "split_work", "ok")
+    assert "Partial 2." in " ".join(p.text for p in fake_llm.calls[-1].parts)
     assert "split_work:" not in " ".join(p.text for p in fake_llm.calls[-1].parts)
 
     # too little left for two agents: the tool is not offered, and refused if picked anyway
