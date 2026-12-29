@@ -204,6 +204,8 @@ async def consult(
         feature=helper.feature(expert.agent_id, version.version, spec.model_tier),
         tools=tools,
         use=use,
+        picks=runner.QUICK_PICKS,
+        rounds=runner.QUICK_ROUNDS,
         given=given,
     )
     answer.text = text_of(outcome.result)

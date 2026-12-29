@@ -248,14 +248,22 @@ async def fail_active_run(
     return True
 
 
+_NO_JOB = text("""NOT EXISTS (
+    SELECT 1 FROM procrastinate_jobs j
+    WHERE j.task_name = 'agents:run_flow' AND j.status IN ('todo', 'doing')
+      AND j.args->>'run_id' = flow_runs.id::text)""")
+
+
 async def stale_running(
     session: AsyncSession, *, cutoff: datetime
 ) -> list[tuple[UUID, UUID]]:
     """Active runs silent since ``cutoff``: running ones whose worker died, and queued ones whose
-    job was lost (queue wait is seconds; the cutoff is minutes)."""
+    job was lost. A queued run that still has a job only waits behind others."""
     rows = await session.execute(
         select(FlowRun.org_id, FlowRun.id).where(
-            FlowRun.status.in_(ACTIVE), FlowRun.updated_at < cutoff
+            FlowRun.status.in_(ACTIVE),
+            FlowRun.updated_at < cutoff,
+            or_(FlowRun.status == "running", _NO_JOB),
         )
     )
     return [(o, r) for o, r in rows.all()]
@@ -283,6 +291,9 @@ async def fail_lost_waiting(
     if rows_affected(result) != 1:
         return False
     await fail_running_steps(session, org_id=org_id, run_id=run_id, code="wake_lost")
+    await announce_end(
+        session, org_id=org_id, run_id=run_id, ok=False, code="wake_lost"
+    )
     return True
 
 
@@ -337,6 +348,9 @@ async def expire_review(
         return None
     await fail_running_steps(
         session, org_id=org_id, run_id=run_id, code="review_expired"
+    )
+    await announce_end(
+        session, org_id=org_id, run_id=run_id, ok=False, code="review_expired"
     )
     return row[0], row[1]
 

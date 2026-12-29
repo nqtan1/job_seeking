@@ -142,13 +142,14 @@ async def test_a_helper_calls_its_read_tools_before_answering_never_a_write(
     fake_llm.queue(
         feature,
         runner.Plan(
+            more=True,  # a trial is one request: no second round
             calls=[
                 pick(tool="add_to_tracker"),  # a write: never offered, so never run
                 pick(tool="profile_read"),
                 pick(
                     tool="web_search", inputs=[runner.Arg(name="query", value="Acme")]
                 ),
-            ]
+            ],
         ),
     )
     fake_llm.queue_ground(
