@@ -4,13 +4,16 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PdfView } from '@/components/reader/PdfPages'
 import { Reader } from '@/components/reader/Reader'
 import { pagePx } from '@/components/reader/fit'
 import type { DocumentPages } from '@/components/reader/types'
 
 const mocks = vi.hoisted(() => ({ GET: vi.fn() }))
+// a private file is read with the sign-in (lib/files)
+vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({}) }))
+vi.mock('@/lib/app-check', () => ({ getAppCheckHeaders: async () => ({}) }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 
 const getPage = vi.fn(async () => ({
@@ -33,7 +36,7 @@ vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/worker.js
 // boxes are fractions (0-1) of the page, as the API sends them
 const box = (x: number, y: number, text: string) => ({ x, y, w: 0.4, h: 0.03, text })
 const data: DocumentPages = {
-  fileUrl: 'https://files.example/cv.pdf',
+  fileUrl: '/api/v1/documents/d1/content',
   pages: [1, 2, 3].map((n) => ({
     n,
     width: 600,
@@ -53,6 +56,14 @@ function show(props: Partial<Parameters<typeof Reader>[0]> = {}) {
 const pageEl = (n: number) => document.querySelector<HTMLElement>(`[data-page="${n}"]`)!
 
 describe('Reader', () => {
+  beforeEach(() => {
+    const pdf = { headers: { 'content-type': 'application/pdf' } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('%PDF-', pdf)),
+    )
+  })
+
   it('fits the whole page for heights 520, 588 and 860, and the page is that wide', () => {
     expect([520, 588, 860].map(pagePx)).toEqual([322, 370, 563])
     show()
@@ -191,7 +202,11 @@ describe('Reader', () => {
   })
 
   it('shows a file by its link alone: every page, its text in place, no iframe', async () => {
-    render(<PdfView url="https://files.example/plan.pdf" title="plan.pdf" />)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PdfView url="/api/v1/documents/d2/content" title="plan.pdf" />
+      </QueryClientProvider>,
+    )
     expect(await screen.findByRole('group', { name: 'plan.pdf' })).toBeInTheDocument()
     await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(2))
     const word = pageEl(1).querySelector('span')!

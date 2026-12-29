@@ -13,12 +13,15 @@ const mocks = vi.hoisted(() => ({
   PATCH: vi.fn(),
   DELETE: vi.fn(),
 }))
+// a private file is read with the sign-in (lib/files)
+vi.mock('@/lib/auth', () => ({ getAuthHeaders: async () => ({}) }))
+vi.mock('@/lib/app-check', () => ({ getAppCheckHeaders: async () => ({}) }))
 vi.mock('@/lib/api/client', () => ({ api: mocks }))
 
 const limits = { min_width_mm: 20, max_width_mm: 60, max_height_mm: 25, min_dpi: 150 }
 const sig = {
   document_id: 'd1',
-  url: '/sig.png',
+  url: '/api/v1/documents/s1/content',
   width_px: 600,
   height_px: 200,
   aspect: 3,
@@ -29,6 +32,13 @@ const sig = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  URL.createObjectURL = vi.fn(() => 'blob:sig')
+  URL.revokeObjectURL = vi.fn()
+  const png = { headers: { 'content-type': 'image/png' } }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('png', png)),
+  )
   mocks.GET.mockImplementation(async (url: string) =>
     url === '/api/v1/signature' ? { data: sig } : { data: null },
   )
@@ -73,7 +83,7 @@ test('card: a sideways alert offers the fix, which POSTs a 90 degree rotation', 
   mocks.POST.mockResolvedValue({ data: { ...sig, issues: [] } })
   renderWithApp(<SignatureCard name="Camille" />)
   expect(await screen.findByText('Looks rotated')).toBeInTheDocument()
-  expect(screen.getByAltText('Your signature, as it will be printed')).toBeInTheDocument()
+  expect(await screen.findByAltText('Your signature, as it will be printed')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Fix automatically' }))
   await waitFor(() =>
     expect(mocks.POST).toHaveBeenCalledWith('/api/v1/signature/rotate', { body: { degrees: 90 } }),

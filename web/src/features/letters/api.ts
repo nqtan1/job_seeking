@@ -108,11 +108,7 @@ export const useRender = (id: string) =>
       ),
   })
 
-/**
- * Signed link to the rendered PDF. The server serves it inline under the letter's professional
- * name, so the iframe's own viewer (print, save) uses that name. Needs frame-src for the
- * storage origin in prod.
- */
+/** The rendered PDF: its API path and the letter's professional name to save it under. */
 export function usePdfPreview(letterId: string, pdfDocumentId: string | null) {
   const link = useQuery({
     queryKey: ['letter-pdf', letterId, pdfDocumentId],
@@ -122,9 +118,9 @@ export function usePdfPreview(letterId: string, pdfDocumentId: string | null) {
         await api.GET('/api/v1/letters/{letter_id}/pdf', {
           params: { path: { letter_id: letterId } },
         }),
-      ).download_url,
+      ),
   })
-  return { url: link.data, failed: link.isError }
+  return { url: link.data?.download_url, name: link.data?.filename, failed: link.isError }
 }
 
 export type AssistAction = components['schemas']['AssistIn']['action']

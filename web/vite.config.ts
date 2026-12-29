@@ -9,7 +9,6 @@ const api = process.env.API_URL ?? 'http://localhost:8000'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
-  // `/_dev/storage` serves LocalStorage files (signed links) in dev; prod uses absolute GCS URLs.
   // React + router are ~300 KB of the entry; their own chunk keeps the entry under the budget
   // (scripts/bundle-budget.mjs) and stays cached across app deploys. Same bytes on a cold load.
   build: {
@@ -20,7 +19,7 @@ export default defineConfig({
       },
     },
   },
-  server: { proxy: { '/api': api, '/_dev': api } },
+  server: { proxy: { '/api': api } },
   test: {
     globals: true,
     environment: 'jsdom',

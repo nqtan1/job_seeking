@@ -107,9 +107,11 @@ test('v1 journey: sign up → profile → job → fit → letter → tracker →
   await expect(page.getByText('Email and password connected')).toBeVisible()
   await page.getByRole('button', { name: 'Privacy and data' }).click()
   await page.getByRole('button', { name: 'Request export' }).click()
-  await expect(page.getByRole('link', { name: /Download your export/ })).toBeVisible({
-    timeout: 60_000,
-  })
+  const zip = page.getByRole('button', { name: /Download your export/ })
+  await expect(zip).toBeVisible({ timeout: 60_000 })
+  const saved = page.waitForEvent('download')
+  await zip.click()
+  expect((await saved).suggestedFilename()).toMatch(/\.zip$/)
   await page.getByLabel(/Type DELETE/).fill('DELETE')
   await page.getByRole('button', { name: 'Delete my account' }).click()
   await expect(page).toHaveURL(/\/signin/)

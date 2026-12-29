@@ -112,14 +112,6 @@ resource "google_service_account" "run" {
   depends_on   = [google_project_service.api]
 }
 
-# Needed to sign GCS URLs without a JSON key (IAM signBlob on itself).
-resource "google_service_account_iam_member" "self_token_creator" {
-  for_each           = local.runners
-  service_account_id = google_service_account.run[each.key].name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = google_service_account.run[each.key].member
-}
-
 resource "google_project_iam_member" "run" {
   for_each = {
     for p in setproduct(local.runners, ["roles/aiplatform.user", "roles/firebaseauth.admin"]) :

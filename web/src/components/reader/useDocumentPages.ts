@@ -3,7 +3,7 @@ import { api } from '@/lib/api/client'
 import { unwrap } from '@/lib/api/unwrap'
 import type { DocumentPages } from './types'
 
-/** Page text and boxes of one library item, plus a signed link to its PDF or the saved page's html.
+/** Page text and boxes of one library item, plus the API path of its PDF or the saved page's html.
  *  `docId` null = disabled. */
 export function useDocumentPages(docId: string | null) {
   return useQuery({

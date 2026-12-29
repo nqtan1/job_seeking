@@ -36,7 +36,7 @@ class SignatureLimits(BaseModel):
 
 class SignatureOut(BaseModel):
     document_id: UUID
-    url: str  # short-lived signed URL of the PNG
+    url: str  # where the API sends the PNG (needs the sign-in)
     width_px: int
     height_px: int
     aspect: float

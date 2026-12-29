@@ -176,7 +176,8 @@ async def test_attach_list_and_detach_documents_with_tenant_isolation(
     assert listed[0]["filename"] == "CV Été 2026.txt"
     kept = (await client.get("/api/v1/documents?kind=cv", headers=ada)).json()
     assert kept[0]["name"] == "CV Été 2026.docx"
-    assert "dl=1" in listed[0]["save_url"] and "dl=0" in listed[0]["download_url"]
+    got = await client.get(listed[0]["download_url"], headers=ada)
+    assert got.status_code == 200 and got.content
 
     # another tenant sees neither the application nor the file
     assert (await client.get(docs, headers=bob)).status_code == 404

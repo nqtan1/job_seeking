@@ -48,10 +48,10 @@ from recruitai.modules.documents.models import (
 from recruitai.modules.documents.service import (
     MAX_UPLOAD_BYTES,
     _store,
+    content_path,
     queue_pages,
 )
 
-FILE_URL_TTL_S = 300
 DEFAULT_LIMIT = 20
 MAX_URL = 2000
 
@@ -221,14 +221,14 @@ async def page_of(
 async def reader(
     db: AsyncSession, storage: Storage, *, org_id: UUID, doc_id: UUID
 ) -> ReaderOut:
-    """What the reader needs: page text with line boxes, a short link to the PDF, or the saved
+    """What the reader needs: page text with line boxes, the API path of the PDF, or the saved
     page. Pages are empty until ``extract_pages`` has run."""
     document = await _item(db, org_id, doc_id)
     if document.kind == "web":
         html = (await storage.get(document.storage_key)).decode()
         return ReaderOut(pages=[], file_url=None, html=html)
     pages = await repo.pages_of(db, org_id=org_id, sha256=document.sha256)
-    url = await storage.signed_url(document.storage_key, expires_in_s=FILE_URL_TTL_S)
+    url = content_path(document.id)
     return ReaderOut(pages=[_page_out(p) for p in pages], file_url=url, html=None)
 
 

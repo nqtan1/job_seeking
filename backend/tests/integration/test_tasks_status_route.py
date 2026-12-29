@@ -42,6 +42,7 @@ async def test_polling_reports_queued_then_done(
         "result_ref": None,
         "error_code": None,
         "download_url": None,
+        "filename": None,
     }
 
     await db_session.execute(
@@ -58,6 +59,7 @@ async def test_polling_reports_queued_then_done(
         "result_ref": "orgs/x/letter_pdf/y",  # not a document id: no download link
         "error_code": None,
         "download_url": None,
+        "filename": None,
     }
 
 

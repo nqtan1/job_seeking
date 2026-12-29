@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { Skeleton } from '@/components/Skeleton'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { fileQuery } from '@/lib/files'
 import { HighlightLayer } from './HighlightLayer'
 import { boxStyle } from './fit'
 import { useReaderText } from './messages'
@@ -9,13 +11,13 @@ import type { CitePoint, PageData } from './types'
 
 /** pdf.js and its worker load here, on first use: the first-page bundle never contains them.
  *  The worker is a file of our own origin (the `?url` import emits it as an asset). */
-async function openPdf(url: string): Promise<PDFDocumentLoadingTask> {
+async function openPdf(file: Blob): Promise<PDFDocumentLoadingTask> {
   const [pdfjs, worker] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
   ])
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-  return pdfjs.getDocument({ url })
+  return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
 }
 
 function Canvas({ pdf, n, scale }: { pdf: PDFDocumentProxy; n: number; scale: number }) {
@@ -113,13 +115,16 @@ function TextLayer({ page }: { page: PageData }) {
 }
 
 /** The open file, or why it did not open. */
-function usePdf(url: string) {
+/** `path`: the file's API path (it needs the sign-in, so pdf.js gets the bytes, not an address). */
+function usePdf(path: string) {
+  const qc = useQueryClient()
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState<unknown>(null)
   useEffect(() => {
     let gone = false
     let task: PDFDocumentLoadingTask | undefined
-    openPdf(url)
+    qc.fetchQuery(fileQuery(path))
+      .then(openPdf)
       .then((t) => {
         task = t
         if (gone) void t.destroy()
@@ -133,7 +138,7 @@ function usePdf(url: string) {
       gone = true
       void task?.destroy()
     }
-  }, [url])
+  }, [qc, path])
   return { pdf, error }
 }
 

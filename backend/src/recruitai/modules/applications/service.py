@@ -21,7 +21,6 @@ from recruitai.core.errors import NotFound, ValidationFailed
 from recruitai.core.export import rows_as_dicts
 from recruitai.core.filenames import safe_filename
 from recruitai.core.language import Language
-from recruitai.core.storage import Storage
 from recruitai.modules.applications import repository
 from recruitai.modules.applications.models import Application, ApplicationEvent
 from recruitai.modules.applications.schemas import (
@@ -249,10 +248,9 @@ async def _document_name(
 
 
 async def list_documents(
-    db: AsyncSession, storage: Storage, *, org_id: UUID, application_id: UUID
-) -> list[tuple[Any, str, str, str]]:
-    """The attached files: ``(document, view_url, save_url, filename)``. The view URL shows the
-    file in the browser, the save URL downloads it; both carry the professional name."""
+    db: AsyncSession, *, org_id: UUID, application_id: UUID
+) -> list[tuple[Any, str]]:
+    """The attached files, each with its professional name."""
     application = await get_application(
         db, org_id=org_id, application_id=application_id
     )
@@ -261,24 +259,13 @@ async def list_documents(
     )
     out = []
     for link in links:
-        document, _ = await documents.get_document_with_url(
-            db, storage, org_id=org_id, document_id=link.document_id
+        document = await documents.get_document(
+            db, org_id=org_id, document_id=link.document_id
         )
         name = await _document_name(
             db, org_id=org_id, application=application, document=document
         )
-        _, view = await documents.get_document_with_url(
-            db, storage, org_id=org_id, document_id=document.id, filename=name
-        )
-        _, save = await documents.get_document_with_url(
-            db,
-            storage,
-            org_id=org_id,
-            document_id=document.id,
-            filename=name,
-            attachment=True,
-        )
-        out.append((document, view, save, name))
+        out.append((document, name))
     return out
 
 

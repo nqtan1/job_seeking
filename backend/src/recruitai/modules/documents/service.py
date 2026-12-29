@@ -203,31 +203,27 @@ async def store_generated(
     )
 
 
-async def get_document_with_url(
-    db: AsyncSession,
-    storage: Storage,
-    *,
-    org_id: UUID,
-    document_id: UUID,
-    filename: str | None = None,
-    attachment: bool = False,
-) -> tuple[Document, str]:
+async def get_document(
+    db: AsyncSession, *, org_id: UUID, document_id: UUID
+) -> Document:
     document = await repository.get_by_id(db, org_id=org_id, document_id=document_id)
     if document is None:
         raise NotFound("Document not found.")
-    if (
-        document.kind == "export"
-    ):  # the data-export ZIP always saves under a readable name
-        filename = safe_filename(
-            f"{get_settings().app_name} data export",
-            datetime.now(UTC).date().isoformat(),
-            ext="zip",
-        )
-        attachment = True
-    url = await storage.signed_url(
-        document.storage_key, filename=filename, attachment=attachment
+    return document
+
+
+def content_path(document_id: UUID) -> str:
+    """Where the API sends this file, to its signed-in owner only. Useless without the sign-in."""
+    return f"/api/v1/documents/{document_id}/content"
+
+
+def export_filename() -> str:
+    """The data-export ZIP always saves under a readable name."""
+    return safe_filename(
+        f"{get_settings().app_name} data export",
+        datetime.now(UTC).date().isoformat(),
+        ext="zip",
     )
-    return document, url
 
 
 async def list_documents(
@@ -336,13 +332,11 @@ async def sweep_older_than(
 # The user's signature image (ADR 0030): one per org, kind "signature".
 
 
-async def _signature_out(
-    storage: Storage, document: Document, png: bytes
-) -> SignatureOut:
+def _signature_out(document: Document, png: bytes) -> SignatureOut:
     analysis = signature.analyse(png)
     return SignatureOut(
         document_id=document.id,
-        url=await storage.signed_url(document.storage_key),
+        url=content_path(document.id),
         width_px=analysis.width_px,
         height_px=analysis.height_px,
         aspect=analysis.aspect,
@@ -387,7 +381,7 @@ async def _replace_signature(
     await db.commit()
     for key in old_keys:
         await storage.delete(key)
-    return await _signature_out(storage, document, png)
+    return _signature_out(document, png)
 
 
 async def get_signature(
@@ -397,7 +391,7 @@ async def get_signature(
     if found is None:
         return None
     document, png = found
-    return await _signature_out(storage, document, png)
+    return _signature_out(document, png)
 
 
 async def signature_for_render_row(

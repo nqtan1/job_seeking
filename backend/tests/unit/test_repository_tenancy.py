@@ -13,6 +13,7 @@ SQL_BUILDERS = {"select", "update", "delete", "insert", "text"}
 
 # "<file relative to SRC>:<function>": why no org filter is needed.
 EXEMPT = {
+    "modules/documents/service.py:content_path": "builds a path, no query; the route it names is org-scoped",
     "core/tenancy.py:get_org_context": "it is the membership check that yields the org",
     "core/tasks.py:mark_done": "worker step: task id from the job it was enqueued with",
     "core/tasks.py:mark_failed": "worker step: task id from the job it was enqueued with",

@@ -99,7 +99,7 @@ class ChatFileOut(BaseModel):
 
 
 class ChatFileDetail(ChatFileOut):
-    url: str = Field(description="A signed link that works for a few minutes.")
+    url: str = Field(description="Where the API sends the file. Needs the sign-in.")
     text: str = Field(
         description="The start of what the agent reads; empty for an image or a scan."
     )

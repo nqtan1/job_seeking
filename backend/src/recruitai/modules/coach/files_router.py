@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.core.app_check import verify_app_check
@@ -14,6 +14,7 @@ from recruitai.core.errors import (
     ValidationFailed,
     problem_responses,
 )
+from recruitai.core.file_response import file_response
 from recruitai.core.ratelimit import rate_limit
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
@@ -68,10 +69,28 @@ async def read_file(
     file_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    storage: Annotated[Storage, Depends(get_storage_dependency)],
+    request: Request,
 ) -> ChatFileDetail:
     file = await files.get(db, files.Home(ctx.org_id, conversation_id), file_id)
-    return await files.detail(storage, file)
+    return files.detail(file, f"{request.url.path}/content")
+
+
+@router.get(
+    "/{file_id}/content",
+    operation_id="read_chat_file_content",
+    response_class=Response,
+    responses=problem_responses(Unauthorized, NotFound),
+)
+async def read_content(
+    conversation_id: UUID,
+    file_id: UUID,
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
+) -> Response:
+    """The file itself, for its signed-in owner."""
+    file = await files.get(db, files.Home(ctx.org_id, conversation_id), file_id)
+    return await file_response(storage, file.storage_key, file.mime)
 
 
 @router.delete(

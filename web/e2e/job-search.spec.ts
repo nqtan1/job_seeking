@@ -38,7 +38,7 @@ test('Daybook job search: paste an ad → fit → letter (PDF) → tracker', asy
   if (process.env.E2E_RENDER) {
     // Needs a `tectonic` binary on the worker's PATH.
     await page.getByRole('button', { name: 'Render PDF' }).click()
-    await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible({
       timeout: 120_000,
     })
   }

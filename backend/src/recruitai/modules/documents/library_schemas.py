@@ -103,7 +103,7 @@ class ReaderOut(BaseModel):
         description="Empty while the pages are still being read, and for saved web pages."
     )
     file_url: str | None = Field(
-        description="Short-lived signed link to the PDF; null for a saved web page."
+        description="Where the API sends the PDF (needs the sign-in); null for a saved web page."
     )
     html: str | None = Field(
         description="The sanitised saved page (kind web); null for a PDF."

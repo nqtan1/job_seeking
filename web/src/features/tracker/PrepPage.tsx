@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { FitRing } from '@/components/FitRing'
 import { Page } from '@/components/Page'
+import { FileButton } from '@/components/PrivateFile'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
 import { StepProgress } from '@/components/StepProgress'
@@ -119,14 +120,13 @@ function Sent({ id }: { id: string }) {
     <ul className="space-y-1 text-sm">
       {docs.data.map((d) => (
         <li key={d.document_id}>
-          <a
-            href={d.download_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary underline underline-offset-2"
+          <FileButton
+            path={d.download_url}
+            name={d.filename}
+            className="min-h-6 text-left text-primary underline underline-offset-2"
           >
             {d.filename}
-          </a>
+          </FileButton>
         </li>
       ))}
     </ul>

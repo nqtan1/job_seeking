@@ -1,3 +1,4 @@
+import { PrivateImage } from '@/components/PrivateFile'
 import { useT } from '@/i18n'
 import type { Signature } from './api'
 
@@ -20,8 +21,8 @@ export function SigBlock({
         className="[background:repeating-conic-gradient(#e5e5e5_0%_25%,#fff_0%_50%)_50%/12px_12px]"
         style={{ width: widthMm * PX_PER_MM, maxWidth: '100%' }}
       >
-        <img
-          src={sig.url}
+        <PrivateImage
+          path={sig.url}
           alt={t('signature.alt')}
           className="block h-auto w-full"
           width={sig.width_px}

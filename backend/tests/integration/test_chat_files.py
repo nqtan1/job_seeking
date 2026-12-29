@@ -128,7 +128,9 @@ async def test_files_are_seen_with_their_message_and_still_known_later(
 
     got = await client.get(f"{CHAT}/{chat}/files/{lease['id']}", headers=ada)
     assert "900 euros" in got.json()["text"]
-    assert (await client.get(got.json()["url"])).content.startswith(b"%PDF-")
+    assert (await client.get(got.json()["url"], headers=ada)).content.startswith(
+        b"%PDF-"
+    )
 
 
 async def test_a_long_text_is_shown_in_part_and_the_rest_read_with_the_tool(
@@ -513,7 +515,7 @@ async def test_a_file_the_agent_makes_goes_with_its_reply_and_can_be_worked_on_a
         assert (
             got["text"] == doc["content"]
         )  # what it was made from, to change it later
-        assert (await client.get(got["url"])).content.startswith(magic)
+        assert (await client.get(got["url"], headers=ada)).content.startswith(magic)
         assert (await client.get(url, headers=bob)).status_code == 404
 
     prompt, _, tools = await _send(client, fake_llm, ada, chat, "Shorter")
@@ -552,7 +554,7 @@ async def test_a_work_ends_with_the_file_it_was_asked_for(
     assert [[f["name"] for f in m["files"]] for m in said] == [[], ["租约.docx"]]
     at = f"{WORKS}/{work}/files/{said[1]['files'][0]['id']}"
     got = (await client.get(at, headers=ada)).json()
-    assert (await client.get(got["url"])).content.startswith(b"PK")
+    assert (await client.get(got["url"], headers=ada)).content.startswith(b"PK")
 
 
 async def test_the_worker_typesets_a_made_pdf_in_its_place(
