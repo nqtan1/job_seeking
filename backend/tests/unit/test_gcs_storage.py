@@ -44,31 +44,19 @@ async def test_get_missing_object_raises_object_not_found():
         await storage.get("orgs/x/cv/y")
 
 
-async def test_signed_url_delegates_to_the_sdk():
+async def test_an_object_is_streamed_and_a_missing_one_is_said_first():
     bucket, blob = _bucket_with_blob()
-    blob.generate_signed_url.return_value = "https://storage.googleapis.com/signed"
+    blob.open.return_value.read.side_effect = [b"ab", b"c", b""]
     storage = GCSStorage(bucket)
 
-    url = await storage.signed_url("orgs/x/cv/y", expires_in_s=120)
+    pieces = [p async for p in await storage.stream("orgs/x/cv/y")]
 
-    assert url == "https://storage.googleapis.com/signed"
-    assert blob.generate_signed_url.call_args.kwargs["method"] == "GET"
+    assert pieces == [b"ab", b"c"]
+    blob.open.return_value.close.assert_called_once()
 
-
-async def test_signed_url_signs_through_iam_with_the_runtime_account():
-    # Cloud Run credentials have no private key: the SDK needs the account email + a token.
-    bucket, blob = _bucket_with_blob()
-    creds = bucket.client._credentials
-    creds.service_account_email = "api@p.iam.gserviceaccount.com"
-    creds.token = "tok"
-    storage = GCSStorage(bucket)
-
-    await storage.signed_url("orgs/x/cv/y")
-
-    creds.refresh.assert_called_once()
-    kwargs = blob.generate_signed_url.call_args.kwargs
-    assert kwargs["service_account_email"] == "api@p.iam.gserviceaccount.com"
-    assert kwargs["access_token"] == "tok"
+    blob.open.return_value.read.side_effect = GcsNotFound("gone")
+    with pytest.raises(ObjectNotFound):
+        await storage.stream("orgs/x/cv/y")
 
 
 async def test_delete_prefix_deletes_every_matching_blob():

@@ -534,7 +534,8 @@ test('a sent file opens beside the chat, says it stays there, and can be removed
   const pane = await screen.findByRole('dialog')
   expect(await within(pane).findByText('Buy milk')).toBeInTheDocument()
   expect(within(pane).getByText(/Only this chat can read these files/)).toBeInTheDocument()
-  expect(within(pane).getByRole('link', { name: 'Open the file' })).toHaveAttribute('href', '/f')
+  // no link to copy: the file opens only for the person signed in
+  expect(within(pane).getByRole('button', { name: 'Open the file' })).toBeVisible()
   await userEvent.click(within(pane).getByRole('button', { name: 'Remove' }))
   await userEvent.click(within(pane).getByRole('button', { name: 'Confirm remove' }))
   await waitFor(() =>

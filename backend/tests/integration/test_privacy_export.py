@@ -181,8 +181,11 @@ async def test_export_over_http_and_the_worker_is_org_scoped(
             await real_client.get(resp.json()["status_url"], headers=headers)
         ).json()
         assert done["status"] == "done" and done["download_url"]
+        assert done["filename"].endswith(".zip")
         zipped = zipfile.ZipFile(
-            io.BytesIO((await real_client.get(done["download_url"])).content)
+            io.BytesIO(
+                (await real_client.get(done["download_url"], headers=headers)).content
+            )
         )
         results[who] = _all_text(zipped)
     assert "ada-" in results["ada"] and "bob-" not in results["ada"]

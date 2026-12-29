@@ -14,6 +14,7 @@ from recruitai.core.errors import (
     ValidationFailed,
     problem_responses,
 )
+from recruitai.core.file_response import file_response
 from recruitai.core.ratelimit import limit_ai
 from recruitai.core.storage import Storage, get_storage_dependency
 from recruitai.core.tenancy import OrgContext, get_org_context
@@ -88,18 +89,35 @@ async def read_document(
     document_id: UUID,
     ctx: Annotated[OrgContext, Depends(get_org_context)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    storage: Annotated[Storage, Depends(get_storage_dependency)],
 ) -> DocumentOut:
-    document, url = await service.get_document_with_url(
-        db, storage, org_id=ctx.org_id, document_id=document_id
+    document = await service.get_document(
+        db, org_id=ctx.org_id, document_id=document_id
     )
     return DocumentOut(
         document_id=document.id,
         kind=document.kind,
         mime=document.mime,
         size=document.size,
-        download_url=url,
+        download_url=service.content_path(document.id),
     )
+
+
+@router.get(
+    "/{document_id}/content",
+    response_class=Response,
+    responses=problem_responses(Unauthorized, NotFound),
+)
+async def read_content(
+    document_id: UUID,
+    ctx: Annotated[OrgContext, Depends(get_org_context)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    storage: Annotated[Storage, Depends(get_storage_dependency)],
+) -> Response:
+    """The file itself, for its signed-in owner."""
+    document = await service.get_document(
+        db, org_id=ctx.org_id, document_id=document_id
+    )
+    return await file_response(storage, document.storage_key, document.mime)
 
 
 signature_router = APIRouter(prefix="/api/v1/signature", tags=["signature"])

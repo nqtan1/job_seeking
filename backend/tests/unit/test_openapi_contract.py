@@ -14,7 +14,6 @@ PUBLIC = {
     "/api/public/radar-link": "HMAC-signed e-mailed link, rate-limited per link",
     "/api/public/email/confirm": "one-time e-mailed token (hashed)",
     "/api/public/email/unsubscribe": "one-time e-mailed unsubscribe token",
-    "/_dev/storage/{key:path}": "HMAC-signed link; mounted only with local storage (ENV=local)",
 }
 # Routes that check the token but skip the org context (so also its blocked-user check).
 TOKEN_ONLY = {
@@ -26,7 +25,7 @@ def test_every_authenticated_operation_documents_401_and_id_lookups_document_404
     paths = create_app().openapi()["paths"]
     missing_401, missing_404 = [], []
     for path, operations in paths.items():
-        if path in PUBLIC or path.startswith("/_dev"):
+        if path in PUBLIC:
             continue
         for method, op in operations.items():
             codes = set(op["responses"])

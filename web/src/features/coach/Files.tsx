@@ -4,6 +4,7 @@ import { useId, useRef } from 'react'
 import { cn } from 'cn'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { ErrorMessage } from '@/components/ErrorMessage'
+import { FileButton, PrivateImage } from '@/components/PrivateFile'
 import { PdfPreview } from '@/components/reader/PdfPreview'
 import { Skeleton } from '@/components/Skeleton'
 import { useT, type Key } from '@/i18n'
@@ -227,20 +228,19 @@ export function FileDetail(p: { home: Home; file: ChatFile; onGone: () => void }
   const { file } = p
   const detail = useChatFile(p.home, file.id)
   const remove = useRemoveChatFile(p.home)
-  const link = detail.data?.url // signed by the API
+  const link = detail.data?.url // its API path
   const pdf = file.mime === 'application/pdf'
   return (
     <section aria-label={file.name} className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {link && (
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
+          <FileButton
+            path={link}
+            name={file.name}
             className="t-ui inline-flex min-h-7 items-center gap-1 font-semibold text-vermilion underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-vermilion"
           >
             {t('coach.files.open_original')} <ExternalLink className="size-3.5" aria-hidden />
-          </a>
+          </FileButton>
         )}
         <span className="ml-auto">
           <ConfirmButton
@@ -261,7 +261,11 @@ export function FileDetail(p: { home: Home; file: ChatFile; onGone: () => void }
       {file.truncated && <p className="t-note">{t('coach.files.truncated')}</p>}
       {detail.isPending && <Skeleton className="h-60 w-full" />}
       {link && file.mime.startsWith('image/') && (
-        <img src={link} alt={file.name} className="max-h-[70dvh] max-w-full border border-rule" />
+        <PrivateImage
+          path={link}
+          alt={file.name}
+          className="max-h-[70dvh] max-w-full border border-rule"
+        />
       )}
       {link && pdf && <PdfPreview url={link} title={file.name} />}
       {!pdf && detail.data?.text && (

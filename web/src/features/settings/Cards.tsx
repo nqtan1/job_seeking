@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Panel } from '@/components/Panel'
+import { FileButton } from '@/components/PrivateFile'
 import { Skeleton } from '@/components/Skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -128,9 +129,14 @@ export function ExportCard() {
         </p>
       )}
       {task.data?.status === 'done' && task.data.download_url && (
-        <a href={task.data.download_url} download className="text-primary underline">
+        <FileButton
+          save
+          path={task.data.download_url}
+          name={task.data.filename ?? 'export.zip'}
+          className="min-h-6 text-primary underline"
+        >
           {t('settings.export.download')}
-        </a>
+        </FileButton>
       )}
     </Panel>
   )

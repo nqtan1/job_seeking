@@ -49,7 +49,6 @@ READ = "read_chat_file"
 READ_CHARS = 10_000  # one part of a text
 _AROUND = 600  # characters on each side of a match
 _MAX_MATCHES = 5
-_DOWNLOADED = ("image/", "application/pdf")  # shown in the browser; the rest is saved
 
 
 def _folder(home: Home) -> str:
@@ -150,15 +149,10 @@ async def get(db: AsyncSession, home: Home, file_id: UUID) -> ChatFile:
     return file
 
 
-async def detail(storage: Storage, file: ChatFile) -> ChatFileDetail:
-    """What a person sees of one file: a signed link and the start of its text."""
-    link = await storage.signed_url(
-        file.storage_key,
-        filename=file.name,
-        attachment=not file.mime.startswith(_DOWNLOADED),
-    )
+def detail(file: ChatFile, path: str) -> ChatFileDetail:
+    """What a person sees of one file: where the API sends it (``path``) and the start of its text."""
     out = ChatFileOut.model_validate(file, from_attributes=True)
-    return ChatFileDetail(**out.model_dump(), url=link, text=file.text[:PREVIEW_CHARS])
+    return ChatFileDetail(**out.model_dump(), url=path, text=file.text[:PREVIEW_CHARS])
 
 
 async def remove(db: AsyncSession, storage: Storage, home: Home, file_id: UUID) -> None:

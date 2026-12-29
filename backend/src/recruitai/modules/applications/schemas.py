@@ -126,8 +126,7 @@ class ApplicationDocumentOut(BaseModel):
     size: int
     created_at: datetime
     filename: str
-    download_url: str
-    save_url: str
+    download_url: str  # needs the sign-in
 
 
 class InterviewQuestion(BaseModel):

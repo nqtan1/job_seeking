@@ -78,10 +78,15 @@ test('a chat makes the PDF it is asked for and shows it under its reply', async 
   await page.goto('/chat')
   await page.getByRole('textbox', { name: 'Message' }).fill('Give me my plan as a PDF')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const read = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/content'))
   await page.getByRole('button', { name: 'Show Study plan.pdf' }).click({ timeout: 60_000 })
-  const link = page.getByRole('link', { name: 'Open the file' })
-  const made = await page.request.get((await link.getAttribute('href'))!)
-  expect((await made.body()).subarray(0, 5).toString()).toBe('%PDF-')
+  const made = await read
+  expect(made.status()).toBe(200)
+  // the address without the sign-in opens nothing; "Open the file" shows it from memory in a tab
+  expect((await page.request.get(made.url())).status()).toBe(401)
+  const tab = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Open the file' }).click()
+  await (await tab).close()
   // drawn by the app, not by the browser's own viewer: a phone has none inside a page
   const shown = page.getByRole('group', { name: 'Study plan.pdf' })
   await expect(shown.locator('canvas').first()).toBeVisible()

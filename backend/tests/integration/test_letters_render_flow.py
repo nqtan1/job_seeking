@@ -1,4 +1,4 @@
-"""Walkthrough §5 end to end: letter → POST /render (202) → worker → poll → signed URL.
+"""Walkthrough §5 end to end: letter → POST /render (202) → worker → poll → the PDF.
 
 The worker runs on its own connection, so this test uses real commits (not the rolled-back
 ``db_session``) and deletes what it created. Only the compiler is faked; the real Tectonic
@@ -70,7 +70,6 @@ async def test_render_request_poll_and_download(
 
     done = (await real_client.get(status_url, headers=ada)).json()
     assert done["status"] == "done" and done["error_code"] is None
-    assert "exp=" in done["download_url"] and "sig=" in done["download_url"]
     assert (await real_client.get(status_url, headers=bob)).status_code == 404
     final = (await real_client.get(base, headers=ada)).json()
     assert (
@@ -78,11 +77,8 @@ async def test_render_request_poll_and_download(
         and final["pdf_document_id"] == done["result_ref"]
     )
 
-    downloaded = await real_client.get(done["download_url"])
-    assert downloaded.status_code == 200 and downloaded.content == PDF
-
-    # Defense in depth beyond the link's own expiry: the link works for a plain browser fetch
-    # and for its owner, but another org's *authenticated* request for it is a 404.
+    # the address alone opens nothing; its owner gets the file, another org a 404
+    assert (await real_client.get(done["download_url"])).status_code == 401
     assert (await real_client.get(done["download_url"], headers=ada)).content == PDF
     assert (await real_client.get(done["download_url"], headers=bob)).status_code == 404
 

@@ -5,6 +5,7 @@ import { Download } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ErrorMessage } from '@/components/ErrorMessage'
 import { Page } from '@/components/Page'
+import { FileButton } from '@/components/PrivateFile'
 import { ListSkeleton } from '@/components/Skeleton'
 import { StepProgress } from '@/components/StepProgress'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -136,14 +137,14 @@ function LetterEditor({ letterId }: { letterId: string }) {
             {rendering ? t('letters.page.rendering') : t('letters.page.render')}
           </Button>
           {pdf.url && (
-            <a
-              href={pdf.url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <FileButton
+              save
+              path={pdf.url}
+              name={pdf.name ?? 'letter.pdf'}
               className={buttonVariants({ variant: 'outline' })}
             >
               <Download /> {t('letters.page.download_pdf')}
-            </a>
+            </FileButton>
           )}
           <DeleteLetterButton id={letterId} quiet onDeleted={() => navigate('/letters')} />
         </>

@@ -245,7 +245,8 @@ class RenderAccepted(BaseModel):
 
 
 class PdfLinkOut(BaseModel):
-    download_url: str
+    download_url: str  # needs the sign-in
+    filename: str
 
 
 class ExportOut(BaseModel):

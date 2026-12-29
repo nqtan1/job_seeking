@@ -48,7 +48,7 @@ async def test_signature_lifecycle_replace_rotate_delete_and_org_isolation(
     first = (await _put(real_client, ada)).json()
     assert first["issues"] == [] and first["limits"]["min_dpi"] == 200
     assert 20 <= first["recommended_width_mm"] <= 70
-    png = (await real_client.get(first["url"])).content
+    png = (await real_client.get(first["url"], headers=ada)).content
     assert png.startswith(b"\x89PNG")
     [old_key] = await _keys(db_engine)
     assert old_key.startswith("orgs/") and "/signature/" in old_key
@@ -119,7 +119,7 @@ async def test_signature_is_in_the_data_export_and_removed_with_the_account(
     await task_app.run_worker_async(wait=False, install_signal_handlers=False)
     done = (await real_client.get(export.json()["status_url"], headers=ada)).json()
     archive = zipfile.ZipFile(
-        io.BytesIO((await real_client.get(done["download_url"])).content)
+        io.BytesIO((await real_client.get(done["download_url"], headers=ada)).content)
     )
     assert any(n.startswith("files/signature/") for n in archive.namelist())
 

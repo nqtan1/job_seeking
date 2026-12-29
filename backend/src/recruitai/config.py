@@ -140,7 +140,6 @@ class Settings(BaseSettings):
     # at any time, so prod must never write files to local disk (ARCHITECTURE.md rule 1).
     storage_backend: Literal["local", "gcs"] = "local"
     local_storage_root: str = "./.data"
-    local_storage_signing_secret: str = "dev-only-signing-secret-do-not-use-in-prod"
     gcs_bucket: str | None = None
 
     # People's secrets (core/secrets.py, ADR 0056). ``local``: a key file, dev and tests only;

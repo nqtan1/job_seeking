@@ -31,7 +31,13 @@ beforeEach(() => {
     if (url === '/api/v1/me/ai-calls') return { data: [] }
     if (url === '/api/v1/profile/memory')
       return { data: { facts: [{ id: 'f1', text: 'Lives in Lyon', created_at: '2026-11-01' }] } }
-    return { data: { status: 'done', download_url: '/dl/export.zip' } }
+    return {
+      data: {
+        status: 'done',
+        download_url: '/api/v1/documents/e1/content',
+        filename: 'export.zip',
+      },
+    }
   })
 })
 
@@ -90,6 +96,7 @@ test('the privacy section (from the URL) requests the export and shows the downl
     'true',
   )
   await user.click(screen.getByRole('button', { name: 'Request export' }))
-  const link = await screen.findByRole('link', { name: /Download your export/ })
-  expect(link).toHaveAttribute('href', '/dl/export.zip')
+  // a button, not a link: the file has no address that works without the sign-in
+  expect(await screen.findByRole('button', { name: /Download your export/ })).toBeVisible()
+  expect(screen.queryByRole('link', { name: /Download your export/ })).toBeNull()
 })
