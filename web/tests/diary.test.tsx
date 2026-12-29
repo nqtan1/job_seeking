@@ -143,6 +143,21 @@ test('the summary is edited, brought back, and writing again asks first', async 
   expect(mocks.POST.mock.lastCall![1].body).toMatchObject({ period: 'week', on: '2026-12-14' })
 })
 
+test('a page cannot be written again while an edit of its summary is being saved', async () => {
+  let saved!: (answer: object) => void
+  mocks.PATCH.mockReturnValue(new Promise((done) => (saved = done)))
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit the summary' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const again = () => screen.getByRole('button', { name: 'Write again' })
+  await waitFor(() => expect(again()).toBeDisabled())
+  saved({ data: { ...written, edited_summary: 'My version.' } })
+  await waitFor(() => expect(again()).toBeEnabled())
+  await userEvent.click(again()) // the edit is known now: it asks
+  expect(screen.getByRole('button', { name: 'Replace my edited summary' })).toBeInTheDocument()
+  expect(mocks.POST).not.toHaveBeenCalled()
+})
+
 test('delete asks first', async () => {
   open()
   await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
