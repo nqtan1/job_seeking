@@ -24,8 +24,16 @@ from recruitai.worker import app as worker_app
 
 @pytest.fixture(scope="session")
 async def task_app(migrated_test_db: URL) -> AsyncIterator[procrastinate.App]:
+    # the queue's tables belong to the owner, as deployed; the worker only uses them
+    dsn = migrated_test_db.set(drivername="postgresql")
+    owner = procrastinate.App(
+        connector=procrastinate.PsycopgConnector(
+            conninfo=dsn.render_as_string(hide_password=False)
+        )
+    )
+    async with owner.open_async():
+        await owner.schema_manager.apply_schema_async()
     async with worker_app.open_async():
-        await worker_app.schema_manager.apply_schema_async()
         yield worker_app
 
 

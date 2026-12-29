@@ -11,6 +11,7 @@ from sqlalchemy.pool import NullPool
 from recruitai.core import db as core_db
 from recruitai.core.db import get_db
 from recruitai.main import create_app
+from tests.fixtures.db import as_owner
 
 
 @pytest.fixture
@@ -62,6 +63,7 @@ async def test_db_session_writes_are_invisible_to_other_connections(
     running, a separate connection must not see the row, even after the code called commit()."""
     marker = uuid.uuid4().int % 1_000_000_000
     async with db_engine.connect() as admin:
+        await as_owner(admin)
         await admin.execute(text("CREATE TABLE IF NOT EXISTS bleed_probe (n bigint)"))
         await admin.commit()
     await db_session.execute(text("INSERT INTO bleed_probe VALUES (:n)"), {"n": marker})

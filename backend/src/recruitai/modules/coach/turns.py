@@ -18,7 +18,7 @@ from uuid import UUID
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.core.db import rows_affected
+from recruitai.core.db import bind_org, rows_affected
 from recruitai.core.errors import Conflict
 from recruitai.modules.coach.models import Conversation, Message
 from recruitai.modules.coach.schemas import ProposalMeta
@@ -176,6 +176,7 @@ async def stop(
             .execution_options(synchronize_session=False)
         )
     await db.commit()
+    await bind_org(db, org_id)
     mine = (Message.org_id == org_id, Message.conversation_id == conversation_id)
     theirs = select(Message.id).where(*mine, Message.role == "user")
     if after is not None:

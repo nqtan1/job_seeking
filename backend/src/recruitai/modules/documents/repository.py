@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.db import bind_org
 from recruitai.modules.documents.models import Document
 from recruitai.modules.identity.models import User
 
@@ -21,6 +22,7 @@ async def create(
     sha256: str,
     uploaded_by: UUID | None,
 ) -> Document:
+    await bind_org(session, org_id)
     document = Document(
         org_id=org_id,
         kind=kind,
@@ -39,6 +41,7 @@ async def count_uploaded_since(
     session: AsyncSession, *, org_id: UUID, kinds: frozenset[str], since: datetime
 ) -> int:
     """After a per-org lock (released at commit): two uploads cannot both take the last slot."""
+    await bind_org(session, org_id)
     await session.execute(
         select(func.pg_advisory_xact_lock(func.hashtextextended(f"docs:{org_id}", 0)))
     )
@@ -58,6 +61,7 @@ async def count_uploaded_since(
 async def get_by_id(
     session: AsyncSession, *, org_id: UUID, document_id: UUID
 ) -> Document | None:
+    await bind_org(session, org_id)
     return (
         await session.execute(
             select(Document).where(
@@ -68,6 +72,7 @@ async def get_by_id(
 
 
 async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[Document]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(Document).where(Document.org_id == org_id).order_by(Document.created_at)
     )
@@ -77,6 +82,7 @@ async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[Document]:
 async def list_by_kinds(
     session: AsyncSession, *, org_id: UUID, kinds: list[str]
 ) -> list[Document]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(Document)
         .where(Document.org_id == org_id, Document.kind.in_(kinds))
@@ -89,6 +95,7 @@ async def get_of_kind(
     session: AsyncSession, *, org_id: UUID, kind: str
 ) -> Document | None:
     """The org's newest document of ``kind`` (for kinds kept to one per org)."""
+    await bind_org(session, org_id)
     return (
         await session.execute(
             select(Document)
@@ -104,6 +111,7 @@ async def delete_of_kind(
 ) -> list[str]:
     """Delete the org's documents of one kind except ``keep``; returns their storage keys (to
     delete the objects)."""
+    await bind_org(session, org_id)
     stmt = select(Document).where(Document.org_id == org_id, Document.kind == kind)
     if keep is not None:
         stmt = stmt.where(Document.id != keep)

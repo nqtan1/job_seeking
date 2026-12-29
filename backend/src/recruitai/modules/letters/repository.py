@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recruitai.core.db import bind_org
 from recruitai.modules.letters.models import Letter, LetterVersion
 from recruitai.modules.letters.schemas import SCHEMA_VERSION
 
@@ -16,6 +17,7 @@ async def get(
 ) -> Letter | None:
     """``for_update`` serializes edits of one letter, so version numbers never collide and
     two block edits can't drop each other."""
+    await bind_org(session, org_id)
     stmt = select(Letter).where(Letter.org_id == org_id, Letter.id == letter_id)
     if for_update:
         stmt = stmt.with_for_update().execution_options(populate_existing=True)
@@ -30,6 +32,7 @@ async def list_for_org(
     limit: int,
     offset: int,
 ) -> list[Letter]:
+    await bind_org(session, org_id)
     stmt = select(Letter).where(Letter.org_id == org_id)
     if job_id is not None:
         stmt = stmt.where(Letter.job_id == job_id)
@@ -55,6 +58,7 @@ async def create(
     ideas: dict[str, Any] | None = None,
 ) -> Letter:
     """The letter and its first version, in the caller's transaction."""
+    await bind_org(session, org_id)
     letter = Letter(
         org_id=org_id,
         job_id=job_id,
@@ -125,6 +129,7 @@ async def get_version(
 
 
 async def all_for_org(session: AsyncSession, *, org_id: UUID) -> list[Letter]:
+    await bind_org(session, org_id)
     rows = await session.execute(
         select(Letter).where(Letter.org_id == org_id).order_by(Letter.created_at)
     )
@@ -146,6 +151,7 @@ async def summaries(
     session: AsyncSession, *, org_id: UUID, before: datetime | None, limit: int
 ) -> list[tuple[UUID, str, str, datetime]]:
     """(id, subject, company, created at), newest first; the letter body is never read."""
+    await bind_org(session, org_id)
     stmt = select(
         Letter.id,
         func.coalesce(Letter.content["subject"].astext, ""),
@@ -159,6 +165,7 @@ async def summaries(
 
 
 async def count(session: AsyncSession, *, org_id: UUID) -> int:
+    await bind_org(session, org_id)
     stmt = select(func.count()).select_from(Letter).where(Letter.org_id == org_id)
     return (await session.execute(stmt)).scalar_one()
 
@@ -167,6 +174,7 @@ async def created_between(
     session: AsyncSession, *, org_id: UUID, start: datetime, end: datetime
 ) -> list[tuple[UUID, str, str | None, datetime]]:
     """(id, title, detail, at) of the rows made in [start, end): the diary's facts."""
+    await bind_org(session, org_id)
     stmt = select(
         Letter.id,
         func.concat_ws(

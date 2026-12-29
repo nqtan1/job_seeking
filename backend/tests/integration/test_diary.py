@@ -28,14 +28,6 @@ WEEK = {"period": "week", "on": "2026-03-25", "timezone": ZONE}
 @pytest.fixture(autouse=True)
 async def _setup(db_session: AsyncSession, task_app, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(get_settings(), "diary_enabled", True)
-    for sql in (
-        "CREATE ROLE rls_diary_test NOSUPERUSER",
-        "GRANT USAGE ON SCHEMA public TO rls_diary_test",
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_diary_test",
-        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_diary_test",
-        "SET LOCAL ROLE rls_diary_test",
-    ):
-        await db_session.execute(text(sql))
 
 
 class Person:

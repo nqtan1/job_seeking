@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recruitai.ai.usage import AiCall
 from recruitai.modules.documents.models import Document
 from recruitai.modules.identity.models import Organization, User
+from tests.fixtures.db import as_owner
 
 SHA = hashlib.sha256(b"cv").hexdigest()
 
@@ -40,6 +41,12 @@ def _doc(org: Organization, **over) -> Document:
         "sha256": SHA,
     }
     return Document(**{**values, **over})
+
+
+@pytest.fixture(autouse=True)
+async def _the_tables_alone(db_session: AsyncSession):
+    """Constraints, not policies: as the owner."""
+    await as_owner(db_session)
 
 
 def _call(org: Organization, **over) -> AiCall:

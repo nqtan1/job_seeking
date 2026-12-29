@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from recruitai.core.storage import LocalStorage, ObjectNotFound
+from tests.fixtures.db import as_owner
 from tests.unit.test_signature import scan
 
 URL = "/api/v1/signature"
@@ -23,6 +24,7 @@ async def _put(client, headers, data: bytes | None = None, name="sig.png"):
 
 async def _keys(db_engine: AsyncEngine) -> list[str]:
     async with db_engine.connect() as conn:
+        await as_owner(conn)
         rows = await conn.execute(
             text("SELECT storage_key FROM documents WHERE kind = 'signature'")
         )

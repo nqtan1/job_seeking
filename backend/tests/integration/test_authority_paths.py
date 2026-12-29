@@ -14,6 +14,7 @@ from recruitai.ai.gateway import FakeLLMGateway
 from recruitai.core import tool_calls
 from recruitai.core import tools as registry
 from recruitai.core.authority import Actor, Denied, Level, NeedsReview, Via
+from recruitai.core.db import bind_org
 from recruitai.modules.agents import authority_facts
 from recruitai.modules.agents.helpers.models import Agent
 from recruitai.modules.agents.models import AuthorityEvent, Permission
@@ -141,6 +142,7 @@ async def test_cross_tenant_permission_ignored(db_session: AsyncSession):
     a, ua = await _tenant(db, "perma")
     b, ub = await _tenant(db, "permb")
     for org, user in ((b, ub), (a, ua)):
+        await bind_org(db, org.id)
         db.add(
             Permission(
                 org_id=org.id, user_id=user.id, tool_id=EMAIL.id,
@@ -169,6 +171,7 @@ async def test_cross_tenant_permission_ignored(db_session: AsyncSession):
 async def test_a_permission_can_be_for_one_agent(db_session: AsyncSession):
     db = db_session
     org, user = await _tenant(db, "agentperm")
+    await bind_org(db, org.id)
     mine, other = (
         Agent(org_id=org.id, name=n, avatar={}, current_version=1) for n in ("a", "b")
     )
@@ -199,6 +202,7 @@ async def test_two_calls_at_once_cannot_both_take_the_last_use(
 ):
     async with AsyncSession(db_engine, expire_on_commit=False) as db:
         org, user = await _tenant(db, "race")
+        await bind_org(db, org.id)
         db.add(
             Permission(org_id=org.id, user_id=user.id, tool_id=EMAIL.id, daily_cap=1)
         )
@@ -228,6 +232,7 @@ async def test_two_calls_at_once_cannot_both_take_the_last_use(
         assert sorted(by_permission) == ["allow", "needs_review"]
         assert sorted(by_ledger) == ["allow", "cap_reached"]
         async with AsyncSession(db_engine) as db:
+            await bind_org(db, org_id)
             rows = await db.execute(
                 text(
                     "SELECT tool_id, count(*) FROM authority_events"
