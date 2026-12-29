@@ -85,7 +85,8 @@ class GeminiSpeech:
         }
         if terms:
             options["customVocabulary"] = terms
-        # this SDK has no field for it; per-call options are merged over the client's own
+        # sent raw (the SDK has a field for it since 3.x, not tried yet); per-call options are merged
+        # over the client's own
         config = types.GenerateContentConfig(
             http_options=types.HttpOptions(
                 extra_body={"generationConfig": {"audioTranscriptionConfig": options}}

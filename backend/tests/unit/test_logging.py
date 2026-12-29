@@ -225,7 +225,10 @@ def test_configure_is_idempotent_writes_json_to_stdout_and_filters_by_level(
 def test_url_printing_libraries_and_uvicorn_access_log_stay_quiet(clean_root, capsys):
     configure_logging("DEBUG")
 
-    for name in ("httpx", "httpcore", "urllib3", "sqlalchemy.engine", "google.auth"):
+    for name in (
+        "httpx", "httpcore", "httpx2", "httpcore2", "urllib3", "sqlalchemy.engine",
+        "google.auth",
+    ):  # fmt: skip
         logging.getLogger(name).info(
             "HTTP Request: GET https://x.test/?key=SECRET-KEY-123"
         )
