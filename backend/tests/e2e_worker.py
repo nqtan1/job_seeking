@@ -12,6 +12,7 @@ import os
 for _flag in ("HELPERS_ENABLED", "CV_REVIEW_ENABLED", "DIARY_ENABLED"):
     os.environ.setdefault(_flag, "true")
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -40,7 +41,7 @@ from recruitai.modules.diary.story import DiaryDraft
 from recruitai.modules.jobs.providers import factory
 from recruitai.modules.letters.schemas import LetterDraft
 from recruitai.modules.matching.schemas import FitCheck
-from recruitai.modules.work.loop import Arg, Next
+from recruitai.modules.work.loop import Arg, Next, Pick
 from recruitai.modules.work.todo import TodoItem
 from recruitai.worker import app  # noqa: F401  (the CLI reads ``app``)
 from tests.e2e_canned import DIARY_DRAFT, LETTER_DRAFT
@@ -129,6 +130,23 @@ async def fetch_page(url: str) -> str:
     return await _fetch_public_page(url)
 
 
+async def comparison(text: str) -> Next:
+    """Two searches at once, then an answer that takes a while the first time."""
+    if "Scripted." not in text:
+        ask = [Arg(name="query", value=f"option {n}") for n in "AB"]
+        return Next(
+            done=False,
+            tool="web_search",
+            inputs=[ask[0]],
+            also=[Pick(tool="web_search", inputs=[ask[1]])],
+            notes="Settled: option A exists.",
+        )
+    if "stopped" not in text:
+        await asyncio.sleep(8)
+    heard = "with Lyon" if "Add Lyon" in text else "without Lyon"
+    return Next(done=True, answer=f"Compared {heard} ([source]({RESEARCH_PAGE})).")
+
+
 class ScriptedFit(FakeLLMGateway):
     async def ground(
         self, *, query: str, system: str, feature: str, continuation: bool = True
@@ -150,8 +168,11 @@ class ScriptedFit(FakeLLMGateway):
             schema is TextResult
         ):  # a helper step in a flow (browser test of the helpers)
             return TextResult(text="A canned helper answer.")
-        if schema is Next and "Compare" in (said := _text(parts)):  # a to-do list
-            return compared(said)
+        text = _text(parts)
+        if schema is Next and "[compare]" in text:  # long enough to be stopped
+            return await comparison(text)
+        if schema is Next and "Compare" in text:  # a to-do list
+            return compared(text)
         if schema is Next:  # a work session (ask box, Work): one step, then the answer
             return Next(
                 done=True,

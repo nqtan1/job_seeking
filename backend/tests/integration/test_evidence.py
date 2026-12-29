@@ -59,7 +59,7 @@ async def test_a_quote_found_in_its_page_verifies_the_claim_of_the_session_step(
     fake_llm.queue(
         prompts.WRITE_FEATURE, ResearchText(report="It grew [1].", claims=claims)
     )
-    fake_llm.queue(FEATURE, answer("Solar grew."))
+    fake_llm.queue(FEATURE, answer("Solar grew ([IEA](https://iea.test))."))
 
     assert await run(db_session, fake_llm, org, sid) == 2
     rows = (

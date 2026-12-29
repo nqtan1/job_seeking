@@ -135,8 +135,8 @@ async def post_message(
 ) -> SessionStarted:
     """Ask an agent to work on it: your message starts a session that runs step by step in the
     background and reads the work's earlier messages. Watch its steps live with the session's
-    events. While the last session still runs (`session_running`) or waits for your review
-    (`review_pending`), answer that first."""
+    events. While a session still runs, your message joins it and the agent reads it at its next step
+    (`task_id` is null). While one waits for your review (`review_pending`), answer that first."""
     session_id, task_id = await service.post_message(
         db,
         org_id=ctx.org_id,
@@ -186,6 +186,37 @@ async def list_sources(
 async def list_steps(session_id: UUID, ctx: Ctx, db: Db) -> list[SessionStepOut]:
     """Every step of a session in order: the tool, what it was given, its outcome and why."""
     return await service.steps(db, org_id=ctx.org_id, session_id=session_id)
+
+
+@router.post(
+    "/sessions/{session_id}/stop",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ReviewOut,
+    responses=_REVIEW,
+)
+async def stop_session(session_id: UUID, ctx: Ctx, db: Db) -> ReviewOut:
+    """Stop the agent now. What it found stays, and it can go on later (`resume`). 409
+    `session_not_running` once it has ended."""
+    return await service.stop(
+        db, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
+        session_id=session_id,
+    )  # fmt: skip
+
+
+@router.post(
+    "/sessions/{session_id}/resume",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ReviewOut,
+    dependencies=_SPENDS,
+    responses=_REVIEW,
+)
+async def resume_session(session_id: UUID, ctx: Ctx, db: Db) -> ReviewOut:
+    """Let a failed or stopped session go on from its last step, with all it found. Only the work's
+    newest session (`session_not_resumable` otherwise)."""
+    return await service.resume(
+        db, org_id=ctx.org_id, user_id=ctx.user_id, role=ctx.role,
+        session_id=session_id,
+    )  # fmt: skip
 
 
 @router.post(

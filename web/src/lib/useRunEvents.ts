@@ -73,6 +73,8 @@ export function useRunEvents(kind: RunKind, id: string | null | undefined): RunV
       ctl.abort()
     }
   }, [kind, id])
+  // nothing followed: forget the last view, so the same run followed again (Continue) starts clean
+  if (!id && view.of) setView(START)
   return view.of === id ? view : START
 }
 
@@ -179,8 +181,10 @@ const readSession = async (id: string, signal: AbortSignal) =>
     ),
   )
 
-/** A session's steps as stored. It ended when its last step is the answer (done) or failed (a
- *  failed step the session goes on from already has its next step queued). */
+/** A session's steps as stored. Done once the answer is written. A failed row does not say the
+ *  session failed (one of several reads can fail and it goes on), and there is no read of a session
+ *  alone: it stays "running" with that row's code in `error`, for the caller to check the session
+ *  itself and stop following once it has ended. */
 function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
   const last = rows.at(-1)
   const steps = rows.map((s): RunStep => ({
@@ -197,13 +201,13 @@ function fromSession(rows: components['schemas']['SessionStepOut'][]): RunView {
   const state: RunState =
     last?.title === 'answer' && last.state === 'ok'
       ? 'done'
-      : last?.state === 'failed' || last?.state === 'waiting'
-        ? last.state
+      : steps.some((s) => s.state === 'waiting')
+        ? 'waiting'
         : 'running'
   return {
     steps: steps.filter((s) => s.title !== 'answer'),
     state,
-    error: state === 'failed' ? { code: last?.reason ?? 'failed' } : null,
+    error: last?.state === 'failed' ? { code: last.reason ?? 'failed' } : null,
     todo: rows.findLast((s) => s.todo?.length)?.todo,
   }
 }

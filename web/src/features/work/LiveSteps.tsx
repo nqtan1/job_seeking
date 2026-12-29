@@ -1,8 +1,11 @@
+import { ErrorMessage } from '@/components/ErrorMessage'
+import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { reasonText } from '@/lib/reasons'
 import type { RunView } from '@/lib/useRunEvents'
 import { cn } from 'cn'
 import { Agents } from './Agents'
+import { useSessionControl } from './api'
 import { useStepName, useWorkText } from './messages'
 import { TodoList } from './TodoList'
 
@@ -14,15 +17,29 @@ const STATE = {
 } as const
 
 /** The running session's steps as they arrive (a running step pulses unless motion is reduced),
- *  and the session's state in words. */
-export function LiveSteps({ view }: { view: RunView }) {
+ *  and the session's state in words, with Stop while it goes on. */
+export function LiveSteps({
+  workId,
+  sessionId,
+  view,
+  onAct,
+}: {
+  workId: string
+  sessionId: string
+  view: RunView
+  /** Called as Stop is pressed, so the focus has a place to go when the button leaves. */
+  onAct: () => void
+}) {
   const t = useWorkText()
+  const stop = useSessionControl(workId, 'stop')
   const name = useStepName()
   const { lang } = useI18n()
-  const ended = view.state === 'done' || view.state === 'failed'
+  const failed = view.state === 'failed'
+  const ended = failed || view.state === 'done'
   // a step still "deciding" when the session ended was the one that wrote the answer
   const steps = view.steps.filter((s) => !(ended && s.state === 'running'))
   const code = (view.error as { code?: string } | null)?.code
+  const busy = steps.some((s) => s.state === 'running' && s.reason === 'ai_busy')
   return (
     <section aria-label={t('work.live')} className="space-y-3 border-t border-rule pt-3">
       <TodoList items={view.todo ?? []} />
@@ -42,13 +59,32 @@ export function LiveSteps({ view }: { view: RunView }) {
           </li>
         ))}
       </ol>
-      <p
-        role="status"
-        className={cn('t-ui', view.state === 'failed' ? 'text-vermilion' : 'text-soft')}
-      >
-        {t(`work.live.${view.state}`)}
-        {view.state === 'failed' && code && ` ${reasonText(code, lang)}`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          role="status"
+          className={cn('t-ui', failed && code !== 'stopped' ? 'text-vermilion' : 'text-soft')}
+        >
+          {code !== 'stopped' && t(`work.live.${view.state}`)}
+          {failed && code && ` ${reasonText(code, lang)}`}
+          {busy && ` ${reasonText('ai_busy', lang)}`}
+        </p>
+        {!ended && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:min-h-11"
+            disabled={stop.isPending}
+            onClick={() => {
+              onAct()
+              stop.mutate(sessionId)
+            }}
+          >
+            {t('work.stop')}
+          </Button>
+        )}
+      </div>
+      <ErrorMessage error={stop.error} />
     </section>
   )
 }

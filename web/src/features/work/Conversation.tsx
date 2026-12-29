@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { Modal } from '@/components/Modal'
 import { FileDetail, MadeFiles, SentFiles } from '@/features/coach/Files'
 import type { ChatFile } from '@/features/coach/files'
-import { useI18n, useT } from '@/i18n'
-import { reasonText } from '@/lib/reasons'
+import { useT } from '@/i18n'
 import type { RunView } from '@/lib/useRunEvents'
 import type { Claim, Source, Work } from './api'
 import { Answer } from './Answer'
@@ -11,27 +10,8 @@ import { LiveSteps } from './LiveSteps'
 import { useStickToEnd } from './lib'
 import { MessageBox } from './MessageBox'
 import { useWorkText } from './messages'
+import { SessionEnd } from './SessionEnd'
 import { TodoList } from './TodoList'
-
-/** Why the last session stopped, and what its to-do list had left. */
-function Stopped({ session, onHow }: { session: Work['sessions'][number]; onHow: () => void }) {
-  const t = useWorkText()
-  const { lang } = useI18n()
-  return (
-    <>
-      <TodoList items={session.todo ?? []} />
-      <p role="status" className="t-ui text-vermilion">
-        {t('work.live.failed')}{' '}
-        {session.reason
-          ? reasonText(session.reason, lang)
-          : session.stopped_by && t(`work.stopped.${session.stopped_by}`)}{' '}
-        <button type="button" className="underline underline-offset-2" onClick={onHow}>
-          {t('work.how')}
-        </button>
-      </p>
-    </>
-  )
-}
 
 /** The work's messages (yours, then the agent's answers with their citations), the running
  *  session's live steps and review, and the message box. */
@@ -57,6 +37,8 @@ export function Conversation({
   const todoOf = (id: string | null) => work.sessions.find((s) => s.id === id)?.todo ?? []
   const byId = new Map(sources.map((s) => [s.id, s]))
   const end = useStickToEnd(work.messages.length * 1000 + (live?.view.steps.length ?? 0))
+  // the button pressed (Stop, Continue, Go further) leaves: the focus waits by the message box
+  const keepFocus = () => end.current?.focus({ preventScroll: true })
   return (
     <section aria-label={t('work.conversation')} className="flex min-h-0 min-w-0 flex-col">
       <div className="t-fluid relative min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain lg:pr-2">
@@ -95,13 +77,15 @@ export function Conversation({
             </li>
           ))}
         </ol>
-        {live && <LiveSteps view={live.view} />}
-        {!live && last?.status === 'failed' && (
-          <Stopped session={last} onHow={() => onHow(last.id)} />
+        {live && (
+          <LiveSteps workId={work.id} sessionId={live.id} view={live.view} onAct={keepFocus} />
         )}
-        <div ref={end} />
+        {!live && last && (
+          <SessionEnd workId={work.id} session={last} onHow={onHow} onAct={keepFocus} />
+        )}
+        <div ref={end} tabIndex={-1} className="outline-none" />
       </div>
-      <MessageBox workId={work.id} />
+      <MessageBox workId={work.id} working={last?.status === 'running'} />
       <Modal side open={!!open} label={open?.name ?? ''} onClose={() => setOpen(undefined)}>
         <div className="space-y-3 p-5">
           <button

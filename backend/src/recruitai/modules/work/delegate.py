@@ -105,7 +105,7 @@ async def _ask(
         llm, "\n\n".join(step_line(s) for s in earlier) or "(nothing yet)", budget=12_000,
         purpose="the steps an agent has taken so far, which a reviewer reads to check its next step",
     )  # fmt: skip
-    asked = "\n".join(f"{a.name}: {clip(a.value, 600)}" for a in plan.inputs)
+    asked = "\n".join(f"{a.name}: {a.value}" for a in plan.inputs)
     parts: list[Part] = [
         _block("reviewer instructions", clip(version.instructions, 3_000)),
         _block(

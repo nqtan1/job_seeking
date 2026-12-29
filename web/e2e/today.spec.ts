@@ -251,7 +251,7 @@ test('a refused action is said over the page: no block moves, a click says how t
   await expect(notice).toHaveCount(0)
 })
 
-test('a failed session is said on the work, and the next question is answered', async ({
+test('an agent waits for an AI that is down, says so, and answers by itself once it is back', async ({
   page,
 }) => {
   await signUp(page, 'failask')
@@ -263,15 +263,11 @@ test('a failed session is said on the work, and the next question is answered', 
   fs.writeFileSync(AI_OFF, '')
   await page.getByLabel('Message').fill('Plan my week')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const note = page.getByText(/The session stopped/)
-  await expect(note).toBeVisible()
-  await expect(note.getByRole('button', { name: 'How I got this' })).toBeVisible()
+  await expect(page.getByText(/AI service is busy/).first()).toBeVisible({ timeout: 15_000 })
   await expectNoA11yViolations(page)
 
   fs.rmSync(AI_OFF, { force: true })
-  await page.getByLabel('Message').fill('Try again')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.getByText(/Scripted answer/)).toBeVisible()
+  await expect(page.getByText(/Scripted answer/)).toBeVisible({ timeout: 60_000 })
 })
 
 test('follow a topic: a block that fills itself, kept after a reload', async ({ page }) => {

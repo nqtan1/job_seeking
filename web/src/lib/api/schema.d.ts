@@ -1368,6 +1368,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coach/conversations/{conversation_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Turn
+         * @description Stop the answer being written here: it is not stored and its cards are dropped. A line that
+         *     only drops does not stop it.
+         */
+        post: operations["stop_turn_api_v1_coach_conversations__conversation_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coach/conversations/{conversation_id}/regenerate": {
         parameters: {
             query?: never;
@@ -1956,7 +1977,7 @@ export interface paths {
         put?: never;
         /**
          * Trial
-         * @description Runs a draft once (Try-it panel). Costs one AI use; nothing is stored. ``events`` show
+         * @description Runs a draft once (Try-it panel). Costs one to three AI uses; nothing is stored. ``events`` show
          *     the run's plan, tool calls and answer (ADR 0045).
          */
         post: operations["trial_api_v1_agents__agent_id__trial_post"];
@@ -2215,8 +2236,8 @@ export interface paths {
          * Post Message
          * @description Ask an agent to work on it: your message starts a session that runs step by step in the
          *     background and reads the work's earlier messages. Watch its steps live with the session's
-         *     events. While the last session still runs (`session_running`) or waits for your review
-         *     (`review_pending`), answer that first.
+         *     events. While a session still runs, your message joins it and the agent reads it at its next step
+         *     (`task_id` is null). While one waits for your review (`review_pending`), answer that first.
          */
         post: operations["post_message_api_v1_works__work_id__messages_post"];
         delete?: never;
@@ -2281,6 +2302,48 @@ export interface paths {
         get: operations["list_steps_api_v1_sessions__session_id__steps_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Session
+         * @description Stop the agent now. What it found stays, and it can go on later (`resume`). 409
+         *     `session_not_running` once it has ended.
+         */
+        post: operations["stop_session_api_v1_sessions__session_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Session
+         * @description Let a failed or stopped session go on from its last step, with all it found. Only the work's
+         *     newest session (`session_not_resumable` otherwise).
+         */
+        post: operations["resume_session_api_v1_sessions__session_id__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8305,9 +8368,15 @@ export interface components {
             reason: string | null;
             /**
              * Stopped By
-             * @description The limit it reached, if one stopped it.
+             * @description The limit it reached, if any. On a `done` session: it answered with what it had.
              */
             stopped_by: ("steps" | "ai_uses" | "minutes" | "eur") | null;
+            /**
+             * Can Resume
+             * @description It failed or was stopped, and can go on from its last step.
+             * @default false
+             */
+            can_resume: boolean;
             /** Ai Uses */
             ai_uses: number;
             /**
@@ -8347,9 +8416,9 @@ export interface components {
             session_id: string;
             /**
              * Task Id
-             * Format: uuid
+             * @description Null when the message joined the session already running.
              */
-            task_id: string;
+            task_id: string | null;
         };
         /**
          * SessionStepOut
@@ -8380,6 +8449,11 @@ export interface components {
              * @description What the model reasoned before choosing this step.
              */
             thought: string;
+            /**
+             * Notes
+             * @description The agent's working notes at this step (what is settled, what is open), or empty.
+             */
+            notes: string;
             /**
              * Reason
              * @description A reason code, or a tool's own error code.
@@ -8812,6 +8886,21 @@ export interface components {
             finished_at: string | null;
             /** Events */
             events: components["schemas"]["StepEvent"][];
+        };
+        /** StopIn */
+        StopIn: {
+            /**
+             * Turn
+             * Format: uuid
+             */
+            turn: string;
+            /** After */
+            after?: string | null;
+        };
+        /** StopOut */
+        StopOut: {
+            /** Stored */
+            stored: boolean;
         };
         /** Story */
         Story: {
@@ -14537,7 +14626,9 @@ export interface operations {
     };
     send_message_api_v1_coach_conversations__conversation_id__messages_post: {
         parameters: {
-            query?: never;
+            query?: {
+                turn?: string | null;
+            };
             header?: {
                 "X-Firebase-AppCheck"?: string | null;
                 authorization?: string | null;
@@ -14655,9 +14746,67 @@ export interface operations {
             };
         };
     };
-    regenerate_api_v1_coach_conversations__conversation_id__regenerate_post: {
+    stop_turn_api_v1_coach_conversations__conversation_id__stop_post: {
         parameters: {
             query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_api_v1_coach_conversations__conversation_id__regenerate_post: {
+        parameters: {
+            query?: {
+                turn?: string | null;
+            };
             header?: {
                 "X-Firebase-AppCheck"?: string | null;
                 authorization?: string | null;
@@ -18284,6 +18433,147 @@ export interface operations {
             };
             /** @description The requested resource was not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_session_api_v1_sessions__session_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Org-Id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_session_api_v1_sessions__session_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Firebase-AppCheck"?: string | null;
+                authorization?: string | null;
+                "X-Org-Id"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Authentication is required or the provided credentials are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description You do not have permission to perform this action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

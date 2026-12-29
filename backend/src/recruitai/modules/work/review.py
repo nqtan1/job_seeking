@@ -8,9 +8,10 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recruitai.config import get_settings
+from recruitai.core import run_events
 from recruitai.core import tools as registry
 from recruitai.core.db import bind_org
-from recruitai.core.errors import Conflict, NotFound, ValidationFailed
+from recruitai.core.errors import AiBlocked, Conflict, NotFound, ValidationFailed
 from recruitai.modules.work import repository as repo
 from recruitai.modules.work.loop import (
     APPROVED_BY,
@@ -19,8 +20,9 @@ from recruitai.modules.work.loop import (
     enqueue_step,
     next_step,
     offered,
-    stop,
+    queue,
 )
+from recruitai.modules.work.loop import stop as end_session
 from recruitai.modules.work.models import SessionStep, WorkSession
 
 STALE_GRACE = timedelta(minutes=10)  # a step may still be inside a long tool call
@@ -29,6 +31,69 @@ STALE_GRACE = timedelta(minutes=10)  # a step may still be inside a long tool ca
 class SessionNotWaiting(Conflict):
     code = "session_not_waiting"
     default_detail = "Nothing is waiting for your approval in this session."
+
+
+STOPPED = "stopped"  # the person ended the session themselves
+
+
+class SessionNotRunning(Conflict):
+    code = "session_not_running"
+    default_detail = "The agent is not working on this any more."
+
+
+class SessionNotResumable(Conflict):
+    code = "session_not_resumable"
+    default_detail = "This session cannot go on. Write a new message instead."
+
+
+def can_resume(session: WorkSession, *, newest: bool) -> bool:
+    """A failed session goes on from its last step, while it is the work's newest one. Not after the guardrail:
+    the same question would be refused again."""
+    return newest and session.status == "failed" and session.reason != AiBlocked.code
+
+
+async def stop(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> None:
+    """The person ends the session now. A model call or a read still under way finishes unseen; its
+    answer is dropped (``loop`` checks the session before it goes on). The agents that share its step end
+    with it; one of them is never stopped on its own."""
+    await repo.session_status(db, org_id=org_id, session_id=session_id, lock=True)
+    session = await repo.get_session(db, org_id=org_id, session_id=session_id)
+    current = await repo.last_step(db, org_id=org_id, session_id=session_id)
+    if (
+        session is None
+        or session.parent_id is not None
+        or current is None
+        or not await end_session(
+            db, session, current, STOPPED, title=current.tool_id or "plan",
+            only_from=("running", "waiting"), tell=False,
+        )
+    ):  # fmt: skip
+        raise SessionNotRunning()
+
+
+async def resume(db: AsyncSession, *, org_id: UUID, session_id: UUID) -> None:
+    """A failed or stopped session goes on: one more step after its last, with all it found. Its time starts again,
+    its count of model calls does not (at the limit it gets one last step, to answer)."""
+    session = await repo.get_session(db, org_id=org_id, session_id=session_id)
+    if session is None:
+        raise SessionNotResumable()
+    # one start at a time on a work, as for a message
+    await repo.get_work(db, org_id=org_id, work_id=session.work_id, lock=True)
+    newest = await repo.sessions_of(db, org_id=org_id, work_id=session.work_id, limit=1)
+    current = await repo.last_step(db, org_id=org_id, session_id=session_id)
+    if (
+        current is None
+        or not can_resume(session, newest=newest[0].id == session_id)
+        or not await repo.set_session(
+            db, org_id=org_id, session_id=session_id, status="running", reason=None,
+            stopped_by=None, ended_at=None, started_at=datetime.now(UTC),
+            only_from=("failed",),
+        )
+    ):  # fmt: skip
+        raise SessionNotResumable()
+    await run_events.reopen(db, org_id=org_id, kind="session", run_id=session_id)
+    await queue(db, org_id=org_id, session_id=session_id, n=current.n + 1)
+    await db.commit()
 
 
 async def waiting(
@@ -52,6 +117,7 @@ async def _resume(
     session run again. The minutes limit is the agent's working time: the person's wait is added
     to its start."""
     org = session.org_id
+    await repo.session_status(db, org_id=org, session_id=session.id, lock=True)
     if not await repo.claim_step(
         db, org_id=org, step_id=current.id, before="waiting", after=after
     ):
@@ -93,7 +159,11 @@ async def approve(
         tool = (await offered(db, org_id, get_settings())).get(plan.tool)
         plan = _edited(plan, tool, inputs)
     await _resume(db, session, current, "planned")
-    stored = {"schema_version": 1, **plan.model_dump(), APPROVED_BY: by or str(user_id)}
+    stored = {
+        **(current.plan or {}),
+        **plan.model_dump(),
+        APPROVED_BY: by or str(user_id),
+    }
     await repo.set_step(
         db, org_id=org_id, step_id=current.id, ended_at=None, plan=stored
     )
@@ -139,6 +209,9 @@ async def fail(
     current = await repo.last_step(db, org_id=org_id, session_id=session_id)
     if session is None or current is None or session.status not in statuses:
         return
-    await stop(
+    earlier = await repo.steps(db, org_id=org_id, session_id=session_id)
+    if current.state == "queued" and any(s.reason == STOPPED for s in earlier[-2:]):
+        return  # what broke was stopped by the person; the session went on without it
+    await end_session(
         db, session, current, code, title=current.tool_id or "plan", only_from=statuses
     )
