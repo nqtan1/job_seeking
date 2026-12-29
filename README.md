@@ -45,7 +45,7 @@ cp .env.example .env            # ENV=local is required; the app fails fast with
 docker compose up -d            # Postgres 16 + Firebase Auth emulator
 uv sync
 uv run alembic upgrade head
-uv run procrastinate --app=recruitai.worker.app schema --apply   # first time only: queue tables
+uv run python -m recruitai.core.queue_schema                    # queue tables (again after a Procrastinate update)
 uv run fastapi dev src/recruitai/main.py                       # API
 uv run procrastinate --app=recruitai.worker.app worker          # worker (letters, exports, radar)
 
