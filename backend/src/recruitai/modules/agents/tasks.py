@@ -47,7 +47,7 @@ async def fail_stale_runs(timestamp: int) -> None:
         )
 
 
-@blueprint.periodic(cron="15 5 * * *")  # before the day starts in Europe
+@blueprint.periodic(cron="7 9 * * *")  # when the worker starts (infra/schedule.tf)
 @blueprint.task(name="check_google_links", priority=BATCH)
 async def check_google_links(timestamp: int) -> None:
     """Google can end a link without telling us: find out each morning, and tell the person."""

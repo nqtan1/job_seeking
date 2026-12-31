@@ -15,6 +15,14 @@ tf() { c=$1; shift; terraform init -input=false -backend-config=envs/$ENV.backen
 run() { gcloud run services update "$1" --project "$P" --region "$R" "${@:2}"; }
 worker() { gcloud beta run worker-pools update $WORKER --project "$P" --region "$R" "$@"; } # worker = pool, not service
 
+hours() { # pause|resume the worker's working hours (schedule.tf); nothing to do when they are off
+  for j in start stop; do
+    if gcloud scheduler jobs describe $WORKER-$j --quiet --project "$P" --location "$R" >/dev/null 2>&1; then
+      gcloud scheduler jobs "$1" $WORKER-$j --project "$P" --location "$R"
+    fi
+  done
+}
+
 case $CMD in
   plan)   tf plan ;;
   apply)  guard; tf apply ;; # infra only
@@ -41,11 +49,11 @@ case $CMD in
     (cd ../web && pnpm install --frozen-lockfile && pnpm build) && (cd .. && npx --yes firebase-tools deploy --only hosting --project "$P") ;;
   smoke)  curl -fsS "$(gcloud run services describe $API --project "$P" --region "$R" --format='value(status.url)')/health"; echo ;;
   down)   guard # reversible stop: API unreachable, worker scaled to 0
-    run $API --ingress internal; worker --instances 0 ;;
+    run $API --ingress internal; worker --instances 0; hours pause ;;
   up)     guard
-    run $API --ingress all; worker --instances 1 ;;
+    run $API --ingress all; worker --instances 1; hours resume ;;
   kill)   guard # emergency: block traffic + stop worker entirely. Deletes nothing; `up` restores.
-    run $API --ingress internal; worker --instances 0 ;;
+    run $API --ingress internal; worker --instances 0; hours pause ;;
   status) gcloud run services list --project "$P" --region "$R"; gcloud beta run worker-pools list --project "$P" --region "$R" ;;
   logs)   gcloud logging read "resource.type=cloud_run_revision" --project "$P" --limit 30 --freshness 1h \
             --format='value(timestamp,resource.labels.service_name,severity,textPayload)' ;;

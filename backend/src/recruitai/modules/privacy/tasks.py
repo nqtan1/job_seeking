@@ -52,7 +52,8 @@ async def export_user_data(
 
 # Scheduled retention sweeps (ARCHITECTURE.md §11.2). Idempotent, so a missed or doubled
 # run is harmless; no task_runs row (nobody polls housekeeping). Failures are logged by type
-# only and retried at the next cron tick.
+# only and retried at the next cron tick. Daily ones stay inside 09:00-19:00 UTC: the worker may be
+# off outside (infra/schedule.tf) and a tick more than 10 minutes late is dropped.
 
 
 @blueprint.periodic(cron="5 * * * *")
@@ -62,7 +63,7 @@ async def sweep_job_search_cache(timestamp: int) -> None:
 
     async with session_factory() as session:
         await service.sweep_job_search_cache(session, now=datetime.now(UTC))
-    # Hourly sign of life: infra/monitoring.tf alerts when it is missing for 2 h.
+    # Hourly sign of life: infra/monitoring.tf alerts when it is missing.
     logger.info("worker_heartbeat")
 
 
@@ -85,7 +86,7 @@ async def sweep_exports(timestamp: int) -> None:
         await service.sweep_exports(session, storage, now=datetime.now(UTC))
 
 
-@blueprint.periodic(cron="30 3 * * *")
+@blueprint.periodic(cron="30 9 * * *")
 @blueprint.task(name="sweep_ai_calls", priority=BATCH)
 async def sweep_ai_calls(timestamp: int) -> None:
     from recruitai.worker import session_factory
@@ -94,7 +95,7 @@ async def sweep_ai_calls(timestamp: int) -> None:
         await service.sweep_ai_calls(session, now=datetime.now(UTC))
 
 
-@blueprint.periodic(cron="40 3 * * *")
+@blueprint.periodic(cron="40 9 * * *")
 @blueprint.task(name="sweep_radar_runs", priority=BATCH)
 async def sweep_radar_runs(timestamp: int) -> None:
     from recruitai.worker import session_factory
@@ -103,7 +104,7 @@ async def sweep_radar_runs(timestamp: int) -> None:
         await service.sweep_radar_runs(session, now=datetime.now(UTC))
 
 
-@blueprint.periodic(cron="45 3 * * *")
+@blueprint.periodic(cron="45 9 * * *")
 @blueprint.task(name="sweep_flow_runs", priority=BATCH)
 async def sweep_flow_runs(timestamp: int) -> None:
     from recruitai.worker import session_factory
@@ -122,7 +123,7 @@ async def fail_stale_sessions(timestamp: int) -> None:
         await service.fail_stale_sessions(session, now=datetime.now(UTC))
 
 
-@blueprint.periodic(cron="0 4 * * *")
+@blueprint.periodic(cron="20 10 * * *")
 @blueprint.task(name="sweep_inactive_accounts", priority=BATCH)
 async def sweep_inactive_accounts(timestamp: int) -> None:
     from firebase_admin import auth as firebase_auth

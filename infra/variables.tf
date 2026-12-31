@@ -165,3 +165,9 @@ variable "canary_secret_id" {
   type        = string
   default     = ""
 }
+
+variable "worker_hours" {
+  description = "When the worker runs (two cron lines and an IANA time zone). Null = always. Keep 09:00-19:00 UTC inside: the daily tasks run then."
+  type        = object({ start = string, stop = string, time_zone = string })
+  default     = null
+}

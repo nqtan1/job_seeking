@@ -88,8 +88,8 @@ async def run_search(
 
 
 @blueprint.periodic(
-    cron="*/30 6-20 * * *"
-)  # from 06:30, before the 08:00 digest; a missed tick is replayed (due_searches skips what ran today)
+    cron="10,40 9-20 * * *"
+)  # from 09:10, before the 10:00 digest; a missed tick is replayed (due_searches skips what ran today)
 @blueprint.task(name="run_all", priority=BATCH)
 async def run_all(timestamp: int) -> None:
     from recruitai.config import get_settings
@@ -134,8 +134,8 @@ async def retry_interrupted(timestamp: int) -> None:
 
 
 @blueprint.periodic(
-    cron="0 6 * * *"
-)  # before the 06:30 run: a radar held today does not run
+    cron="5 9 * * *"
+)  # before the 09:10 run: a radar held today does not run
 @blueprint.task(name="pause_inactive", priority=BATCH)
 async def pause_inactive(timestamp: int) -> None:
     from datetime import UTC, datetime
