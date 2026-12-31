@@ -2,14 +2,14 @@
 
 Never store prompt, CV, or letter content here: rows are kept 13 months for usage/cost
 dashboards and per-user quotas (ADR 0009, ADR 0014). ``reserve_call``/``finish_call`` are used
-by both gateways (``ai/gemini.py``, ``ai/qwen.py``).
+by every adapter, the newer ones through ``Tenant``.
 """
 
 import asyncio
 import time
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime
 from weakref import WeakKeyDictionary
 
@@ -35,7 +35,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from recruitai.ai.gateway import QuotaExceeded
 from recruitai.ai.metering import Meter, units
-from recruitai.config import get_settings
+from recruitai.config import Settings, get_settings
 from recruitai.core.db import Base
 from recruitai.core.errors import Forbidden
 from recruitai.core.ids import new_id
@@ -421,6 +421,39 @@ async def tracked_call(
                     latency_ms=int((time.perf_counter() - started) * 1000),
                     status=status,
                 )
+
+
+class Tenant[C]:
+    """An adapter bound to one request's tenant: the gateway protocol carries no ``org_id`` or
+    ``user_id``, so quota and ``ai_calls`` attribution live here."""
+
+    def __init__(
+        self,
+        *,
+        client: C,
+        settings: Settings,
+        db: AsyncSession,
+        org_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> None:
+        self._client = client
+        self._settings = settings
+        self._db = db
+        self._org_id = org_id
+        self._user_id = user_id
+
+    def _tracked(
+        self, feature: str, model: str, *, continuation: bool = False
+    ) -> AbstractAsyncContextManager[Meter]:
+        return tracked_call(
+            self._db,
+            org_id=self._org_id,
+            user_id=self._user_id,
+            feature=feature,
+            model=model,
+            # A follow-up call of a turn the user already started is counted, not refused.
+            quota=NO_LIMIT if continuation else self._settings.ai_daily_quota_per_user,
+        )
 
 
 async def usage_since(

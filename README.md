@@ -1,6 +1,6 @@
 # RecruitAI
 
-An AI companion for your job search. Upload your CV once, then let RecruitAI find and score jobs for you, write tailored cover letters, track your applications and coach you through interviews. Your data stays in the EU and is never used to train AI.
+An AI companion for your job search. Upload your CV once, then let RecruitAI find and score jobs for you, write tailored cover letters, track your applications and coach you through interviews. With the default setup (Google Vertex AI in the EU) your data stays in the EU and is never used to train AI; with another host or AI vendor, their terms decide.
 
 ## What it does
 
@@ -24,7 +24,7 @@ An AI companion for your job search. Upload your CV once, then let RecruitAI fin
 - Speak English, French or Vietnamese, and change when you like: the answer follows the language of what you just said.
 - In a very loud place the end of a sentence can be missed: tap **Send now**, or use a headset.
 - A card (a calendar event, for example) is confirmed by a tap, never by a spoken yes.
-- Sound goes to Google (Vertex AI, in the EU) and is not kept. Each person has a daily limit: about 30 minutes of long dictations and 15 minutes of answers read aloud.
+- Sound goes to the AI vendor (by default Google Vertex AI, in the EU) and is not kept. Each person has a daily limit: about 30 minutes of long dictations and 15 minutes of answers read aloud.
 
 It needs a verified e-mail address and HTTPS (or `localhost`). Settings, in `backend/config.yaml` and `backend/config.prod.yaml` (the deployed one): `voice_enabled` turns it on, `voice_listen`, `voice_speak` and `talk` under `agents` name the models. The daily limits are `voice_daily_listen_tokens` and `voice_daily_speak_tokens`.
 
@@ -34,8 +34,22 @@ It needs a verified e-mail address and HTTPS (or `localhost`). Settings, in `bac
 |---|---|
 | `backend/` | FastAPI API + Procrastinate worker (`src/recruitai/`), Alembic migrations |
 | `web/` | React + TypeScript + Vite app |
+| `deploy/` | The whole app on one Linux server with Docker Compose, on any host: [runbook](deploy/README.md) |
 | `infra/` | Terraform and `deploy.sh` for Google Cloud (Cloud Run, Cloud SQL, Hosting) |
 | `.github/workflows/` | CI (checks, tests, images) and CD |
+
+## Choose the AI vendor
+
+Set `AI_PROVIDER` and that vendor's key in the environment; every agent moves to its model for the same job (`provider_models` in `backend/config.yaml`).
+
+| `AI_PROVIDER` | Key | Notes |
+|---|---|---|
+| `gemini` | `GEMINI_API_KEY`, or Vertex AI with a Google Cloud project | in production a key also needs `GEMINI_PAID_KEY=true`: Google may train on what a free key sends |
+| `anthropic` | `ANTHROPIC_API_KEY` | no voice and no embeddings: add an OpenAI or Gemini key for those |
+| `openai` | `OPENAI_API_KEY` | everything, voice included |
+| `qwen` | `QWEN_BASE_URL`, `QWEN_MODEL_NAME` | any OpenAI-compatible server; https only in production; no web search |
+
+`python -m recruitai.smoke` (in `backend/`) tries each model once, with a few small paid calls. After embeddings move to another vendor, run `python -m recruitai.reindex` once.
 
 ## Run it locally
 
@@ -59,4 +73,4 @@ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
 cd web && pnpm lint && pnpm typecheck && pnpm test --run && pnpm build
 ```
 
-Design docs live in `docs/` (gitignored, local only). See `backend/README.md` for backend setup details and `infra/README.md` for deployment.
+Design docs live in `docs/` (gitignored, local only). See `backend/README.md` for backend setup details `deploy/README.md` to run it on your own server and `infra/README.md` for Google Cloud.

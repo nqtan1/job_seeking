@@ -1,6 +1,8 @@
 """Only the app's own service accounts may call: Cloud Run checks it first, and the Google ID token
-is checked again here (the caller names the person, so a wrong invoker would open every library)."""
+is checked again here (the caller names the person, so a wrong invoker would open every library).
+Off Google Cloud the callers send the shared ``SERVICE_TOKEN`` instead (ADR 0097)."""
 
+import hmac
 import time
 from typing import Annotated, Any
 
@@ -27,9 +29,13 @@ async def allowed(
     settings: Annotated[Settings, Depends(get_settings)],
     authorization: Annotated[str, Header()] = "",
 ) -> None:
+    token = authorization.removeprefix("Bearer ").strip()
+    if settings.service_token:
+        if not hmac.compare_digest(token.encode(), settings.service_token.encode()):
+            raise HTTPException(403)
+        return
     if settings.audience is None:  # ENV=local only (Settings refuses it elsewhere)
         return
-    token = authorization.removeprefix("Bearer ").strip()
     now = time.time()
     if _ok.get(token, 0) > now:
         return

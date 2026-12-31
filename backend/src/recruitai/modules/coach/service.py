@@ -383,8 +383,11 @@ _BUSY = frozenset({408, 429})
 def _status(exc: UpstreamUnavailable) -> int | None:
     """The provider's HTTP status, if it answered with one."""
     cause = exc.__cause__
-    status = getattr(cause, "code", None) or getattr(cause, "status_code", None)
-    return status if isinstance(status, int) else None
+    # Google's SDK says ``code``; OpenAI's and Anthropic's ``status_code`` (OpenAI's ``code`` is a word)
+    for name in ("status_code", "code"):
+        if isinstance(status := getattr(cause, name, None), int):
+            return status
+    return None
 
 
 def _passes(exc: UpstreamUnavailable) -> bool:
@@ -393,7 +396,8 @@ def _passes(exc: UpstreamUnavailable) -> bool:
     status = _status(exc)
     if status is None:  # no answer at all: the connection
         return exc.code == "ai_unavailable" and exc.__cause__ is not None
-    return status in _BUSY or status >= 500
+    # 200: it had begun to answer, then said it cannot (Claude: overloaded)
+    return status in _BUSY or status >= 500 or status == 200
 
 
 async def _converse(llm: LLMGateway, **kwargs: Any) -> AsyncGenerator[ChatEvent]:

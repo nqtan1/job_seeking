@@ -336,12 +336,7 @@ async def _service() -> dict[str, Any]:
 
 
 async def _client(url: str, timeout: float) -> Client:
-    headers = {}
-    if url.startswith("https://"):  # Cloud Run: an ID token of this service's account
-        headers["Authorization"] = (
-            f"Bearer {await service_token(url.removesuffix('/mcp'))}"
-        )
-    http = http_client(headers, timeout)
+    http = http_client(await auth_headers(url.removesuffix("/mcp")), timeout)
     # pinned to the modern protocol: one request per call, no discovery round trip
     return Client(
         streamable_http_client(url, http_client=http), mode=LATEST_MODERN_VERSION
@@ -353,8 +348,19 @@ def http_client(headers: dict[str, str], timeout: float) -> httpx2.AsyncClient:
     return httpx2.AsyncClient(headers=headers, timeout=timeout)
 
 
-async def service_token(audience: str) -> str:
-    """A Google ID token of this service's account, for a private service of ours (tools, rag)."""
+async def auth_headers(base_url: str) -> dict[str, str]:
+    """How this service proves itself to a private service of ours (tools, rag): the shared
+    ``SERVICE_TOKEN`` when set (any host, ADR 0097), else on Cloud Run (https) a Google ID token."""
+    token = get_settings().service_token
+    if not token:
+        if not base_url.startswith("https://"):
+            return {}
+        token = await _id_token(base_url)
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def _id_token(audience: str) -> str:
+    """A Google ID token of this service's account."""
     kept = _tokens.get(audience)
     if kept and time.monotonic() - kept[1] < _TOKEN_TTL_S:
         return kept[0]

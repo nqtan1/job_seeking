@@ -7,7 +7,8 @@ callers needing history pass it in ``parts``.
 import hashlib
 import json
 import re
-from collections.abc import AsyncGenerator, Callable, Iterator
+from asyncio import wait_for
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
@@ -16,7 +17,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.config import Settings
+from recruitai.config import Provider, Settings
 from recruitai.core.errors import AiBlocked, AppError, UpstreamUnavailable
 
 T = TypeVar("T", bound=BaseModel)
@@ -61,9 +62,13 @@ class BackendCapabilities:
     sees_pdfs: bool = True
 
 
-def qwen_capabilities(settings: Settings) -> BackendCapabilities:
-    """Of the OpenAI-compatible servers, from settings alone. Tool calling needs vLLM started with
-    --enable-auto-tool-choice (QWEN_TOOLS); images need the vision server; no PDF."""
+def provider_capabilities(
+    settings: Settings, provider: Provider
+) -> BackendCapabilities:
+    """From settings alone. The vendors do everything; an OpenAI-compatible server needs to be
+    started for tool calling (QWEN_TOOLS) and to have a vision model for images, and reads no PDF."""
+    if provider != "qwen":
+        return BackendCapabilities()
     return BackendCapabilities(
         function_calling=settings.qwen_tools,
         web_grounding=False,
@@ -245,9 +250,46 @@ class LLMGateway(Protocol):
         ...
 
 
+# Calls that reason before they answer (the chat, agent sessions); the rest stay quick and cheap.
+THINKS = frozenset({"coach", "helper", "helper_smart", "session"})
+
+
+def effort_for(
+    settings: Settings, feature: str, effort: Effort | None = None
+) -> Effort | None:
+    """How hard this call thinks; None: as little as the vendor allows."""
+    route = feature.split("@")[0]
+    if route not in THINKS:
+        return None
+    own = settings.agents.get(route)
+    return effort or (own and own.effort) or settings.ai_thinking_level
+
+
 # Opens a database session of its own with a gateway bound to it: a session serves one model call at
 # a time, so calls that run together each need theirs (ADR 0070).
 Lane = Callable[[], AbstractAsyncContextManager[tuple[AsyncSession, LLMGateway]]]
+
+
+# A refusal by the safety filter, as OpenAI, OpenAI-compatible servers and Qwen name it.
+BLOCKED_CODES = frozenset(
+    {
+        "content_filter",
+        "data_inspection_failed",
+        "bio_policy",
+        "misalignment_policy_violation",
+        "image_content_policy_violation",
+    }
+)
+
+
+async def in_time[R](events: AsyncIterator[R], seconds: float) -> AsyncGenerator[R]:
+    """A streamed reply: each piece must arrive in time, the whole may take longer."""
+    while True:
+        try:
+            event = await wait_for(anext(events), seconds)
+        except StopAsyncIteration:
+            return
+        yield event
 
 
 @contextmanager
@@ -263,8 +305,8 @@ def provider_errors(*sdk_errors: type[BaseException]) -> Iterator[None]:
             "The AI provider timed out.", code="ai_timeout"
         ) from exc
     except sdk_errors as exc:
-        if getattr(exc, "code", None) in ("content_filter", "data_inspection_failed"):
-            raise AiBlocked() from exc  # what OpenAI-compatible servers and Qwen answer
+        if getattr(exc, "code", None) in BLOCKED_CODES:
+            raise AiBlocked() from exc
         raise UpstreamUnavailable(
             "The AI provider is unavailable.", code="ai_unavailable"
         ) from exc

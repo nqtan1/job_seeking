@@ -131,6 +131,7 @@ export const common = {
   'auth.no_account': 'No account? Sign up',
   'auth.have_account': 'Have an account? Sign in',
   'auth.eu_note': 'Your data stays in the EU and is never used to train AI.',
+  'auth.train_note': 'Your data is never used to train AI.',
   'auth.reauth_failed': 'That did not work. Check your password and try again.',
   'auth.confirm_title': 'Confirm it is you',
   'auth.confirm_text': 'This action is sensitive. Please confirm your identity to continue.',
@@ -148,7 +149,11 @@ export const common = {
     'The information you give us or that you upload: your CV and the profile extracted from it, the jobs you save, the letters and applications you write, and your chats with the assistant. We do not keep a photo, date of birth, gender, nationality or marital status from your CV.',
   'privacy.h_where': 'Where and who',
   'privacy.where_a':
-    'Your data is stored and processed in the European Union (Google Cloud, europe-west9), and Google Cloud acts as our processor under its data processing terms. AI features use Google Vertex AI in the EU.',
+    'Your data is stored and processed in the European Union (Google Cloud, europe-west9), and Google Cloud acts as our processor under its data processing terms.',
+  'privacy.where_a_named':
+    'Your data is stored and processed by our hosting company: {host}. Sign-in is run by Google (Firebase).',
+  'privacy.where_ai': 'AI features use Google Vertex AI in the EU.',
+  'privacy.where_ai_named': 'AI features use: {ai}.',
   'privacy.where_b': 'Your content is never used to train AI models.',
   'privacy.h_keep': 'How long we keep it',
   'privacy.r1': 'Account, profile, jobs, letters, applications, assistant chats, job radar',

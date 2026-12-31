@@ -1,5 +1,5 @@
-"""OpenAI-compatible (Qwen/vLLM) backend (ADR 0015). Dev/self-hosted only: ``Settings`` rejects it
-when ``ENV=prod``.
+"""Any OpenAI-compatible server (Qwen on vLLM, Ollama, Scaleway...; ADR 0015, 0097), over Chat
+Completions, the one API they all have. OpenAI itself is ``ai/openai.py``.
 """
 
 import base64
@@ -36,11 +36,12 @@ from recruitai.ai.gateway import (
     Turn,
     Usage,
     UserTurn,
+    provider_capabilities,
     provider_errors,
-    qwen_capabilities,
     without_nul,
 )
 from recruitai.ai.metering import Meter, estimate_prompt
+from recruitai.ai.text import json_args, json_text
 from recruitai.ai.usage import NO_LIMIT, tracked_call
 from recruitai.config import Settings
 from recruitai.core.errors import AiBlocked, UpstreamUnavailable, ValidationFailed
@@ -153,20 +154,11 @@ def _messages(system: str, turns: list[Turn]) -> list[dict[str, Any]]:
                 {
                     "role": "tool",
                     "tool_call_id": call_id,
-                    "content": json.dumps(r.result, ensure_ascii=False),
+                    "content": json_text(r.result),
                 }
                 for call_id, r in zip(ids, turn.results, strict=True)
             ]
     return out
-
-
-def _args(arguments: str) -> dict[str, Any]:
-    """A malformed argument string becomes ``{}``: the tool then rejects it cleanly."""
-    try:
-        args = json.loads(arguments or "{}")
-    except json.JSONDecodeError:
-        return {}
-    return args if isinstance(args, dict) else {}
 
 
 def _tool_calls(pending: dict[int, dict[str, str]], text: str) -> ToolCalls:
@@ -181,7 +173,9 @@ def _tool_calls(pending: dict[int, dict[str, str]], text: str) -> ToolCalls:
         for i, c in enumerate(ordered)
     ]
     return ToolCalls(
-        calls=[ToolCall(name=c["name"], args=_args(c["arguments"])) for c in ordered],
+        calls=[
+            ToolCall(name=c["name"], args=json_args(c["arguments"])) for c in ordered
+        ],
         raw={"role": "assistant", "content": text or None, "tool_calls": raw_calls},
     )
 
@@ -351,7 +345,7 @@ class QwenGateway:
                         yield chunk.choices[0].delta.content
 
     def capabilities(self, feature: str | None = None) -> BackendCapabilities:
-        return qwen_capabilities(self._settings)
+        return provider_capabilities(self._settings, "qwen")
 
     async def converse(
         self,

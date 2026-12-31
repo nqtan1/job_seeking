@@ -146,6 +146,7 @@ export default {
   'auth.no_account': 'Pas de compte ? Inscrivez-vous',
   'auth.have_account': 'Déjà un compte ? Connectez-vous',
   'auth.eu_note': 'Vos données restent dans l’UE et ne servent jamais à entraîner une IA.',
+  'auth.train_note': 'Vos données ne servent jamais à entraîner une IA.',
   'auth.reauth_failed': 'Cela n’a pas fonctionné. Vérifiez votre mot de passe et réessayez.',
   'auth.confirm_title': 'Confirmez votre identité',
   'auth.confirm_text':
@@ -165,7 +166,11 @@ export default {
     'Les informations que vous nous donnez ou que vous importez : votre CV et le profil qui en est extrait, les offres que vous enregistrez, les lettres et candidatures que vous rédigez, et vos échanges avec l’assistant. Nous ne conservons ni photo, ni date de naissance, ni sexe, ni nationalité, ni situation familiale issus de votre CV.',
   'privacy.h_where': 'Où et par qui',
   'privacy.where_a':
-    'Vos données sont stockées et traitées dans l’Union européenne (Google Cloud, europe-west9), et Google Cloud agit comme notre sous-traitant selon ses conditions de traitement des données. Les fonctions d’IA utilisent Google Vertex AI dans l’UE.',
+    'Vos données sont stockées et traitées dans l’Union européenne (Google Cloud, europe-west9), et Google Cloud agit comme notre sous-traitant selon ses conditions de traitement des données.',
+  'privacy.where_a_named':
+    'Vos données sont stockées et traitées par notre hébergeur : {host}. La connexion est assurée par Google (Firebase).',
+  'privacy.where_ai': 'Les fonctions d’IA utilisent Google Vertex AI dans l’UE.',
+  'privacy.where_ai_named': 'Les fonctions d’IA utilisent : {ai}.',
   'privacy.where_b': 'Votre contenu n’est jamais utilisé pour entraîner des modèles d’IA.',
   'privacy.h_keep': 'Combien de temps nous le conservons',
   'privacy.r1':

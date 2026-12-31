@@ -137,7 +137,10 @@ async def test_new_chunker_version_builds_beside_the_old_index_until_the_switch(
     old = await _rows(db_session, org, 1)
     assert old == 3
 
+    # what ``python -m recruitai.reindex`` asks of each library after a move (ADR 0097)
+    assert not await knowledge.queue_rebuild(db_session, org_id=org)
     monkeypatch.setattr(knowledge, "CHUNKER_VERSION", 2)
+    assert await knowledge.queue_rebuild(db_session, org_id=org)
     await knowledge.index_document(db_session, fake_llm, org_id=org, document_id=first)
     assert await _rows(db_session, org, 2) == 2  # new rows for the first item...
     assert (

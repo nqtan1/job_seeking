@@ -232,14 +232,25 @@ async def test_ai_console_shows_usage_per_feature_and_model_overrides_are_audite
     overrides.invalidate()
 
 
-async def test_prod_never_accepts_a_non_vertex_override(db_session):
+async def test_prod_never_accepts_an_override_to_a_vendor_that_is_not_set_up(
+    db_session,
+):
     import pytest
 
     from recruitai.ai import overrides
+    from recruitai.config import ProviderModels
     from recruitai.core.errors import ValidationFailed
 
-    prod = get_settings().model_copy(update={"env": "prod", "qwen_model_name": "q"})
-    assert "qwen" not in overrides.allowed_models(prod)
+    models = {"anthropic": ProviderModels(fast="f", smart="s")}
+    prod = get_settings().model_copy(
+        update={"env": "prod", "qwen_model_name": "q", "provider_models": models}
+    )
+    assert set(overrides.allowed_models(prod)) == {"gemini"}
+    keyed = prod.model_copy(update={"anthropic_api_key": "k"})
+    assert overrides.allowed_models(keyed)["anthropic"] == ["f", "s"]
+    # after a move an old choice of the vendor left behind no longer counts, key or not
+    moved = keyed.model_copy(update={"ai_provider": "anthropic"})
+    assert set(overrides.allowed_models(moved)) == {"anthropic"}
     with pytest.raises(ValidationFailed):
         await overrides.set_override(
             db_session,

@@ -135,3 +135,16 @@ async def test_only_allowed_callers_get_in_and_production_needs_an_audience(
     prod = get_settings().model_copy(update={"env": "prod", "tools_audience": None})
     with pytest.raises(RuntimeError):
         create_app(prod, None, None)
+
+    # off Google Cloud: one shared token, sent by the caller (plain http too), no audience needed
+    token = "t" * 32
+    monkeypatch.setattr(get_settings(), "service_token", token)
+    sent = await tool_calls.auth_headers("http://tools:8000")
+    assert sent == {"Authorization": f"Bearer {token}"}
+    create_app(prod.model_copy(update={"service_token": token}), None, None)
+    shared = Callers(None, set(), token)
+    assert await shared.allowed(sent["Authorization"])
+    for wrong in ("", "Bearer ", "Bearer " + "x" * 32, "Bearer \u00e9"):
+        assert not await shared.allowed(wrong)
+    monkeypatch.setattr(get_settings(), "service_token", None)
+    assert await tool_calls.auth_headers("http://tools:8000") == {}

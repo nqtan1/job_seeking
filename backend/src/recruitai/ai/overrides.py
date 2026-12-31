@@ -25,8 +25,8 @@ RETRY_AFTER_S = (
 )
 # Models an admin may pick: only ones that answer in the Vertex "eu" location the app runs in
 # (checked 2026-10-15). A model that exists only in "global" (gemini-3.1-pro-preview,
-# gemini-2.5-*) is a 404 there, so it must not be offered. Qwen (dev / self-hosted) accepts only
-# the configured model name.
+# gemini-2.5-*) is a 404 there, so it must not be offered. The other vendors offer their models of
+# ``provider_models``; an OpenAI-compatible server only the configured model name.
 GEMINI_MODELS = (
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
@@ -105,16 +105,31 @@ async def load(db: AsyncSession) -> dict[str, AgentLLM]:
 
 async def effective_settings(settings: Settings, db: AsyncSession) -> Settings:
     """``settings`` with the admin overrides applied on top of ``config.yaml``."""
-    overrides = await load(db)
+    offered = allowed_models(settings)
+    # a row that names a vendor left behind (a restored database, ADR 0097) no longer counts
+    overrides = {k: v for k, v in (await load(db)).items() if v.provider in offered}
     if not overrides:
         return settings
     return settings.model_copy(update={"agents": {**settings.agents, **overrides}})
 
 
 def allowed_models(settings: Settings) -> dict[Provider, list[str]]:
-    allowed: dict[Provider, list[str]] = {"gemini": list(GEMINI_MODELS)}
-    if settings.env != "prod" and settings.qwen_model_name:
+    """Of the vendors that have a key; after a move (``AI_PROVIDER``) of the chosen one only, so that
+    no text goes on to the vendor left behind."""
+    allowed: dict[Provider, list[str]] = {}
+    if settings.ai_provider in (None, "gemini") or settings.has_provider("gemini"):
+        allowed["gemini"] = list(GEMINI_MODELS)
+    others: tuple[Provider, ...] = ("anthropic", "openai")
+    for name in others:
+        models = settings.provider_models.get(name)
+        if models and settings.has_provider(name):
+            allowed[name] = [models.fast, models.smart]
+    if settings.qwen_model_name and (
+        settings.env != "prod" or settings.ai_provider == "qwen"
+    ):
         allowed["qwen"] = [settings.qwen_model_name]
+    if chosen := settings.ai_provider:
+        return {chosen: allowed[chosen]} if chosen in allowed else {}
     return allowed
 
 

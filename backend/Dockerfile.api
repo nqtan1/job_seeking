@@ -23,6 +23,8 @@ COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app config.prod.yaml ./config.yaml
 ENV PATH="/app/.venv/bin:${PATH}"
 RUN python -m compileall -q /app/src
+# where a volume for local file storage is mounted (deploy/compose.yaml); it takes this owner
+RUN mkdir /data && chown app:app /data
 USER app
 
 EXPOSE 8000

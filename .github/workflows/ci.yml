@@ -315,17 +315,21 @@ jobs:
           - { image: api, name: api image }
           - { image: worker, name: worker image (offline letters) }
           - { image: rag, name: rag image, dir: rag, file: Dockerfile }
+          - { image: web, name: web image (self-hosted), dir: web, file: Dockerfile, args: "--build-context deploy=../deploy" }
     defaults:
       run:
         working-directory: ${{ matrix.dir || 'backend' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build ${{ matrix.image }} image
-        run: docker build -f ${{ matrix.file || format('Dockerfile.{0}', matrix.image) }} -t recruitai-${{ matrix.image }}:ci .
+        run: docker build ${{ matrix.args }} -f ${{ matrix.file || format('Dockerfile.{0}', matrix.image) }} -t recruitai-${{ matrix.image }}:ci .
       - name: ${{ matrix.image }} image runs as non-root
         run: |
           user="$(docker run --rm recruitai-${{ matrix.image }}:ci whoami)"
           test "$user" = "app"
+      - if: matrix.image == 'web'
+        name: The self-hosting compose file is valid with its example env
+        run: docker compose -f ../deploy/compose.yaml --env-file ../deploy/.env.example config -q
       - if: matrix.image == 'worker'
         name: Tectonic compiles offline (package bundle pre-warmed at build time, ADR 0010)
         run: |

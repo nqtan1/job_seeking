@@ -1,5 +1,6 @@
 """File storage (ARCHITECTURE.md §4.8, §6): a ``Storage`` protocol, ``LocalStorage`` (dev/
-test, the default) and ``GCSStorage`` (prod). Framework-free: services import it without FastAPI.
+test, the default; also a persistent volume, ADR 0097), ``GCSStorage`` (Google Cloud) and ``S3Storage``
+(any S3-compatible service). Framework-free: services import it without FastAPI.
 
 It makes no link. A file is read by the server and sent to a signed-in caller
 (``core/file_response.py``); a signed URL would open for anyone it was copied to.
@@ -13,13 +14,17 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from functools import lru_cache, partial
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from anyio.to_thread import run_sync
 
 from recruitai.config import Settings, get_settings
 from recruitai.core.ids import new_id
+
+if TYPE_CHECKING:
+    from botocore.response import StreamingBody
+    from mypy_boto3_s3 import S3Client
 
 CHUNK_BYTES = 1024 * 1024
 
@@ -56,7 +61,7 @@ async def _pieces(
 
 
 class LocalStorage:
-    """Dev/test only. Files live under ``root``."""
+    """Files live under ``root``: dev and tests, or a persistent volume the api and worker share."""
 
     def __init__(self, root: Path) -> None:
         self.root = root.resolve()
@@ -145,9 +150,91 @@ class GCSStorage:
             await self._delete_blob(blob)
 
 
+class S3Storage:
+    """AWS S3, Cloudflare R2, MinIO, Scaleway... The SDK is synchronous: every call runs in a
+    thread, as with ``GCSStorage``."""
+
+    def __init__(self, client: "S3Client", bucket: str) -> None:
+        self._client, self._bucket = client, bucket
+
+    async def put(self, key: str, data: bytes, *, content_type: str = "") -> None:
+        await run_sync(
+            partial(
+                self._client.put_object,
+                Bucket=self._bucket,
+                Key=key,
+                Body=data,
+                ContentType=content_type or "application/octet-stream",
+            )
+        )
+
+    async def _body(self, key: str) -> "StreamingBody":
+        try:
+            found = await run_sync(
+                partial(self._client.get_object, Bucket=self._bucket, Key=key)
+            )
+        except self._client.exceptions.NoSuchKey:
+            raise ObjectNotFound(key) from None
+        return found["Body"]
+
+    async def get(self, key: str) -> bytes:
+        body = await self._body(key)
+        try:
+            return await run_sync(body.read)
+        finally:
+            body.close()
+
+    async def stream(self, key: str) -> AsyncIterator[bytes]:
+        body = await self._body(key)
+        return _pieces(await run_sync(body.read, CHUNK_BYTES), body.read, body.close)
+
+    async def delete(self, key: str) -> None:
+        """S3 answers a missing key like a deleted one."""
+        await run_sync(
+            partial(self._client.delete_object, Bucket=self._bucket, Key=key)
+        )
+
+    async def delete_prefix(self, prefix: str) -> None:
+        # ponytail: one call per object; the batch delete needs a checksum some services refuse
+        pages = self._client.get_paginator("list_objects_v2").paginate(
+            Bucket=self._bucket, Prefix=prefix
+        )
+        keys = await run_sync(
+            lambda: [o["Key"] for page in pages for o in page.get("Contents", [])]
+        )
+        for key in keys:
+            await self.delete(key)
+
+
+def _s3_client(settings: Settings) -> "S3Client":
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client(
+        "s3",
+        endpoint_url=settings.s3_endpoint_url,
+        region_name=settings.s3_region,
+        aws_access_key_id=settings.s3_access_key_id,
+        aws_secret_access_key=settings.s3_secret_access_key,
+        config=Config(
+            signature_version="s3v4",
+            connect_timeout=5,
+            read_timeout=60,
+            retries={"mode": "standard", "max_attempts": 3},
+            # the SDK's newer default checksums are refused by several S3-compatible services
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
+    )
+
+
 def get_storage(settings: Settings) -> Storage:
     if settings.storage_backend == "local":
         return LocalStorage(Path(settings.local_storage_root))
+    if settings.storage_backend == "s3":
+        if not settings.s3_bucket:
+            raise ValueError("S3_BUCKET is required when STORAGE_BACKEND=s3")
+        return S3Storage(_s3_client(settings), settings.s3_bucket)
     from google.cloud import storage as gcs_sdk
 
     if not settings.gcs_bucket:
