@@ -13,10 +13,19 @@ RUN uv sync --locked --no-dev --no-install-project
 
 FROM python:3.13-slim-bookworm AS tectonic
 ARG TECTONIC_VERSION=0.17.0
+# set by BuildKit; the classic builder leaves it empty, so the base image's own answer is the fallback
+ARG TARGETARCH
+# one pinned checksum per architecture: a new TECTONIC_VERSION needs both again
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
+    && case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+         amd64) target=x86_64; sum=8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7 ;; \
+         arm64) target=aarch64; sum=b10954a95404f3ab2328d2fa59a5ebab8e657f893fab096f98be8db7c0c979b8 ;; \
+         *) echo "no Tectonic build for this architecture" >&2; exit 1 ;; \
+       esac \
     && curl -fsSL -o /tmp/tectonic.tar.gz \
-       "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/tectonic-${TECTONIC_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+       "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/tectonic-${TECTONIC_VERSION}-${target}-unknown-linux-musl.tar.gz" \
+    && echo "${sum}  /tmp/tectonic.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/tectonic.tar.gz -C /usr/local/bin \
     && rm /tmp/tectonic.tar.gz \
     && chmod +x /usr/local/bin/tectonic
@@ -33,6 +42,8 @@ COPY --chown=app:app docker/sample.tex docker/sample-signature.png docker/render
 ENV PATH="/app/.venv/bin:${PATH}"
 RUN python -m compileall -q /app/src
 ENV TECTONIC_CACHE_DIR=/home/app/.cache/Tectonic
+# where a volume for local file storage is mounted (deploy/compose.yaml); it takes this owner
+RUN mkdir /data && chown app:app /data
 
 # Pre-warm the package bundle (ADR 0010): compile the sample once, with network, at build
 # time, so the runtime container never needs to fetch packages — proven by CI running this

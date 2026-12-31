@@ -1,0 +1,255 @@
+# The whole app on one Linux server (x86_64 or arm64). Runbook: deploy/README.md.
+#   cp .env.example .env   # fill it in
+#   docker compose up -d --build
+# Only `web` publishes ports. `--profile rag` adds the library's GraphRAG service.
+name: recruitai
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+x-api-image: &api-image
+  image: ${IMAGE_PREFIX:-recruitai}/api:${IMAGE_TAG:-local}
+  build:
+    context: ../backend
+    dockerfile: Dockerfile.api
+    args: {RELEASE: "${RELEASE:-}"}
+
+# api and worker. A name with no value is passed on only when .env sets it, so an unset one keeps the
+# app's default. Any other setting of backend/src/recruitai/config.py must be added here to reach them.
+x-app-env: &app-env
+  ENV: prod
+  FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID}
+  GOOGLE_APPLICATION_CREDENTIALS: /run/firebase.json
+  DATABASE_URL: postgresql+psycopg://recruitai_app:${DB_APP_PASSWORD:?set DB_APP_PASSWORD}@postgres:5432/recruitai
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+  LOCAL_STORAGE_ROOT: /data
+  LOCAL_STORAGE_PERSISTENT: ${LOCAL_STORAGE_PERSISTENT:-true}
+  SECRETS_BACKEND: env
+  SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY}
+  APP_BASE_URL: ${APP_BASE_URL:-https://${DOMAIN:?set DOMAIN}}
+  S3_BUCKET:
+  S3_ENDPOINT_URL:
+  S3_REGION:
+  S3_ACCESS_KEY_ID:
+  S3_SECRET_ACCESS_KEY:
+  AI_PROVIDER:
+  GEMINI_API_KEY:
+  GEMINI_PAID_KEY:
+  GOOGLE_GENAI_USE_VERTEXAI:
+  GOOGLE_CLOUD_PROJECT:
+  GOOGLE_CLOUD_LOCATION:
+  ANTHROPIC_API_KEY:
+  ANTHROPIC_BASE_URL:
+  OPENAI_API_KEY:
+  OPENAI_BASE_URL:
+  QWEN_BASE_URL:
+  QWEN_API_KEY:
+  QWEN_MODEL_NAME:
+  QWEN_TOOLS:
+  QWEN_VL_BASE_URL:
+  QWEN_VL_API_KEY:
+  QWEN_VL_MODEL_NAME:
+  AI_DAILY_QUOTA_PER_USER:
+  AI_DAILY_QUOTA_GLOBAL:
+  AI_DAILY_TOKENS_PER_USER:
+  AI_DAILY_TOKENS_GLOBAL:
+  ADMIN_EMAILS:
+  AI_HIGH_LIMIT_EMAILS:
+  EMAIL_BACKEND:
+  BREVO_API_KEY:
+  EMAIL_SENDER_ADDRESS:
+  EMAIL_SENDER_NAME:
+  APP_NAME:
+  RADAR_LINK_SECRET:
+  SENTRY_DSN:
+  RELEASE:
+  LOG_LEVEL:
+  FRANCE_TRAVAIL_CLIENT_ID:
+  FRANCE_TRAVAIL_CLIENT_SECRET:
+  FRANCE_TRAVAIL_API_URL:
+  TELEGRAM_BOT_TOKEN:
+  TELEGRAM_BOT_USERNAME:
+  GOOGLE_OAUTH_CLIENT_ID:
+  GOOGLE_OAUTH_CLIENT_SECRET:
+  SHOPPING_ENABLED:
+  SERPAPI_API_KEY:
+  ACCESSTRADE_ACCESS_KEY:
+  VOICE_ENABLED:
+  DEMO_ENABLED:
+  RAG_URL:
+  RAG_SEARCH:
+  RAG_MODEL_SERVERS:
+  SERVICE_TOKEN:
+
+x-app: &app
+  <<: *service
+  networks: [back]
+  volumes:
+    - files:/data
+    - type: bind
+      source: ${FIREBASE_SERVICE_ACCOUNT_FILE:?set FIREBASE_SERVICE_ACCOUNT_FILE}
+      target: /run/firebase.json
+      read_only: true
+      bind: {create_host_path: false}
+
+services:
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:pg16
+    networks: [back]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: recruitai
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      # over TCP: the temporary server of the first start listens on the socket only
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "recruitai"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # one-off. Only what these two commands read: more would wake validators that want other secrets
+  migrate:
+    <<: [*service, *api-image]
+    restart: "no"
+    networks: [back]
+    command: ["sh", "-c", "alembic upgrade head && python -m recruitai.core.db_grants"]
+    environment:
+      ENV: prod
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID}
+      DATABASE_URL: postgresql+psycopg://recruitai_migrator:${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD}@postgres:5432/recruitai
+      LOCAL_STORAGE_PERSISTENT: "true"
+      DB_APP_ROLES: recruitai_app
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: [*app, *api-image]
+    networks: [front, back]
+    environment: *app-env
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
+  worker:
+    <<: *app
+    image: ${IMAGE_PREFIX:-recruitai}/worker:${IMAGE_TAG:-local}
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.worker
+      args: {RELEASE: "${RELEASE:-}"}
+    environment: *app-env
+    stop_grace_period: 2m # a letter in progress is finished, not paid for twice
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "procrastinate", "--app=recruitai.worker.app", "healthchecks"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+
+  web:
+    <<: *service
+    image: ${IMAGE_PREFIX:-recruitai}/web:${IMAGE_TAG:-local}
+    build:
+      context: ../web
+      additional_contexts: {deploy: .}
+      args:
+        VITE_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID}
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-${FIREBASE_PROJECT_ID}.firebaseapp.com}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+        VITE_APPCHECK_SITE_KEY: ${VITE_APPCHECK_SITE_KEY:-}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_SENTRY_RELEASE: ${RELEASE:-}
+        VITE_POSTHOG_KEY: ${VITE_POSTHOG_KEY:-}
+        VITE_LEGAL_PUBLISHER: ${VITE_LEGAL_PUBLISHER:-}
+        VITE_LEGAL_CONTACT: ${VITE_LEGAL_CONTACT:-}
+        VITE_LEGAL_ADDRESS: ${VITE_LEGAL_ADDRESS:-}
+        VITE_LEGAL_AI: ${VITE_LEGAL_AI:-}
+        VITE_LEGAL_HOST: ${VITE_LEGAL_HOST:-}
+    networks: [front]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy_data:/data # certificates: losing them means asking Let's Encrypt again
+      - caddy_config:/config
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+  rag-migrate:
+    <<: *service
+    profiles: [rag]
+    restart: "no"
+    image: ${IMAGE_PREFIX:-recruitai}/rag:${IMAGE_TAG:-local}
+    build: ../rag
+    command: ["python", "-m", "rag.db"]
+    networks: [back]
+    environment:
+      ENV: prod
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-}
+      DATABASE_URL: postgresql://recruitai_migrator:${DB_MIGRATOR_PASSWORD}@postgres:5432/recruitai_rag
+      DB_APP_ROLES: recruitai_app
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  rag:
+    <<: *service
+    profiles: [rag]
+    image: ${IMAGE_PREFIX:-recruitai}/rag:${IMAGE_TAG:-local}
+    networks: [back]
+    environment:
+      ENV: prod
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-} # the api and worker send it; without one it refuses to start
+      DATABASE_URL: postgresql://recruitai_app:${DB_APP_PASSWORD}@postgres:5432/recruitai_rag
+      EMBED_MODEL: ${RAG_EMBED_MODEL:-openai:text-embedding-3-small}
+      EXTRACT_MODEL: ${RAG_EXTRACT_MODEL:-openai:gpt-6-luna}
+      RERANK_MODEL: ${RAG_RERANK_MODEL:-}
+      OPENAI_BASE_URL: ${RAG_OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${RAG_OPENAI_API_KEY:-}
+      MODEL_ORIGINS: ${RAG_MODEL_ORIGINS:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+      start_interval: 2s
+    depends_on:
+      rag-migrate: {condition: service_completed_successfully}
+
+networks:
+  front:
+  back:
+
+volumes:
+  pgdata:
+  files:
+  caddy_data:
+  caddy_config:

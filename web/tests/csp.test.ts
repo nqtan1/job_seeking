@@ -18,3 +18,16 @@ describe('Hosting CSP', () => {
     expect(rewrites.at(-1)).toEqual({ source: '!/assets/**', destination: '/index.html' })
   })
 })
+
+describe('Self-hosted proxy (deploy/Caddyfile)', () => {
+  it('sends the same security and cache headers as Hosting', () => {
+    const [all, assets, ...more] = JSON.parse(readFileSync('../firebase.json', 'utf8')).hosting
+      .headers
+    const caddy = readFileSync('../deploy/Caddyfile', 'utf8')
+    const defaults = [...caddy.matchAll(/^\s*header \?([\w-]+) "(.*)"$/gm)]
+    expect(defaults.map(([, key, value]) => ({ key, value }))).toEqual(all.headers)
+    expect(caddy).toContain(`header @found Cache-Control "${assets.headers[0].value}"`)
+    // a new block in firebase.json needs its twin in the Caddyfile and a line here
+    expect([assets.source, assets.headers.length, more.length]).toEqual(['/assets/**', 1, 0])
+  })
+})

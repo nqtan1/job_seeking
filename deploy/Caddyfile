@@ -1,0 +1,52 @@
+# The self-hosted front door: TLS, the built web app, and /api to the api container.
+# The headers are firebase.json's; web/tests/csp.test.ts fails when the two differ.
+# DOMAIN = app.example.org (certificate from Let's Encrypt), localhost (Caddy's own CA)
+# or http://:80 (no TLS, behind another proxy).
+{
+	# the test certificate of DOMAIN=localhost cannot be installed by a non-root user anyway
+	skip_install_trust
+}
+
+(firebase_headers) {
+	# "?" = only when the response has none: the API keeps its own. One directive each: inside one
+	# block Caddy sets all of them or none.
+	header ?Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-GN12QY7GRTjhlQ8fFoKM8F834QsJee+Tkww7DzH1htg=' https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com https://www.gstatic.com; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/ https://*.sentry.io https://eu.i.posthog.com; frame-src https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?Cache-Control "no-cache"
+}
+
+{$DOMAIN:localhost} {
+	root * /srv
+
+	import firebase_headers
+
+	@api path /api/* /health
+	handle @api {
+		# Caddy sets X-Forwarded-For itself and drops what a client sends
+		reverse_proxy {$API_UPSTREAM:api:8000} {
+			flush_interval -1 # server-sent events are never held back
+		}
+	}
+
+	# a missing asset is a 404, never the page: browsers would keep it for a year
+	handle /assets/* {
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		encode zstd gzip
+		file_server
+	}
+
+	handle {
+		encode zstd gzip
+		try_files {path} /index.html
+		file_server
+	}
+
+	# a missing file or a down api carries them too
+	handle_errors {
+		import firebase_headers
+		respond {err.status_code}
+	}
+}
