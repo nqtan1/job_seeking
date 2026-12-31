@@ -69,7 +69,7 @@ __all__ = [
     "withdraw_link",
 ]
 
-DAILY_RUN_AT = time(6, 30)  # UTC; the cron in tasks.py
+DAILY_RUN_AT = time(9, 10)  # UTC; the cron in tasks.py
 RUN_COOLDOWN = timedelta(minutes=5)  # between two "Run now" of the same search
 RUN_TASK = "radar:run_search"  # registered by the worker (worker.py, namespace "radar")
 
@@ -309,7 +309,7 @@ async def sweep_old_runs(db: AsyncSession, *, cutoff: datetime) -> int:
 
 
 def next_daily_run(now: datetime) -> datetime:
-    """The next scheduled run (06:30 UTC; keep in step with the cron in ``tasks.py``)."""
+    """The next scheduled run (09:10 UTC; keep in step with the cron in ``tasks.py``)."""
     today = datetime.combine(now.date(), DAILY_RUN_AT, tzinfo=UTC)
     return today if today > now else today + timedelta(days=1)
 

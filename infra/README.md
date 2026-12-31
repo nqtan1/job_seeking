@@ -97,6 +97,15 @@ Backups are daily, kept 7, with point-in-time recovery over 7 days. Restore into
 People who deleted their account after that moment come back with the restore: delete them again.
 The files bucket has **no** second copy (deletion must be immediate): a file deleted by mistake is gone.
 
+## Working hours of the worker (`schedule.tf`)
+`worker_hours` in `envs/<env>.tfvars` starts the worker in the morning and stops it in the evening (null = always on).
+Outside them nothing in the background runs: PDFs, exports, Telegram and automations wait for the morning. The API and the
+database stay on. `./deploy.sh up` works at any hour (the next stop still applies); `./deploy.sh down` also pauses the hours.
+Keep 09:00-19:00 UTC inside them: the daily tasks (radar, digest, retention) run then, and a tick over 10 minutes late is lost.
+Deploy the backend before the first apply, or the old night-time tasks would be skipped.
+A deploy at night ends red on the smoke job (the worker is off): deploy in the hours, or `./deploy.sh up` first. Jobs asked for
+at night can also raise the "wait more than 15 min" alert at the morning start.
+
 ## Rollback
 `rollback.yml` (workflow_dispatch). On prod, start it from a `v*` tag ("Use workflow from" = the tag): the prod
 deploy identity only accepts tag refs (`cd.tf`), so a run from `main` fails to authenticate. Prod keeps the 10

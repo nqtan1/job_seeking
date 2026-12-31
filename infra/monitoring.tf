@@ -316,7 +316,8 @@ resource "google_monitoring_alert_policy" "uptime" {
 }
 
 # The worker logs "worker_heartbeat" from an hourly periodic task. None for 2 h = the worker pool is
-# down or scaled to 0 (radar, flows, letters and the retention sweeps stop with it).
+# down or scaled to 0 (radar, flows, letters and the retention sweeps stop with it). With `worker_hours` the
+# nights are silent on purpose, so the limit is 16 h.
 resource "google_logging_metric" "worker_heartbeat" {
   name   = "recruitai_worker_heartbeat"
   filter = "resource.type=\"cloud_run_worker_pool\" AND jsonPayload.message=\"worker_heartbeat\""
@@ -327,16 +328,16 @@ resource "google_logging_metric" "worker_heartbeat" {
 }
 
 resource "google_monitoring_alert_policy" "worker_down" {
-  display_name          = "recruitai-${var.env}: Worker silent for 2 h"
+  display_name          = "recruitai-${var.env}: Worker silent for ${var.worker_hours == null ? 2 : 16} h"
   combiner              = "OR"
   notification_channels = [google_monitoring_notification_channel.email.id]
   user_labels           = local.labels
 
   conditions {
-    display_name = "No worker heartbeat for 2 h"
+    display_name = "No worker heartbeat for ${var.worker_hours == null ? 2 : 16} h"
     condition_absent {
       filter   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.worker_heartbeat.name}\" AND resource.type=\"cloud_run_worker_pool\""
-      duration = "7200s"
+      duration = var.worker_hours == null ? "7200s" : "57600s"
       aggregations {
         alignment_period     = "3600s"
         per_series_aligner   = "ALIGN_SUM"

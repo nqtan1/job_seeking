@@ -14,6 +14,7 @@ llm_location      = "eu" # Vertex location: Gemini 3.x is not served from europe
 github_repo       = "nqtan1/job_seeking"
 alert_email       = "you@example.com"
 deploy_run        = false # set true after secrets have values and images are pushed
+worker_hours      = { start = "0 10 * * *", stop = "0 21 * * *", time_zone = "Europe/Paris" } # null = always on
 api_min_instances = 0 # 1 = no cold start (prod: 1)
 sql_availability  = "ZONAL" # REGIONAL in prod (ADR 0041)
 sentry_dsn        = ""      # backend Sentry DSN (ADR 0040); empty = off
