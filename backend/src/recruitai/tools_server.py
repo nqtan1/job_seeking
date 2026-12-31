@@ -3,8 +3,10 @@ on streamable HTTP, ``/mcp``). Run it with ``uvicorn --factory recruitai.tools_s
 
 It trusts the caller for the tenant (``_meta``), so only the api and worker service accounts get in:
 Cloud Run IAM first, then the Google ID token is checked again here (a misconfigured invoker must not
-open every account's data)."""
+open every account's data). Off Google Cloud, ``SERVICE_TOKEN``, shared with the callers, is checked
+instead (ADR 0097)."""
 
+import hmac
 import json
 import logging
 import time
@@ -151,17 +153,22 @@ def build_server(
 
 
 class Callers:
-    """Google ID tokens of the allowed service accounts; ``audience`` None = no check (ENV=local)."""
+    """The shared ``token`` when set; else Google ID tokens of the allowed service accounts, and
+    ``audience`` None = no check (ENV=local)."""
 
-    def __init__(self, audience: str | None, emails: set[str]) -> None:
-        self.audience, self.emails = audience, emails
+    def __init__(
+        self, audience: str | None, emails: set[str], token: str | None = None
+    ) -> None:
+        self.audience, self.emails, self.shared = audience, emails, token
         # ponytail: verified tokens kept until they expire, one dict per process; fine for two callers
         self._ok: dict[str, float] = {}
 
     async def allowed(self, authorization: str) -> bool:
+        token = authorization.removeprefix("Bearer ").strip()
+        if self.shared:
+            return hmac.compare_digest(token.encode(), self.shared.encode())
         if self.audience is None:
             return True
-        token = authorization.removeprefix("Bearer ").strip()
         if self._ok.get(token, 0) > time.time():
             return True
         claims = await anyio.to_thread.run_sync(self._verify, token)
@@ -205,8 +212,12 @@ class Guard:
 def create_app(
     settings: Settings, sessions: async_sessionmaker[AsyncSession], llm_for: LLMFor
 ) -> Starlette:
-    if settings.env != "local" and not settings.tools_audience:
-        raise RuntimeError("TOOLS_AUDIENCE is required outside ENV=local")
+    if settings.env != "local" and not (
+        settings.tools_audience or settings.service_token
+    ):
+        raise RuntimeError(
+            "TOOLS_AUDIENCE or SERVICE_TOKEN is required outside ENV=local"
+        )
 
     async def health(_request: Request) -> Response:
         return PlainTextResponse("ok")
@@ -218,7 +229,8 @@ def create_app(
         custom_starlette_routes=[Route("/health", health)],
     )
     emails = {e.strip() for e in settings.tools_callers.split(",") if e.strip()}
-    app.add_middleware(Guard, callers=Callers(settings.tools_audience, emails))
+    callers = Callers(settings.tools_audience, emails, settings.service_token)
+    app.add_middleware(Guard, callers=callers)
     return app
 
 

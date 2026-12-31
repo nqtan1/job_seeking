@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from rag import auth
+from rag.models import EMBED_DIM, Models, Target
 from rag.settings import Settings, get_settings
 from rag.text import chunk, contains, norm
 
@@ -187,6 +188,21 @@ async def test_embed_and_rerank_alone_and_errors_repeat_nothing(api, vendor):
     assert (r.status_code, r.text) == (422, '{"code":"invalid"}')
 
 
+async def test_openai_is_asked_only_what_each_of_its_models_takes(settings, vendor):
+    async with httpx.AsyncClient(transport=httpx.MockTransport(vendor)) as http:
+        models = Models(settings, http)
+        for name in ("text-embedding-3-small", "bge-m3"):
+            target = Target("openai", name, "https://api.openai.com/v1")
+            await models.embed(target, ["a"], query=False)
+        for name in ("gpt-6-mini", "qwen3"):
+            target = Target("openai", name, "https://api.openai.com/v1")
+            await models.extract(target, ["a"])
+    new, other = vendor.sent("/embeddings")
+    assert new["dimensions"] == EMBED_DIM and "dimensions" not in other
+    reasoning, plain = vendor.sent("/chat/completions")
+    assert "temperature" not in reasoning and plain["temperature"] == 0
+
+
 async def test_only_the_apps_accounts_get_in(api, settings, monkeypatch):
     with pytest.raises(ValidationError):
         Settings(env="dev", database_url="x")  # deployed without an audience
@@ -205,6 +221,16 @@ async def test_only_the_apps_accounts_get_in(api, settings, monkeypatch):
         r = await api.get(url, headers={"Authorization": f"Bearer {token}"})
         assert r.status_code == status, token
     assert (await api.get("/health")).status_code == 200
+
+    # off Google Cloud: the shared token, and nothing else
+    secret = "s" * 32
+    with pytest.raises(ValidationError, match="32 characters"):
+        Settings(env="dev", database_url="x", service_token="short")
+    shared = Settings(env="dev", database_url="x", service_token=secret)
+    closed = settings.model_copy(update={"service_token": shared.service_token})
+    for token, status in (("", 403), ("good", 403), ("x" * 32, 403), (secret, 200)):
+        r = await api.get(url, headers={"Authorization": f"Bearer {token}"})
+        assert r.status_code == status, token
 
 
 def test_passages_and_names():

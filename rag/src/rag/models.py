@@ -20,7 +20,7 @@ _RETRY = frozenset({429, 500, 502, 503, 504})
 _PAUSES = (1.0, 3.0)  # between tries; a timeout is not tried again
 _AT_ONCE = 8  # embedding requests in flight
 _OPENAI_BATCH = 64
-EMBED_DIM = 768  # asked of Google; another server gives what it gives
+EMBED_DIM = 768  # asked of Google and text-embedding-3; others give what they give
 
 
 class ModelError(Exception):
@@ -221,11 +221,10 @@ class Models:
                 try:
                     if t.provider == "google":
                         return await self._embed_google(t, part[0], query)
-                    data = await self._post(
-                        t,
-                        f"{t.base_url}/embeddings",
-                        {"model": t.model, "input": list(part)},
-                    )
+                    body: dict[str, Any] = {"model": t.model, "input": list(part)}
+                    if t.model.startswith("text-embedding-3-"):  # others refuse it
+                        body["dimensions"] = EMBED_DIM
+                    data = await self._post(t, f"{t.base_url}/embeddings", body)
                     rows = sorted(data["data"], key=lambda d: d["index"])
                     used = (data.get("usage") or {}).get("prompt_tokens") or 0
                     return [[float(x) for x in d["embedding"]] for d in rows], used
@@ -336,7 +335,8 @@ class Models:
                     f"{t.base_url}/chat/completions",
                     {
                         "model": t.model,
-                        "temperature": 0,
+                        # OpenAI's reasoning models refuse a temperature
+                        **({} if t.model.startswith("gpt-6") else {"temperature": 0}),
                         "response_format": {"type": "json_object"},
                         "messages": [
                             {"role": "system", "content": _PROMPT},

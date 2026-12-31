@@ -25,10 +25,14 @@ async def _org(db: AsyncSession) -> UUID:
     return org
 
 
-@pytest.fixture(params=["local", "kms"])
+@pytest.fixture(params=["local", "env", "kms"])
 def backend(request, monkeypatch):
     settings = get_settings().model_copy(
-        update={"secrets_backend": request.param, "secrets_kms_key": "projects/p/k"}
+        update={
+            "secrets_backend": request.param,
+            "secrets_kms_key": "projects/p/k",
+            "secrets_key": b64encode(b"k" * 32).decode(),
+        }
     )
     monkeypatch.setattr(secrets, "get_settings", lambda: settings)
     if request.param == "kms":  # a fake KMS: reversible, binds the associated data
@@ -111,3 +115,20 @@ def test_a_bad_key_file_or_kms_key_name_is_refused(tmp_path, monkeypatch):
     }
     with pytest.raises(ValueError, match="Cloud KMS key name"):
         Settings.model_validate(bad)
+
+
+async def test_the_env_key_works_outside_local_and_another_key_opens_nothing(
+    db_session: AsyncSession, monkeypatch, caplog
+):
+    keys = [b64encode(c * 32).decode() for c in (b"a", b"b")]
+    base = {"env": "prod", "secrets_backend": "env"}
+    used = get_settings().model_copy(update=base | {"secrets_key": keys[0]})
+    monkeypatch.setattr(secrets, "get_settings", lambda: used)
+    org = await _org(db_session)
+    await secrets.seal(db_session, org, "tool.key", VALUE)
+    assert await secrets.open_(db_session, org, "tool.key") == VALUE
+
+    used = used.model_copy(update={"secrets_key": keys[1]})
+    with pytest.raises(secrets.SecretsUnavailable):
+        await secrets.open_(db_session, org, "tool.key")
+    assert not any(key in caplog.text for key in keys)

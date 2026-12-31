@@ -3,7 +3,8 @@ through its ``Call`` (``open_(call.db, call.org_id, name)``). Never log, return 
 
 AES-256-GCM with the org and name as associated data, so a ciphertext copied to another row will
 not open. ``local``: a key file (dev, tests; refused outside ENV=local, a container disk is not a
-key store). ``kms``: Cloud KMS encrypt/decrypt over REST with the platform's own credentials."""
+key store). ``env``: the same sealing with the key from ``SECRETS_KEY`` (any host, ADR 0097).
+``kms``: Cloud KMS encrypt/decrypt over REST with the platform's own credentials."""
 
 import asyncio
 import base64
@@ -53,7 +54,7 @@ class SecretsUnavailable(UpstreamUnavailable):
 
 
 class Secret(Base):
-    """``ciphertext`` is nonce + sealed bytes (local) or the KMS answer. Row-level security (0056)."""
+    """``ciphertext`` is nonce + sealed bytes (local, env) or the KMS answer. Row-level security (0056)."""
 
     __tablename__ = "secrets"
     __table_args__ = (
@@ -98,6 +99,14 @@ def _local_key() -> bytes:
     return key
 
 
+def _key() -> bytes:
+    """The AES key of the ``local`` and ``env`` backends."""
+    settings = get_settings()
+    if settings.secrets_backend == "env":  # Settings checked it is 32 bytes
+        return base64.b64decode(settings.secrets_key or "", validate=True)
+    return _local_key()
+
+
 def _kms(op: str, body: dict[str, str]) -> dict[str, Any]:
     """One KMS call (blocking: run in a thread)."""
     # ponytail: the Cloud Run service account via the metadata server; no local ADC path
@@ -131,7 +140,7 @@ async def _encrypt(org_id: uuid.UUID, name: str, value: str) -> bytes:
         )
         return base64.b64decode(out["ciphertext"])
     nonce = os.urandom(12)
-    return nonce + AESGCM(_local_key()).encrypt(nonce, value.encode(), aad)
+    return nonce + AESGCM(_key()).encrypt(nonce, value.encode(), aad)
 
 
 async def _decrypt(org_id: uuid.UUID, name: str, blob: bytes) -> str:
@@ -143,7 +152,7 @@ async def _decrypt(org_id: uuid.UUID, name: str, blob: bytes) -> str:
             {"ciphertext": _b64(blob), "additionalAuthenticatedData": _b64(aad)},
         )
         return base64.b64decode(out["plaintext"]).decode()
-    return AESGCM(_local_key()).decrypt(blob[:12], blob[12:], aad).decode()
+    return AESGCM(_key()).decrypt(blob[:12], blob[12:], aad).decode()
 
 
 async def seal(db: AsyncSession, org_id: uuid.UUID, name: str, value: str) -> None:

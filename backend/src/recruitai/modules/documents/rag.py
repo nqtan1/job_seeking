@@ -23,7 +23,7 @@ from recruitai.core import tools as registry
 from recruitai.core.errors import UpstreamUnavailable
 from recruitai.core.sensitive import hide
 from recruitai.core.tasks import BATCH, enqueue, find_queued
-from recruitai.core.tool_calls import service_token
+from recruitai.core.tool_calls import auth_headers
 from recruitai.modules.documents import knowledge_repository as repo
 
 logger = logging.getLogger(__name__)
@@ -65,10 +65,7 @@ async def _call(
     """The service's JSON. Whatever goes wrong is one clean error with a fixed code."""
     base = (get_settings().rag_url or "").rstrip("/")
     try:
-        headers = {}
-        if base.startswith("https://"):  # Cloud Run: an ID token of this account
-            headers["Authorization"] = f"Bearer {await service_token(base)}"
-        async with http_client(headers, timeout) as client:
+        async with http_client(await auth_headers(base), timeout) as client:
             r = await client.request(method, f"{base}/v1{path}", json=body)
         if r.is_success:
             return r.json() if r.content else None
