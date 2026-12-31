@@ -9,6 +9,7 @@ resource "google_project_service" "api" {
     "billingbudgets.googleapis.com",
     "cloudkms.googleapis.com",
     "cloudresourcemanager.googleapis.com",
+    "cloudscheduler.googleapis.com",
     "compute.googleapis.com",
     "discoveryengine.googleapis.com", # the ranking model of the library search (ADR 0078)
     "run.googleapis.com",

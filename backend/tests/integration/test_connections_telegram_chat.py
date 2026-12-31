@@ -17,6 +17,7 @@ from recruitai.modules.agents.connections.router import bot
 from recruitai.modules.coach import inbox, repository, telegram_chat
 from recruitai.modules.coach.models import Conversation, Message
 from recruitai.modules.privacy import service as privacy
+from tests.fixtures.db import as_owner
 from tests.integration.test_flow_review import node_of, parked, review_flow
 from tests.integration.test_flows import BASE
 
@@ -84,15 +85,6 @@ async def test_a_message_is_answered_once_in_the_assistant_conversation(
     client, db_session, task_app, ada
 ):
     person = await linked(client, db_session, ada)
-    # as deployed: the tests' superuser skips row-level security
-    for sql in (
-        "CREATE ROLE rls_telegram_test NOSUPERUSER",
-        "GRANT USAGE ON SCHEMA public TO rls_telegram_test",
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_telegram_test",
-        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_telegram_test",
-        "SET LOCAL ROLE rls_telegram_test",
-    ):
-        await db_session.execute(text(sql))
     person.tg.inbox = [Update(9, CHAT, "What now?"), Update(10, 999, "SECRET-STRANGER")]
 
     # the poller dies before it confirms: the same updates come back and change nothing
@@ -116,7 +108,7 @@ async def test_a_message_is_answered_once_in_the_assistant_conversation(
     exported = await updates.export_data(db_session, org_id=person.org)
     assert [sorted(r)[:2] for r in exported["telegram_updates"]] == [["created_at", "handled_at"]]  # fmt: skip
     assert "body" not in exported["telegram_updates"][0]
-    await db_session.execute(text("RESET ROLE"))
+    await as_owner(db_session)
     later = datetime.now(UTC) + timedelta(days=3)
     assert await updates.sweep(db_session, cutoff=later - privacy.TELEGRAM_UPDATES_KEPT) == 1  # fmt: skip
 

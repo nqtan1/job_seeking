@@ -16,7 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 logger = logging.getLogger(__name__)
 
 Kind = Literal[
-    "run_done", "run_failed", "reminder", "review_needed", "diary_ready", "report"
+    "run_done",
+    "run_failed",
+    "reminder",
+    "review_needed",
+    "diary_ready",
+    "report",
+    "connection_lost",
 ]
 Sink = Callable[..., Awaitable[None]]
 

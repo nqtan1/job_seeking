@@ -439,9 +439,8 @@ resource "google_cloud_run_v2_job" "migrate" {
       }
       containers {
         image = "${local.image}/api:latest"
-        # Procrastinate's own schema is not in Alembic (core/tasks.py docstring). `|| true`: re-applying an
-        # existing schema errors, which is fine; real DB failures already stopped `alembic` before it.
-        command = ["sh", "-c", "alembic upgrade head && (procrastinate --app=recruitai.worker.app schema --apply || true) && python -m recruitai.core.db_grants"]
+        # db_grants first brings the queue's own tables up to date (core/queue_schema.py): they are not in Alembic.
+        command = ["sh", "-c", "alembic upgrade head && python -m recruitai.core.db_grants"]
         dynamic "env" {
           # No e-mail here: the migrate SA cannot read BREVO_API_KEY, and Settings rejects brevo without it.
           for_each = { for k, v in local.plain_env : k => v if !contains(["EMAIL_BACKEND", "SECRETS_BACKEND", "SECRETS_KMS_KEY"], k) }
@@ -478,4 +477,59 @@ resource "google_cloud_run_v2_job" "migrate" {
     ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
   }
   depends_on = [google_secret_manager_secret_iam_member.read, google_secret_manager_secret_iam_member.migrate_read]
+}
+
+# After each roll-out CD runs this: the database, a job taken by the live worker, the real models
+# (backend/src/recruitai/smoke.py). It has the worker's account and settings, so it fails where the worker would.
+resource "google_cloud_run_v2_job" "smoke" {
+  count               = var.deploy_run ? 1 : 0
+  name                = "recruitai-smoke"
+  location            = var.region
+  deletion_protection = false
+  labels              = local.labels
+
+  template {
+    template {
+      service_account = google_service_account.run["worker"].email
+      max_retries     = 1 # a model that is busy once is not a broken deploy
+      timeout         = "600s"
+      vpc_access {
+        egress = "PRIVATE_RANGES_ONLY"
+        network_interfaces {
+          network    = google_compute_network.main.id
+          subnetwork = google_compute_subnetwork.run.id
+        }
+      }
+      containers {
+        image   = "${local.image}/api:latest"
+        command = ["python", "-m", "recruitai.smoke"]
+        dynamic "env" {
+          for_each = merge(local.plain_env, local.request_ai_env, {
+            DB_IAM_AUTH = "true"
+            DB_IAM_USER = local.db_user["worker"]
+          })
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  lifecycle {
+    ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
+  }
+  depends_on = [google_secret_manager_secret_iam_member.read]
 }

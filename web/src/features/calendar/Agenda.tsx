@@ -88,6 +88,9 @@ export function Agenda({
   const month = rangeOf('month', anchor)
   const q = useCalendar(month.start, month.end)
   const items = q.data?.items ?? []
+  const google = q.data?.google
+  // Google's events are missing: an empty day is not a free one
+  const unknown = google === 'expired' || google === 'down'
   const { body, touch } = useFollowNow(`${view} ${dayKey(anchor)} ${q.isPending}`)
   const tomorrow = addDays(parseDay(''), 1).getTime()
   const later =
@@ -112,12 +115,25 @@ export function Agenda({
         {title || t('c.title')}
       </h2>
       <Controls />
-      {q.data && !q.data.connected && (
+      {google === 'off' && (
         <p className="t-note">
           {t('c.connect')}{' '}
           <Link to="/tools" className={cn('text-vermilion underline', FOCUS)}>
             {t('c.connect_go')}
           </Link>
+        </p>
+      )}
+      {google === 'expired' && (
+        <p role="alert" className="t-note text-ink">
+          {t('c.expired')}{' '}
+          <Link to="/tools?connect=google" className={cn('text-vermilion underline', FOCUS)}>
+            {t('c.expired_go')}
+          </Link>
+        </p>
+      )}
+      {google === 'down' && (
+        <p role="status" className="t-note text-ink">
+          {t('c.down')}
         </p>
       )}
       <ErrorMessage error={q.error} />
@@ -147,7 +163,7 @@ export function Agenda({
         ) : view === 'week' ? (
           <Week items={items} days={daysOf(range)} />
         ) : (
-          <Lines items={itemsOn(items, anchor)} day={anchor} />
+          <Lines items={itemsOn(items, anchor)} day={anchor} unknown={unknown} />
         )}
       </div>
       {later && <UpNext item={later} />}
@@ -270,7 +286,15 @@ function NowLine({ now }: { now: Date }) {
 /** A day's lines: the hours small above the title, so the title has the whole width of the column.
  *  Today, the red line stands inside the event going on, else between what is over and what is to
  *  come: never under an event that has not ended. */
-function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
+function Lines({
+  items,
+  day,
+  unknown = false,
+}: {
+  items: CalendarItem[]
+  day: Date
+  unknown?: boolean
+}) {
   const t = useCalendarText()
   const time = useTime()
   const now = useNow()
@@ -280,7 +304,7 @@ function Lines({ items, day }: { items: CalendarItem[]; day: Date }) {
     return (
       <>
         {line}
-        <p className="t-note">{t('c.none')}</p>
+        {!unknown && <p className="t-note">{t('c.none')}</p>}
       </>
     )
   const upcoming = items.findIndex((i) => new Date(i.starts_at) > now)

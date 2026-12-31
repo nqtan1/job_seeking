@@ -19,6 +19,7 @@ from recruitai.modules.identity.models import Membership, Organization, User
 from recruitai.modules.jobs.models import JobSearchCache
 from recruitai.modules.privacy import tasks
 from tests.fixtures.auth import mint_emulator_token
+from tests.fixtures.db import as_owner
 
 
 def _run(
@@ -65,6 +66,7 @@ async def test_the_scheduled_sweeps_do_their_work_through_the_workers_resources(
                 data=b"PK",
                 mime="application/zip",
             )
+            await as_owner(session)
             await session.execute(
                 update(Document)
                 .where(Document.id == export.id)
@@ -78,6 +80,7 @@ async def test_the_scheduled_sweeps_do_their_work_through_the_workers_resources(
         await _run(tasks.sweep_ai_calls)
 
         async with AsyncSession(db_engine) as session:
+            await as_owner(session)
             assert (
                 await session.execute(
                     select(JobSearchCache).where(JobSearchCache.key == f"k-{tag}")

@@ -2,7 +2,7 @@
 
 Enqueue only through ``enqueue()``: it defers on the caller's session connection so the business
 write and the job commit or roll back together. Status reads go through ``task_runs``, never
-Procrastinate's tables. Its schema is not managed by Alembic (apply with its own CLI).
+Procrastinate's tables. Its schema is not managed by Alembic (``core.queue_schema``).
 """
 
 import asyncio
@@ -23,6 +23,7 @@ from sqlalchemy import (
     Index,
     String,
     select,
+    text,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,6 +69,11 @@ class _IamConnection(psycopg.AsyncConnection):
 
 
 BATCH = -10  # priority of background batches: interactive jobs (0) are fetched first
+
+PING = "core.tasks.ping"  # a job that does nothing: proves a worker is running
+WAITING_TOO_LONG_S = (
+    900  # a due job nobody took for this long: the worker does not keep up
+)
 
 NEVER_RETRY = "work:session_step"  # a paid step: a killed worker fails its job, the work sweep goes on
 WORKER_CONCURRENCY = 6  # as Dockerfile.worker
@@ -154,6 +160,22 @@ async def enqueue(
     )
     await deferrer.defer_async(task_run_id=str(task_run_id), **(task_kwargs or {}))
     return task_run_id
+
+
+async def overdue_jobs(session: AsyncSession) -> int:
+    """Jobs that could have started ``WAITING_TOO_LONG_S`` ago and still wait."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM procrastinate_jobs j WHERE j.status = 'todo' "
+                "AND coalesce(j.scheduled_at, (SELECT min(e.at) FROM procrastinate_events e "
+                "WHERE e.job_id = j.id AND e.type = 'deferred')) "
+                "< now() - make_interval(secs => :late)"
+            ),
+            {"late": WAITING_TOO_LONG_S},
+        )
+        or 0
+    )
 
 
 async def mark_done(

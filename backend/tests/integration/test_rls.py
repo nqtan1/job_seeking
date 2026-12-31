@@ -10,7 +10,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from recruitai.core.db import bind_org, bypass_rls
+from recruitai.core.db import bind_org, bypass_rls, count_rows, scope_org
+from recruitai.modules.agents.models import Permission
+from tests.fixtures.db import as_app, as_owner
 
 SRC = Path(__file__).parents[2] / "src" / "recruitai"
 COUNT = text("SELECT count(*) FROM permissions")
@@ -19,6 +21,7 @@ COUNT = text("SELECT count(*) FROM permissions")
 @pytest.fixture
 async def two_orgs(db_session: AsyncSession) -> tuple[UUID, UUID]:
     org_a, org_b, user = uuid4(), uuid4(), uuid4()
+    await as_owner(db_session)
     for org in (org_a, org_b):
         await db_session.execute(
             text(
@@ -45,12 +48,7 @@ async def two_orgs(db_session: AsyncSession) -> tuple[UUID, UUID]:
             ),
             {"i": uuid4(), "o": org, "u": user},
         )
-    await db_session.execute(text("CREATE ROLE rls_app_test NOSUPERUSER"))
-    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_app_test"))
-    await db_session.execute(
-        text("GRANT SELECT, INSERT, DELETE ON permissions TO rls_app_test")
-    )
-    await db_session.execute(text("SET LOCAL ROLE rls_app_test"))
+    await as_app(db_session)
     return org_a, org_b
 
 
@@ -128,6 +126,7 @@ async def test_gate_export_and_sweep_as_the_app_role(
     authority_facts.install()
 
     orgs, user = [uuid4(), uuid4()], uuid4()
+    await as_owner(db_session)
     for org in orgs:
         await db_session.execute(
             text(
@@ -155,12 +154,7 @@ async def test_gate_export_and_sweep_as_the_app_role(
         ),
         {"i": user},
     )
-    await db_session.execute(text("CREATE ROLE rls_gate_test NOSUPERUSER"))
-    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_gate_test"))
-    await db_session.execute(
-        text("GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_gate_test")
-    )
-    await db_session.execute(text("SET LOCAL ROLE rls_gate_test"))
+    await as_app(db_session)
 
     def call(org: UUID) -> registry.Call:
         return registry.Call(
@@ -214,13 +208,6 @@ async def test_secrets_and_tool_settings_obey_rls_as_the_app_role(
     from recruitai.modules.agents import tool_settings_repository as repo
 
     org_a, org_b = two_orgs
-    await db_session.execute(text("RESET ROLE"))
-    await db_session.execute(
-        text(
-            "GRANT SELECT, INSERT, UPDATE, DELETE ON secrets, tool_settings TO rls_app_test"
-        )
-    )
-    await db_session.execute(text("SET LOCAL ROLE rls_app_test"))
 
     await secrets.seal(db_session, org_a, "t.k", "value-a")
     await repo.put_values(db_session, org_id=org_a, tool_id="t", values={"x": 1})
@@ -274,3 +261,26 @@ async def test_set_config_once_per_transaction(
         assert (await db_session.execute(COUNT)).scalar_one() == 1
     finally:
         event.remove(db_engine.sync_engine, "before_cursor_execute", spy)
+
+
+async def test_platform_counts_see_every_org_and_leave_the_policy_on(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    """The admin page's totals: without lifting the policy a protected table counts as empty."""
+    org_a, _ = two_orgs
+    await bind_org(db_session, org_a)
+    assert await count_rows(db_session, Permission) == 3
+    assert (await db_session.execute(COUNT)).scalar_one() == 2  # back to one org
+
+
+async def test_a_request_is_scoped_without_holding_a_connection(
+    db_session: AsyncSession, two_orgs: tuple[UUID, UUID]
+):
+    org_a, _ = two_orgs
+    with pytest.raises(RuntimeError):
+        scope_org(db_session, org_a)  # a transaction is open: it would not apply
+    await db_session.commit()
+    scope_org(db_session, org_a)
+    assert not db_session.in_transaction()
+    await as_app(db_session)
+    assert (await db_session.execute(COUNT)).scalar_one() == 2

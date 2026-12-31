@@ -63,14 +63,48 @@ Back: `rag_search = false`. `deploy_rag = false` also stops the indexing (the da
 The Tools screen shows "Server settings missing" until these four secrets have a value (then redeploy the API and worker):
 | Secret | Where the value comes from |
 |---|---|
-| `recruitai-google-oauth-client-id`, `recruitai-google-oauth-client-secret` | Google Cloud console, APIs & Services, Credentials, "OAuth client ID" (type Web). Authorised redirect URI: `<APP_BASE_URL>/connections/google`. Enable the Google Calendar API; scope `calendar.events`. |
+| `recruitai-google-oauth-client-id`, `recruitai-google-oauth-client-secret` | Google Cloud console, APIs & Services, Credentials, "OAuth client ID" (type Web). Authorised redirect URI: `<APP_BASE_URL>/connections/google`. Enable the Google Calendar API; scope `calendar.events`. Then publish the app (below). |
 | `recruitai-telegram-bot-token`, `recruitai-telegram-bot-username` | Telegram, chat with @BotFather, `/newbot`: the token, and the bot name without `@`. |
 All four need a value before the apply (a revision that reads a secret without a version fails to start). A placeholder is not "off": the connect button would then fail at Google or Telegram.
+
+**Publish the OAuth app**: Google Auth Platform, Audience, publishing status "In production". While an External app is in "Testing", Google ends
+every person's calendar link 7 days after they made it, and nothing on our side can renew it. Publish first, then have people connect again: a
+link made in "Testing" keeps its 7 days. Until Google has verified the app, people see a warning screen, and at most 100 can connect. The worker
+logs `google_connection_lost` with `age_days`: always 7 = the app is still in "Testing".
 
 People's tokens are sealed with a Cloud KMS key (`recruitai/user-secrets`, `run.tf`; `SECRETS_BACKEND=kms` on api, worker, tools; the migrate job gets none).
 One time per env: the plan enables `cloudkms.googleapis.com` and creates the key ring and key, so `./deploy.sh plan dev`, then apply (owner), dev then prod.
 Key rings and keys cannot be deleted in GCP (`prevent_destroy` guards the key); rotation is every 90 days, old versions stay for decrypting.
 Without the apply, the new API/worker revision cannot start (`SECRETS_KMS_KEY` unset): apply first, then deploy images.
+
+## After a deploy
+CD asks `/ready` (the database answers), then runs the `recruitai-smoke` job: a job taken by the live worker, one tiny call to each text
+model, one tool call, one embedding (`backend/src/recruitai/smoke.py`). First time per env: `./deploy.sh plan <env>`, apply; until then CD
+warns and skips it. A red smoke test does not undo the deploy: read the job's log, then fix or run Rollback. It fails while the worker is
+parked (`deploy.sh down`).
+
+## The queue's tables
+Procrastinate has its own tables, outside Alembic. The migrate job upgrades them (`core/queue_schema.py`). To raise the cap on
+`procrastinate` in `backend/pyproject.toml`: one minor version per deploy; its clean-up files run at the deploy after, so a rollback still works.
+
+## Restore the database (practise it once on dev)
+Backups are daily, kept 7, with point-in-time recovery over 7 days. Restore into a **new** instance, never over the live one:
+1. `gcloud sql instances clone recruitai recruitai-restore --point-in-time '2026-01-31T09:00:00Z' --project <project>`
+2. Look at it (`gcloud sql connect` needs a public IP; from a Cloud Run job otherwise): last rows, number of users.
+3. To switch: point the host in the secret `recruitai-database-url` at the clone's private IP, redeploy api, tools, worker and the migrate job.
+   The library service takes its host from Terraform (`rag.tf`), not from that secret.
+4. Bring the clone into Terraform (`terraform import`) or copy the data back, then delete what is not used: two instances cost double.
+People who deleted their account after that moment come back with the restore: delete them again.
+The files bucket has **no** second copy (deletion must be immediate): a file deleted by mistake is gone.
+
+## Working hours of the worker (`schedule.tf`)
+`worker_hours` in `envs/<env>.tfvars` starts the worker in the morning and stops it in the evening (null = always on).
+Outside them nothing in the background runs: PDFs, exports, Telegram and automations wait for the morning. The API and the
+database stay on. `./deploy.sh up` works at any hour (the next stop still applies); `./deploy.sh down` also pauses the hours.
+Keep 09:00-19:00 UTC inside them: the daily tasks (radar, digest, retention) run then, and a tick over 10 minutes late is lost.
+Deploy the backend before the first apply, or the old night-time tasks would be skipped.
+A deploy at night ends red on the smoke job (the worker is off): deploy in the hours, or `./deploy.sh up` first. Jobs asked for
+at night can also raise the "wait more than 15 min" alert at the morning start.
 
 ## Rollback
 `rollback.yml` (workflow_dispatch). On prod, start it from a `v*` tag ("Use workflow from" = the tag): the prod

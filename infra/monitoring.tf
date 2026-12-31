@@ -1,5 +1,5 @@
 # alerts from handbook 04 §5 (email only)
-# New error types: Sentry (ADR 0040). Not yet covered: queue backlog, DB connections, daily AI spend.
+# New error types: Sentry (ADR 0040).
 # A dead worker: no hourly heartbeat (modules/privacy/tasks.py) for 2 h.
 
 resource "google_monitoring_notification_channel" "email" {
@@ -33,6 +33,23 @@ resource "google_logging_metric" "admin_action" {
 resource "google_logging_metric" "probe" {
   name   = "recruitai_probe"
   filter = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"recruitai-api\" AND jsonPayload.message=\"http_request\" AND jsonPayload.status=404 AND jsonPayload.path=~\"(?i)(/[.](env|git|aws|ssh|svn)|/wp-|/phpmyadmin|[.](sql|bak|php|pem)$)\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+# Things that go wrong in the worker without failing a person's task: a job that crashed (the nightly privacy
+# sweeps have no task_runs row, so task_failed never sees them), jobs nobody takes, a day's AI budget nearly spent
+# (worker.py `watch`).
+resource "google_logging_metric" "worker_signal" {
+  for_each = {
+    job_crashed    = "jsonPayload.action=\"job_error\""
+    queue_backlog  = "jsonPayload.message=\"queue_backlog\""
+    ai_budget_high = "jsonPayload.message=\"ai_budget_high\""
+  }
+  name   = "recruitai_${each.key}"
+  filter = "resource.type=\"cloud_run_worker_pool\" AND ${each.value}"
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "INT64"
@@ -92,6 +109,46 @@ locals {
         duration    = "0s"
       }
     }
+    job_crashed = {
+      name = "A background job crashed"
+      cond = {
+        filter      = "metric.type=\"logging.googleapis.com/user/recruitai_job_crashed\" AND resource.type=\"cloud_run_worker_pool\""
+        denominator = null
+        aligner     = "ALIGN_SUM"
+        threshold   = 0
+        duration    = "0s"
+      }
+    }
+    queue_backlog = {
+      name = "Jobs wait more than 15 min for the worker"
+      cond = {
+        filter      = "metric.type=\"logging.googleapis.com/user/recruitai_queue_backlog\" AND resource.type=\"cloud_run_worker_pool\""
+        denominator = null
+        aligner     = "ALIGN_SUM"
+        threshold   = 0
+        duration    = "0s"
+      }
+    }
+    ai_budget = {
+      name = "80% of the daily AI budget is spent"
+      cond = {
+        filter      = "metric.type=\"logging.googleapis.com/user/recruitai_ai_budget_high\" AND resource.type=\"cloud_run_worker_pool\""
+        denominator = null
+        aligner     = "ALIGN_SUM"
+        threshold   = 0
+        duration    = "0s"
+      }
+    }
+    sql_connections = {
+      name = "Database connections near the limit (5 min)"
+      cond = {
+        filter      = "resource.type=\"cloudsql_database\" AND metric.type=\"cloudsql.googleapis.com/database/postgresql/num_backends\""
+        denominator = null
+        aligner     = "ALIGN_MEAN"
+        threshold   = var.sql_connections_alert
+        duration    = "300s"
+      }
+    }
     probe = {
       name = "Scan for leaked files: more than 10 hits in a minute"
       cond = {
@@ -121,6 +178,7 @@ resource "google_monitoring_alert_policy" "this" {
   combiner              = "OR"
   notification_channels = [google_monitoring_notification_channel.email.id]
   user_labels           = local.labels
+  depends_on            = [google_logging_metric.worker_signal]
 
   conditions {
     display_name = each.value.name
@@ -258,7 +316,8 @@ resource "google_monitoring_alert_policy" "uptime" {
 }
 
 # The worker logs "worker_heartbeat" from an hourly periodic task. None for 2 h = the worker pool is
-# down or scaled to 0 (radar, flows, letters and the retention sweeps stop with it).
+# down or scaled to 0 (radar, flows, letters and the retention sweeps stop with it). With `worker_hours` the
+# nights are silent on purpose, so the limit is 16 h.
 resource "google_logging_metric" "worker_heartbeat" {
   name   = "recruitai_worker_heartbeat"
   filter = "resource.type=\"cloud_run_worker_pool\" AND jsonPayload.message=\"worker_heartbeat\""
@@ -269,16 +328,16 @@ resource "google_logging_metric" "worker_heartbeat" {
 }
 
 resource "google_monitoring_alert_policy" "worker_down" {
-  display_name          = "recruitai-${var.env}: Worker silent for 2 h"
+  display_name          = "recruitai-${var.env}: Worker silent for ${var.worker_hours == null ? 2 : 16} h"
   combiner              = "OR"
   notification_channels = [google_monitoring_notification_channel.email.id]
   user_labels           = local.labels
 
   conditions {
-    display_name = "No worker heartbeat for 2 h"
+    display_name = "No worker heartbeat for ${var.worker_hours == null ? 2 : 16} h"
     condition_absent {
       filter   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.worker_heartbeat.name}\" AND resource.type=\"cloud_run_worker_pool\""
-      duration = "7200s"
+      duration = var.worker_hours == null ? "7200s" : "57600s"
       aggregations {
         alignment_period     = "3600s"
         per_series_aligner   = "ALIGN_SUM"

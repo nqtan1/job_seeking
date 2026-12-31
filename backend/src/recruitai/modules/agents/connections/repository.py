@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,6 +42,34 @@ async def get(
             )
         )
     ).scalar_one_or_none()
+
+
+async def expire(session: AsyncSession, row: Connection) -> bool:
+    """The provider refused this link's token. True for the one caller that ends it: another may have
+    been refused at the same time, or the person has connected again since ``row`` was read."""
+    ended = await session.execute(
+        update(Connection)
+        .where(
+            Connection.id == row.id,
+            Connection.status == "active",
+            Connection.connected_at.is_not_distinct_from(row.connected_at),
+        )
+        .values(status="expired")
+        .returning(Connection.id)
+    )
+    return ended.first() is not None
+
+
+async def active_users(
+    session: AsyncSession, *, provider: str
+) -> list[tuple[UUID, UUID]]:
+    """(org, user) of every working connection, for the daily check."""
+    rows = await session.execute(
+        select(Connection.org_id, Connection.user_id)
+        .where(Connection.provider == provider, Connection.status == "active")
+        .order_by(Connection.id)
+    )
+    return [(o, u) for o, u in rows.all()]
 
 
 async def pending_by_hash(

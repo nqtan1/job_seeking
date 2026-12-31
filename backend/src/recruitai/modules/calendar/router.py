@@ -35,7 +35,9 @@ class CalendarItem(BaseModel):
 
 
 class CalendarOut(BaseModel):
-    connected: bool  # a working Google connection: false = only planned blocks can show
+    connected: bool  # Google was read: false = only planned blocks can show
+    # why not: never connected, a link Google ended, or Google not answering now
+    google: service.GoogleState
     items: list[CalendarItem]
 
 
@@ -54,7 +56,11 @@ async def get_calendar(
 ) -> CalendarOut:
     """Your timed Google events and the blocks planned here between `start` and `end`, in time
     order. Google events are read live and never stored."""
-    connected, items = await service.calendar_range(
+    state, items = await service.calendar_range(
         db, org_id=ctx.org_id, user_id=ctx.user_id, start=start, end=end
     )
-    return CalendarOut(connected=connected, items=[CalendarItem(**i) for i in items])
+    return CalendarOut(
+        connected=state == "on",
+        google=state,
+        items=[CalendarItem(**i) for i in items],
+    )

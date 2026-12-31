@@ -13,6 +13,7 @@ from recruitai.config import get_settings
 from recruitai.core import run_events
 from recruitai.core.db import bind_org, database_url
 from recruitai.modules.agents.flows import engine
+from tests.fixtures.db import as_app
 from tests.integration.test_flows import (
     BASE,
     edge,
@@ -120,15 +121,7 @@ async def test_run_events_under_row_level_security(db_session: AsyncSession):
             ),
             {"i": org},
         )
-    await db_session.execute(text("CREATE ROLE rls_events_test NOSUPERUSER"))
-    await db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_events_test"))
-    await db_session.execute(
-        text("GRANT SELECT, INSERT, DELETE ON run_events TO rls_events_test")
-    )
-    await db_session.execute(
-        text("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO rls_events_test")
-    )
-    await db_session.execute(text("SET LOCAL ROLE rls_events_test"))
+    await as_app(db_session)
     run = uuid4()
     step = {"id": "s", "title": "t", "state": "ok"}
     for org in (a, b):

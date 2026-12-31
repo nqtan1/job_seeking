@@ -105,15 +105,6 @@ async def _planned(client, fake_llm, who, **more) -> tuple[str, dict]:
 async def test_a_plan_is_a_card_and_confirming_it_makes_flow_schedule_and_one_run(
     client, db_session, fake_llm: FakeLLMGateway, task_app, ada, bob
 ):
-    # as deployed: the tests' superuser skips row-level security
-    for sql in (
-        "CREATE ROLE rls_plans_test NOSUPERUSER",
-        "GRANT USAGE ON SCHEMA public TO rls_plans_test",
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO rls_plans_test",
-        "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls_plans_test",
-        "SET LOCAL ROLE rls_plans_test",
-    ):
-        await db_session.execute(text(sql))
     org = await org_of(client, ada)
     chat = await _new_chat(client, ada)
     fake_llm.queue(PLAN_FEATURE, _plan())

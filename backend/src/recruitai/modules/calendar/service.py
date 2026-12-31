@@ -11,7 +11,7 @@ import time as clock
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta, tzinfo
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -284,7 +284,7 @@ async def _color_args(
     new color (``events``); a repeating one once, for all its days. Those that have the color
     already are left out. Reads only."""
     plan = color_plan(colors)
-    found = await events_between(
+    found = await read_events(
         db, org_id=org_id, user_id=user_id, start=datetime.now(UTC) - COLOR_PAST, end=None,
         limit=RANGE_EVENTS,
     )  # fmt: skip
@@ -580,7 +580,7 @@ COLOR_PAST = timedelta(days=7)  # this week from its Monday can be colored too
 RANGE_EVENTS = 250  # Google's page size; a month of one person's calendar fits
 
 
-async def events_between(
+async def read_events(
     db: AsyncSession,
     *,
     org_id: UUID,
@@ -590,15 +590,13 @@ async def events_between(
     limit: int,
 ) -> list[dict[str, Any]]:
     """The person's timed events in their own Google calendar from ``start`` (to ``end``, or
-    onward) as id, title, start, end: read live, never stored or logged. Empty when not connected
-    or Google does not answer. All-day events are left out (no time to show). ponytail: Google
+    onward) as id, title, start, end: read live, never stored or logged. Raises ``NotConnected``
+    or ``GoogleUnavailable``: an empty list means a free calendar, nothing else. All-day events are left out (no time to show). ponytail: Google
     Tasks are a different API and are not read."""
     key = (user_id, f"{start.isoformat()}|{end.isoformat() if end else ''}")
     hit = _events.get(key)
     if hit and clock.monotonic() - hit[0] < EVENTS_TTL:
         return hit[1][:limit]
-    if await google.calendar_id(db, org_id=org_id, user_id=user_id) is None:
-        return []
     params = {
         "timeMin": start.isoformat(),
         "singleEvents": "true",
@@ -607,13 +605,10 @@ async def events_between(
     }
     if end is not None:
         params["timeMax"] = end.isoformat()
-    try:
-        data = await google.calendar_call(
-            db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
-            params=params,
-        )  # fmt: skip
-    except (google.NotConnected, google.GoogleUnavailable):
-        return []
+    data = await google.calendar_call(
+        db, org_id=org_id, user_id=user_id, path="/calendars/{calendar}/events",
+        params=params,
+    )  # fmt: skip
     found: list[dict[str, Any]] = []
     for e in (data or {}).get("items") or []:
         a, b = (e.get("start") or {}), (e.get("end") or {})
@@ -636,30 +631,60 @@ async def events_between(
     return found[:limit]
 
 
+async def events_between(
+    db: AsyncSession,
+    *,
+    org_id: UUID,
+    user_id: UUID,
+    start: datetime,
+    end: datetime | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """``read_events`` for a page that shows other things too: empty when Google cannot be read. Never
+    for an answer that would say "nothing planned"."""
+    try:
+        return await read_events(
+            db, org_id=org_id, user_id=user_id, start=start, end=end, limit=limit
+        )
+    except (google.NotConnected, google.GoogleUnavailable):
+        return []
+
+
 async def upcoming_events(
     db: AsyncSession, *, org_id: UUID, user_id: UUID, now: datetime, limit: int
 ) -> list[dict[str, Any]]:
-    """The next events from now (ADR 0064): Today and the Assistant's calendar tool."""
+    """The next events from now (ADR 0064), for Today."""
     return await events_between(
         db, org_id=org_id, user_id=user_id, start=now, end=None, limit=limit
     )
 
 
+# ``off``: never connected; ``expired``: Google ended the link; ``down``: Google does not answer now
+GoogleState = Literal["on", "off", "expired", "down"]
+
+
 async def calendar_range(
     db: AsyncSession, *, org_id: UUID, user_id: UUID, start: datetime, end: datetime
-) -> tuple[bool, list[dict[str, Any]]]:
+) -> tuple[GoogleState, list[dict[str, Any]]]:
     """Everything of the person's between ``start`` and ``end`` for the calendar screen: whether
-    Google is connected, and their Google events plus the blocks planned here, in time order.
+    Google could be read, and their Google events plus the blocks planned here, in time order.
     A block already written to Google is shown once (Google's event id is the block's id)."""
     if not timedelta(0) < end - start <= RANGE_MAX:
         raise CalendarInvalid()
     blocks = await repo.between(
         db, org_id=org_id, user_id=user_id, start=start, end=end
     )
-    connected = await google.calendar_id(db, org_id=org_id, user_id=user_id) is not None
-    events = await events_between(
-        db, org_id=org_id, user_id=user_id, start=start, end=end, limit=RANGE_EVENTS
-    )
+    state: GoogleState = "on"
+    events: list[dict[str, Any]] = []
+    try:
+        events = await read_events(
+            db, org_id=org_id, user_id=user_id, start=start, end=end, limit=RANGE_EVENTS
+        )
+    except google.GoogleUnavailable:
+        state = "down"
+    except google.NotConnected:
+        link = await google.link_status(db, org_id=org_id, user_id=user_id)
+        state = "expired" if link == "expired" else "off"
     written = {b.id.hex for b in blocks}
     colors = {e["id"]: e["color"] for e in events}
     items = [
@@ -670,7 +695,7 @@ async def calendar_range(
         for e in events
         if e["id"] not in written
     ]  # fmt: skip
-    return connected, sorted(items, key=lambda i: i["starts_at"])
+    return state, sorted(items, key=lambda i: i["starts_at"])
 
 
 async def export_data(

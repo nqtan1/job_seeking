@@ -1,10 +1,12 @@
 """Procrastinate worker entrypoint. Its schema is separate from Alembic: apply it with
-``procrastinate --app=recruitai.worker.app schema --apply`` before the first run.
+``python -m recruitai.core.queue_schema`` before the first run.
 """
 
+import logging
 from uuid import UUID
 
 from recruitai import packs  # noqa: F401  registers every tool (ADR 0039)
+from recruitai.ai.usage import used_today
 from recruitai.config import get_settings
 from recruitai.core.db import create_engine, create_session_factory
 from recruitai.core.logging import configure_logging
@@ -12,10 +14,12 @@ from recruitai.core.observability import init_sentry
 from recruitai.core.storage import get_storage
 from recruitai.core.tasks import (
     BATCH,
+    PING,
     build_app,
     fail_stalled_steps,
     mark_done,
     mark_failed,
+    overdue_jobs,
 )
 from recruitai.modules.agents import tasks as agents_tasks
 from recruitai.modules.coach import inbox as coach_inbox
@@ -29,6 +33,7 @@ from recruitai.modules.privacy import tasks as privacy_tasks
 from recruitai.modules.radar import tasks as radar_tasks
 from recruitai.modules.work import tasks as work_tasks
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 configure_logging(
     settings.log_level
@@ -67,6 +72,24 @@ async def dummy(task_run_id: str, should_fail: bool = False) -> None:
             await mark_failed(session, UUID(task_run_id), error_code="dummy_failure")
             raise RuntimeError("simulated dummy task failure")
         await mark_done(session, UUID(task_run_id))
+
+
+@app.task(name=PING)
+async def ping() -> None:
+    """What ``recruitai.smoke`` waits for after a deploy."""
+
+
+@app.periodic(cron="*/5 * * * *")
+@app.task(name="core.tasks.watch", priority=50)  # before the jobs it counts
+async def watch(timestamp: int) -> None:
+    """Two things that go wrong without an error: a queue that does not empty, and a day's AI budget
+    nearly spent. Each log line is an alert (infra/monitoring.tf)."""
+    async with session_factory() as session:
+        if late := await overdue_jobs(session):
+            logger.warning("queue_backlog", extra={"jobs": late})
+        _, spent = await used_today(session)
+        if spent >= 0.8 * settings.ai_daily_tokens_global:
+            logger.warning("ai_budget_high", extra={"units": spent})
 
 
 @app.periodic(cron="*/5 * * * *")
