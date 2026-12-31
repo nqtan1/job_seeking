@@ -45,7 +45,9 @@ export function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="font-display text-2xl">{t('privacy.h_where')}</h2>
         <p>
-          {t('privacy.where_a')} <strong>{t('privacy.where_b')}</strong>
+          {info.host ? t('privacy.where_a_named', { host: info.host }) : t('privacy.where_a')}{' '}
+          {info.ai ? t('privacy.where_ai_named', { ai: info.ai }) : t('privacy.where_ai')}{' '}
+          <strong>{t('privacy.where_b')}</strong>
         </p>
       </section>
 
@@ -67,7 +69,7 @@ export function PrivacyPage() {
         <p>{t('privacy.posthog')}</p>
         <p>{t('privacy.brevo')}</p>
         <p>{t('privacy.shops')}</p>
-        <p>{t('privacy.voice')}</p>
+        <p>{info.ai ? t('privacy.voice_named', { ai: info.ai }) : t('privacy.voice')}</p>
       </section>
 
       <section className="space-y-2">

@@ -138,6 +138,7 @@ export default {
   'auth.no_account': 'Chưa có tài khoản? Đăng ký',
   'auth.have_account': 'Đã có tài khoản? Đăng nhập',
   'auth.eu_note': 'Dữ liệu của bạn được lưu tại EU và không bao giờ dùng để huấn luyện AI.',
+  'auth.train_note': 'Dữ liệu của bạn không bao giờ được dùng để huấn luyện AI.',
   'auth.reauth_failed': 'Không thành công. Hãy kiểm tra mật khẩu và thử lại.',
   'auth.confirm_title': 'Xác nhận đó là bạn',
   'auth.confirm_text': 'Thao tác này nhạy cảm. Vui lòng xác nhận danh tính để tiếp tục.',
@@ -155,7 +156,11 @@ export default {
     'Thông tin bạn cung cấp hoặc tải lên: CV và hồ sơ trích xuất từ CV, các việc làm bạn lưu, thư và hồ sơ ứng tuyển bạn viết, cùng cuộc trò chuyện với trợ lý. Chúng tôi không lưu ảnh, ngày sinh, giới tính, quốc tịch hay tình trạng hôn nhân từ CV của bạn.',
   'privacy.h_where': 'Ở đâu và do ai',
   'privacy.where_a':
-    'Dữ liệu của bạn được lưu trữ và xử lý tại Liên minh châu Âu (Google Cloud, europe-west9), và Google Cloud là bên xử lý dữ liệu của chúng tôi theo điều khoản xử lý dữ liệu của họ. Các tính năng AI dùng Google Vertex AI tại EU.',
+    'Dữ liệu của bạn được lưu trữ và xử lý tại Liên minh châu Âu (Google Cloud, europe-west9), và Google Cloud là bên xử lý dữ liệu của chúng tôi theo điều khoản xử lý dữ liệu của họ.',
+  'privacy.where_a_named':
+    'Dữ liệu của bạn được lưu trữ và xử lý bởi đơn vị lưu trữ của chúng tôi: {host}. Việc đăng nhập do Google (Firebase) thực hiện.',
+  'privacy.where_ai': 'Các tính năng AI dùng Google Vertex AI tại EU.',
+  'privacy.where_ai_named': 'Các tính năng AI dùng: {ai}.',
   'privacy.where_b': 'Nội dung của bạn không bao giờ được dùng để huấn luyện mô hình AI.',
   'privacy.h_keep': 'Thời gian lưu trữ',
   'privacy.r1':

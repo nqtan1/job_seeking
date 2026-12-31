@@ -17,6 +17,7 @@ import { clearEndReason, peekEndReason } from '@/lib/session'
 import { PublicFrame } from '@/features/auth/PublicFrame'
 import { TotpCodeForm } from '@/features/auth/TwoStep'
 import { LegalLinks } from '@/features/privacy/LegalPage'
+import { legalInfo } from '@/features/privacy/legal'
 import {
   answerTotp,
   authErrorKey,
@@ -72,6 +73,7 @@ function Field({
 
 export function SignIn() {
   const t = useT()
+  const { host, ai } = legalInfo()
   const f = useSignInForm()
   const { mode, busy, go, run, remember } = f
   return (
@@ -109,7 +111,9 @@ export function SignIn() {
               .
             </p>
           )}
-          <p className="text-center text-xs text-muted-foreground">{t('auth.eu_note')}</p>
+          <p className="text-center text-xs text-muted-foreground">
+            {t(host || ai ? 'auth.train_note' : 'auth.eu_note')}
+          </p>
           <LegalLinks className="justify-center text-xs text-muted-foreground" />
         </section>
       </main>

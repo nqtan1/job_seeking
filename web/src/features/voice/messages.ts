@@ -1,3 +1,4 @@
+import { legalInfo } from '@/features/privacy/legal'
 import { useI18n } from '@/i18n'
 import { defineMessages } from '@/i18n/define'
 
@@ -6,6 +7,8 @@ const voice = defineMessages({
     'voice.mic': 'Dictate',
     'voice.note':
       'What you say goes to Google’s servers in the EU to be written down. The recording is not kept.',
+    'voice.note_named':
+      'What you say goes to our AI provider ({ai}) to be written down. The recording is not kept.',
     'voice.ok': 'OK',
     'voice.later': 'Not now',
     'voice.starting': 'Waiting for the microphone…',
@@ -36,6 +39,8 @@ const voice = defineMessages({
     'talk.start': 'Talk',
     'talk.note':
       'What you say goes to Google’s servers in the EU to be written down, and each thing you say is sent when you stop speaking. The recording is not kept.',
+    'talk.note_named':
+      'What you say goes to our AI provider ({ai}) to be written down, and each thing you say is sent when you stop speaking. The recording is not kept.',
     'talk.ok': 'Start talking',
     'talk.aria': 'Talk with the Assistant',
     'talk.listening': 'Listening',
@@ -56,6 +61,8 @@ const voice = defineMessages({
     'voice.mic': 'Dicter',
     'voice.note':
       'Ce que vous dites est envoyé aux serveurs de Google dans l’UE pour être écrit. L’enregistrement n’est pas conservé.',
+    'voice.note_named':
+      'Ce que vous dites est envoyé à notre fournisseur d’IA ({ai}) pour être écrit. L’enregistrement n’est pas conservé.',
     'voice.ok': 'D’accord',
     'voice.later': 'Pas maintenant',
     'voice.starting': 'En attente du micro…',
@@ -87,6 +94,8 @@ const voice = defineMessages({
     'talk.start': 'Parler',
     'talk.note':
       'Ce que vous dites est envoyé aux serveurs de Google dans l’UE pour être écrit, et part dès que vous vous arrêtez de parler. L’enregistrement n’est pas conservé.',
+    'talk.note_named':
+      'Ce que vous dites est envoyé à notre fournisseur d’IA ({ai}) pour être écrit, et part dès que vous vous arrêtez de parler. L’enregistrement n’est pas conservé.',
     'talk.ok': 'Commencer à parler',
     'talk.aria': 'Parler avec l’Assistant',
     'talk.listening': 'Je vous écoute',
@@ -107,6 +116,8 @@ const voice = defineMessages({
     'voice.mic': 'Đọc để nhập',
     'voice.note':
       'Lời bạn nói được gửi đến máy chủ của Google tại EU để chép thành chữ. Bản ghi âm không được lưu.',
+    'voice.note_named':
+      'Lời bạn nói được gửi đến nhà cung cấp AI của chúng tôi ({ai}) để chép thành chữ. Bản ghi âm không được lưu.',
     'voice.ok': 'Đồng ý',
     'voice.later': 'Để sau',
     'voice.starting': 'Đang chờ micro…',
@@ -136,6 +147,8 @@ const voice = defineMessages({
     'talk.start': 'Nói chuyện',
     'talk.note':
       'Lời bạn nói được gửi đến máy chủ của Google tại EU để chép thành chữ, và được gửi đi ngay khi bạn ngừng nói. Bản ghi âm không được lưu.',
+    'talk.note_named':
+      'Lời bạn nói được gửi đến nhà cung cấp AI của chúng tôi ({ai}) để chép thành chữ, và được gửi đi ngay khi bạn ngừng nói. Bản ghi âm không được lưu.',
     'talk.ok': 'Bắt đầu nói',
     'talk.aria': 'Nói chuyện với Trợ lý',
     'talk.listening': 'Đang nghe',
@@ -155,8 +168,13 @@ const voice = defineMessages({
 })
 export type VoiceKey = keyof (typeof voice)['en']
 
-/** The voice feature's own words (en/fr/vi). */
+/** The voice feature's own words (en/fr/vi). A note that names Google names the build's AI
+ *  vendor instead when `VITE_LEGAL_AI` is set. */
 export function useVoiceText() {
   const { lang } = useI18n()
-  return (key: VoiceKey): string => voice[lang][key]
+  const { ai } = legalInfo()
+  return (key: VoiceKey): string =>
+    ai && (key === 'voice.note' || key === 'talk.note')
+      ? voice[lang][`${key}_named`].replace('{ai}', () => ai)
+      : voice[lang][key]
 }

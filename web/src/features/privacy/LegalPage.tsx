@@ -90,7 +90,7 @@ export function LegalNoticePage() {
       </section>
       <section className="space-y-2">
         <h2 className="font-display text-2xl">{t('legal.h_host')}</h2>
-        <p>{t('legal.host')}</p>
+        <p>{info.host || t('legal.host')}</p>
       </section>
       <p className="text-sm text-muted-foreground">{t('legal.updated')}</p>
     </LegalFrame>
@@ -112,13 +112,14 @@ const TERMS: [Key, Key][] = [
 
 export function TermsPage() {
   const t = useT()
+  const { ai, contact } = legalInfo()
   return (
     <LegalFrame title="terms.title">
       <p className="text-sm text-muted-foreground">{t('legal.updated')}</p>
       {TERMS.map(([h, p]) => (
         <section key={h} className="space-y-2">
           <h2 className="font-display text-2xl">{t(h)}</h2>
-          <p>{t(p)}</p>
+          <p>{p === 'terms.ai' && ai ? t('terms.ai_named', { ai }) : t(p)}</p>
           {p === 'terms.content' && (
             <Link to="/privacy" className="text-primary underline">
               {t('legal.link_privacy')}
@@ -126,7 +127,7 @@ export function TermsPage() {
           )}
         </section>
       ))}
-      <Details rows={[['legal.contact', legalInfo().contact]]} />
+      <Details rows={[['legal.contact', contact]]} />
     </LegalFrame>
   )
 }
