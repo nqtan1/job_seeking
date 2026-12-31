@@ -1,6 +1,6 @@
 # RecruitAI
 
-An AI companion for your job search. Upload your CV once, then let RecruitAI find and score jobs for you, write tailored cover letters, track your applications and coach you through interviews. Your data stays in the EU and is never used to train AI.
+An AI companion for your job search. Upload your CV once, then let RecruitAI find and score jobs for you, write tailored cover letters, track your applications and coach you through interviews. With the default setup (Google Vertex AI in the EU) your data stays in the EU and is never used to train AI; with another host or AI vendor, their terms decide.
 
 ## What it does
 

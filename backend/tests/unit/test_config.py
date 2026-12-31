@@ -128,7 +128,7 @@ def test_prod_cannot_disable_app_check(monkeypatch):
 
 def test_qwen_vl_key_accepts_the_short_env_name(monkeypatch):
     _set(monkeypatch, {"ENV": "local", "QWEN_VL_KEY": "k"})
-    assert Settings(_env_file=None).qwen_vl_api_key == "k"  # type: ignore[call-arg]
+    assert Settings(_env_file=None).qwen_vl_api_key == "k"
 
 
 def test_config_yaml_is_overridden_by_env(monkeypatch, tmp_path):
@@ -169,7 +169,7 @@ def test_shipped_config_files_load_as_prod(monkeypatch):
         if name == "config.yaml":  # the dev file may name non-prod providers
             monkeypatch.setenv("ENV", "local")
             monkeypatch.setenv("STORAGE_BACKEND", "local")
-        assert set(Settings(_env_file=None).agents) >= set(AGENTS), name  # type: ignore[call-arg]
+        assert set(Settings(_env_file=None).agents) >= set(AGENTS), name
 
 
 def test_every_prompt_sent_to_the_gateway_has_a_route(monkeypatch):
@@ -187,7 +187,7 @@ def test_every_prompt_sent_to_the_gateway_has_a_route(monkeypatch):
     # without a route's own model, a tier falls back to one the app offers today
     _set(monkeypatch, {"CONFIG_FILE": str(root / "config.yaml"), "ENV": "local"})
     monkeypatch.setenv("STORAGE_BACKEND", "local")
-    offered = {m.model for m in Settings(_env_file=None).chat_models}  # type: ignore[call-arg]
+    offered = {m.model for m in Settings(_env_file=None).chat_models}
     defaults = {
         Settings.model_fields[f].default for f in ("gemini_flash_lite", "gemini_flash")
     }
@@ -202,12 +202,12 @@ def test_one_setting_moves_every_agent_to_another_vendor(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     for file in ("config.yaml", "config.prod.yaml"):
         _set(monkeypatch, {"CONFIG_FILE": str(root / file), "AI_PROVIDER": ""})
-        before = Settings(_env_file=None)  # type: ignore[call-arg]
+        before = Settings(_env_file=None)
         assert before.ai_provider is None
 
         def moved(provider: str, **keys: str) -> Settings:
             monkeypatch.setenv("AI_PROVIDER", provider)
-            return Settings(_env_file=None, voice_enabled=True, **keys)  # type: ignore[call-arg]
+            return Settings(_env_file=None, voice_enabled=True, **keys)
 
         s = moved("anthropic", anthropic_api_key="k", openai_api_key="k")
         for agent, was in before.agents.items():
