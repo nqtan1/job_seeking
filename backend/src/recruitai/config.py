@@ -1,9 +1,10 @@
+import base64
 import os
 import re
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import AliasChoices, BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -11,7 +12,8 @@ from pydantic_settings import (
     YamlConfigSettingsSource,
 )
 
-Provider = Literal["gemini", "qwen"]
+# ``qwen`` = any other OpenAI-compatible server (vLLM, Ollama, Scaleway, Mistral...), ADR 0015.
+Provider = Literal["gemini", "anthropic", "openai", "qwen"]
 
 
 # Every agent config.yaml must route (the prompt id before "@").
@@ -48,6 +50,16 @@ class AgentLLM(BaseModel):
     effort: Literal["low", "medium", "high"] | None = None
 
 
+class ProviderModels(BaseModel):
+    """A vendor's model for each job (ADR 0097). A job left out = this vendor does not do it."""
+
+    fast: str
+    smart: str
+    listen: str | None = None
+    speak: str | None = None
+    embed: str | None = None
+
+
 class ChatModel(BaseModel):
     """A model a person may pick for a chat or a work (ADR 0079). Only ones checked to answer where
     the app runs; a new one is one line in config.yaml (and its ``token_weights``)."""
@@ -69,6 +81,7 @@ class TokenWeights(BaseModel):
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
+        hide_input_in_errors=True,  # a refused setting may be a key or the database's address
         # ENV_FILE overrides the path ("" disables it: the e2e stack must behave as CI, which has no .env).
         env_file=os.environ.get("ENV_FILE", ".env") or None,
         extra="ignore",
@@ -114,6 +127,9 @@ class Settings(BaseSettings):
     tools_url: str | None = None
     tools_audience: str | None = None
     tools_callers: str = ""
+    # Outside Google Cloud there are no ID tokens: one long random text shared by our own services
+    # (api, worker, tools, rag) takes their place (ADR 0097).
+    service_token: str | None = Field(None, repr=False)
 
     # GraphRAG service over the library (ADR 0078): its base URL (None = off). ``rag_search`` off:
     # the index is built, agents still read the old one (ADR 0058), so the two can be compared.
@@ -136,15 +152,25 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = 30_000
     db_idle_in_transaction_timeout_ms: int = 60_000
 
-    # Storage (core/storage.py). LocalStorage is dev/test only — a container can be killed
-    # at any time, so prod must never write files to local disk (ARCHITECTURE.md rule 1).
-    storage_backend: Literal["local", "gcs"] = "local"
+    # Storage (core/storage.py). A container can be killed at any time, so a deployed app writes to a
+    # bucket (``gcs``, or ``s3``: AWS, Cloudflare R2, Scaleway, MinIO...), or to ``local`` only when the
+    # operator says the folder is a volume that outlives the container (one server, ADR 0097).
+    storage_backend: Literal["local", "gcs", "s3"] = "local"
     local_storage_root: str = "./.data"
+    local_storage_persistent: bool = False
     gcs_bucket: str | None = None
+    s3_bucket: str | None = None
+    s3_endpoint_url: str | None = None  # None = AWS
+    s3_region: str | None = None
+    s3_access_key_id: str | None = None  # None = the SDK's own login (an AWS role)
+    s3_secret_access_key: str | None = Field(None, repr=False)
 
     # People's secrets (core/secrets.py, ADR 0056). ``local``: a key file, dev and tests only;
-    # ``kms``: the Cloud KMS key named in ``secrets_kms_key`` (set explicitly, never by default).
-    secrets_backend: Literal["local", "kms"] = "local"
+    # ``kms``: the Cloud KMS key named in ``secrets_kms_key`` (set explicitly, never by default);
+    # ``env``: the key itself in ``secrets_key``, 32 bytes in base64 (any host, ADR 0097). Lost key =
+    # lost secrets: people connect their accounts again.
+    secrets_backend: Literal["local", "kms", "env"] = "local"
+    secrets_key: str | None = Field(None, repr=False)
     secrets_key_file: str = "./.data/secrets.key"
     secrets_kms_key: str | None = (
         None  # projects/../locations/../keyRings/../cryptoKeys/..
@@ -152,8 +178,20 @@ class Settings(BaseSettings):
 
     # AI (ai/gateway.py, ai/gemini.py, ai/qwen.py). Which provider and model each agent
     # uses comes from config.yaml (`agents:`); URLs and keys come from .env. Gemini's auth mode is
-    # detected from the env (see ``gemini_auth``). Only Gemini on Vertex is allowed in prod
-    # (ADR 0009, ADR 0015).
+    # detected from the env (see ``gemini_auth``).
+    # AI_PROVIDER moves every agent to another vendor at once, each to that vendor's model for the same
+    # job (``provider_models``, ADR 0097). None = config.yaml as written.
+    ai_provider: Provider | None = None
+    provider_models: dict[Provider, ProviderModels] = {}
+    anthropic_api_key: str | None = Field(None, repr=False)
+    anthropic_base_url: str | None = None
+    openai_api_key: str | None = Field(None, repr=False)
+    openai_base_url: str | None = (
+        None  # e.g. https://eu.api.openai.com/v1 for an EU project
+    )
+    # A Gemini API key in prod instead of Vertex. Google may train on what a free key sends, so this
+    # says "the key's project is billed"; without it prod stays on Vertex.
+    gemini_paid_key: bool = False
     google_genai_use_vertexai: bool = False
     gemini_api_key: str | None = None
     google_cloud_project: str | None = None
@@ -341,15 +379,102 @@ class Settings(BaseSettings):
 
     @property
     def gemini_auth(self) -> Literal["vertex", "api_key"]:
-        """Prod is always Vertex. Elsewhere: GOOGLE_GENAI_USE_VERTEXAI (the google-genai
-        SDK's own switch) wins, else an API key if present, else Vertex."""
+        """GOOGLE_GENAI_USE_VERTEXAI (the google-genai SDK's own switch) wins, else an API key if
+        present, else Vertex. In prod a key counts only with ``gemini_paid_key``."""
         if (
-            self.env == "prod"
+            (self.env == "prod" and not self.gemini_paid_key)
             or self.google_genai_use_vertexai
             or not self.gemini_api_key
         ):
             return "vertex"
         return "api_key"
+
+    def has_provider(self, provider: Provider) -> bool:
+        """Whether this vendor can be called: it has a key, or a project to sign in with."""
+        if provider == "gemini":
+            if self.gemini_auth == "api_key":
+                return True
+            return bool(self.google_cloud_project)
+        if provider == "qwen":
+            return bool(self.qwen_base_url)
+        return bool(getattr(self, f"{provider}_api_key"))
+
+    @property
+    def embed_provider(self) -> Provider:
+        return self.provider_of_embeddings(self.embed_model)
+
+    def provider_of_embeddings(self, model: str) -> Provider:
+        """Who made an index: one built before a move is still read with its own model."""
+        for name, models in self.provider_models.items():
+            if models.embed == model:
+                return name
+        return "gemini"
+
+    def _models_of(self, provider: Provider) -> ProviderModels | None:
+        if provider == "qwen" and self.qwen_model_name:
+            return ProviderModels(fast=self.qwen_model_name, smart=self.qwen_model_name)
+        return self.provider_models.get(provider)
+
+    @field_validator("ai_provider", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        return value or None  # ``AI_PROVIDER=`` in an env file
+
+    @model_validator(mode="after")
+    def _move_to_provider(self) -> Self:
+        """``ai_provider``: the same job, the other vendor's model. A job it does not do (Claude has no
+        voice and no embeddings) goes to a vendor that does and has a key, else it is switched off."""
+        if self.ai_provider is None:
+            return self
+        new = self._models_of(self.ai_provider)
+        if new is None:
+            raise ValueError(
+                f"AI_PROVIDER={self.ai_provider} has no models (`provider_models:` in config.yaml, "
+                "or QWEN_MODEL_NAME)"
+            )
+        agents = {}
+        for name, agent in self.agents.items():
+            old = self._models_of(agent.provider)
+            job = {"voice_listen": "listen", "voice_speak": "speak"}.get(name)
+            if job is None:
+                job = "fast" if old and agent.model == old.fast else "smart"
+            if agent.provider == self.ai_provider:
+                agents[name] = agent
+            elif provider := self._who_can(job):
+                model = getattr(self._models_of(provider), job)
+                agents[name] = agent.model_copy(
+                    update={"provider": provider, "model": model}
+                )
+            else:
+                agents[name] = agent
+                self.voice_enabled = False  # only voice can be missing
+        self.agents = agents
+        if embedder := self._who_can("embed"):
+            models = self._models_of(embedder)
+            self.embed_model = (models and models.embed) or self.embed_model
+        return self
+
+    def _who_can(self, job: str) -> Provider | None:
+        """The chosen vendor, or the first other one with a key, that has a model for ``job``."""
+        assert self.ai_provider is not None
+        others = [
+            p
+            for p in self.provider_models
+            if p != self.ai_provider and self.has_provider(p)
+        ]
+        for provider in (self.ai_provider, *others):
+            if getattr(self._models_of(provider), job, None):
+                return provider
+        return None
+
+    @model_validator(mode="after")
+    def _offer_only_the_chats_vendor(self) -> Self:
+        """``chat_models`` lists every vendor's; a person sees those of the vendor the chat uses."""
+        if coach := self.agents.get("coach"):
+            self.chat_models = [
+                m for m in self.chat_models if m.provider == coach.provider
+            ]
+        return self
 
     @model_validator(mode="after")
     def _admin_mfa_needs_totp(self) -> Self:
@@ -381,8 +506,32 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _forbid_local_storage_in_prod(self) -> Self:
-        if self.env != "local" and self.storage_backend == "local":
-            raise ValueError("STORAGE_BACKEND must be 'gcs' outside ENV=local")
+        if (
+            self.env != "local"
+            and self.storage_backend == "local"
+            and not self.local_storage_persistent
+        ):
+            raise ValueError(
+                "outside ENV=local, STORAGE_BACKEND must be 'gcs' or 's3', or 'local' with "
+                "LOCAL_STORAGE_PERSISTENT=true (a volume that outlives the container)"
+            )
+        if self.storage_backend == "s3" and not self.s3_bucket:
+            raise ValueError("S3_BUCKET is required when STORAGE_BACKEND=s3")
+        return self
+
+    @model_validator(mode="after")
+    def _keys_are_long_enough(self) -> Self:
+        if self.secrets_backend == "env":
+            try:
+                key = base64.b64decode(self.secrets_key or "", validate=True)
+            except ValueError:
+                key = b""
+            if len(key) != 32:
+                raise ValueError(
+                    "SECRETS_KEY must be 32 bytes in base64 (openssl rand -base64 32)"
+                )
+        if self.service_token and len(self.service_token) < 32:
+            raise ValueError("SERVICE_TOKEN must be at least 32 characters")
         return self
 
     @model_validator(mode="after")
@@ -403,16 +552,32 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
-    def _forbid_qwen_in_prod(self) -> Self:
+    def _no_plain_http_model_in_prod(self) -> Self:
+        """Models get people's CVs: in prod only over TLS, and an OpenAI-compatible server only when
+        it was chosen by name (AI_PROVIDER=qwen, ADR 0097)."""
+        urls = (
+            self.anthropic_base_url,
+            self.openai_base_url,
+            self.qwen_base_url,
+            self.qwen_vl_base_url,
+        )
         if self.env == "prod" and any(
-            provider == "qwen"
-            for provider in (
-                *(a.provider for a in self.agents.values()),
-                *(m.provider for m in self.chat_models),
+            url and not url.startswith("https://") for url in urls
+        ):
+            raise ValueError("every *_BASE_URL of a model must be https when ENV=prod")
+        if (
+            self.env == "prod"
+            and any(
+                provider == "qwen"
+                for provider in (
+                    *(a.provider for a in self.agents.values()),
+                    *(m.provider for m in self.chat_models),
+                )
             )
+            and not (self.ai_provider == "qwen" and self.qwen_base_url)
         ):
             raise ValueError(
-                "provider 'qwen' is dev/self-hosted only; ENV=prod requires 'gemini' (Vertex)"
+                "provider 'qwen' in ENV=prod needs AI_PROVIDER=qwen and an https QWEN_BASE_URL"
             )
         return self
 
