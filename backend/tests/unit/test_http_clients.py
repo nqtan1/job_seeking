@@ -6,7 +6,9 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "recruitai"
 ALLOWED = {
-    "ai/gemini.py",  # the model API
+    "ai/claude.py",  # the model APIs: only to catch what their SDKs let through
+    "ai/gemini.py",
+    "ai/openai.py",
     "core/email.py",  # e-mail providers
     "core/email_brevo.py",
     "core/http_fetch.py",  # the guarded fetch of a user's URL

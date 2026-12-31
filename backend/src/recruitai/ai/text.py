@@ -195,3 +195,17 @@ def without_addresses(text: str) -> str:
     """``text`` with its https addresses taken out: model-written text the person may send on as
     their own message, whose addresses an agent would then be free to open (ADR 0069)."""
     return _ADDRESS.sub("…", text)
+
+
+def json_text(value: object) -> str:
+    """A tool's result, as a model reads it."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def json_args(arguments: str) -> dict[str, Any]:
+    """A malformed argument string becomes ``{}``: the tool then rejects it cleanly."""
+    try:
+        args = json.loads(arguments or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return args if isinstance(args, dict) else {}

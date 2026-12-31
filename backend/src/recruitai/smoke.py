@@ -64,7 +64,7 @@ def features(settings: Settings) -> list[str]:
     by_model = {
         agent.model: name
         for name, agent in settings.agents.items()
-        if agent.model and agent.provider == "gemini" and not name.startswith("voice_")
+        if agent.model and not name.startswith("voice_")
     }
     return sorted(by_model.values())
 
@@ -135,7 +135,8 @@ async def main() -> bool:
                     lambda f=feature: generate(llm, f)  # type: ignore[misc]
                 )
             checks["model calls a tool"] = lambda: tool_call(llm)
-            checks["embeddings"] = lambda: embed(llm)
+            if settings.has_provider(settings.embed_provider):
+                checks["embeddings"] = lambda: embed(llm)
             return await run(checks)
     finally:
         await close_db()

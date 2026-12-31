@@ -15,15 +15,17 @@ from recruitai.ai.gateway import Lane, LLMGateway
 from recruitai.ai.overrides import effective_settings
 from recruitai.ai.routing import RoutingGateway
 from recruitai.ai.speech import GeminiSpeech, Speech
+from recruitai.ai.usage import SPEAK
 from recruitai.config import Provider, Settings, get_settings
 from recruitai.core.db import bind_org, get_db, new_session
 from recruitai.core.tenancy import OrgContext, get_org_context
 
 if TYPE_CHECKING:
+    from anthropic import AsyncAnthropic
     from google import genai
     from openai import AsyncOpenAI
 
-# The provider SDKs (google-genai, openai) cost ~0.7 s of imports: they are loaded on the first
+# The provider SDKs (google-genai, openai, anthropic) cost ~0.7 s of imports: they are loaded on the first
 # model call, not at process start, so a cold API instance is ready sooner.
 
 
@@ -32,6 +34,20 @@ def _gemini_client() -> "genai.Client":
     from recruitai.ai import gemini
 
     return gemini.build_client(get_settings())
+
+
+@lru_cache
+def _anthropic_client() -> "AsyncAnthropic":
+    from recruitai.ai import claude
+
+    return claude.build_client(get_settings())
+
+
+@lru_cache
+def _openai_client() -> "AsyncOpenAI":
+    from recruitai.ai import openai
+
+    return openai.build_client(get_settings())
 
 
 @lru_cache
@@ -55,9 +71,30 @@ def build_llm_gateway(
     so worker tasks (the job radar) get the same guarantees as a request."""
 
     def build(settings: Settings, provider: Provider) -> LLMGateway:
-        from recruitai.ai import gemini, qwen
+        # only the chosen vendor's SDK is loaded
+        if provider == "anthropic":
+            from recruitai.ai import claude
 
+            return claude.ClaudeGateway(
+                client=_anthropic_client(),
+                settings=settings,
+                db=db,
+                org_id=org_id,
+                user_id=user_id,
+            )
+        if provider == "openai":
+            from recruitai.ai import openai
+
+            return openai.OpenAIGateway(
+                client=_openai_client(),
+                settings=settings,
+                db=db,
+                org_id=org_id,
+                user_id=user_id,
+            )
         if provider == "qwen":
+            from recruitai.ai import qwen
+
             return qwen.QwenGateway(
                 client=_qwen_client(),
                 vl_client=_qwen_vl_client(),
@@ -66,6 +103,8 @@ def build_llm_gateway(
                 org_id=org_id,
                 user_id=user_id,
             )
+        from recruitai.ai import gemini
+
         return gemini.GeminiGateway(
             client=_gemini_client(),
             settings=settings,
@@ -97,9 +136,21 @@ async def get_speech(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Speech:
     """Ears and mouth (ADR 0091), bound to the caller like the gateway."""
+    settings = await effective_settings(settings, db)
+    # one vendor for both directions: the config moves them together
+    if settings.provider_for(SPEAK) == "openai":
+        from recruitai.ai.openai import OpenAISpeech
+
+        return OpenAISpeech(
+            client=_openai_client(),
+            settings=settings,
+            db=db,
+            org_id=ctx.org_id,
+            user_id=ctx.user_id,
+        )
     return GeminiSpeech(
         client=_gemini_client(),
-        settings=await effective_settings(settings, db),
+        settings=settings,
         db=db,
         org_id=ctx.org_id,
         user_id=ctx.user_id,

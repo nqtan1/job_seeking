@@ -6,7 +6,7 @@ from collections.abc import AsyncGenerator, Callable
 from typing import Any, Literal
 
 from recruitai.ai import guard
-from recruitai.ai.gateway import BackendCapabilities, LLMGateway, qwen_capabilities
+from recruitai.ai.gateway import BackendCapabilities, LLMGateway, provider_capabilities
 from recruitai.config import AgentLLM, ChatModel, Provider, Settings
 from recruitai.core.errors import ValidationFailed
 
@@ -34,7 +34,9 @@ class RoutingGateway:
         )
 
     def _for(self, feature: str) -> LLMGateway:
-        provider = self._settings.provider_for(feature)
+        return self._of(self._settings.provider_for(feature))
+
+    def _of(self, provider: Provider) -> LLMGateway:
         if provider not in self._gateways:
             self._gateways[provider] = self._build(self._settings, provider)
         return self._gateways[provider]
@@ -46,9 +48,9 @@ class RoutingGateway:
             )
         # Provider-level facts: answered without building a client (a missing key or URL
         # must not fail a route that never calls a model).
-        if self._settings.provider_for(feature) == "qwen":
-            return qwen_capabilities(self._settings)
-        return BackendCapabilities()
+        return provider_capabilities(
+            self._settings, self._settings.provider_for(feature)
+        )
 
     def converse(self, **kwargs: Any) -> AsyncGenerator[Any]:
         return guard.converse(self._for(kwargs["feature"]).converse, kwargs)
@@ -72,10 +74,11 @@ class RoutingGateway:
     async def embed(
         self, texts: list[str], *, feature: str, model: str | None = None
     ) -> list[list[float]]:
-        """Always Gemini, whatever the feature's provider: one embedding model per index."""
-        if "gemini" not in self._gateways:
-            self._gateways["gemini"] = self._build(self._settings, "gemini")
-        return await self._gateways["gemini"].embed(
+        """The vendor of the index's own model, whatever the feature's: one model per index."""
+        maker = self._settings.provider_of_embeddings(
+            model or self._settings.embed_model
+        )
+        return await self._of(maker).embed(
             guard.texts(texts, feature), feature=feature, model=model
         )
 

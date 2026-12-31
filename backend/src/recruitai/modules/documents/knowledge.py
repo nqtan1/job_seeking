@@ -84,6 +84,16 @@ async def queue_index(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> N
     )
 
 
+async def queue_rebuild(db: AsyncSession, *, org_id: UUID) -> bool:
+    """Queue the first item left on an old index; its job queues the next. False: none is."""
+    stale = await repo.stale_item(db, org_id=org_id, key=target())
+    if stale is None:
+        return False
+    await queue_index(db, org_id=org_id, document_id=stale)
+    await db.commit()
+    return True
+
+
 async def uploader(db: AsyncSession, *, org_id: UUID, document_id: UUID) -> UUID | None:
     """Whose AI quota pays for indexing the paper (None: gone, switched off, or its
     uploader was deleted)."""

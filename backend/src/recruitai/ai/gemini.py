@@ -41,6 +41,7 @@ from recruitai.ai.gateway import (
     Turn,
     Usage,
     UserTurn,
+    effort_for,
     provider_errors,
     without_nul,
 )
@@ -83,6 +84,15 @@ def _contents(turns: list[Turn]) -> list[types.Content]:
 
 def build_client(settings: Settings) -> genai.Client:
     if settings.gemini_auth == "vertex":
+        # left to itself the SDK takes the service account's project and the "global" location: not the EU
+        if settings.env == "prod" and not (
+            settings.google_cloud_project and settings.google_cloud_location
+        ):
+            raise UpstreamUnavailable(
+                "The AI provider is not set up (GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION, "
+                "or GEMINI_PAID_KEY).",
+                code="ai_unavailable",
+            )
         return genai.Client(
             vertexai=True,
             project=settings.google_cloud_project,
@@ -133,22 +143,16 @@ def _count(
 # 3 of 12 for 45 s, one past 120 s). Only the worker's calls: a request has no time for a second one.
 STALLED_S = 60.0
 _STALLS = frozenset({"session"})
-# Calls that reason before they answer (the chat, agent sessions); the rest stay quick and cheap.
-_THINKS = frozenset({"coach", "helper", "helper_smart", "session"})
 
 
 def _thinking(
     settings: Settings, feature: str, *, show: bool, effort: Effort | None = None
 ) -> types.ThinkingConfig | None:
-    route = feature.split("@")[0]
-    if route not in _THINKS:
+    level = effort_for(settings, feature, effort)
+    if level is None:
         return None
-    own = settings.agents.get(route)
     return types.ThinkingConfig(
-        include_thoughts=show,
-        thinking_level=types.ThinkingLevel(
-            (effort or (own and own.effort) or settings.ai_thinking_level).upper()
-        ),
+        include_thoughts=show, thinking_level=types.ThinkingLevel(level.upper())
     )
 
 
